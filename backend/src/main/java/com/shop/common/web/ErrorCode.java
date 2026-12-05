@@ -30,7 +30,13 @@ public enum ErrorCode {
 
     // 상품
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품
-    INVALID_CURSOR(HttpStatus.BAD_REQUEST);                // 목록 커서가 잘못됐거나 정렬과 맞지 않음
+    INVALID_CURSOR(HttpStatus.BAD_REQUEST),                // 목록 커서가 잘못됐거나 정렬과 맞지 않음
+
+    // 재고
+    OUT_OF_STOCK(HttpStatus.CONFLICT),                     // 일반 주문 가능 수량 부족
+    COMMITMENT_MISMATCH(HttpStatus.CONFLICT),              // 주문 상품에 다른 확보가 이미 있거나 상태가 맞지 않음
+    COMMITMENT_NOT_FOUND(HttpStatus.CONFLICT),             // 진행 중 확보가 없음
+    COMMITMENT_CHANGED(HttpStatus.CONFLICT);               // 확보 행이 읽은 뒤 다른 처리에서 바뀜 (다시 읽고 판단)
 
     private final HttpStatus status;
 
