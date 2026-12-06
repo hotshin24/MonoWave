@@ -1,4 +1,4 @@
--- V8__pay.sql: PAY 1차 테이블 8개 (손으로 고치지 않는다)
+-- V9__pay.sql: PAY 1차 테이블 8개 (손으로 고치지 않는다)
 
 CREATE TABLE PAY_PAYMENT (
   PAYMENT_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '결제 고유 식별 번호 | Payment Unique Identifier',

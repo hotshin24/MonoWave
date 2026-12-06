@@ -1,4 +1,4 @@
--- V9__dlv.sql: DLV 1차 테이블 6개 (손으로 고치지 않는다)
+-- V10__dlv.sql: DLV 1차 테이블 6개 (손으로 고치지 않는다)
 
 CREATE TABLE DLV_SHIPMENT_REQUEST (
   SHIPMENT_REQUEST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '출고 요청 고유 식별 번호 | Shipment Request Unique Identifier',
