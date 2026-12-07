@@ -1,4 +1,4 @@
--- V8__ord.sql: ORD 1차 테이블 6개 (손으로 고치지 않는다)
+-- V9__ord.sql: ORD 1차 테이블 6개 (손으로 고치지 않는다)
 
 CREATE TABLE ORD_ORDER (
   ORDER_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '주문 고유 식별 번호 | Order Unique Identifier',

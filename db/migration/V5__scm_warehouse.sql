@@ -1,4 +1,4 @@
--- V4__scm_warehouse.sql: WMS 1차 테이블 2개 (손으로 고치지 않는다)
+-- V5__scm_warehouse.sql: WMS 1차 테이블 2개 (손으로 고치지 않는다)
 
 CREATE TABLE SCM_WAREHOUSE (
   WAREHOUSE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '창고 고유 식별 번호 | Warehouse Unique Identifier',

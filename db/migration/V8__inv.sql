@@ -1,4 +1,4 @@
--- V7__inv.sql: INV 1차 테이블 8개 (손으로 고치지 않는다)
+-- V8__inv.sql: INV 1차 테이블 8개 (손으로 고치지 않는다)
 
 CREATE TABLE INV_STOCK (
   STOCK_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '현재고 고유 식별 번호 | Stock on Hand Unique Identifier',

@@ -1,4 +1,4 @@
--- V6__prd.sql: PRD 1차 테이블 15개 (손으로 고치지 않는다)
+-- V7__prd.sql: PRD 1차 테이블 15개 (손으로 고치지 않는다)
 
 CREATE TABLE PRD_STYLE (
   STYLE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '상품 스타일 고유 식별 번호 | Product Style Unique Identifier',

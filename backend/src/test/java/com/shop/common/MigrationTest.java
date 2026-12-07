@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** db/migration V1~V12(V3 배치, V12 기준 데이터 시드)이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지. */
+/** db/migration V1~V13(V3 배치, V4 시스템 인증번호, 접속 기록, V13 기준 데이터 시드)이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지. */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class MigrationTest {
@@ -20,13 +20,13 @@ class MigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("마이그레이션 12개가 모두 적용되고 시드 행이 들어간다")
+    @DisplayName("마이그레이션 13개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(12);
+        assertThat(flyway.info().applied()).hasSize(13);
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
-        assertThat(tables).isEqualTo(65);
+        assertThat(tables).isEqualTo(67);   // 시스템 2개
         assertThat(fks).isEqualTo(173);   // 통합 뒤 넘김 정리 관리자 FK 10개
         // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
@@ -34,6 +34,10 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         // 배치 작업 45행 (1차 작업 42 + 구현에서 더한 3), 처음 모양
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(45);
+        // 관리자 역할 7, 권한 1 (출고 처리), 역할별 권한 2 (최고 관리자·물류)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
+        assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class)).containsExactly("SHIPMENT:WRITE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(2);
     }
 
     @Test

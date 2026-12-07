@@ -1,4 +1,4 @@
--- V5__mbr.sql: MBR 1차 테이블 7개 (손으로 고치지 않는다)
+-- V6__mbr.sql: MBR 1차 테이블 7개 (손으로 고치지 않는다)
 
 CREATE TABLE MBR_MEMBER (
   MEMBER_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 고유 식별 번호 | Member Unique Identifier',
