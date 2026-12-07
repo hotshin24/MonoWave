@@ -17,9 +17,15 @@ import java.time.Duration;
  * @param webhookRetryInterval   PAYMENT_POLICY WEBHOOK_RETRY_INTERVAL 값 [미정], 제안값 1분 [확인 필요]
  * @param webhookProcessTimeout  PAYMENT_POLICY WEBHOOK_PROCESS_TIMEOUT 값 [미정], 제안값 5분. 처리기가 잡은 행의 선점 기한 [확인 필요]
  * @param webhookDedupRuleVer    PAYMENT_POLICY WEBHOOK_DEDUP_RULE_VER 값 [미정], 제안값 TOSS_HASH_V1
+ * @param cancelRetryMax         PAYMENT_POLICY CANCEL_RETRY_MAX 값 [미정], 제안값 3. 명확한 실패를 몇 번 다시 보낼지, 넘으면 예외 수동 처리 [확인 필요]
+ * @param cancelRetryInterval    PAYMENT_POLICY CANCEL_RETRY_INTERVAL 값 [미정], 제안값 5분 [확인 필요]
+ * @param cancelResponseWait     PAYMENT_POLICY CANCEL_RESPONSE_WAIT 값 [미정], 제안값 1분. 취소 전송 전 커밋하는 다음 조회 예정 일시 [확인 필요]
+ * @param refundRequestClaimTimeout PAYMENT_POLICY REFUND_REQUEST_CLAIM_TIMEOUT 값 [미정], 제안값 5분. 처리기가 잡은 환불 요청을 다시 집기까지 [확인 필요]
+ * 취소 조회 간격·횟수는 승인 조회의 inquiryInterval·inquiryMaxCount를 함께 쓴다.
  */
 @ConfigurationProperties("shop.payment")
 public record PaymentProperties(Duration pgApprovalTimeLimit, Duration approvalPendingTimeout, int orderAttemptMax,
                                 Duration inquiryInterval, int inquiryMaxCount, int webhookRetryMax, Duration webhookRetryInterval,
-                                Duration webhookProcessTimeout, String webhookDedupRuleVer) {
+                                Duration webhookProcessTimeout, String webhookDedupRuleVer,
+                                int cancelRetryMax, Duration cancelRetryInterval, Duration cancelResponseWait, Duration refundRequestClaimTimeout) {
 }

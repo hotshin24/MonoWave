@@ -22,6 +22,10 @@ public class OrderItemStatusHistRow extends Audited {
     public Long shipmentRequestId;
     public Long shipmentId;
     public Integer changeShippedQty;
+    /** 결품 취소(OUT_OF_STOCK_CANCELED): 원인 출고 요청 상품·결품 처리 키·이번 취소 수량  */
+    public Long shipmentRequestItemId;
+    public String outOfStockProcessKeyVal;
+    public Integer changeCanceledQty;
     /** 상태 변경 상세 사유 (고객 비노출). 관리자가 넣는 배송 반영이면 필수  */
     public String statusChangeReasonCn;
 }

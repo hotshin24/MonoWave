@@ -70,7 +70,9 @@ public enum ErrorCode {
     PACK_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 담을 수 있는 수량을 넘음 (CK_DLV_SHIPMENT_REQUEST_ITEM_QTY)
     SHIPMENT_MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),       // 수령인·주소·서비스 유형·창고가 달라 한 출고로 합칠 수 없음
     BUNDLE_DELIVERY_VIOLATED(HttpStatus.CONFLICT),         // 묶음 배송 불가 줄은 운송장에 그 줄 하나만
-    CARRIER_ERROR(HttpStatus.BAD_GATEWAY);                 // 택배사 발번 실패·응답 없음
+    CARRIER_ERROR(HttpStatus.BAD_GATEWAY),                 // 택배사 발번 실패·응답 없음
+    SHORTAGE_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 결품으로 받을 수 있는 수량을 넘거나 결품을 받지 않는 요청 상태
+    SHORTAGE_NOTICE_NO_INVALID(HttpStatus.BAD_REQUEST);    // 결품 통지 번호 형식(영문, 숫자 8~40자)이 아님
 
     private final HttpStatus status;
 
