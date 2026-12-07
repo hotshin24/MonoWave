@@ -271,7 +271,7 @@ CREATE TABLE DLV_WAYBILL (
   BASE_FREIGHT_AMT DECIMAL(15,0) NULL COMMENT '기본 운임 (택배사에 내는 금액) | Base Freight Amount (Payable to Courier)',
   SURCHARGE_FREIGHT_AMT DECIMAL(15,0) NULL COMMENT '할증 운임 (제주·도서산간) | Surcharge Freight Amount (Remote Area)',
   FREIGHT_BEARER_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운임 부담 주체 코드 | Freight Bearer Code',
-  WAYBILL_MANUAL_CHECK_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운송장 예외 수동 처리 사유 코드 | Waybill Exception Manual Handling Reason Code',
+  WAYBILL_MANUAL_CHECK_REASON_CD VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운송장 예외 수동 처리 사유 코드 | Waybill Exception Manual Handling Reason Code',
   MANUAL_CHECK_FLAGGED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 대상 표시 일시 | Exception Manual Handling Flagged At',
   MANUAL_CHECK_RESOLVED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 완료 일시 | Exception Manual Handling Resolved At',
   ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 (낙관적 잠금) | Row Version (Optimistic Lock)',

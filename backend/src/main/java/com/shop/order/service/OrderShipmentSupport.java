@@ -24,6 +24,8 @@ import java.util.Map;
  *   <li>배송 완료 : 배송이 운송장 상품을 더해 만든 판정 값을 받아 출고 → 배송 완료, 이력 DELIVERY_UPDATE에 판정 근거 8칸
  *       . 배송 완료 일시 = 판정 근거 운송장의 배송 완료 일시.</li>
  *   <li>배송 완료 되돌림 : 배송 완료 → 출고 정정 행(CORRECTION, ADMIN_ENTRY_ERROR), 배송 완료 일시를 비운다.</li>
+ *   <li>미수령 확정 : 모자라면 배송 완료 → 출고 정정(RECEIPT_SHORTAGE, 등록 행위자 SYSTEM), 다시 확정해 줄어 채우면
+ *       출고 → 배송 완료(계기 SHORTAGE_QTY_DECREASED). 두 행 모두 미수령 재확정 근거 4칸을 채우고, 기록 일시 = 확정 일시.</li>
  *   <li>주문 상태는 같은 트랜잭션에서 주문 상품 상태 요약으로 다시 계산하고 행 버전을 올린다.</li>
  * </ul>
  */
@@ -148,6 +150,25 @@ public class OrderShipmentSupport {
      */
     public void markDelivered(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, DeliveryJudgment j,
                               Long shipmentRequestItemId, String shortageKey, Integer changeCanceledQty, String reasonCn, LocalDateTime now) {
+        markDelivered(o, items, orderItemId, j, shipmentRequestItemId, shortageKey, changeCanceledQty, null, reasonCn, now);
+    }
+
+    
+
+
+
+    public record ShortageBasis(long waybillId, long shipmentRequestItemId, LocalDateTime confirmedAt, int deltaQty) {}
+
+    /** 미수령 감소로 다시 판정한 복귀 행 (계기 SHORTAGE_QTY_DECREASED) */
+    public void markDeliveredAfterShortageDecrease(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, DeliveryJudgment j,
+                                                   ShortageBasis basis, String reasonCn, LocalDateTime now) {
+        if (basis.deltaQty() > -1) throw new IllegalArgumentException("복귀 행의 미수령 증감은 −1 이하입니다.");
+        markDelivered(o, items, orderItemId, j, null, null, null, basis, reasonCn, now);
+    }
+
+    private void markDelivered(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, DeliveryJudgment j,
+                               Long shipmentRequestItemId, String shortageKey, Integer changeCanceledQty, ShortageBasis basis,
+                               String reasonCn, LocalDateTime now) {
         OrderShipmentItem it = find(items, orderItemId);
         int required = requiredQty(it);
         if (!"SHIPPED".equals(it.orderItemStatusCd) || j.deliveredQty() < required || required < 1)
@@ -168,6 +189,10 @@ public class OrderShipmentSupport {
         h.outOfStockProcessKeyVal = shortageKey;
         h.changeCanceledQty = changeCanceledQty;
         h.statusChangeReasonCn = reasonCn;
+        if (basis != null) {
+            shortageBasis(h, basis);
+            h.setCreatedAt(basis.confirmedAt());   // 기록 일시 = 확정 처리 시각
+        }
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = "DELIVERED";
         it.deliveredAt = j.deliveredAt();
@@ -187,6 +212,36 @@ public class OrderShipmentSupport {
         it.orderItemStatusCd = "SHIPPED";
         it.deliveredAt = null;
         summary.resummarize(o, items);
+    }
+
+    /**
+     * 미수령 확정으로 배송 완료 → 출고 정정 (배송). 정정 유형 RECEIPT_SHORTAGE, 원인 컬럼은 비우고
+     * 미수령 재확정 근거 4칸만 남긴다(의 예외). 배송 트랜잭션이 쓰므로 등록 행위자는 SYSTEM, 기록 일시 = 확정 처리 시각.
+     * 구매 확정 여부는 호출자가 잠근 뒤 먼저 확인한다.
+     */
+    public void revertForShortage(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, ShortageBasis basis, String reasonCn) {
+        OrderShipmentItem it = find(items, orderItemId);
+        if (!"DELIVERED".equals(it.orderItemStatusCd) || basis.deltaQty() < 1)
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ")은 미수령 정정을 할 수 없습니다.");
+        deliveryChange(it, "SHIPPED", null, null, null);
+        OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", basis.confirmedAt());
+        h.statusCorrectionTypeCd = "RECEIPT_SHORTAGE";
+        h.statusChangeReasonCn = reasonCn;
+        shortageBasis(h, basis);
+        h.setCreatedByTypeCd(com.shop.common.actor.Actor.SYSTEM.type());
+        h.setCreatedBy(com.shop.common.actor.Actor.SYSTEM.id());
+        h.setCreatedAt(basis.confirmedAt());
+        mapper.insertStatusHist(h);
+        it.orderItemStatusCd = "SHIPPED";
+        it.deliveredAt = null;
+        summary.resummarize(o, items);
+    }
+
+    private static void shortageBasis(OrderItemStatusHistRow h, ShortageBasis b) {
+        h.shortageReconfirmWaybillId = b.waybillId();
+        h.shortageReconfirmShipmentRequestItemId = b.shipmentRequestItemId();
+        h.shortageReconfirmedAt = b.confirmedAt();
+        h.shortageDeltaQty = b.deltaQty();
     }
 
     private static OrderShipmentItem find(List<OrderShipmentItem> items, long orderItemId) {
