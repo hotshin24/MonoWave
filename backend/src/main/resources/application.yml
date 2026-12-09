@@ -99,6 +99,8 @@ shop:
       pay-refund-process: PT1M        # 환불 요청 처리 (1분마다)
       pay-cancel-inquiry: PT1M        # 결과 불명 취소 조회·재시도 (1분마다)
       ord-auto-purchase-confirm: "0 0 2 * * *"   # 자동 구매 확정 (작업 목록 매일 02:00)
+      prd-price-apply: PT1M           # 가격 반영 (1분마다)
+      prd-price-approval-expiry: PT10M # 가격 결재 기한 경과 정리 (10분마다)
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예]
     stocktake-approval-qty: 12
