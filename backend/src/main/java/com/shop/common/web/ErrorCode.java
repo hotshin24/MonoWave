@@ -103,7 +103,8 @@ public enum ErrorCode {
     PRICE_REQUEST_STATE_CONFLICT(HttpStatus.CONFLICT),     // 요청·행 상태가 이 처리를 허용하지 않음 (이미 결재됨·반영됨·철회됨·기한 경과)
     PRICE_APPROVAL_BASIS_CHANGED(HttpStatus.CONFLICT),     // 승인 때 할인율이 커지거나 한도 초과가 새로 생김
     PRICE_SELF_APPROVAL(HttpStatus.FORBIDDEN),             // 요청자가 자기 요청을 결재 (재확인 A)
-    PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT);      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐
+    PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT),      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐
+    PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT);   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜
 
     private final HttpStatus status;
 
