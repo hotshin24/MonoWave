@@ -178,6 +178,7 @@ CREATE TABLE PRD_STYLE_SALE_DETAIL (
   SIZE_FEEDBACK_SMALL_CNT INT NOT NULL DEFAULT 0 COMMENT '사이즈 체감 “작아요” 수 | Size Feedback Small Count',
   SIZE_FEEDBACK_TRUE_CNT INT NOT NULL DEFAULT 0 COMMENT '사이즈 체감 “정사이즈” 수 | Size Feedback True-to-Size Count',
   SIZE_FEEDBACK_LARGE_CNT INT NOT NULL DEFAULT 0 COMMENT '사이즈 체감 “커요” 수 | Size Feedback Large Count',
+  REVIEW_CACHE_UPDATED_AT DATETIME(6) NULL COMMENT '리뷰 캐시 갱신 일시 | Review Cache Updated At',
   VIEW_CNT BIGINT NOT NULL DEFAULT 0 COMMENT '조회수 캐시 (외부 분석 도구) | View Count Cache',
   CACHE_UPDATED_AT DATETIME(6) NULL COMMENT '캐시 컬럼 갱신 일시 | Cache Updated At',
   ROW_VERSION_NO BIGINT NOT NULL DEFAULT 0 COMMENT '판매 상세 행 수정 버전 번호 | Style Sale Detail Row Version Number',
