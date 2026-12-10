@@ -1,4 +1,28 @@
--- V4__sys_system.sql: SYS 1차 테이블 2개 (손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 3개 (손으로 고치지 않는다)
+
+CREATE TABLE SYS_STATUS_HIST (
+  STATUS_HIST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '범용 상태 이력 고유 식별 번호 | Generic Status History Unique Identifier',
+  TARGET_TABLE_NM VARCHAR(64) NOT NULL COMMENT '대상 테이블 물리명 | Target Table Physical Name',
+  TARGET_ID BIGINT NOT NULL COMMENT '대상 행 식별 번호 | Target Row Identifier',
+  STATUS_COLUMN_NM VARCHAR(64) NOT NULL COMMENT '상태 컬럼 물리명 | Status Column Physical Name',
+  BEFORE_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이전 상태 코드 | Before Status Code',
+  AFTER_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '다음 상태 코드 | After Status Code',
+  CHANGE_REASON_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '상태 변경 사유 코드 | Status Change Reason Code',
+  CHANGE_REASON_DESC VARCHAR(500) NULL COMMENT '상태 변경 사유 상세 | Status Change Reason Description',
+  CHANGED_AT DATETIME(6) NOT NULL COMMENT '업무 발생 일시 | Business Event Occurred At',
+  SOURCE_REF_VAL VARCHAR(100) NULL COMMENT '변경 출처 참조 값 | Change Source Reference Value',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At',
+  CONSTRAINT PK_SYS_STATUS_HIST PRIMARY KEY (STATUS_HIST_ID),
+  CONSTRAINT CK_SYS_STATUS_HIST_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_STATUS_HIST_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT (TARGET_TABLE_NM, TARGET_ID, CHANGED_AT),
+  KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT (TARGET_TABLE_NM, CHANGED_AT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='범용 상태 이력 | Generic Status History';
 
 CREATE TABLE SYS_PII_ACCESS_LOG (
   PII_ACCESS_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '개인정보 접속 기록 고유 식별 번호 | Personal Information Access Log Unique Identifier',

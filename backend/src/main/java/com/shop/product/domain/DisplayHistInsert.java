@@ -20,6 +20,8 @@ public class DisplayHistInsert extends Audited {
     public LocalDateTime displayStartAt;
     public String displayChangeReasonCd = "INITIAL_PUBLICATION";
     public Long contentAuthorAdminId;
+    public Long approvedByAdminId;      // 검수 승인 관리자
+    public Long approvalStatusHistId;   // 근거 검수 상태 이력 (SYS_STATUS_HIST)
     public String itemNoticeGroupCd;
     public LocalDate noticeRegulationRevisionDt;
     public String sourceVersionRefsJson;
