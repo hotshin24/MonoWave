@@ -43,7 +43,7 @@ class MigrationTest {
                         "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ");   //  재확인 A, , , , ,
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(33);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자, 이메일, 배치 감시 알림)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(13);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(19);   // 배송·결제 고객 안내 6행
     }
 
     @Test
