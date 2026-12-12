@@ -310,7 +310,7 @@ CREATE TABLE INV_INBOUND_PLAN (
   FREEBIE_STOCK_ID BIGINT NULL COMMENT '사은품 현재고 식별 번호 | Free Gift Stock Identifier',
   SUPPLY_STOCK_ID BIGINT NULL COMMENT '운영자재 현재고 식별 번호 | Operating Supply Stock Identifier',
   INBOUND_ROUND_NO INT NOT NULL COMMENT '입고 차수 | Inbound Round Number',
-  PURCHASE_ORDER_LINE_ID BIGINT NULL COMMENT 'SCM 발주 라인 식별 번호 | SCM Purchase Order Line Identifier',
+  PURCHASE_ORDER_LINE_ID BIGINT NULL COMMENT '발주 라인 식별 번호 | Purchase Order Line Identifier',
   WMS_INBOUND_ORDER_ID BIGINT NULL COMMENT 'WMS 입고 지시 식별 번호 | WMS Inbound Order Identifier',
   INBOUND_PLAN_STATUS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '입고 예정 상태 코드 | Inbound Plan Status Code',
   INBOUND_CLOSE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '입고 차수 종료 사유 코드 | Inbound Round Close Reason Code',
