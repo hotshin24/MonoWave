@@ -131,6 +131,15 @@ public enum ErrorCode {
     SET_COMPONENT_INVALID(HttpStatus.BAD_REQUEST),         // 세트 구성 검사 실패: 세트·단품 구성 유형, 자기 자신, 순번 완결, 역할
     SET_COMPONENT_LOCKED(HttpStatus.CONFLICT),             // 최초 사용한 구성 행의 구성 칸을 고치거나 지우려 함
     SET_VERIFY_SELF(HttpStatus.CONFLICT),                  // 구성을 저장한 관리자가 확인하려 함
+    // 세트 풀기·되묶기
+    SET_CONVERSION_INVALID(HttpStatus.BAD_REQUEST),        // 세트가 아님·구성 미완결·확인 안 됨·수량·사유 입력 오류
+    STOCK_NOT_ENOUGH(HttpStatus.CONFLICT),                 // 출고 쪽 현재고의 판매 가능 수량(정상 − 예약 − 할당) 부족
+    SET_STOCK_ROW_MISSING(HttpStatus.CONFLICT),            // 그 창고에 세트·구성 SKU 현재고 행이 없음
+    SET_ASSEMBLY_LIMIT(HttpStatus.CONFLICT),               // 되묶기 누적 + 이번 수량 > 풀기 누적
+    SET_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),      // Idempotency-Key 없음·UUID 아님
+    SET_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),           // 같은 요청 키에 다른 내용
+    SET_CONVERSION_NOT_FOUND(HttpStatus.NOT_FOUND),        // 정정할 풀기·되묶기 요청이 없음
+    SET_CONVERSION_CORRECTED(HttpStatus.CONFLICT),         // 이미 정정한 요청
     // 수정 검수·미디어
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음
