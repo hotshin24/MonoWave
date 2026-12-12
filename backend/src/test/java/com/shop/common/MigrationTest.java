@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** db/migration V1~V13(V3 배치, V4 시스템 인증번호, 접속 기록, V13 기준 데이터 시드)이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지. */
+/** db/migration V1~V15(V3 배치, V4 시스템 인증번호, 접속 기록, V13 기준 데이터 시드)이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지. */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class MigrationTest {
@@ -20,26 +20,28 @@ class MigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("마이그레이션 14개가 모두 적용되고 시드 행이 들어간다")
+    @DisplayName("마이그레이션 15개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(14);   // V14 배치 이벤트 프로시저
+        assertThat(flyway.info().applied()).hasSize(15);   // V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
-        assertThat(tables).isEqualTo(69);   // 시스템 3개 (상태 이력), 상품 판매 일 집계
-        assertThat(fks).isEqualTo(175);   // 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
+        assertThat(tables).isEqualTo(73);   // 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
+        assertThat(fks).isEqualTo(177);   // 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
         // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 47
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         // 배치 작업 47행 (1차 작업 42 + 구현에서 더한 3, 통계 일 집계, 상품 판매 일 집계), 처음 모양
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
-        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성), 역할별 권한 17 (재확인 A)
+        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6), 역할별 권한 28 (재확인 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
-                        "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE");   //  재확인 A, ,
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(17);
+                        "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE",
+                        "SYS_STAT_SALES:READ", "SYS_STAT_SALES:EXPORT", "SYS_STAT_PRODUCT:READ", "SYS_STAT_PRODUCT:EXPORT",
+                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT");   //  재확인 A, , ,
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(28);
     }
 
     @Test
