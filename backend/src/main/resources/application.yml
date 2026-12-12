@@ -154,6 +154,7 @@ shop:
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예]
     stocktake-approval-qty: 12
+    transfer-arrival-due-hours: 48    # STOCK_POLICY TRANSFER_ARRIVAL_DUE_HOURS [확인 필요]
   member:
     refresh-token-ttl: 14d            # [확인 필요: 정책값 없음]
     refresh-reuse-grace: 10s          # MEMBER_POLICY REFRESH_TOKEN_REUSE_GRACE_PERIOD
