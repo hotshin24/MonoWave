@@ -34,14 +34,16 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         // 배치 작업 47행 (1차 작업 42 + 구현에서 더한 3, 통계 일 집계, 상품 판매 일 집계), 처음 모양
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
-        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6, 알림 발송 2, 배치 조회 1), 역할별 권한 33 (재확인 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
+        // 관리자 역할 8, 권한 55 = 1차 메뉴 22개의 권한 54행 + 재고 조정 승인 (INV_STOCK, APPROVE), 역할별 권한 113 = 설계 ROLES + 승인 → 최고 관리자
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(55);
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
-                .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
-                        "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE",
-                        "SYS_STAT_SALES:READ", "SYS_STAT_SALES:EXPORT", "SYS_STAT_PRODUCT:READ", "SYS_STAT_PRODUCT:EXPORT",
-                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ", "STOCK_ADJUST:WRITE", "STOCK:READ", "STOCK_ADJUST:APPROVE");   //  재확인 A, , , , , ,
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(38);   // 재고 조정 승인 → 최고 관리자, 재고 조정 권한 → 최고 관리자·물류, 재고 현황 권한 → 최고 관리자·물류
+                .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
+                        "ORD_ORDER:PII_UNMASK", "MBR_MEMBER:READ", "SYS_STAT_SALES:EXPORT", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ")
+                .doesNotContain("SHIPMENT:WRITE", "STOCK_ADJUST:WRITE", "STOCK:READ", "ADMIN_USER:READ");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(113);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID"
+                + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자, 이메일, 배치 감시 알림)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(19);   // 배송·결제 고객 안내 6행
     }
