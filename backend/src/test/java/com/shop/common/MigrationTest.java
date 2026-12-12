@@ -26,22 +26,24 @@ class MigrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
-        assertThat(tables).isEqualTo(73);   // 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
-        assertThat(fks).isEqualTo(177);   // 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
+        assertThat(tables).isEqualTo(75);   // 알림 2개, 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
+        assertThat(fks).isEqualTo(184);   // 알림 7개 (템플릿, 발송 → 템플릿 복합, 대체 자기, 회원, 주문), 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
         // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 47
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         // 배치 작업 47행 (1차 작업 42 + 구현에서 더한 3, 통계 일 집계, 상품 판매 일 집계), 처음 모양
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
-        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6), 역할별 권한 28 (재확인 A)
+        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6, 알림 발송 2), 역할별 권한 32 (재확인 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
                         "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE",
                         "SYS_STAT_SALES:READ", "SYS_STAT_SALES:EXPORT", "SYS_STAT_PRODUCT:READ", "SYS_STAT_PRODUCT:EXPORT",
-                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT");   //  재확인 A, , ,
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(28);
+                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE");   //  재확인 A, , , ,
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(32);
+        // 알림 템플릿 12 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자, 이메일)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(12);
     }
 
     @Test
