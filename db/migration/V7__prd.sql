@@ -385,6 +385,7 @@ CREATE TABLE PRD_SKU (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 SKU (컬러 × 사이즈, 재고 단위) | Product SKU (Color by Size, Stock Unit)';
 -- [BATCH] 공개됐는데 출고 예정 고지 시작이 빈 SKU 행
 -- [APP] SKU 판매 기간이 컬러·스타일 기간 안, 컬러가 예약 판매일 때만 SKU 예약 중지, SKU 1회 한도 ≤ 스타일 1회 한도, 현재 추가 금액 이력이 같은 SKU의 추가 금액 행
+-- [NOTE] 2차 위시리스트 관심 사이즈 복합 FK의 참조 대상 UK (SKU_ID, STYLE_COLOR_ID)는 1차 DDL에 넣지 않음
 
 CREATE TABLE PRD_SET_COMPONENT (
   SET_SKU_ID BIGINT NOT NULL COMMENT '세트 SKU 식별 번호 | Set SKU Identifier',
