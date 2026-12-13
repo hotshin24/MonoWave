@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { hero, sections } from "@/config/home";
 import { mediaSrc } from "@/config/site";
-import { EditorialBanner, NewInRail, RailSkeleton, ShopByCategory } from "@/components/home/HomeSections";
+import { EditorialBanner, GenderCollections, NewInRail, RailSkeleton, ShopByCategory } from "@/components/home/HomeSections";
 import styles from "./page.module.css";
 
 // 고객 메인 : 시안 index.html 흐름. 정적 문구·이미지는 config/home.ts, 상품은 목록 API 성별 조건 (그 성별만).
@@ -35,6 +35,7 @@ export default function Home() {
       <Suspense fallback={null}>
         <ShopByCategory />
       </Suspense>
+      <GenderCollections />
     </>
   );
 }
