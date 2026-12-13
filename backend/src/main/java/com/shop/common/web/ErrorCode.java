@@ -76,6 +76,10 @@ public enum ErrorCode {
     WITHDRAWAL_RETURN_INVALID(HttpStatus.BAD_REQUEST),      // 반품 확인 입력 오류: 수량·정상·불량 합, 접수 경로·일시, 도착 일자 (결제)
     WITHDRAWAL_RETURN_NOT_ALLOWED(HttpStatus.CONFLICT),    // 반품 확인을 받지 않는 주문 상품: 배송 완료·구매 확정이 아니거나 접수가 배송 완료 + 7일 뒤, 남은 수량 초과
     WITHDRAWAL_STOCK_ROW_MISSING(HttpStatus.CONFLICT),     // 반품을 넣을 출고 창고에 그 SKU 현재고 행이 없음
+    ORDER_NOT_HOLDABLE(HttpStatus.CONFLICT),               // 결제가 끝났고 출고 전 주문 상품이 남은 주문만 보류 (주문)
+    ORDER_ALREADY_HELD(HttpStatus.CONFLICT),               // 이미 보류 중. 사유를 바꾸려면 풀고 다시 건다
+    ORDER_NOT_HELD(HttpStatus.CONFLICT),                   // 보류 중이 아닌 주문의 해제
+    ADDRESS_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT),       // 창고 작업 지시 뒤거나 출고 전 요청이 없어 배송지를 바꿀 수 없음
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음
