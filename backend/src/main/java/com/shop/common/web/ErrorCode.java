@@ -80,6 +80,13 @@ public enum ErrorCode {
     ORDER_ALREADY_HELD(HttpStatus.CONFLICT),               // 이미 보류 중. 사유를 바꾸려면 풀고 다시 건다
     ORDER_NOT_HELD(HttpStatus.CONFLICT),                   // 보류 중이 아닌 주문의 해제
     ADDRESS_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT),       // 창고 작업 지시 뒤거나 출고 전 요청이 없어 배송지를 바꿀 수 없음
+    TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND),              // 없는 알림 템플릿
+    TEMPLATE_INVALID(HttpStatus.BAD_REQUEST),              // 본문 변수가 종류의 변수 목록 밖이거나 광고 표기 누락
+    TEMPLATE_STATE_CONFLICT(HttpStatus.CONFLICT),          // 화면에서 본 상태·수정 일시와 다르거나 그 상태에서 할 수 없는 동작
+    TEMPLATE_SELF_APPROVAL(HttpStatus.CONFLICT),           // 작성한 관리자는 승인·반려할 수 없음 (알림)
+    TEMPLATE_START_PENDING(HttpStatus.CONFLICT),           // 같은 종류·채널에 사용 시작을 예약한 버전이 있음
+    TEMPLATE_IN_USE(HttpStatus.CONFLICT),                  // 발송 행이 가리켜 지울 수 없음
+    NOTIFICATION_SEND_NOT_FOUND(HttpStatus.NOT_FOUND),     // 없는 발송이거나 관리자 알림
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음
