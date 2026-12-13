@@ -56,6 +56,18 @@ public class ProductDetail {
     /** 상품정보제공고시: 진행 중 고시 버전 행 ID와 그 내용 JSON (항목 이름 → 값). 없으면 null */
     public Long itemNoticeHistId;
     @JsonRawValue public String itemNotice;
+    /** 상세 이야기 콘텐츠 `STORY_JSON` 그대로 (상품). 없으면 null */
+    @JsonRawValue public String story;
+    /** STYLE INFO 품번 → 지금 보이는 상품의 이름·대분류 영문 이름·첫 컬러 이름. 안 보이는 품번은 빠짐 */
+    public List<StoryStyle> storyStyles = new ArrayList<>();
+
+    public static class StoryStyle {
+        public String styleNo;
+        public String styleNm;
+        public String categoryNm;
+        public String colorCd;
+        public String colorDisplayNm;
+    }
 
     /** 판매 상태 표시: COMING_SOON(판매 시작 전), ON_SALE, SUSPENDED, ENDED(판매 기간 끝). 재고 품절은 soldOut으로 따로  */
     public String saleState;

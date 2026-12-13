@@ -124,6 +124,7 @@ CREATE TABLE PRD_STYLE_CONTENT (
   SUMMARY_DESC VARCHAR(334) NULL COMMENT '상품 요약 설명 | Style Summary Description',
   DESIGNER_NOTE_CN VARCHAR(667) NULL COMMENT '디자이너 노트 | Designer Note Content',
   STYLING_TIP_CN VARCHAR(667) NULL COMMENT '스타일링 팁 | Styling Tip Content',
+  STORY_JSON JSON NULL COMMENT '상세 이야기 콘텐츠 | Product Story Content JSON',
   TAG_JSON JSON NULL COMMENT '상품 태그 목록 | Style Tag List JSON',
   META_TITLE_NM VARCHAR(67) NULL COMMENT '검색 노출 제목 (덮어쓰기) | Meta Title Override',
   META_DESC VARCHAR(167) NULL COMMENT '검색 노출 설명 (덮어쓰기) | Meta Description Override',
