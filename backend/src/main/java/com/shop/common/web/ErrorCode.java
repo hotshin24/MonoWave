@@ -205,7 +205,11 @@ public enum ErrorCode {
     BATCH_BASE_DATE_INVALID(HttpStatus.BAD_REQUEST),       // 이 작업이 받지 않는 기준 일자
     BATCH_RUN_NOT_RERUNNABLE(HttpStatus.CONFLICT),         // 실행 중·건너뜀 실행이거나 묶음의 마지막 시도가 아님
     BATCH_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 조회 기간·쪽 번호가 틀림
-    BATCH_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE);      // 수동 실행 대기열이 가득 참
+    BATCH_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE),      // 수동 실행 대기열이 가득 참
+    // 관리자 역할 관리
+    ADMIN_ROLE_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없는 역할
+    ADMIN_ROLE_DUPLICATE(HttpStatus.CONFLICT),             // 역할 코드가 이미 있거나 재사용 금지 값
+        ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT);                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음
 
     private final HttpStatus status;
 
