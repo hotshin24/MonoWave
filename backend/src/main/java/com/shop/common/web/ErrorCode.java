@@ -79,6 +79,11 @@ public enum ErrorCode {
     ORDER_NOT_HOLDABLE(HttpStatus.CONFLICT),               // 결제가 끝났고 출고 전 주문 상품이 남은 주문만 보류 (주문)
     ORDER_ALREADY_HELD(HttpStatus.CONFLICT),               // 이미 보류 중. 사유를 바꾸려면 풀고 다시 건다
     ORDER_NOT_HELD(HttpStatus.CONFLICT),                   // 보류 중이 아닌 주문의 해제
+    MASTER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 상품 마스터 행
+    MASTER_CHANGED(HttpStatus.CONFLICT),                   // 화면에서 본 수정 일시와 다름
+    MASTER_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 동작
+    MASTER_SELF_APPROVAL(HttpStatus.CONFLICT),             // 컬러 초안을 등록한 관리자는 승인·반려할 수 없음 (상품)
+    COLOR_NAME_DUPLICATE(HttpStatus.BAD_REQUEST),          // 컬러 이름·별칭이 다른 컬러와 겹침
     ADDRESS_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT),       // 창고 작업 지시 뒤거나 출고 전 요청이 없어 배송지를 바꿀 수 없음
     TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND),              // 없는 알림 템플릿
     TEMPLATE_INVALID(HttpStatus.BAD_REQUEST),              // 본문 변수가 종류의 변수 목록 밖이거나 광고 표기 누락
