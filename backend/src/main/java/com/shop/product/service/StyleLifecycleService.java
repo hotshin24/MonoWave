@@ -38,8 +38,8 @@ public class StyleLifecycleService {
 
     private static final Logger log = LoggerFactory.getLogger(StyleLifecycleService.class);
 
-    /** 판매 중지 사유 (상수, 값 목록은 시스템 설계 넘김) */
-    public static final Set<String> SUSPEND_REASONS = Set.of("QUALITY_ISSUE", "CONTENT_ERROR", "PRICE_ERROR", "STOCK_ISSUE", "OTHER");
+    /** 판매 중지 사유 (상수, 상품 로 LEGAL_ISSUE) */
+    public static final Set<String> SUSPEND_REASONS = Set.of("QUALITY_ISSUE", "CONTENT_ERROR", "PRICE_ERROR", "STOCK_ISSUE", "LEGAL_ISSUE", "OTHER");
     /** 단종 사유 (PRD DISCONTINUATION_REASON, REPLACED는 연관 상품 2차라 받지 않음) */
     public static final Set<String> DISCONTINUE_REASONS = Set.of("SEASON_END", "LOW_SALES", "QUALITY_ISSUE", "MATERIAL_UNAVAILABLE");
     /** 출시 전 취소 사유 (PRE_LAUNCH_DROP_REASON) */

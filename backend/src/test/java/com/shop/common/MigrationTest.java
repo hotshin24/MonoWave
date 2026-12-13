@@ -20,20 +20,20 @@ class MigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("마이그레이션 15개가 모두 적용되고 시드 행이 들어간다")
+    @DisplayName("마이그레이션 16개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(15);   // V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저
+        assertThat(flyway.info().applied()).hasSize(16);   // V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(77);   // 재사용 금지 값, 데이터 변경 로그, 알림 2개, 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
         assertThat(fks).isEqualTo(184);   // 알림 7개 (템플릿, 발송 → 템플릿 복합, 대체 자기, 회원, 주문), 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
-        // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 47
+        // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 48
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
-        // 배치 작업 47행 (1차 작업 42 + 구현에서 더한 3, 통계 일 집계, 상품 판매 일 집계), 처음 모양
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
+        // 배치 작업 48행 (1차 작업 42 + 구현에서 더한 3, 통계 일 집계, 상품 판매 일 집계, 비주문 출고 정리), 처음 모양
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(48);
         // 관리자 역할 8, 권한 55 = 1차 메뉴 22개의 권한 54행 + 재고 조정 승인 (INV_STOCK, APPROVE), 역할별 권한 113 = 설계 ROLES + 승인 → 최고 관리자
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(55);

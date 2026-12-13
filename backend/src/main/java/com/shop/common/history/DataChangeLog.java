@@ -63,7 +63,8 @@ public class DataChangeLog {
             Map.entry("PRD_SET_COMPONENT.REPACK_WORK_SORT_SN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.BREAKDOWN_WORK_INSTRUCTION_CN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.REPACK_WORK_INSTRUCTION_CN", "VALUE"),
-            Map.entry("PRD_STYLE_MEDIA.USAGE_STOPPED_AT", "FACT"));
+            Map.entry("PRD_STYLE_MEDIA.USAGE_STOPPED_AT", "FACT"),
+            Map.entry("PRD_PRICE_HIST.APPLY_END_AT", "VALUE"));   // 가격 이력 종료 일시
 
     public static final Set<String> CHANNELS = Set.of("SCREEN", "BATCH", "API");
 
