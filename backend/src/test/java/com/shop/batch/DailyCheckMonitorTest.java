@@ -322,7 +322,7 @@ class DailyCheckMonitorTest {
     @Test
     @DisplayName("감시: 연속 실패 4번이면 알림, 개인정보 파기 작업은 실패 1번이면 바로 알림, 기록 없는 작업은 빠진 실행을 보지 않음")
     void monitorConsecutiveFailure() {
-        long price = jobId("PRD_PRICE_APPLY"), purge = jobId("MBR_PII_PURGE"), never = jobId("INV_GRADE");
+        long price = jobId("PRD_PRICE_APPLY"), purge = jobId("MBR_PII_PURGE"), never = jobId("ORD_EXPIRED_ORDER_PURGE");   // INV_GRADE는 2차 (배치)
         insertRun(price, "FAILED", NOW.minusMinutes(4));
         insertRun(price, "FAILED", NOW.minusMinutes(3));
         insertRun(price, "FAILED", NOW.minusMinutes(2));
