@@ -237,7 +237,15 @@ public enum ErrorCode {
     REFUND_NOT_REJUDGEABLE(HttpStatus.CONFLICT),           // 금액 대사 필요 보류가 아닌 환불 요청
     AUDIT_PERIOD_INVALID(HttpStatus.BAD_REQUEST),          // 감사 기록 조회 기간이 잘못되었거나 상한을 넘음
     AUDIT_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 감사 기록 조회 조건·점검 완료 입력값 잘못
-    AUDIT_LOG_NOT_FOUND(HttpStatus.NOT_FOUND);             // 없는 접속 기록·작업 로그·데이터 변경 로그
+    AUDIT_LOG_NOT_FOUND(HttpStatus.NOT_FOUND),             // 없는 접속 기록·작업 로그·데이터 변경 로그
+    // 외부 업체·영업일 달력
+    VENDOR_NOT_AVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),  // 설정한 업체 코드가 없거나 사용 중지·삭제된 업체
+    VENDOR_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 외부 업체
+    VENDOR_CODE_DUPLICATE(HttpStatus.CONFLICT),            // 이미 있는 업체 코드 (삭제된 업체 코드도 재사용 금지)
+    VENDOR_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 업체 입력값 잘못 (코드 형식, 유형, 계약 기간, 중지 사유)
+    CALENDAR_DATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 달력에 없는 날짜
+    CALENDAR_PAST_DATE(HttpStatus.CONFLICT),               // 오늘 이전 날짜는 이미 기한 계산에 쓰여 고칠 수 없음
+    CALENDAR_INPUT_INVALID(HttpStatus.BAD_REQUEST);        // 달력 입력값 잘못 (구분 Y/N, 휴일 구분·이름, 조회 월)
 
     private final HttpStatus status;
 
