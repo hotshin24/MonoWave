@@ -121,3 +121,11 @@ textarea.control {
   font-size: var(--fs13);
   cursor: pointer;
 }
+
+ 
+.check input {
+  flex: none;
+  width: var(--sp15);
+  height: var(--sp15);
+  margin: 0;
+}
