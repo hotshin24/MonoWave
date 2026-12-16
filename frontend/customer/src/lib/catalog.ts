@@ -76,3 +76,24 @@ export async function getProductDetail(channel: SalesChannel, styleNo: string): 
     return null;
   }
 }
+
+/** 배송비·반품 정책값 (GET /api/products/delivery-policy). 주문 생성과 같은 설정값이라 배송·반품 안내 쪽(고객)도 이것을 쓴다. 백엔드가 꺼져 있으면 null */
+export type DeliveryPolicy = {
+  baseDeliveryFeeAmt: number;
+  freeShippingThresholdAmt: number | null;
+  returnDeliveryFeeAmt: number;
+  withdrawalDays: number;
+};
+
+export async function getDeliveryPolicy(): Promise<DeliveryPolicy | null> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    // 정책값은 판매 채널과 관계없어 PC로 부른다
+    const res = await fetch(`${backendUrl}/api/products/delivery-policy`, { headers: { "X-Sales-Channel": "PC" } });
+    if (!res.ok) return null;
+    return (await res.json()) as DeliveryPolicy;
+  } catch {
+    return null;
+  }
+}
