@@ -69,4 +69,17 @@ public interface ProductMasterMapper {
 
     /** 시즌을 가리키는 스타일 중 출시 전 취소가 아닌 것 (기획 취소 조건) */
     int countLiveSeasonStyles(@Param("seasonId") long seasonId);
+
+    // ---------------------------------------------------------------- 관리자 고를 값·이름
+
+    List<Map<String, Object>> codeColumns();
+
+    List<Map<String, Object>> adminCandidates(@Param("now") LocalDateTime now);
+
+    List<Long> scopeBrandIds(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
+
+    List<Map<String, Object>> adminNames(@Param("ids") java.util.Collection<Long> ids);
+
+    Map<String, Object> rowCodeName(@Param("table") String table, @Param("idCol") String idCol, @Param("codeCol") String codeCol,
+                                    @Param("nameCol") String nameCol, @Param("id") long id);
 }
