@@ -46,6 +46,9 @@ public class DataChangeLog {
             // 본인 정보 갱신·휴대폰 재할당 (sys/data.py 회원 대상).
             // 생년월일은 회원 행 컬럼이지만 시스템 설계 대상이 회원 상세로 적혀 있어 그대로 쓴다(설계 넘김)
             Map.entry("MBR_MEMBER.MEMBER_NM", "FACT"),
+            // 수동 등급 3칸 (DCT_0018~DCT_0020)
+            Map.entry("MBR_MEMBER.MANUAL_GRADE_YN", "VALUE"), Map.entry("MBR_MEMBER.MANUAL_GRADE_END_DT", "VALUE"),
+            Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_DESC", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.MOBILE_PHONE_NUMBER_ENC", "FACT"),
             Map.entry("MBR_MEMBER_DETAIL.IDENTITY_REVERIFICATION_REQUIRED_YN", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.BIRTH_DT", "FACT"),
