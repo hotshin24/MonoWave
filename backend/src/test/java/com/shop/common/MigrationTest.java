@@ -37,8 +37,8 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1784);   // 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(509);   // 다운로드 대상 상세의 정보주체 유형 +1, 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027
-        // 배치 작업 46행 = 1차 작업 목록 (재고 보관 정리, 회원 수동 등급 만료, 재고 등급 기준 적용, 배치, 로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(46);
+        // 배치 작업 47행 = 1차 작업 목록 (상품 보관 정리, 재고 보관 정리, 회원 수동 등급 만료, 재고 등급 기준 적용, 배치, 로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행 + 늦은 권한 4(재고 조정 승인, 상품 마스터 승인, 알림 템플릿 승인, 주문 쓰기),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
