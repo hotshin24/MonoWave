@@ -45,7 +45,8 @@ public class InventoryReconService {
 
     public static final String JOB = "INV_RECON";
     public static final String PICK_RULE = "PICK_SHORTAGE_OVER_THRESHOLD";
-    public static final List<String> RULES = List.of(PICK_RULE, "GRADE_STANDARD_SET", "GRADE_STANDARD_OVERLAP", "LEDGER_WAYBILL");   // 원장 운송장 대조
+    public static final List<String> RULES = List.of(PICK_RULE, "GRADE_STANDARD_SET", "GRADE_STANDARD_OVERLAP", "LEDGER_WAYBILL",   // 원장 운송장 대조
+            "STOCK_ROW_MISSING", "STOCK_LOCATION");   // 현재고 행이 빠진 SKU, 대표 로케이션 조건 (창고)
     /** 비교 규칙 버전. 비교 대상·식을 바꾸면 올린다 */
     public static final String RULE_VER = "2026.12-1";
     public static final String OVERDUE = "OVERDUE_INBOUND_PLAN";
