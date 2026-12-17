@@ -16,6 +16,12 @@ public interface NotificationMapper {
 
     int countFirstAttempts(@Param("prefix") String prefix);
 
+    /** 요청한 행위자 유형별 시도 1 행 수  */
+    int countFirstAttemptsBy(@Param("prefix") String prefix, @Param("actorTypeCd") String actorTypeCd);
+
+    /** 시도 1을 요청한 행위자 유형  */
+    String findRequesterTypeCd(@Param("sendKey") String sendKey);
+
     NotificationTemplateRow findCurrentTemplate(@Param("typeCd") String typeCd, @Param("channelCd") String channelCd, @Param("now") LocalDateTime now);
 
     NotificationTemplateRow findTemplate(@Param("id") long notificationTemplateId);
