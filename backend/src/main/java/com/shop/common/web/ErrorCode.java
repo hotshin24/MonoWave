@@ -209,6 +209,7 @@ public enum ErrorCode {
     CONTRACT_DOC_RESEND_LIMIT(HttpStatus.CONFLICT),        // 계약 서면 다시 보내기 최대 횟수(CONTRACT_DOC_RESEND_MAX)를 넘음
     // 관리자 주문·회원·출고 조회
     ACCESS_REASON_REQUIRED(HttpStatus.BAD_REQUEST),        // 개인정보 조회에 조회 사유 머리글 X-Access-Reason이 없거나 값이 틀림, 기타인데 설명 없음
+    ADMIN_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST),        // 결제·환불·출고 엑셀이 10,000행을 넘음
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호
     ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),  // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림
@@ -219,6 +220,9 @@ public enum ErrorCode {
     BATCH_JOB_DISABLED(HttpStatus.CONFLICT),               // 사용 중지 작업
     BATCH_JOB_RUNNING(HttpStatus.CONFLICT),                // 실행 중인 작업
     BATCH_ALREADY_RAN(HttpStatus.CONFLICT),                // 하루 한 번 작업이 같은 기준 일자에 이미 실행됨, 재실행만
+    BATCH_JOB_STOP_NOT_ALLOWED(HttpStatus.CONFLICT),       // 멈출 수 없는 작업: 감시
+    BATCH_JOB_CHANGED(HttpStatus.CONFLICT),                // 화면에서 본 뒤 다른 관리자가 먼저 고침
+    BATCH_SETTING_INVALID(HttpStatus.BAD_REQUEST),         // 중지 사유·한도·담당 관리자가 틀림
     BATCH_BASE_DATE_INVALID(HttpStatus.BAD_REQUEST),       // 이 작업이 받지 않는 기준 일자
     BATCH_RUN_NOT_RERUNNABLE(HttpStatus.CONFLICT),         // 실행 중·건너뜀 실행이거나 묶음의 마지막 시도가 아님
     BATCH_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 조회 기간·쪽 번호가 틀림
