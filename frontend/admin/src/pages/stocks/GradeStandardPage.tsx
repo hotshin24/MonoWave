@@ -11,7 +11,7 @@ import { RequesterField } from "./RequesterField";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
-import m from "../masters/Masters.module.css";
+import m from "../../components/ui/Split.module.css";
 
 // 관리자 재고 등급 기준 (API): 네 등급 모두 보이고 발행·취소는 등급 없음(NONE)에만.
 // 발행·취소는 (INV_GRADE_STANDARD, APPROVE): 승인 관리자가 요청 관리자(같은 메뉴 WRITE, 본인 아님)를 골라 한 번에 (와 같은 방식).
@@ -44,7 +44,7 @@ export function GradeStandardPage() {
       <div className={styles.pageHead}><h1 className={styles.title}>재고 등급 기준</h1></div>
       <p className={form.small}>1차에는 등급 없음(NONE) 기본값만 발행합니다. A·B·C 발행은 2차 월 등급 배치와 함께 합니다. 발행·취소는 승인 권한자가 합니다.</p>
       {notice && <p className={form.notice} role="status">{notice}</p>}
-      <div className={m.masterGrid}>
+      <div className={m.grid}>
         <section aria-label="목록">
           <div className={styles.filters}>
             <div className={styles.filterRow}>
