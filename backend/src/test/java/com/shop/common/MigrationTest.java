@@ -35,7 +35,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR", Integer.class)).isEqualTo(6);   // 1차 업체
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(274);   // 등급 변경 사유 그룹, 공통코드 시드 V18~V25
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1784);   // 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(510);   // 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(508);   // 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027
         // 배치 작업 45행 = 1차 작업 목록 (회원 수동 등급 만료, 재고 등급 기준 적용, 배치, 로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(45);
