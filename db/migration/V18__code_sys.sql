@@ -1,4 +1,4 @@
--- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 682개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 683개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다. 번호는 도메인 공통코드 생성기가 매긴 그대로다.
 SET NAMES utf8mb4;
 
@@ -901,7 +901,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102797, 1649, 'NOTIFICATION_POLICY', 'AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '광고 수신 처리 결과 통지 감시 일수', 60, 'Y', '10', 'DAY', 'INTEGER', '1', '13', 'SYSTEM', 'FLYWAY:V18');
 -- STAT_POLICY 통계 정책 기준값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(103721, 1761, 'STAT_POLICY', 'STAT_REAGGREGATE_DAYS', '통계 재집계 일수', 'Statistics Reaggregate Days', '통계 재집계 일수', 10, 'Y', '7', 'DAY', 'INTEGER', '1', '31', 'SYSTEM', 'FLYWAY:V18');
+(103721, 1761, 'STAT_POLICY', 'STAT_REAGGREGATE_DAYS', '통계 재집계 일수', 'Statistics Reaggregate Days', '통계 재집계 일수', 10, 'Y', '7', 'DAY', 'INTEGER', '1', '31', 'SYSTEM', 'FLYWAY:V18'),
+(103722, 1761, 'STAT_POLICY', 'STAT_UTM_QUERY_MAX_PERIOD', 'UTM 조회 최대 기간', 'UTM Query Max Period', 'UTM 조회 최대 기간', 20, 'Y', '3', 'MONTH', 'INTEGER', '1', '12', 'SYSTEM', 'FLYWAY:V18');
 
 -- 그룹을 쓰는 업무 컬럼 (CHECK 적용 여부)
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
