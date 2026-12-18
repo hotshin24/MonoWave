@@ -8,6 +8,7 @@ import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import { CommunicationPreferences } from "./CommunicationPreferences";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // ① My Profile (시안 .myProfile). 탈퇴 유예 중이면 위에 안내와 철회,
 // 비밀번호 변경 안내 일자가 지났으면 90일 안내. Communication Preferences는 로 미뤘다가 로 아래에 둠.
@@ -47,7 +48,7 @@ export function MyProfile() {
     }
   }
 
-  if (!me) return <p className={styles.text}>Loading…</p>;
+  if (!me) return <Loading />;
   return (
     <>
       {error && (
