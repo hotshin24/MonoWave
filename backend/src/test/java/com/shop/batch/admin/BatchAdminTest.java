@@ -122,7 +122,7 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(시드된 48개 모두: 앱 30, DB 이벤트 18, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(시드된 49개 모두: 앱 30, DB 이벤트 19, 회원 보관 정리, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
@@ -130,7 +130,7 @@ class BatchAdminTest {
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         assertThat(list).allMatch(j -> j.runnable);   // 1차 작업은 모두 코드가 있다
-        assertThat(BatchAdminService.PROCEDURES).hasSize(18);
+        assertThat(BatchAdminService.PROCEDURES).hasSize(19);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                 + " WHERE r.BATCH_RUN_ID = ?", String.class, running);

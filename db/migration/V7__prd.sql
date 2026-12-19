@@ -448,7 +448,7 @@ CREATE TABLE PRD_SET_COMPONENT (
 CREATE TABLE PRD_STYLE_MEDIA (
   STYLE_MEDIA_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '스타일 미디어 고유 식별 번호 | Style Media Unique Identifier',
   STYLE_ID BIGINT NOT NULL COMMENT '스타일 식별 번호 | Style Identifier',
-  STYLE_COLOR_ID BIGINT NULL COMMENT '컬러 식별 번호 (NULL = 공통) | Style Color Identifier',
+  STYLE_COLOR_ID BIGINT NULL COMMENT '스타일 컬러 식별 번호 (NULL = 공통) | Style Color Identifier',
   MEDIA_KIND_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '미디어 파일 종류 코드 | Media File Kind Code',
   MEDIA_TITLE_NM VARCHAR(100) NOT NULL COMMENT '미디어 관리 제목 | Media Management Title',
   MEDIA_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '미디어 유형 코드 (쇼핑몰 배치 역할) | Media Type Code for Mall Placement',
@@ -742,7 +742,7 @@ CREATE TABLE PRD_PRICE_END_CHANGE (
 CREATE TABLE PRD_DISPLAY_CONTENT_HIST (
   DISPLAY_CONTENT_HIST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '표시 내용 이력 고유 식별 번호 | Display Content History Unique Identifier',
   STYLE_ID BIGINT NOT NULL COMMENT '스타일 식별 번호 | Style Identifier',
-  STYLE_COLOR_ID BIGINT NULL COMMENT '컬러 식별 번호 | Style Color Identifier',
+  STYLE_COLOR_ID BIGINT NULL COMMENT '스타일 컬러 식별 번호 | Style Color Identifier',
   SKU_ID BIGINT NULL COMMENT 'SKU 식별 번호 | SKU Identifier',
   DISPLAY_CONTENT_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '표시 내용 유형 코드 | Display Content Type Code',
   DISPLAY_SCOPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (CASE WHEN SKU_ID IS NOT NULL THEN 'SKU' WHEN STYLE_COLOR_ID IS NOT NULL THEN 'COLOR' ELSE 'STYLE' END) VIRTUAL NOT NULL COMMENT '표시 대상 범위 코드 (생성 컬럼) | Display Scope Code (Generated)',
@@ -810,7 +810,7 @@ CREATE TABLE PRD_SALES_DAILY_STAT (
   SALES_DT DATE NOT NULL COMMENT '판매 일자 | Sales Date',
   SKU_ID BIGINT NOT NULL COMMENT 'SKU 식별 번호 | SKU Identifier',
   STYLE_ID BIGINT NOT NULL COMMENT '스타일 식별 번호 (중복 저장) | Style Identifier (Denormalized)',
-  STYLE_COLOR_ID BIGINT NOT NULL COMMENT '컬러 식별 번호 (중복 저장) | Style Color Identifier (Denormalized)',
+  STYLE_COLOR_ID BIGINT NOT NULL COMMENT '스타일 컬러 식별 번호 (중복 저장) | Style Color Identifier (Denormalized)',
   ORDER_QTY INT NOT NULL DEFAULT 0 COMMENT '주문 수량 | Order Quantity',
   ORDER_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '주문 금액 (원화) | Order Amount (KRW)',
   CANCEL_QTY INT NOT NULL DEFAULT 0 COMMENT '취소 수량 | Cancel Quantity',
