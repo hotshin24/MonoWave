@@ -32,7 +32,7 @@ public class DisplayVersioner {
     }
 
      
-    public record Meta(String reasonCd, String reasonCn, Long authorAdminId, Long approvedByAdminId, Long approvalStatusHistId) {}
+    public record Meta(String reasonCd, String reasonCn, Long authorAdminId, Long approvedByAdminUserId, Long approvalStatusHistId) {}
 
     /** 결과: 교체 수, 새 유형 수, 내린 유형 수 */
     public record Result(int replaced, int added, int closed) {
@@ -110,8 +110,8 @@ public class DisplayVersioner {
         h.displayChangeReasonCd = meta.reasonCd();
         h.displayChangeReasonCn = meta.reasonCn();
         h.changedItemKeysJson = changedKeys;
-        h.contentAuthorAdminId = meta.authorAdminId();
-        h.approvedByAdminId = meta.approvedByAdminId();
+        h.contentAuthorAdminUserId = meta.authorAdminId();
+        h.approvedByAdminUserId = meta.approvedByAdminUserId();
         h.approvalStatusHistId = meta.approvalStatusHistId();
         if ("ITEM_NOTICE".equals(e.typeCd())) {
             h.itemNoticeGroupCd = e.noticeGroupCd();
