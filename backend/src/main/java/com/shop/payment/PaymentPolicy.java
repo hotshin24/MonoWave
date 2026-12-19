@@ -28,6 +28,15 @@ public class PaymentPolicy {
     /** 주문별 결제 시도 상한 (ORDER_PAYMENT_ATTEMPT_MAX) */
     public int orderAttemptMax() { return p.number(PolicyKey.PAY_ORDER_ATTEMPT_MAX); }
 
+    /** 반복 실패를 세는 시간 창 (PAYMENT_FAIL_WINDOW) */
+    public Duration failWindow() { return p.duration(PolicyKey.PAY_FAIL_WINDOW); }
+
+    /** 회원별·카드별 실패 허용 횟수 (PAYMENT_FAIL_LIMIT) */
+    public int failLimit() { return p.number(PolicyKey.PAY_FAIL_LIMIT); }
+
+    /** IP별 실패 허용 횟수 (PAYMENT_FAIL_IP_LIMIT) */
+    public int failIpLimit() { return p.number(PolicyKey.PAY_FAIL_IP_LIMIT); }
+
     /** PG 조회 간격 (INQUIRY_INTERVAL) */
     public Duration inquiryInterval() { return p.duration(PolicyKey.PAY_INQUIRY_INTERVAL); }
 
