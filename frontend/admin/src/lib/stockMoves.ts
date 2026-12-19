@@ -89,3 +89,8 @@ export const CONVERSION_KEYS = ["warehouseId", "kind", "skuNo", "from", "to", "p
 export function fetchConversions(p: URLSearchParams): Promise<MovePage> {
   return adminCall(`/api/admin/stocks/set-conversions?${p}`);
 }
+
+/** 도착 수량 정정 (재고): 도착 원장 1행을 올바른 양품·불량으로, 수량 정리 전만, 도착 창고 담당. 사유 1~334자 */
+export function correctArrival(id: number, ledgerId: number, goodQty: number, defectiveQty: number, reason: string): Promise<{ normalDelta: number; defectiveDelta: number }> {
+  return adminCall(`/api/admin/stock-transfers/${id}/arrival-corrections`, { method: "POST", body: JSON.stringify({ ledgerId, goodQty, defectiveQty, reason }) });
+}
