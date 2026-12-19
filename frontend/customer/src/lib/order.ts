@@ -4,6 +4,7 @@ import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
 import type { ApiError } from "@/lib/auth";
 import { accessToken } from "@/components/layout/session";
+import { currentOs } from "@/lib/attribution";
 
 // 회원 주문·결제 API 호출 (고객 체크아웃). 액세스 토큰은 메모리의 로그인 상태에서 읽는다.
 
@@ -43,7 +44,7 @@ export function quote(lines: OrderLine[]): Promise<Quote> {
   return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", items: lines }) });
 }
 
-/** 주문 생성: 요청 키가 같으면 같은 주문을 돌려준다. expectedPaymentAmt는 미리 보기 금액  */
+/** 주문 생성 (기기 OS도 함께): 요청 키가 같으면 같은 주문을 돌려준다. expectedPaymentAmt는 미리 보기 금액  */
 export function createOrder(
   key: string,
   lines: OrderLine[],
@@ -55,7 +56,7 @@ export function createOrder(
     "/api/members/orders",
     {
       method: "POST",
-      body: JSON.stringify({ orderEntryPath: "CART", items: lines, expectedPaymentAmt, address, appliedTermsVer }),
+      body: JSON.stringify({ orderEntryPath: "CART", items: lines, expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs() }),
     },
     key,
   );
