@@ -1,4 +1,4 @@
--- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 683개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 684개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다. 번호는 도메인 공통코드 생성기가 매긴 그대로다.
 SET NAMES utf8mb4;
 
@@ -823,7 +823,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104646, 1641, 'NOTIFICATION_TYPE', 'PAY_POINT_CLAWBACK_SHORTAGE', '리뷰 적립 회수 부족 관리자 알림 (건마다)', 'Review Point Clawback Shortage Alert', '리뷰 적립 회수 부족 관리자 알림 (건마다)', 560, 'Y', 'N', 'EMAIL', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (104647, 1641, 'NOTIFICATION_TYPE', 'MBR_PASSWORD_RESET_LINK', '비밀번호 재설정 링크', 'Password Reset Link', '비밀번호 재설정 링크', 570, 'Y', 'N', 'EMAIL', NULL, '1', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (104648, 1641, 'NOTIFICATION_TYPE', 'PAY_REFUND_COMPLETED', '환불 완료 안내', 'Refund Completed Notice', '환불 완료 안내', 580, 'Y', 'N', 'ALIMTALK,LMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
-(104649, 1641, 'NOTIFICATION_TYPE', 'ORD_SUPPLY_DEADLINE_ALERT', '공급 기한 감시 관리자 알림 (하루 1건)', 'Supply Deadline Alert', '공급 기한 감시 관리자 알림 (하루 1건)', 590, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18');
+(104649, 1641, 'NOTIFICATION_TYPE', 'ORD_SUPPLY_DEADLINE_ALERT', '공급 기한 감시 관리자 알림 (하루 1건)', 'Supply Deadline Alert', '공급 기한 감시 관리자 알림 (하루 1건)', 590, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
+(104650, 1641, 'NOTIFICATION_TYPE', 'DLV_DISPATCH_VOIDED', '출고 취소 안내', 'Dispatch Voided Notice', '출고 취소 안내', 600, 'Y', 'N', 'ALIMTALK,LMS', NULL, '5', NULL, 'SYSTEM', 'FLYWAY:V18');
 -- NOTIFICATION_CHANNEL 알림 채널
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102742, 1642, 'NOTIFICATION_CHANNEL', 'ALIMTALK', '카카오 알림톡', 'KakaoTalk AlimTalk', '카카오 알림톡', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
