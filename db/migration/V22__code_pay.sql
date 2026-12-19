@@ -1,4 +1,4 @@
--- V22__code_pay.sql: PAY 소유 공통코드 그룹 44개, 값 226개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V22__code_pay.sql: PAY 소유 공통코드 그룹 44개, 값 228개 (공통코드). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다. 번호는 도메인 공통코드 생성기가 매긴 그대로다.
 SET NAMES utf8mb4;
 
@@ -349,19 +349,21 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102378, 1545, 'PAYMENT_POLICY', 'PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '결제 실패 허용 횟수', 70, 'Y', '5', 'COUNT', 'INTEGER', '3', '20', 'SYSTEM', 'FLYWAY:V22'),
 (102379, 1545, 'PAYMENT_POLICY', 'PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '결제 자동 제한 기간', 80, 'Y', '24', 'HOUR', 'INTEGER', '1', '168', 'SYSTEM', 'FLYWAY:V22'),
 (102380, 1545, 'PAYMENT_POLICY', 'CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '현금영수증 자진 발급 전 대기 일수', 90, 'Y', '3', 'DAY', 'INTEGER', NULL, '5', 'SYSTEM', 'FLYWAY:V22'),
-(102382, 1545, 'PAYMENT_POLICY', 'PAYMENT_REQUEST_IP_RETENTION', '결제 요청 IP 보관 기간', 'Payment Request IP Retention', '결제 요청 IP 보관 기간', 100, 'N', '6', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
-(102383, 1545, 'PAYMENT_POLICY', 'REFUND_REQUEST_CLAIM_TIMEOUT', '환불 요청 처리기 선점 기한', 'Refund Request Claim Timeout', '환불 요청 처리기 선점 기한', 110, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
-(102384, 1545, 'PAYMENT_POLICY', 'CANCEL_RETRY_MAX', '취소 재시도 횟수', 'Cancellation Retry Max', '취소 재시도 횟수', 120, 'Y', '3', 'COUNT', 'INTEGER', '0', '10', 'SYSTEM', 'FLYWAY:V22'),
-(102385, 1545, 'PAYMENT_POLICY', 'CANCEL_RETRY_INTERVAL', '취소 재시도 간격', 'Cancellation Retry Interval', '취소 재시도 간격', 130, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
-(102386, 1545, 'PAYMENT_POLICY', 'CANCEL_RESPONSE_WAIT', '취소 응답 대기 한도', 'Cancellation Response Wait', '취소 응답 대기 한도', 140, 'Y', '1', 'MINUTE', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V22'),
-(102391, 1545, 'PAYMENT_POLICY', 'WEBHOOK_INBOX_RETENTION', '웹훅 수신함 보관 기간', 'Webhook Inbox Retention', '웹훅 수신함 보관 기간', 150, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
-(102392, 1545, 'PAYMENT_POLICY', 'WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 한도', 'Webhook Retry Max', '웹훅 처리 재시도 한도', 160, 'Y', '5', 'COUNT', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V22'),
-(102393, 1545, 'PAYMENT_POLICY', 'WEBHOOK_RETRY_INTERVAL', '웹훅 재시도 간격', 'Webhook Retry Interval', '웹훅 재시도 간격', 170, 'Y', '1', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
-(102394, 1545, 'PAYMENT_POLICY', 'WEBHOOK_PROCESS_TIMEOUT', '웹훅 처리 제한 시간', 'Webhook Processing Timeout', '웹훅 처리 제한 시간', 180, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
-(102395, 1545, 'PAYMENT_POLICY', 'WEBHOOK_DEDUP_RULE_VER', '웹훅 중복 방지 키 산정 규칙 버전', 'Webhook Deduplication Key Rule Version', '웹훅 중복 방지 키 산정 규칙 버전', 190, 'N', 'TOSS_HASH_V1', NULL, 'TEXT', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
-(102399, 1545, 'PAYMENT_POLICY', 'FAILURE_OTHER_RATE_ALERT', '기타 실패 사유 비율 알림 기준', 'Other Failure Reason Rate Alert', '기타 실패 사유 비율 알림 기준', 200, 'Y', '10', 'PERCENT', 'DECIMAL', '1', '100', 'SYSTEM', 'FLYWAY:V22'),
-(102428, 1545, 'PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES', '결제 감시 밀림 기준 시간', 'Payment Monitor Backlog Minutes', '결제 감시 밀림 기준 시간', 210, 'Y', '15', 'MINUTE', 'INTEGER', '1', '1440', 'SYSTEM', 'FLYWAY:V22'),
-(102429, 1545, 'PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT', '결제 감시 밀림 알림 건수', 'Payment Monitor Backlog Count', '결제 감시 밀림 알림 건수', 220, 'Y', '8', 'COUNT', 'INTEGER', '1', '1000', 'SYSTEM', 'FLYWAY:V22');
+(102381, 1545, 'PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 횟수', 'Escrow Registration Retry Max', '에스크로 배송 등록 재시도 횟수', 100, 'Y', '3', 'COUNT', 'INTEGER', '0', '10', 'SYSTEM', 'FLYWAY:V22'),
+(102430, 1545, 'PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL', '에스크로 배송 등록 재시도 간격', 'Escrow Registration Retry Interval', '에스크로 배송 등록 재시도 간격', 110, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
+(102382, 1545, 'PAYMENT_POLICY', 'PAYMENT_REQUEST_IP_RETENTION', '결제 요청 IP 보관 기간', 'Payment Request IP Retention', '결제 요청 IP 보관 기간', 120, 'N', '6', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
+(102383, 1545, 'PAYMENT_POLICY', 'REFUND_REQUEST_CLAIM_TIMEOUT', '환불 요청 처리기 선점 기한', 'Refund Request Claim Timeout', '환불 요청 처리기 선점 기한', 130, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
+(102384, 1545, 'PAYMENT_POLICY', 'CANCEL_RETRY_MAX', '취소 재시도 횟수', 'Cancellation Retry Max', '취소 재시도 횟수', 140, 'Y', '3', 'COUNT', 'INTEGER', '0', '10', 'SYSTEM', 'FLYWAY:V22'),
+(102385, 1545, 'PAYMENT_POLICY', 'CANCEL_RETRY_INTERVAL', '취소 재시도 간격', 'Cancellation Retry Interval', '취소 재시도 간격', 150, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
+(102386, 1545, 'PAYMENT_POLICY', 'CANCEL_RESPONSE_WAIT', '취소 응답 대기 한도', 'Cancellation Response Wait', '취소 응답 대기 한도', 160, 'Y', '1', 'MINUTE', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V22'),
+(102391, 1545, 'PAYMENT_POLICY', 'WEBHOOK_INBOX_RETENTION', '웹훅 수신함 보관 기간', 'Webhook Inbox Retention', '웹훅 수신함 보관 기간', 170, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
+(102392, 1545, 'PAYMENT_POLICY', 'WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 한도', 'Webhook Retry Max', '웹훅 처리 재시도 한도', 180, 'Y', '5', 'COUNT', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V22'),
+(102393, 1545, 'PAYMENT_POLICY', 'WEBHOOK_RETRY_INTERVAL', '웹훅 재시도 간격', 'Webhook Retry Interval', '웹훅 재시도 간격', 190, 'Y', '1', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
+(102394, 1545, 'PAYMENT_POLICY', 'WEBHOOK_PROCESS_TIMEOUT', '웹훅 처리 제한 시간', 'Webhook Processing Timeout', '웹훅 처리 제한 시간', 200, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
+(102395, 1545, 'PAYMENT_POLICY', 'WEBHOOK_DEDUP_RULE_VER', '웹훅 중복 방지 키 산정 규칙 버전', 'Webhook Deduplication Key Rule Version', '웹훅 중복 방지 키 산정 규칙 버전', 210, 'N', 'TOSS_HASH_V1', NULL, 'TEXT', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
+(102399, 1545, 'PAYMENT_POLICY', 'FAILURE_OTHER_RATE_ALERT', '기타 실패 사유 비율 알림 기준', 'Other Failure Reason Rate Alert', '기타 실패 사유 비율 알림 기준', 220, 'Y', '10', 'PERCENT', 'DECIMAL', '1', '100', 'SYSTEM', 'FLYWAY:V22'),
+(102428, 1545, 'PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES', '결제 감시 밀림 기준 시간', 'Payment Monitor Backlog Minutes', '결제 감시 밀림 기준 시간', 230, 'Y', '15', 'MINUTE', 'INTEGER', '1', '1440', 'SYSTEM', 'FLYWAY:V22'),
+(102429, 1545, 'PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT', '결제 감시 밀림 알림 건수', 'Payment Monitor Backlog Count', '결제 감시 밀림 알림 건수', 240, 'Y', '8', 'COUNT', 'INTEGER', '1', '1000', 'SYSTEM', 'FLYWAY:V22');
 
 -- 그룹을 쓰는 업무 컬럼 (CHECK 적용 여부)
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
