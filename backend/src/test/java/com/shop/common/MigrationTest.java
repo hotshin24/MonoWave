@@ -42,16 +42,16 @@ class MigrationTest {
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행 + 늦은 권한 4(재고 조정 승인, 상품 마스터 승인, 알림 템플릿 승인, 주문 쓰기),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(60);   // PG 설정 메뉴 2
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(65);   // 개인정보 유출 대응 메뉴 3, 고객 요청 처리 메뉴 2, PG 설정 메뉴 2
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
                         "ORD_ORDER:PII_UNMASK", "MBR_MEMBER:READ", "SYS_STAT_SALES:EXPORT", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ")
                 .doesNotContain("SHIPMENT:WRITE", "STOCK_ADJUST:WRITE", "STOCK:READ", "ADMIN_USER:READ");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(120);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(129);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자, 이메일, 배치 감시 알림)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(32);   // 배송 지연 안내 2행, 재판매 의심 보류 알림 1행, 출고 취소 안내 2행, 공급 기한 감시 1행, 광고 수신 처리 결과 통지 3행, 배송·결제 고객 안내 6행, 결제 감시 1행, 비밀번호 재설정 링크 1행, 환불 완료 안내 2행
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(35);   // 개인정보 유출 통지 3행, 배송 지연 안내 2행, 재판매 의심 보류 알림 1행, 출고 취소 안내 2행, 공급 기한 감시 1행, 광고 수신 처리 결과 통지 3행, 배송·결제 고객 안내 6행, 결제 감시 1행, 비밀번호 재설정 링크 1행, 환불 완료 안내 2행
     }
 
     @Test
