@@ -15,6 +15,8 @@ export type OrderDetail = {
   shipments: Row[];
   waybills: Row[];
   itemStatusHists: Row[];
+   
+  resale?: { thresholdQty: number; periodDays: number; styles: { styleNo: string; memberQty: number; addressQty: number; orderNos: string[] }[] } | null;
 };
 
 export type Unmasked = {
@@ -37,7 +39,7 @@ export type Notification = {
 };
 
 /** 목록 검색 조건 (주소 ?… 와 같은 이름) */
-export const SEARCH_KEYS = ["from", "to", "status", "orderNo", "memberNo", "ordererPhone", "recipientPhone", "holdOnly", "supplyDueDays", "guestOnly", "salesChannel", "page", "size"] as const;
+export const SEARCH_KEYS = ["from", "to", "status", "orderNo", "memberNo", "ordererPhone", "recipientPhone", "holdOnly", "supplyDueDays", "guestOnly", "salesChannel", "resaleOnly", "page", "size"] as const;
 
 export function fetchOrders(params: URLSearchParams, reason: AccessReason): Promise<OrderPage> {
   return adminCall(`/api/admin/orders?${params}`, { headers: reasonHeaders(reason) });
@@ -55,7 +57,7 @@ export function downloadOrders(p: URLSearchParams, groups: string[], reason: Acc
   const body = { from: v("from"), to: v("to"), status: v("status"), orderNo: v("orderNo"), memberNo: v("memberNo"),
     recipientPhone: v("recipientPhone"), ordererPhone: v("ordererPhone"), holdOnly: p.get("holdOnly") === "true",
     supplyDueDays: p.get("supplyDueDays") ? Number(p.get("supplyDueDays")) : null, guestOnly: p.get("guestOnly") === "true",
-    salesChannel: v("salesChannel"), groups, filePassword };
+    salesChannel: v("salesChannel"), resaleOnly: p.get("resaleOnly") === "true", groups, filePassword };
   return adminDownload("/api/admin/orders/download", { method: "POST", headers: reasonHeaders(reason), body: JSON.stringify(body) });
 }
 
