@@ -62,6 +62,7 @@ public enum ErrorCode {
     ORDER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),    // 주문 요청 중복 방지 키 헤더 Idempotency-Key 없음·잘못된 값
     ORDER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),         // 같은 요청 키에 다른 내용
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt
+    ORDER_AMOUNT_BELOW_MIN(HttpStatus.BAD_REQUEST),        // 결제 금액이 최소 결제 금액보다 작음, 속성 paymentAmt·minPaymentAmt
     PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과
@@ -163,6 +164,11 @@ public enum ErrorCode {
     // 세트 풀기·되묶기
     SET_CONVERSION_INVALID(HttpStatus.BAD_REQUEST),        // 세트가 아님·구성 미완결·확인 안 됨·수량·사유 입력 오류
     STOCK_NOT_ENOUGH(HttpStatus.CONFLICT),                 // 출고 쪽 현재고의 판매 가능 수량(정상 − 예약 − 할당) 부족
+    STOCK_DEFECT_INVALID(HttpStatus.BAD_REQUEST),          // 불량 전환·해제·정정 입력 오류
+    STOCK_DEFECT_KEY_REQUIRED(HttpStatus.BAD_REQUEST),     // Idempotency-Key 없음·UUID 아님
+    STOCK_DEFECT_KEY_REUSED(HttpStatus.CONFLICT),          // 같은 요청 키에 다른 내용
+    STOCK_DEFECT_NOT_FOUND(HttpStatus.NOT_FOUND),          // 정정할 불량 전환·해제 원장이 아님
+    STOCK_DEFECT_CORRECTED(HttpStatus.CONFLICT),           // 이미 정정했거나 정정으로 생긴 행
     SET_STOCK_ROW_MISSING(HttpStatus.CONFLICT),            // 그 창고에 세트·구성 SKU 현재고 행이 없음
     SET_ASSEMBLY_LIMIT(HttpStatus.CONFLICT),               // 되묶기 누적 + 이번 수량 > 풀기 누적
     SET_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),      // Idempotency-Key 없음·UUID 아님

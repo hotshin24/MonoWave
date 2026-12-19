@@ -25,6 +25,7 @@ public enum NotificationType {
     PAY_ABNORMAL_APPROVAL_CANCELED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림, 구현
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
+    ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
     PAY_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),

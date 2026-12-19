@@ -47,6 +47,15 @@ public class OrderPolicy {
     /** 자동 구매 확정 일수 (AUTO_PURCHASE_CONFIRM_DAYS 7~30) */
     public int autoPurchaseConfirmDays() { return p.number(PolicyKey.ORDER_AUTO_PURCHASE_CONFIRM_DAYS); }
 
+    /** 최소 결제 금액 (원, MIN_PAYMENT_AMOUNT) */
+    public long minPaymentAmount() { return p.amount(PolicyKey.ORDER_MIN_PAYMENT_AMOUNT); }
+
+    /** 재판매 의심 기준: 같은 스타일 합계 수량 (RESALE_DETECT_QTY) */
+    public int resaleDetectQty() { return p.number(PolicyKey.ORDER_RESALE_DETECT_QTY); }
+
+    /** 재판매 의심 기준: 합산하는 일수 (RESALE_DETECT_PERIOD) */
+    public int resaleDetectDays() { return p.number(PolicyKey.ORDER_RESALE_DETECT_PERIOD); }
+
     /** 결제 만료 주문 보관 일수 (EXPIRED_ORDER_RETENTION 30일, 화면 수정 불가) */
     public int expiredOrderRetentionDays() { return p.number(PolicyKey.ORDER_EXPIRED_ORDER_RETENTION); }
 }

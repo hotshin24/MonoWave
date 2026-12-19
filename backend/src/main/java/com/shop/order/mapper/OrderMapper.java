@@ -144,4 +144,10 @@ public interface OrderMapper {
 
     /** 공급 기한 감시  */
     List<SupplyDeadlineItem> findSupplyDeadlineItems(@Param("today") LocalDate today, @Param("nextBusinessDay") LocalDate nextBusinessDay);
+
+    /** 재판매 의심 합산 원본 : 이 주문의 스타일을 같은 회원이나 같은 배송지로, 이 주문의 결제 시각까지 days일 안에 산 주문 */
+    List<com.shop.order.domain.ResaleRow> findResaleRows(@Param("orderId") long orderId, @Param("days") int days);
+
+    /** 재판매 의심으로 보류 중인 주문, 오래된 순  */
+    List<com.shop.order.domain.ResaleHold> findResaleHolds();
 }
