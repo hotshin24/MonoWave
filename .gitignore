@@ -9,3 +9,7 @@ local-media/
 
 # 데모 카드 썸네일 (tools/pdfgen/ddl/demo_sql.py가 시안 사진을 잘라 만듦)
 db/demo/thumbs/
+
+ 
+docs/pdf/질문/
+docs/pdf/질문/
