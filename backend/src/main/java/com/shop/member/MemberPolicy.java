@@ -55,6 +55,9 @@ public class MemberPolicy {
     /** 회원 비밀번호 최소 길이 (PASSWORD_MIN_LENGTH) */
     public int passwordMinLength() { return p.number(PolicyKey.MEMBER_PASSWORD_MIN_LENGTH); }
 
+    /** 회원당 배송지 최대 개수 (주소록 1차) */
+    public int deliveryAddressMaxCount() { return p.number(PolicyKey.MEMBER_DELIVERY_ADDRESS_MAX_COUNT); }
+
     /** 영문·숫자·특수문자 중 최소 종류 수 (PASSWORD_MIN_CHAR_TYPES) */
     public int passwordMinCharTypes() { return p.number(PolicyKey.MEMBER_PASSWORD_MIN_CHAR_TYPES); }
 
