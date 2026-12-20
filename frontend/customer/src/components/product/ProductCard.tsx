@@ -14,8 +14,8 @@ import styles from "./ProductCard.module.css";
 // 상품 카드 (시안 .sliderNew li): 이미지(상품 부분을 자른 정사각형 썸네일, 호버 때 제품 컷) → 이름 → 컬러 → 사이즈 상자 → 가격 → 담기 버튼.
 // 컬러는 시안처럼 "Black | Beige" 글자이고, 누르면 그 컬러의 사이즈로 바뀐다. 판정(품절·구매 가능)은 서버 응답 그대로.
 // eager: 목록 첫 줄처럼 화면 위에 바로 보이는 카드는 썸네일을 미루지 않고 읽는다 (LCP)
-// sizeOpen: 사이즈 목록이 열리는 쪽 — 가로 줄 카드는 위(up), 목록 격자는 아래(down) (시안.selectComponent.size)
-export function ProductCard({ product, eager = false, sizeOpen = "down" }: { product: ProductCardData; eager?: boolean; sizeOpen?: "up" | "down" }) {
+ 
+export function ProductCard({ product, eager = false, sizeOpen = "down" }: { product: ProductCardData; eager?: boolean; sizeOpen?: "up" | "down" | "float" }) {
   const colors = product.colors ?? [];
   const [colorIdx, setColorIdx] = useState(0);
   const [skuId, setSkuId] = useState<number | null>(null);
