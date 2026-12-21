@@ -43,6 +43,9 @@ public interface MemberMapper {
     /** 주문 생성: 회원 행을 SELECT … FOR UPDATE로 잠그고 등급 기준 버전 행을 함께 읽는다 (주문  잠금 순서 회원 → 주문 → 결제) */
     com.shop.member.domain.OrderMemberSnapshot lockForOrder(long memberId);
 
+    /** 재고 행을 잡기 전 회원 행 공유 잠금, 회원 ID 순  */
+    java.util.List<Long> lockSharedBeforeStock(@org.apache.ibatis.annotations.Param("memberIds") java.util.Collection<Long> memberIds);
+
     /** 등급 코드의 오늘 적용 버전 서열 (구매 가능 최소 등급 비교, 상품) */
     Integer findGradeOrderSn(@Param("gradeCd") String gradeCd, @Param("today") LocalDate today);
 }
