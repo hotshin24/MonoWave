@@ -1,4 +1,4 @@
--- V29__code_ai.sql: AI 공통코드 그룹 17개, 값 86개, 기존 그룹에 더하는 값 2개. 생성기 출력이라 직접 고치지 않는다.
+-- V29__code_ai.sql: AI 공통코드 그룹 17개, 값 87개, 기존 그룹에 더하는 값 2개. 생성기 출력이라 직접 고치지 않는다.
  
 SET NAMES utf8mb4;
 
@@ -146,7 +146,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104843, 1959, 'AI_POLICY', 'ADMIN_DAILY_COST_LIMIT', '관리자 몫 하루 비용 한도', 'Administrator Daily Cost Limit', '관리자 몫 하루 비용 한도', 50, 'Y', '3', 'USD', 'DECIMAL', '0', '10', 'SYSTEM', 'FLYWAY:V29'),
 (104844, 1959, 'AI_POLICY', 'TEST_DAILY_COST_LIMIT', '시험 몫 하루 비용 한도', 'Test Daily Cost Limit', '시험 몫 하루 비용 한도', 60, 'Y', '1', 'USD', 'DECIMAL', '0', '10', 'SYSTEM', 'FLYWAY:V29'),
 (104845, 1959, 'AI_POLICY', 'CONTENT_RETENTION_PERIOD', '질문·답 본문 보관 기간', 'Content Retention Period', '질문·답 본문 보관 기간', 70, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
-(104846, 1959, 'AI_POLICY', 'RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '실행 기록 보관 기간', 80, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V29');
+(104846, 1959, 'AI_POLICY', 'RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '실행 기록 보관 기간', 80, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104849, 1959, 'AI_POLICY', 'RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '실시간 실행 접수 대기 한도', 90, 'Y', '20', 'SECOND', 'INTEGER', '5', '60', 'SYSTEM', 'FLYWAY:V29');
 
 -- 그룹을 쓰는 업무 컬럼. CHECK가 그룹의 값 전부와 같으면 Y. 실행 수준은 자동 실행을 DB가 막으므로 N
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
