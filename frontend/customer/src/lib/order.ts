@@ -40,8 +40,9 @@ export async function memberCall<T>(path: string, init: RequestInit = {}, key?: 
 }
 
 /** 주문서 금액 미리 보기 : 저장 없이 주문 생성과 같은 계산 */
-export function quote(lines: OrderLine[]): Promise<Quote> {
-  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", items: lines }) });
+/** postalCode를 주면 배송할 수 있는 지역인지도 본다 : 아니면 409 DELIVERY_AREA_NOT_SUPPORTED */
+export function quote(lines: OrderLine[], postalCode?: string): Promise<Quote> {
+  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", items: lines, postalCode }) });
 }
 
 /** 주문 생성 (기기 OS도 함께): 요청 키가 같으면 같은 주문을 돌려준다. expectedPaymentAmt는 미리 보기 금액  */
