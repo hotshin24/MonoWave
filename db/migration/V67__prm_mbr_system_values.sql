@@ -1,4 +1,4 @@
--- V67__prm_mbr_system_values.sql: 할인 정책값 5개, 상태 이력 대상 1개, 데이터 변경 대상 8개
+-- V67__prm_mbr_system_values.sql: 할인 정책값 5개, 상태 이력 대상 1개, 데이터 변경 대상 8개, 관리자 권한 6개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -28,3 +28,27 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103167, 1601, 'DATA_CHANGE_TARGET', 'DCT_0026', '할인 정책 · 유의 사항', 'Discount Policy · Notice', '할인 정책 · 유의 사항', 260, 'N', 'PRM_DISCOUNT_POLICY', 'NOTICE_DESC', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V67'),
 (105234, 1601, 'DATA_CHANGE_TARGET', 'DCT_0166', '임직원 할인 한도 · 조정 금액', 'Employee Discount Limit · Adjusted Amount', '임직원 할인 한도 · 조정 금액', 1660, 'N', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'ADJUSTED_LIMIT_AMT', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V67'),
 (105235, 1601, 'DATA_CHANGE_TARGET', 'DCT_0167', '임직원 할인 한도 · 조정 사유', 'Employee Discount Limit · Adjustment Reason', '임직원 할인 한도 · 조정 사유', 1670, 'N', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'LIMIT_ADJUST_REASON_CD', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V67');
+
+-- 관리자 메뉴와 권한 (고친 A): 할인·쿠폰과 회원 제재
+INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(80, 'PRM_DISCOUNT_POLICY', 'READ', '할인·쿠폰', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67'),
+(81, 'PRM_DISCOUNT_POLICY', 'WRITE', '할인·쿠폰', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67'),
+(82, 'PRM_DISCOUNT_POLICY', 'APPROVE', '할인·쿠폰', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67'),
+(83, 'MBR_SANCTION', 'READ', '회원 제재', 290, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67'),
+(84, 'MBR_SANCTION', 'WRITE', '회원 제재', 290, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67'),
+(85, 'MBR_SANCTION', 'APPROVE', '회원 제재', 290, 'Y', 'N', 'SYSTEM', 'FLYWAY:V67');
+-- 할인·쿠폰: 최고 관리자 모두, MD 조회와 등록, 가격 결재 조회와 결재, 고객 응대 조회 / 회원 제재: 최고 관리자 모두, 고객 응대 조회와 등록
+INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(1, 80, 'SYSTEM', 'FLYWAY:V67'),
+(1, 81, 'SYSTEM', 'FLYWAY:V67'),
+(1, 82, 'SYSTEM', 'FLYWAY:V67'),
+(3, 80, 'SYSTEM', 'FLYWAY:V67'),
+(3, 81, 'SYSTEM', 'FLYWAY:V67'),
+(4, 80, 'SYSTEM', 'FLYWAY:V67'),
+(4, 82, 'SYSTEM', 'FLYWAY:V67'),
+(7, 80, 'SYSTEM', 'FLYWAY:V67'),
+(1, 83, 'SYSTEM', 'FLYWAY:V67'),
+(1, 84, 'SYSTEM', 'FLYWAY:V67'),
+(1, 85, 'SYSTEM', 'FLYWAY:V67'),
+(7, 83, 'SYSTEM', 'FLYWAY:V67'),
+(7, 84, 'SYSTEM', 'FLYWAY:V67');
