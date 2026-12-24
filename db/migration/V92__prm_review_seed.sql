@@ -1,4 +1,4 @@
--- V92__prm_review_seed.sql: 상품평 정책값 26개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 3개, 알림 문구 5개
+-- V92__prm_review_seed.sql: 상품평 정책값 26개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 5개, 알림 문구 5개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 -- 넣지 않은 것: 권리침해의 저절로 공개·삭제(보류), 판매자 답글의 변경 기록 대상(답글을 열 때).
@@ -69,7 +69,9 @@ INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREAT
 INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (80, 'PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', 'DB_EVENT', 'Y', 5, 3, '10분마다', 10, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V92'),
 (81, 'PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진 파일 삭제)', '리뷰 정리 (작성자 삭제 내용 비움, 사진 파일 삭제)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 03:50', 1440, 'Y', 0, 'Y', 'SYSTEM', 'FLYWAY:V92'),
-(82, 'PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 06:30', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V92');
+(82, 'PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 06:30', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V92'),
+(83, 'PRM_REVIEW_HELPFUL_APPLY', '도움돼요 수 반영 (새로 누르거나 취소한 것을 모아서 셈)', '도움돼요 수 반영 (새로 누르거나 취소한 것을 모아서 셈)', 'PRM', 'APPLICATION', 'Y', 5, 3, '1분마다', 1, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V92'),
+(84, 'PRM_REVIEW_TEMP_MEASURE_MONITOR', '권리침해 임시조치 기한 알림 (7일 전, 3일 전부터 매일, 1일 전 최고 관리자 이관, 지난 것은 매일)', '권리침해 임시조치 기한 알림 (7일 전, 3일 전부터 매일, 1일 전 최고 관리자 이관, 지난 것은 매일)', 'PRM', 'APPLICATION', 'Y', 10, 5, '매일 09:15', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V92');
 
 -- 알림 문구 (보류의 경보)
 INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, TEMPLATE_APPROVAL_STATUS_CD, APPROVED_AT, USE_START_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
