@@ -25,7 +25,7 @@ class MigrationTest {
         assertThat(flyway.info().applied()).hasSize(35);   // V35 소셜 연결 폐기 재시도는 1시간마다.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
-        assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (EXPECTED_INTERVAL_MINUTE_CNT >= 1440)", String.class)).isEmpty();
+        assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(96);   // AI 공통 테이블 5개.  2026-12-20 클레임 4개 1차 (고객 반품 신청, 차수-20).  2026-12-20 배송지 주소록 (회원).  2026-12-19 1차로 올린 4개: 분리 보관, 저장 결제수단, 현금영수증·결제 부가 정보, 다운로드 대상 상세, 회원 등급 변경 이력, 외부 업체·영업일 달력, 주문 처리 기록 (주문), 재사용 금지 값, 데이터 변경 로그, 알림 2개, 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
