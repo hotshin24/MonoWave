@@ -118,7 +118,7 @@ public class PaymentService {
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제 기한이 지난 주문입니다.");
-            areas.requireDeliverable(orders.postalCode(o.orderId));   // 막기 전에 만든 결제 대기 주문도 여기서 멈춘다
+            orders.requireDeliverable(o.orderId, areas);   // 막기 전에 만든 결제 대기 주문도 여기서 멈춘다
             products.requireStillSellable(orders.skuIds(o.orderId));   // 주문 뒤 판매 중지·단종
 
             List<PaymentRow> ps = mapper.lockOrderPayments(o.orderId);
