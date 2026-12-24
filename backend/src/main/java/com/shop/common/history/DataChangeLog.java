@@ -51,7 +51,7 @@ public class DataChangeLog {
             Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_CN", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.MOBILE_PHONE_NUMBER_ENC", "FACT"),
             Map.entry("MBR_MEMBER_DETAIL.IDENTITY_REVERIFICATION_REQUIRED_YN", "VALUE"),
-            Map.entry("MBR_MEMBER_DETAIL.BIRTH_DT", "FACT"),
+            Map.entry("MBR_MEMBER.BIRTH_DT", "FACT"),
             Map.entry("MBR_MEMBER_DETAIL.GENDER_CD", "FACT"),
             Map.entry("MBR_MEMBER_DETAIL.FOREIGNER_YN", "FACT"),
             // 상품 29개 (sys/data.py DCT_LATE4),
