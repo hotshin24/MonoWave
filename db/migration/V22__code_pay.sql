@@ -349,7 +349,7 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102378, 1545, 'PAYMENT_POLICY', 'PAYMENT_FAILURE_LIMIT', '회원·카드별 결제 실패 한도', 'Payment Failure Limit', '회원·카드별 결제 실패 한도', 70, 'Y', '6', 'COUNT', 'INTEGER', '3', '20', 'SYSTEM', 'FLYWAY:V22'),
 (102431, 1545, 'PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT', 'IP별 결제 실패 한도', 'Payment Failure Limit per IP', 'IP별 결제 실패 한도', 80, 'Y', '24', 'COUNT', 'INTEGER', '5', '200', 'SYSTEM', 'FLYWAY:V22'),
 (102379, 1545, 'PAYMENT_POLICY', 'PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '결제 자동 제한 기간', 90, 'Y', '24', 'HOUR', 'INTEGER', '1', '168', 'SYSTEM', 'FLYWAY:V22'),
-(102380, 1545, 'PAYMENT_POLICY', 'CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '현금영수증 자진 발급 전 대기 일수', 100, 'Y', '3', 'DAY', 'INTEGER', NULL, '5', 'SYSTEM', 'FLYWAY:V22'),
+(102380, 1545, 'PAYMENT_POLICY', 'CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '현금영수증 자진 발급 전 대기 일수', 100, 'N', '3', 'DAY', 'INTEGER', NULL, '5', 'SYSTEM', 'FLYWAY:V22'),
 (102381, 1545, 'PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 최대 횟수', 'Escrow Registration Retry Max', '에스크로 배송 등록 재시도 최대 횟수', 110, 'Y', '3', 'COUNT', 'INTEGER', '0', '10', 'SYSTEM', 'FLYWAY:V22'),
 (102430, 1545, 'PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL', '에스크로 배송 등록 재시도 간격', 'Escrow Registration Retry Interval', '에스크로 배송 등록 재시도 간격', 120, 'Y', '5', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V22'),
 (102382, 1545, 'PAYMENT_POLICY', 'PAYMENT_REQUEST_IP_RETENTION_PERIOD', '결제 요청 IP 보관 기간', 'Payment Request IP Retention', '결제 요청 IP 보관 기간', 130, 'N', '6', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V22'),
