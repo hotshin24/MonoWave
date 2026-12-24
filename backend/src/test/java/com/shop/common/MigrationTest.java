@@ -22,8 +22,10 @@ class MigrationTest {
     @Test
     @DisplayName("마이그레이션 26개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(37);   // 배송 2차 V50~V52, 10년 삭제 V55.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
+        assertThat(flyway.info().applied()).hasSize(41);   // 소셜 재시도 1시간마다 V35. 회수 완료 규칙 V56. 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
         assertThat(flyway.info().pending()).isEmpty();
+        // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
+        assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(109);   // 배송 2차 13개 (V50).   // AI 공통 테이블 5개.  2026-12-20 클레임 4개 1차 (고객 반품 신청, 차수-20).  2026-12-20 배송지 주소록 (회원).  2026-12-19 1차로 올린 4개: 분리 보관, 저장 결제수단, 현금영수증·결제 부가 정보, 다운로드 대상 상세, 회원 등급 변경 이력, 외부 업체·영업일 달력, 주문 처리 기록 (주문), 재사용 금지 값, 데이터 변경 로그, 알림 2개, 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
@@ -39,7 +41,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(695);   // 배송 2차 +93 (V51).   // AI 컬럼 +31 (V29).  클레임 코드 컬럼 +34 (V27, 2026-12-20).  배송지 주소록 코드 컬럼 5,  새 1차 테이블 4개의 코드 컬럼, 다운로드 대상 상세의 정보주체 유형 +1, 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027
         // 배치 작업 47행 = 1차 작업 목록 (상품 보관 정리, 재고 보관 정리, 회원 수동 등급 만료, 재고 등급 기준 적용, 배치, 로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(51);   // AI 보관 정리 (V31),  회원 보관 정리, 재판매 의심 보류 알림, 소셜 연결 폐기 재시도
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND (UPDATED_AT IS NULL OR JOB_CD = 'MBR_SOCIAL_TOKEN_REVOKE')", Integer.class)).isEqualTo(51);   // 소셜 재시도는 V35가 고침.    // AI 보관 정리 (V31),  회원 보관 정리, 재판매 의심 보류 알림, 소셜 연결 폐기 재시도
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행 + 늦은 권한 4(재고 조정 승인, 상품 마스터 승인, 알림 템플릿 승인, 주문 쓰기),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);

@@ -136,8 +136,8 @@ public interface OrderMapper {
 
     List<Long> findOrderItemIds(@Param("orderId") long orderId);
 
-    /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인) */
-    List<Long> findOrderSkuIds(@Param("orderId") long orderId);
+    /** 주문 상품 줄과 주문 때 복사한 값 (결제 시작 때 다시 확인) */
+    List<com.shop.product.domain.OrderedLine> findOrderedLines(@Param("orderId") long orderId);
 
     /** 계약 서면이 교부됐는지  */
     boolean existsContractIssued(@Param("orderId") long orderId);
