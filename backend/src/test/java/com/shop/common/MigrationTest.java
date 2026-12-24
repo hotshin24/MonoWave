@@ -22,7 +22,7 @@ class MigrationTest {
     @Test
     @DisplayName("마이그레이션 26개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(37);   // 배송 2차 V50~V52, 10년 삭제 V55.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
+        assertThat(flyway.info().applied()).hasSize(39);   // 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
