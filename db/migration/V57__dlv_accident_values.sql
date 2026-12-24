@@ -1,4 +1,4 @@
--- V57__dlv_accident_values.sql: 배송 사고가 쓰는 정책값 3개, 상태 이력 대상 2개, 데이터 변경 대상 12개
+-- V57__dlv_accident_values.sql: 배송 사고가 쓰는 정책값 3개, 상태 이력 대상 2개, 데이터 변경 대상 12개, 회수 원인 3개의 내부 목표 영업일 수
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -29,3 +29,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104072, 1601, 'DATA_CHANGE_TARGET', 'DCT_0108', '회수 사고 · 보완 요청 일시', 'Pickup Waybill Accident · Supplement Requested At', '회수 사고 · 보완 요청 일시', 1080, 'N', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'SUPPLEMENT_REQUESTED_AT', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V57'),
 (104699, 1601, 'DATA_CHANGE_TARGET', 'DCT_0155', '출고 사고 · 배상 받은 금액', 'Waybill Accident · Compensation Received Amount', '출고 사고 · 배상 받은 금액', 1550, 'N', 'DLV_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V57'),
 (104700, 1601, 'DATA_CHANGE_TARGET', 'DCT_0156', '회수 사고 · 배상 받은 금액', 'Pickup Waybill Accident · Compensation Received Amount', '회수 사고 · 배상 받은 금액', 1560, 'N', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V57');
+
+-- PICKUP_REASON 회수 접수의 내부 목표 영업일 수 (V51이 넣은 행). 고객 약속이나 법정 기한이 아니다
+UPDATE SYS_CODE SET ATTR1_VAL = '1', CODE_DESC = CODE_NM, UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V57', UPDATED_AT = CURRENT_TIMESTAMP(6) WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'RETURN_PICKUP';
+UPDATE SYS_CODE SET ATTR1_VAL = '1', CODE_DESC = CODE_NM, UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V57', UPDATED_AT = CURRENT_TIMESTAMP(6) WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'EXCHANGE_PICKUP';
+UPDATE SYS_CODE SET ATTR1_VAL = '1', CODE_DESC = CODE_NM, UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V57', UPDATED_AT = CURRENT_TIMESTAMP(6) WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'REPAIR_PICKUP';
