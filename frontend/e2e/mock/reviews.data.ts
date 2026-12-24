@@ -59,21 +59,21 @@ export const writable = {
 const mine = {
   reviewId: 9009, rowVersion: 3, orderNo: "20261110-EF34GH", orderItemNo: "20261110-EF34GH-01", styleNo: "MOCK001", productName: "Wool Coat",
   colorName: "Black", sizeName: "M", rating: 4, sizeFeedback: "TRUE_TO_SIZE", body: "Warm enough for December.",
-  photos: [] as { mediaId: number; width: number; height: number; status: string; hiddenReason: string | null; marketingUse: boolean }[],
+  photos: [] as { mediaId: number; width: number; height: number; status: string; inspection: string; hiddenReason: string | null; marketingUse: boolean; objection?: object }[],
   status: "PUBLISHED", hiddenReason: null as string | null,
   objection: { allowed: false, at: null as string | null, result: null as string | null, resultReason: null as string | null },
   sellerReply: null, editable: true, editableUntil: "2027-02-10T23:59:59", createdAt: "2026-12-01T10:00:00", editedAt: null as string | null,
 };
-const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", hiddenReason: null as string | null, marketingUse: false };
+const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", inspection: "PASSED", hiddenReason: null as string | null, marketingUse: false };
 const hidden = { ...mine, status: "HIDDEN", editable: false };
 
 /** 문서의 "상태마다 보이는 것" 표와 한 줄씩 짝이다 */
 export const myReviews = {
   published: { ...mine, photos: [photo, { ...photo, mediaId: 602, marketingUse: true }] },
   periodEnded: { ...mine, editable: false, editableUntil: "2026-12-10T23:59:59" },
-  photoChecking: { ...mine, photos: [{ ...photo, status: "PENDING" }] }, // [임시] 검사 상태가 이 칸에 오는지
-  photoBlocked: { ...mine, photos: [{ ...photo, status: "BLOCKED" }] }, // [임시]
-  photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // [임시] 사진의 objection
+  photoNotReady: { ...mine, photos: [{ ...photo, inspection: "PENDING" }] }, // 이 A면 저장하는 요청 안에서 검사가 끝나 나오지 않음. 와도 "Not visible"만 보임
+  photoBlocked: { ...mine, photos: [{ ...photo, inspection: "BLOCKED" }] },
+  photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // POST …/{reviewId}/media/{mediaId}/objection
   hiddenByReports: { ...hidden, hiddenReason: "REPORT_ACCUMULATED", objection: { ...mine.objection, allowed: true } },
   objectionPending: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: null, resultReason: null } },
   objectionAccepted: { ...mine, objection: { allowed: false, at: "2026-12-22T09:00:00", result: "ACCEPTED", resultReason: null } },
@@ -88,8 +88,9 @@ export const myReviews = {
 export const errors = {
   alreadyWritten: [409, { code: "REVIEW_ALREADY_WRITTEN", reviewId: 9009 }],
   periodEnded: [409, { code: "REVIEW_PERIOD_ENDED" }],
-  notWritable: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NO_QTY_LEFT" }], // [임시] reason 값
-  blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], // [임시] 칸 이름
+  notWritable: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NO_REMAINING_QTY" }],
+  notDelivered: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NOT_DELIVERED" }],
+  blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], //  답 전이라 처음에는 나오지 않을 수 있음
   photoType: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 1, reason: "TYPE" }],
   photoTooLarge: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 0, reason: "TOO_LARGE" }],
   requestTooLarge: [413, { code: "REVIEW_REQUEST_TOO_LARGE" }],
