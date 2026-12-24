@@ -269,12 +269,12 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102252, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'OTHER', '기타', 'Other', '기타', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- STOCK_POLICY 재고 정책 기준값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102409, 1547, 'STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE', '판매 상품 리오더 입고 기간', 'Reorder Inbound Window (Sale)', '판매 상품 리오더 입고 기간', 10, 'Y', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V24'),
+(102409, 1547, 'STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE', '판매 상품 리오더 입고 기간', 'Reorder Inbound Window (Sale)', '판매 상품 리오더 입고 기간', 10, 'N', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V24'),
 (102411, 1547, 'STOCK_POLICY', 'LOW_REMAINING_DISPLAY_QTY', '잔여 수량 표시 기준', 'Low Remaining Display Quantity', '잔여 수량 표시 기준', 20, 'Y', '5', 'PIECE', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V24'),
 (102412, 1547, 'STOCK_POLICY', 'RESTOCK_NOTIFY_MIN_QTY', '재입고 알림 기준 수량', 'Restock Notification Min Quantity', '재입고 알림 기준 수량', 30, 'N', '3', 'PIECE', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102413, 1547, 'STOCK_POLICY', 'STOCKTAKE_APPROVAL_QTY', '실사 조정 승인 기준 수량', 'Stocktake Approval Threshold', '실사 조정 승인 기준 수량', 40, 'Y', '12', 'PIECE', 'INTEGER', '1', '1000', 'SYSTEM', 'FLYWAY:V24'),
 (102414, 1547, 'STOCK_POLICY', 'DAILY_CLOSING_TIME', '재고 마감 시각', 'Daily Stock Closing Time', '재고 마감 시각', 50, 'N', '00:00', 'TIME_OF_DAY', 'TIME', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102415, 1547, 'STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '검수 대기 적체 일수', 60, 'Y', '3', 'DAY', 'INTEGER', '1', '30', 'SYSTEM', 'FLYWAY:V24'),
+(102415, 1547, 'STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '검수 대기 적체 일수', 60, 'N', '3', 'DAY', 'INTEGER', '1', '30', 'SYSTEM', 'FLYWAY:V24'),
 (102417, 1547, 'STOCK_POLICY', 'RESTOCK_DEMAND_COUNT', '재입고 수요 신호 기준 신청 수', 'Restock Demand Request Count', '재입고 수요 신호 기준 신청 수', 70, 'N', '30', 'COUNT', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102418, 1547, 'STOCK_POLICY', 'INBOUND_WAIT_DUE_DAYS', '입고 차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '입고 차수 배정 대기 기한', 80, 'N', '14', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102419, 1547, 'STOCK_POLICY', 'TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '창고 이동 도착 확인 기한', 90, 'Y', '48', 'HOUR', 'INTEGER', '1', '336', 'SYSTEM', 'FLYWAY:V24'),

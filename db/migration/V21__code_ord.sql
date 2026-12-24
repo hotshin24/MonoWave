@@ -207,11 +207,11 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 -- ORDER_POLICY 주문 정책 기준값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102345, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_CARD', '카드 결제 기한', 'Payment Due (Card)', '카드 결제 기한', 10, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
-(102346, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_ONE_CLICK', '원클릭 결제 기한', 'Payment Due (One-Click)', '원클릭 결제 기한', 20, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
+(102346, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_ONE_CLICK', '원클릭 결제 기한', 'Payment Due (One-Click)', '원클릭 결제 기한', 20, 'N', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
 (102347, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_EASY_PAY', '간편결제 결제 기한', 'Payment Due (Easy Pay)', '간편결제 결제 기한', 30, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
-(102348, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_VIRTUAL_ACCOUNT', '가상계좌 결제 기한', 'Payment Due (Virtual Account)', '가상계좌 결제 기한', 40, 'Y', '1440', 'MINUTE', 'INTEGER', '60', '10080', 'SYSTEM', 'FLYWAY:V21'),
-(102349, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_ACCOUNT_TRANSFER', '계좌이체 결제 기한', 'Payment Due (Account Transfer)', '계좌이체 결제 기한', 50, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
-(102350, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_MOBILE_PHONE', '휴대폰 결제 기한', 'Payment Due (Mobile Phone)', '휴대폰 결제 기한', 60, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
+(102348, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_VIRTUAL_ACCOUNT', '가상계좌 결제 기한', 'Payment Due (Virtual Account)', '가상계좌 결제 기한', 40, 'N', '1440', 'MINUTE', 'INTEGER', '60', '10080', 'SYSTEM', 'FLYWAY:V21'),
+(102349, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_ACCOUNT_TRANSFER', '계좌이체 결제 기한', 'Payment Due (Account Transfer)', '계좌이체 결제 기한', 50, 'N', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
+(102350, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_MOBILE_PHONE', '휴대폰 결제 기한', 'Payment Due (Mobile Phone)', '휴대폰 결제 기한', 60, 'N', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
 (102351, 1544, 'ORDER_POLICY', 'PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '통합 결제창 공통 결제 기한', 70, 'Y', '30', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V21'),
 (102352, 1544, 'ORDER_POLICY', 'EXPIRED_ORDER_RETENTION_PERIOD', '결제 만료 주문 보관 기간', 'Expired Order Retention', '결제 만료 주문 보관 기간', 80, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V21'),
 (102353, 1544, 'ORDER_POLICY', 'AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '자동 구매 확정 일수', 90, 'Y', '7', 'DAY', 'INTEGER', '7', '30', 'SYSTEM', 'FLYWAY:V21'),
