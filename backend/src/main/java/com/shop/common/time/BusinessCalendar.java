@@ -15,7 +15,7 @@ import java.util.Map;
  * 계산할 때마다 DB를 읽어 관리자 수정이 바로 반영된다. 기한은 "기준일 다음 날부터 세어 n번째 Y 날짜"다.
  * <ul>
  *   <li>{@link Kind#BUSINESS} 법정 영업일: 공급 조치 기한(주문), 법정 출고 기한(배송), 환급 기한(결제), 접속 기록 업무 시간 밖</li>
- *   <li>{@link Kind#SHIPPING} 출고 작업일: 내부 출고 목표일(배송, 재발송)</li>
+ *   <li>{@link Kind#SHIPPING} 출고 작업일: 내부 출고 목표일(배송, 재발송), 당일 출고 마감 감시</li>
  *   <li>{@link Kind#PICKUP} 택배 집화일: 도착 예정일(배송)</li>
  * </ul>
  * 달력에 없는 날짜는 토·일만 빼고 세고 경고 로그를 남긴다. 빠진 해는 시스템 매일 검증이 60일 전에 알린다.
@@ -55,6 +55,23 @@ public class BusinessCalendar {
                 if (left == 0) return y;
             }
             x = to;
+        }
+    }
+
+    /** d가 kind 날짜인가 */
+    public boolean isOpen(LocalDate d, Kind kind) {
+        return open(d, read(d, d, kind));
+    }
+
+    /** d 앞의 가장 가까운 kind 날짜 (d는 빼고) */
+    public LocalDate previous(LocalDate d, Kind kind) {
+        LocalDate x = d;
+        while (true) {
+            LocalDate from = x.minusDays(40), to = x.minusDays(1);
+            Map<LocalDate, Boolean> days = read(from, to, kind);
+            for (LocalDate y = to; !y.isBefore(from); y = y.minusDays(1))
+                if (open(y, days)) return y;
+            x = from;
         }
     }
 

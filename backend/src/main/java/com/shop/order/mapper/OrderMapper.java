@@ -59,6 +59,9 @@ public interface OrderMapper {
 
     int updateOrderStatus(OrderStatusChange change);
 
+    /** 결제 기한 다시 정함. 행 버전이 다르면 0 */
+    int updatePaymentDue(OrderPaymentState order);
+
     int updateItemStatus(OrderItemStatusChange change);
 
     // ---- 배송 반영
