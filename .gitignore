@@ -16,3 +16,6 @@ docs/pdf/질문/
 
  
 tools/pdfgen/interview/
+
+# 파이썬 임시 파일
+__pycache__/
