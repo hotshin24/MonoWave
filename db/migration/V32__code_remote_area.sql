@@ -10,5 +10,5 @@ INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GR
 (1981, 'REMOTE_AREA_POSTAL_CODE', '배송 제한 지역 우편번호 구간', 'Undeliverable Area Postal Code Range', 'DLV', '도서산간 구분', 'CODE', 'REMOTE_AREA', '시작 우편번호', 'TEXT', NULL, '끝 우편번호', 'TEXT', NULL, '주소 앞부분', 'TEXT', NULL, '법정동 코드 앞자리', 'TEXT', NULL, '배송 제한 지역 우편번호 구간', 'SYSTEM', 'FLYWAY:V32');
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(104961, 1981, 'REMOTE_AREA_POSTAL_CODE', 'JEJU', '제주특별자치도', 'Jeju', '제주특별자치도', 10, 'N', 'JEJU', '63000', '63644', '제주특별자치도', '50', 'SYSTEM', 'FLYWAY:V32'),
-(104962, 1981, 'REMOTE_AREA_POSTAL_CODE', 'ULLEUNG', '울릉군', 'Ulleung', '울릉군', 20, 'N', 'ISLAND_MOUNTAIN', '40200', '40240', '경상북도 울릉군', '47940', 'SYSTEM', 'FLYWAY:V32');
+(104961, 1981, 'REMOTE_AREA_POSTAL_CODE', 'JEJU', '제주특별자치도', 'Jeju', '제주특별자치도', 10, 'N', 'JEJU', '63000', '63644', '제주특별자치도,제주 제주시,제주 서귀포시', '50', 'SYSTEM', 'FLYWAY:V32'),
+(104962, 1981, 'REMOTE_AREA_POSTAL_CODE', 'ULLEUNG', '울릉군', 'Ulleung', '울릉군', 20, 'N', 'ISLAND_MOUNTAIN', '40200', '40240', '경상북도 울릉군,경북 울릉군', '47940', 'SYSTEM', 'FLYWAY:V32');
