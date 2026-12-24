@@ -36,7 +36,7 @@ public interface MemberAccountMapper {
     int promptRevocation(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") Write audit);
 
     /** 철회: 예정 시각 전 유예 회원만. 1차에는 제재 테이블이 없어 늘 정상으로  */
-    int revokeWithdrawal(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") Write audit);
+    int revokeWithdrawal(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("deferred") boolean deferred, @Param("w") Write audit);
 
     /** 탈퇴 확정 대상: 예정 시각이 지난 유예 회원  */
     List<Long> findWithdrawalTargets(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
