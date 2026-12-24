@@ -27,6 +27,7 @@ public enum NotificationType {
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
+    DLV_ACCIDENT_DEADLINE_ALERT(false, List.of("EMAIL"), 3, null, false, false),   // 알림
     PAY_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
