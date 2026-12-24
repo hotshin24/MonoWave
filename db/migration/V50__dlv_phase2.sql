@@ -349,7 +349,7 @@ CREATE TABLE DLV_PICKUP_WAYBILL (
   PICKED_UP_AT DATETIME(6) NULL COMMENT '집화 일시 (기사 방문 수거) | Picked Up At',
   EXPECTED_DELIVERY_DT DATE NULL COMMENT '창고 도착 예정 일자 | Expected Warehouse Arrival Date',
   DELIVERED_AT DATETIME(6) NULL COMMENT '창고 도착 일시 (반환받은 날) | Arrived at Warehouse At (Return Received)',
-  DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL VARCHAR(30) NULL COMMENT '창고 도착 근거 이벤트 택배사 코드 | Arrival Evidence Courier Event Code',
+  DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '창고 도착 근거 이벤트 택배사 코드 | Arrival Evidence Courier Event Code',
   MANUAL_DELIVERY_BASIS_CN VARCHAR(167) NULL COMMENT '수기 창고 도착 확인 근거 | Manual Arrival Confirmation Basis',
   MANUAL_DELIVERY_INPUT_AT DATETIME(6) NULL COMMENT '수기 창고 도착 입력 일시 | Manual Arrival Input At',
   MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID BIGINT NULL COMMENT '수기 창고 도착 입력 관리자 식별 번호 | Manual Arrival Input Administrator Identifier',
