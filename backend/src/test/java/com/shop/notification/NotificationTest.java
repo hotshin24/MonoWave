@@ -362,7 +362,7 @@ class NotificationTest {
     void noResponseAndMixedFailures() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
-        for (int i = 0; i < 4; i++) vendor.prepareSendFailure(PHONE, "ALIMTALK", "TEMPORARY_ERROR");
+        for (int i = 0; i < 4; i++) vendor.prepareNoResponse(PHONE, "ALIMTALK");
         for (int i = 0; i < 4; i++) {
             clock.set(NOW.plusMinutes(i));
             sendScope(scope);
