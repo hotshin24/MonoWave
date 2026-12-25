@@ -15,6 +15,7 @@ import type { ReturnsView } from "@/lib/returns";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
+import { orLockText } from "@/lib/lockRetry";
 
 // ④ Order Details (시안 .orderDetails 상태별, 설계 주문상세 화면).
 // 취소 버튼은 서버 판정 cancelable일 때만, 운송장은 창고를 떠난 출고만, 결제 대기는 Pay now.
@@ -68,7 +69,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           ? "Your order is already being prepared at our warehouse, so it can no longer be canceled. You can return it after delivery."
           : code === "ORDER_ITEM_NOT_CONFIRMABLE"
             ? "Purchase can be confirmed only after delivery."
-            : "Something went wrong. Please try again.",
+            : orLockText(code, "Something went wrong. Please try again."),
       );
       if (code === "ORDER_NOT_CANCELABLE") void load();
     } finally {
