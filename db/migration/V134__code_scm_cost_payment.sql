@@ -1,4 +1,4 @@
--- V134__code_scm_cost_payment.sql: 공통코드 그룹 14개, 값 56개, 사용 칸 32개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V134__code_scm_cost_payment.sql: 공통코드 그룹 14개, 값 57개, 사용 칸 32개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -73,7 +73,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104216, 1876, 'PURCHASE_LEDGER_EVENT', 'CONFIRM', '매입 확정', 'Confirm', '매입 확정', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
 (104217, 1876, 'PURCHASE_LEDGER_EVENT', 'DEDUCTION', '차감', 'Deduction', '차감', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
 (104218, 1876, 'PURCHASE_LEDGER_EVENT', 'PREPAYMENT_OFFSET', '선급 상계', 'Prepayment Offset', '선급 상계', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
-(104219, 1876, 'PURCHASE_LEDGER_EVENT', 'CORRECTION', '정정', 'Correction', '정정', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134');
+(104219, 1876, 'PURCHASE_LEDGER_EVENT', 'CORRECTION', '정정', 'Correction', '정정', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
+(104290, 1876, 'PURCHASE_LEDGER_EVENT', 'PREPAYMENT_REFUND', '선급 반환', 'Prepayment Refund', '선급 반환', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134');
 
 -- PURCHASE_DEDUCTION_REASON 차감 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
