@@ -122,7 +122,7 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 45개, 이름으로 부르는 DB 프로시저 21개, 소셜 연결 폐기 재시도, 회원 보관 정리, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 46개, 이름으로 부르는 DB 프로시저 21개, 소셜 연결 폐기 재시도, 회원 보관 정리, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
