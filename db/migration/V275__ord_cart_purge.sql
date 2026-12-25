@@ -1,18 +1,16 @@
--- V111__ord_cart_purge.sql: 장바구니 보관 기간 정책값 2개, 줄 수 상한 2개, 오래된 장바구니 정리 작업 (2차). 손으로 쓴 파일
+-- V275__ord_cart_purge.sql: 장바구니 보관 기간 정책값 2개, 오래된 장바구니 정리 작업 (2차). 손으로 쓴 파일
  
--- 줄 수 상한은 회원과 비회원 모두 50 (1차에서 정한 값). 담을 때만 검사하고, 로그인하며 합쳐 50을 넘어도 지우지 않는다.
+-- 줄 수 상한 두 값(50)은 V220이 넣었다. 담을 때만 검사하고, 로그인하며 합쳐 50을 넘어도 지우지 않는다.
  
 
 SET NAMES utf8mb4;
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102341, 1544, 'ORDER_POLICY', 'CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '회원 장바구니 보관 기간', 10, 'N', '90', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V111'),
-(102342, 1544, 'ORDER_POLICY', 'CART_GUEST_RETENTION', '비회원 장바구니 보관 기간', 'Guest Cart Retention', '비회원 장바구니 보관 기간', 20, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V111'),
-(102343, 1544, 'ORDER_POLICY', 'CART_MEMBER_MAX_ROWS', '회원 장바구니 행 수 상한', 'Member Cart Max Rows', '회원 장바구니 행 수 상한', 30, 'Y', '50', 'COUNT', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V111'),
-(102344, 1544, 'ORDER_POLICY', 'CART_GUEST_MAX_ROWS', '비회원 키당 장바구니 행 수 상한', 'Guest Cart Max Rows', '비회원 키당 장바구니 행 수 상한', 40, 'Y', '50', 'COUNT', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V111');
+(102341, 1544, 'ORDER_POLICY', 'CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '회원 장바구니 보관 기간', 10, 'N', '90', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V275'),
+(102342, 1544, 'ORDER_POLICY', 'CART_GUEST_RETENTION', '비회원 장바구니 보관 기간', 'Guest Cart Retention', '비회원 장바구니 보관 기간', 20, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V275');
 
 INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(67, 'ORD_CART_PURGE', '오래된 장바구니 정리', '오래된 장바구니 정리', 'ORD', 'DB_EVENT', 'Y', 30, 10, '매일 04:05', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V111');
+(67, 'ORD_CART_PURGE', '오래된 장바구니 정리', '오래된 장바구니 정리', 'ORD', 'DB_EVENT', 'Y', 30, 10, '매일 04:05', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V275');
 
 DELIMITER $$
 

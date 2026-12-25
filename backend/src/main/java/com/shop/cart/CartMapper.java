@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** 회원 장바구니 (주문, V109). 회원과 SKU마다 한 행 */
+/** 회원 장바구니 (주문, V273). 회원과 SKU마다 한 행 */
 @Mapper
 public interface CartMapper {
 
