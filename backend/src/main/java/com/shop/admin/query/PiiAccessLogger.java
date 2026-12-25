@@ -31,6 +31,11 @@ public class PiiAccessLogger {
             return memberId == null ? NONE : new Subject("MEMBER", String.valueOf(memberId));
         }
 
+        /** 협력사 담당자 연락처  */
+        public static Subject supplier(long supplierVendorId) {
+            return new Subject("SUPPLIER", String.valueOf(supplierVendorId));
+        }
+
         /** 관리자 계정 화면의 대상 관리자  */
         public static Subject admin(long adminUserId) {
             return new Subject("ADMIN_SELF", String.valueOf(adminUserId));
