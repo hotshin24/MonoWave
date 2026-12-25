@@ -46,11 +46,12 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
 
     /**
      * 운영 회의실의 종합 보고서에만 (켜기-회의 A). 모두 서버가 조회 결과에서 만든 것이다
-     * @param conflicts 판단이 갈리는 상품
+     * @param conflicts   판단이 갈리는 상품
      * @param notCompared 자료가 모자라 견주지 못한 것과 까닭. 비었다고 갈등이 없다는 뜻이 아니다
-     * @param basis 부분마다 무엇을 기준으로 읽었는지
+     * @param basis       부분마다 무엇을 기준으로 읽었는지
+     * @param order       결과를 낸 도우미의 코드, 보일 차례
      */
-    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis) {}
+    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) {}
 
     public record Conflict(String styleNo, String pair, List<Side> sides) {}
 
