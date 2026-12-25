@@ -19,6 +19,8 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함
       NEXT_PUBLIC_INQUIRY: process.env.NEXT_PUBLIC_INQUIRY || "off", // 고객센터
+      NEXT_PUBLIC_GUEST_INQUIRY: process.env.NEXT_PUBLIC_GUEST_INQUIRY || "off", // 비회원 문의
+      NEXT_PUBLIC_PRIVACY_REQUESTS: process.env.NEXT_PUBLIC_PRIVACY_REQUESTS || "off", // 개인정보와 권리 요청
       NEXT_PUBLIC_EXHIBITIONS: process.env.NEXT_PUBLIC_EXHIBITIONS || "off", // 기획전
       NEXT_PUBLIC_STORIES: process.env.NEXT_PUBLIC_STORIES || "off", // 룩북·매거진·코디
       NEXT_PUBLIC_TASTE: process.env.NEXT_PUBLIC_TASTE || "off", // 취향 My Style
