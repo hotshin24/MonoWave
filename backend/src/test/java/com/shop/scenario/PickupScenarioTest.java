@@ -379,6 +379,8 @@ class PickupScenarioTest extends Phase2Shop {
         Map<String, Object> body = new HashMap<>(Map.of("qty", arrived, "normalQty", normal, "defectiveQty", defective, "receiptChannelCd", "PHONE",
                 "receivedAt", c.at().toString(), "arrivedDt", d.at("/request/LAST_BOX_ARRIVED_AT").asString().substring(0, 10), "memo", "택배 회수"));
         body.put("rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId()));
+        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 온 길을 고르지 않으면 받지 않는다
+        body.put("sentByCustomer", false);
         JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 200);
         admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 두 번 눌러도 한 번
         expectedNormal += normal;
