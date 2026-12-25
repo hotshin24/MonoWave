@@ -147,6 +147,7 @@ public class DataChangeLog {
             // 공통코드 (추가 속성 5개, 시스템  이름, 설명, 정렬, 사용 여부 9개)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
+            Map.entry("PRM_REVIEW.SELLER_REPLY_CN", "VALUE"),   // 판매자 답글
             Map.entry("SYS_CODE.CODE_NM", "VALUE"), Map.entry("SYS_CODE.CODE_ENGLISH_NM", "VALUE"), Map.entry("SYS_CODE.CODE_DESC", "VALUE"),
             Map.entry("SYS_CODE.SORT_SN", "VALUE"), Map.entry("SYS_CODE.USE_YN", "VALUE"),
             Map.entry("SYS_CODE_GROUP.CODE_GROUP_NM", "VALUE"), Map.entry("SYS_CODE_GROUP.CODE_GROUP_ENGLISH_NM", "VALUE"),
