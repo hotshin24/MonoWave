@@ -26,13 +26,15 @@ public class OpsController {
     private final AiOpsService ai;
     private final IntegrityService integrity;
     private final TestResultService tests;
+    private final StorageService storage;
     private final AdminAuthorization authz;
 
-    public OpsController(SystemMonitor system, AiOpsService ai, IntegrityService integrity, TestResultService tests, AdminAuthorization authz) {
+    public OpsController(SystemMonitor system, AiOpsService ai, IntegrityService integrity, TestResultService tests, StorageService storage, AdminAuthorization authz) {
         this.system = system;
         this.ai = ai;
         this.integrity = integrity;
         this.tests = tests;
+        this.storage = storage;
         this.authz = authz;
     }
 
@@ -74,6 +76,14 @@ public class OpsController {
     public TestResultService.Results testResults(@AuthenticationPrincipal AdminPrincipal p) {
         requireSuper(p);
         return tests.read();
+    }
+
+    /** 표와 도메인의 크기, 바깥에서 잰 디스크와 백업, 보관과 파기. 1시간마다 읽어 둔 값이고 이 주소는 DB를 읽지 않는다 */
+    @GetMapping("/storage")
+    @AdminPermission(menu = "SYS_BATCH", action = "READ")
+    public Map<String, Object> storage(@AuthenticationPrincipal AdminPrincipal p) {
+        requireSuper(p);
+        return storage.view();
     }
 
     
