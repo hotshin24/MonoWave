@@ -45,13 +45,16 @@ public class AiCatalog {
 
     private static final String CUSTOMER_FORMAT = "Public example JSON: text, tables, links, checkPoints, drafts, products, sources, choices follow the supplied schema. Use only product facts from tool results; leave unsupported arrays empty.";
 
+    /** 답은 소리 내어 읽힌다. 화면 동작의 값은 서버가 채우므로 모델은 무엇을 할지와 품번만 적는다 */
+    private static final String VOICE_FORMAT = "공개 음성 응답 JSON: text, products, actions, choices, tables, links, checkPoints, drafts, sources는 서버 스키마를 따른다. 실행하지 않은 일을 했다고 말하지 않는다.";
+
     /** 도구 이름. 답의 출처와 "조회 중" 표시에 쓴다. 고객 도구는 영어 */
     public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"),
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
-            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("choose_item", "Item to add"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
@@ -79,6 +82,7 @@ public class AiCatalog {
     private final SizeTools sizes;
     private final AdReviewChecks review;
     private final FindTools find;
+    private final BagTools bag;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
@@ -91,6 +95,7 @@ public class AiCatalog {
         this.sizes = new SizeTools(products, codes);
         this.review = new AdReviewChecks(styles, products, prices, codes, clock);
         this.find = new FindTools(products, search);
+        this.bag = new BagTools(products);
     }
 
     public static String step(String progress, boolean forAdmin) {
@@ -99,7 +104,7 @@ public class AiCatalog {
     }
 
     /** 질문 앞에 붙일 지금의 자료를 읽는 조회. 없으면 null. 자주 바뀌어 설정 버전에 넣지 않는다 */
-    public java.util.concurrent.Callable<String> context(String agentCd) { return agentCd.equals("PRODUCT_FINDER") ? find::categories : null; }
+    public java.util.concurrent.Callable<String> context(String agentCd) { return agentCd.equals("PRODUCT_FINDER") || agentCd.equals("VOICE_SHOPPING") ? find::categories : null; }
 
     public AdReviewChecks review() { return review; }
 
@@ -117,9 +122,19 @@ public class AiCatalog {
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 64_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 64_000, 4_000, vendor),
-                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 64_000, 4_000, vendor)))
+                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 64_000, 4_000, vendor),
+                more(define("VOICE_SHOPPING", "Voice Shopping", List.of("검은색 코트 보여 줘", "M으로 하나 담아 줘"), false, "CUSTOMER", List.of(find.find(), sizes.info(), sizes.closest(), bag.choose()), List.of(), Map.of(), 64_000, 4_000, vendor), VOICE_FORMAT,
+                        "actions", array(object(Map.of("type", TEXT, "styleNo", Map.of("type", List.of("string", "null"))))))))
             m.put(d.code(), d);
         return m;
+    }
+
+    /** 답 칸 하나를 더한 정의 */
+    private static AiDefinition more(AiDefinition d, String format, String key, Map<String, Object> schema) {
+        @SuppressWarnings("unchecked") Map<String, Object> all = new LinkedHashMap<>((Map<String, Object>) d.resultSchema().get("properties"));
+        all.put(key, schema);
+        return new AiDefinition(d.code(), d.name(), d.examples(), d.forAdmin(), d.lane(), d.budgetType(), AgentTexts.system(d.code()) + format, d.tools(), d.startPermissions(), d.labels(), d.units(), d.drafts(), d.caps(), d.childLimit(),
+                d.vendor(), d.model(), d.options(), object(all), d.timing(), d.priceVerified());
     }
 
     /** 시험 환경에서만 등록한다. 한 명의 상한은 40단계(키보드 전용 50), 10분, 누적 12만/8천. 모델 호출 상한은 단계와 같다 */
