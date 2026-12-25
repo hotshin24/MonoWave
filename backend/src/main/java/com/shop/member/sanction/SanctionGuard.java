@@ -18,7 +18,8 @@ public class SanctionGuard {
 
 
 
-    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.ACCOUNT_SUSPENSION);
+    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.REVIEW, SanctionRules.Type.INQUIRY,
+            SanctionRules.Type.COUPON_POINT, SanctionRules.Type.ACCOUNT_SUSPENSION);
 
     private final SanctionMapper mapper;
     private final Clock clock;
@@ -29,8 +30,11 @@ public class SanctionGuard {
     }
 
     public void require(long memberId, SanctionRules.Type type) {
+        if (restricted(memberId, type)) throw new BusinessException(ErrorCode.MEMBER_RESTRICTED, "이용이 제한되어 있습니다. 고객센터에 문의해 주세요.");
+    }
+
+    public boolean restricted(long memberId, SanctionRules.Type type) {
         var now = mapper.findEffectiveTypes(memberId, LocalDateTime.now(clock));
-        if (now.contains(type.name()) || now.contains(SanctionRules.Type.ACCOUNT_SUSPENSION.name()))
-            throw new BusinessException(ErrorCode.MEMBER_RESTRICTED, "이용이 제한되어 있습니다. 고객센터에 문의해 주세요.");
+        return now.contains(type.name()) || now.contains(SanctionRules.Type.ACCOUNT_SUSPENSION.name());
     }
 }
