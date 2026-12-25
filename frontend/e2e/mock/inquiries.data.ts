@@ -61,13 +61,6 @@ export const myQuestions = {
   items: [my, { ...my, questionId: 2, secret: true, question: "Private one", answer: "Only you can see this.", answeredAt: "2026-12-21T11:00:00" }, { ...my, questionId: 4, question: "Hidden one", hiddenReason: "PERSONAL_INFO_EXPOSED" }],
   nextCursor: null,
 };
-/** 로그인 없이, Next 서버가 읽는다 (mock/server.mjs가 답해야 함). 묶음 CLAIM·MEMBER·ETC에는 글이 없다 */
-export const faqs = [
-  { faqId: 1, group: "DELIVERY", question: "How long does delivery take?", answer: "Usually 2 to 3 days.\nIslands take longer.", top: true },
-  { faqId: 2, group: "DELIVERY", question: "Can I change my address?", answer: "Yes, before we start packing.", top: false },
-  { faqId: 3, group: "PRODUCT", question: "How do I wash wool?", answer: "<b>By hand</b> in cold water.", top: false },
-];
-
 /** [HTTP 상태, 본문] */
 export const errors = {
   photo: (reason: string, photoIndex: number) => [400, { code: "INQUIRY_PHOTO_INVALID", reason, photoIndex }] as const,

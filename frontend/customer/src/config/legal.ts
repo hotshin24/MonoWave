@@ -1,3 +1,5 @@
+import { INQUIRY_ENABLED } from "./inquiry";
+
 // 고객 정적 쪽 내용 한 곳 (고객센터, 회원, 결정은 결정 기록 고객).
 // 본문 문안은 설계 대조표(개인정보처리방침_화면.pdf, 배송반품안내_화면.pdf)의 항목 순서대로 영문으로 쓴 데모 문안이다(법률 문안 아님).
 // 업체 이름·담당자·이메일은 포트폴리오 데모 값이다. 글 안의 [글자](주소)는 링크로 그린다(components/info/InfoSections).
@@ -24,6 +26,7 @@ export const contact = {
 
 // 정적 쪽 왼쪽 메뉴 하나
 export const infoMenu = [
+  ...(INQUIRY_ENABLED ? [{ href: "/faq", label: "FAQ" }] : []),
   { href: "/shipping-returns", label: "Shipping & Returns" },
   { href: "/track-order", label: "Track Your Order" },
   { href: "/customer-service", label: "Contact Us" },
