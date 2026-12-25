@@ -130,6 +130,8 @@ public class DataChangeLog {
             Map.entry("PRM_DISCOUNT_POLICY.POLICY_END_AT", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.USE_YN", "VALUE"),
             Map.entry("PRM_DISCOUNT_POLICY.CUSTOMER_DISPLAY_NM", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.NOTICE_DESC", "VALUE"),
             Map.entry("PRM_DISCOUNT_POLICY_RULE.MAX_ISSUE_QTY", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY_RULE.BUDGET_AMT", "VALUE"),
+            // 생산 계획 수량과 목표일, 시즌 매입 예산 (4차, 생산, 소싱)
+            Map.entry("SCM_PRODUCTION_PLAN.PLANNED_QTY", "VALUE"), Map.entry("SCM_PRODUCTION_PLAN.TARGET_INBOUND_DT", "VALUE"), Map.entry("SCM_SEASON_PLAN.PURCHASE_BUDGET_AMT", "VALUE"),
             // 공통코드 (추가 속성 5개, 시스템  이름, 설명, 정렬, 사용 여부 9개)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
