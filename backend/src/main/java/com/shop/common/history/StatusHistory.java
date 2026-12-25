@@ -14,9 +14,11 @@ public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
     static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태
-            "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "MBR_SANCTION",   // 배송 사고 (2차), 상품평 (3차), 제재 해제 요청
+            "PRM_CAMPAIGN",   // 캠페인 상태 (V67)
+            "MBR_ACCOUNT_MERGE_HIST", "MBR_PROFILE_IMAGE",   // 계정 병합, 프로필 이미지 검수 (2차)
+            "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "CLM_INQUIRY", "PRM_EXHIBITION", "PRM_NOTICE", "MBR_SANCTION",   // 배송 사고 (2차), 상품평·1:1 문의·기획전·공지 (3차), 제재 해제 요청
             "SCM_SUPPLIER", "SCM_PURCHASE_ORDER", "SCM_RECEIPT", "SCM_RECEIPT_INSPECTION",   // 협력사, 발주, 입고, 검수 (4차)
-            "SCM_SUPPLIER_PAYMENT", "SCM_SUPPLIER_BANK_ACCOUNT", "SCM_VENDOR_RETURN", "SCM_DISPOSAL_WORK", "SCM_PRODUCTION_PLAN", "SCM_COLOR_SWATCH");   // 지급, 계좌, 업체 반품, 처분, 생산 (4차)
+            "SCM_SUPPLIER_PAYMENT", "SCM_SUPPLIER_BANK_ACCOUNT", "SCM_VENDOR_RETURN", "SCM_DISPOSAL_WORK", "SCM_PRODUCTION_PLAN", "SCM_COLOR_SWATCH");   // 지급, 계좌, 반품, 처분, 생산 계획, 견본 (4차)
 
     private final StatusHistMapper mapper;
 
