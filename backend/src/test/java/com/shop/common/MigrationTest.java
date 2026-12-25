@@ -29,7 +29,7 @@ class MigrationTest {
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(162);   // 상품평 6개 (V90). 할인·쿠폰·제재 14개 (V61~V64). 배송 2차 13개 (V50).   // AI 공통 테이블 5개.  2026-12-20 클레임 4개 1차 (고객 반품 신청, 차수-20).  2026-12-20 배송지 주소록 (회원).  2026-12-19 1차로 올린 4개: 분리 보관, 저장 결제수단, 현금영수증·결제 부가 정보, 다운로드 대상 상세, 회원 등급 변경 이력, 외부 업체·영업일 달력, 주문 처리 기록 (주문), 재사용 금지 값, 데이터 변경 로그, 알림 2개, 통계 2개, 관리자 작업 로그, 가입 유입 경로, 시스템 3개 (상태 이력), 상품 판매 일 집계
-        assertThat(fks).isEqualTo(360);   // 상품평 (V90). 할인·쿠폰·제재 (V61~V64). 배송 2차 (V50).   // AI FK 12개.  클레임 FK 20개, 결제 → 클레임 2개 (2026-12-20).  배송지 → 회원, 회원 상세 기본 배송지 → 배송지 복합,  분리 보관 → 회원, 저장 결제수단 → 회원, 현금영수증 4개 (결제, 결제 취소, 자기 참조 2), 결제 부가 정보 2개 (결제, 주문 변경 이력), 등급 변경 이력 3개 (회원, 이전, 새 등급), 공통코드 값 → 그룹 복합 FK, 외부 업체 4개 (알림 템플릿, 발송, 운송장 → 업체, 업체 → 담당 관리자), 주문 처리 기록 5개 (주문, 주문 상품 복합, 상태 이력 자동 확정 근거, 환불 요청 단일, 복합), 알림 7개 (템플릿, 발송 → 템플릿 복합, 대체 자기, 회원, 주문), 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
+        assertThat(fks).isEqualTo(494);   // 상품평 (V90). 할인·쿠폰·제재 (V61~V64). 배송 2차 (V50).   // AI FK 12개.  클레임 FK 20개, 결제 → 클레임 2개 (2026-12-20).  배송지 → 회원, 회원 상세 기본 배송지 → 배송지 복합,  분리 보관 → 회원, 저장 결제수단 → 회원, 현금영수증 4개 (결제, 결제 취소, 자기 참조 2), 결제 부가 정보 2개 (결제, 주문 변경 이력), 등급 변경 이력 3개 (회원, 이전, 새 등급), 공통코드 값 → 그룹 복합 FK, 외부 업체 4개 (알림 템플릿, 발송, 운송장 → 업체, 업체 → 담당 관리자), 주문 처리 기록 5개 (주문, 주문 상품 복합, 상태 이력 자동 확정 근거, 환불 요청 단일, 복합), 알림 7개 (템플릿, 발송 → 템플릿 복합, 대체 자기, 회원, 주문), 가입 유입 경로 → 회원, 판매 일 집계 → 컬러 복합 FK (때 대응), 통합 뒤 넘김 정리 관리자 FK 10개, 표시 내용 이력 → 상태 이력, 판매 일 집계 → 컬러
         // 시드 : 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 49
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
@@ -44,7 +44,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND (UPDATED_AT IS NULL OR JOB_CD = 'MBR_SOCIAL_TOKEN_REVOKE')", Integer.class)).isEqualTo(57);   // 소셜 재시도는 V35가 고침.    // AI 보관 정리 (V31),  회원 보관 정리, 재판매 의심 보류 알림, 소셜 연결 폐기 재시도
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행 + 늦은 권한 4(재고 조정 승인, 상품 마스터 승인, 알림 템플릿 승인, 주문 쓰기),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(12);   // 4차 생산 담당·생산 결재자·재무 담당·재무 승인자 (V132, V135)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(91);   // 상품평 관리 메뉴 3 (V92). AI 사용량 메뉴 (V30),  개인정보 유출 대응 메뉴 3, 고객 요청 처리 메뉴 2, PG 설정 메뉴 2
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
