@@ -52,6 +52,7 @@ public class BatchAdminService {
     /** DB 이벤트 작업 → 프로시저 (V14~V17). 여기 없는 DB 작업은 코드가 없다 */
     static final Map<String, String> PROCEDURES = Map.ofEntries(
             Map.entry("PARTITION_MAINTENANCE", "PARTITION_MAINTENANCE_RUN"),
+            Map.entry("ORD_CART_PURGE", "ORD_CART_PURGE_RUN"),
             Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),
@@ -69,6 +70,7 @@ public class BatchAdminService {
             Map.entry("INV_COMMITMENT_PURGE", "INV_COMMITMENT_PURGE_RUN"),
             Map.entry("INV_RETENTION_PURGE", "INV_RETENTION_PURGE_RUN"),   // 배치
             Map.entry("MBR_RETENTION_PURGE", "MBR_RETENTION_PURGE_RUN"),   // 회원, 배치
+            Map.entry("PRM_BUDGET_AGGREGATE", "PRM_BUDGET_AGGREGATE_RUN"),   // 할인 실적, V212
             Map.entry("PRM_REVIEW_AGGREGATE", "PRM_REVIEW_AGGREGATE_RUN"),   // 리뷰, V94
             Map.entry("BATCH_RUN_PURGE", "BATCH_RUN_PURGE_RUN"),
             Map.entry("ORD_TEN_YEAR_PURGE", "ORD_TEN_YEAR_PURGE_RUN"));
