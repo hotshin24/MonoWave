@@ -1,4 +1,4 @@
--- V229__phase2_values_ns127.sql: 2차 기준값 16개, 회사 이메일 도메인 그룹 1개, 알림 종류 6개와 문구, 배치 작업 1개
+-- V229__phase2_values_ns127.sql: 2차 기준값 19개, 회사 이메일 도메인 그룹 1개, 알림 종류 6개와 문구, 배치 작업 1개
 -- 만든다. 손으로 고치지 않는다. 알림 종류의 값 목록 검사는 V221
  
 
@@ -22,13 +22,16 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (106631, 1546, 'DELIVERY_POLICY', 'PICKUP_COUNT_DUE_BUSINESS_DAYS', '도착한 회수 박스를 세는 목표 (영업일)', 'Pickup Count Due Business Days', '도착한 회수 박스를 세는 목표 (영업일)', 160, 'Y', '1', 'DAY', 'INTEGER', '1', '5', 'SYSTEM', 'FLYWAY:V229'),
 (106632, 1546, 'DELIVERY_POLICY', 'REMOTE_AREA_RECHECK_DAYS', '도서산간 기준 재확인 주기', 'Remote Area Recheck Days', '도서산간 기준 재확인 주기', 170, 'Y', '180', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V229');
 
--- CLAIM_POLICY 1개
+-- CLAIM_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106633, 1680, 'CLAIM_POLICY', 'CLAIM_PICKUP_EXPIRY_NOTICE_DAYS', '회수 만료 전 안내 일수', 'Claim Pickup Expiry Notice Days', '회수 만료 전 안내 일수', 70, 'Y', '3', 'DAY', 'INTEGER', '1', '7', 'SYSTEM', 'FLYWAY:V229');
+(106633, 1680, 'CLAIM_POLICY', 'CLAIM_PICKUP_EXPIRY_NOTICE_DAYS', '회수 만료 전 안내 일수', 'Claim Pickup Expiry Notice Days', '회수 만료 전 안내 일수', 70, 'Y', '3', 'DAY', 'INTEGER', '1', '7', 'SYSTEM', 'FLYWAY:V229'),
+(106639, 1680, 'CLAIM_POLICY', 'COURIER_LOSS_REVIEW_DAYS', '택배사 분실 다툼의 심사 목표 일수', 'Courier Loss Review Days', '택배사 분실 다툼의 심사 목표 일수', 80, 'Y', '7', 'DAY', 'INTEGER', '1', '14', 'SYSTEM', 'FLYWAY:V229');
 
--- PAYMENT_POLICY 1개
+-- PAYMENT_POLICY 3개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106634, 1545, 'PAYMENT_POLICY', 'TAX_INVOICE_INQUIRY_HOURS', '세금계산서 발급 결과 조회 시각', 'Tax Invoice Inquiry Hours', '세금계산서 발급 결과 조회 시각', 360, 'Y', '24', 'HOUR', 'INTEGER', '1', '72', 'SYSTEM', 'FLYWAY:V229');
+(106634, 1545, 'PAYMENT_POLICY', 'TAX_INVOICE_INQUIRY_HOURS', '세금계산서 발급 결과 조회 시각', 'Tax Invoice Inquiry Hours', '세금계산서 발급 결과 조회 시각', 360, 'Y', '24', 'HOUR', 'INTEGER', '1', '72', 'SYSTEM', 'FLYWAY:V229'),
+(106637, 1545, 'PAYMENT_POLICY', 'POINT_EXPIRY_FIRST_NOTICE_DAYS', '적립금 소멸 첫 안내 일수', 'Point Expiry First Notice Days', '적립금 소멸 첫 안내 일수', 370, 'Y', '30', 'DAY', 'INTEGER', '14', '60', 'SYSTEM', 'FLYWAY:V229'),
+(106638, 1545, 'PAYMENT_POLICY', 'POINT_EXPIRY_SECOND_NOTICE_DAYS', '적립금 소멸 두 번째 안내 일수', 'Point Expiry Second Notice Days', '적립금 소멸 두 번째 안내 일수', 380, 'Y', '7', 'DAY', 'INTEGER', '1', '13', 'SYSTEM', 'FLYWAY:V229');
 
 -- PROMOTION_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
