@@ -14,7 +14,8 @@ public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
     static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태
-            "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW");   // 배송 사고 (2차), 상품평 (3차)
+            "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW",   // 배송 사고 (2차), 상품평 (3차)
+            "SCM_SUPPLIER", "SCM_PURCHASE_ORDER", "SCM_RECEIPT", "SCM_RECEIPT_INSPECTION");   // 협력사, 발주, 입고, 검수 (4차)
 
     private final StatusHistMapper mapper;
 
