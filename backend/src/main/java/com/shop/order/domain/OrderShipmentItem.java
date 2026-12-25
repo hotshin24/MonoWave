@@ -20,7 +20,7 @@ public class OrderShipmentItem {
     public LocalDateTime deliveredAt;
     /** 저장된 자동 구매 확정 예정일  */
     public LocalDate autoPurchaseConfirmDueDt;
-    /** 배치가 확정에 쓰는 날: 저장된 예정일. 칸이 생기기 전에 배송 완료돼 기준을 모르면 배송 완료 + 31일  */
-    public LocalDate confirmDueDt;
+     
+    public String autoPurchaseConfirmBasisCd;
     public LocalDateTime purchaseConfirmedAt;
 }
