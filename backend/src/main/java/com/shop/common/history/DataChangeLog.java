@@ -47,6 +47,16 @@ public class DataChangeLog {
             Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
             // 현재고 대표 로케이션 (재고), 창고 7칸, 구현
             Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
+            // 협력사 거래 조건
+            Map.entry("SCM_SUPPLIER.PRODUCTION_COUNTRY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TRADE_CURRENCY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_TERM_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_DAY_CNT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PREPAYMENT_RT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.INCOTERMS_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),
@@ -137,6 +147,7 @@ public class DataChangeLog {
             // 공통코드 (추가 속성 5개, 시스템  이름, 설명, 정렬, 사용 여부 9개)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
+            Map.entry("PRM_REVIEW.SELLER_REPLY_CN", "VALUE"),   // 판매자 답글
             Map.entry("SYS_CODE.CODE_NM", "VALUE"), Map.entry("SYS_CODE.CODE_ENGLISH_NM", "VALUE"), Map.entry("SYS_CODE.CODE_DESC", "VALUE"),
             Map.entry("SYS_CODE.SORT_SN", "VALUE"), Map.entry("SYS_CODE.USE_YN", "VALUE"),
             Map.entry("SYS_CODE_GROUP.CODE_GROUP_NM", "VALUE"), Map.entry("SYS_CODE_GROUP.CODE_GROUP_ENGLISH_NM", "VALUE"),
