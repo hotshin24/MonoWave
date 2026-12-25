@@ -1,4 +1,4 @@
--- V220__phase2_policy_values.sql: 2차 기능이 읽는 기준값 28개
+-- V220__phase2_policy_values.sql: 2차 기능이 읽는 기준값 26개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -39,14 +39,12 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (100520, 1055, 'MEMBER_POLICY', 'RETURN_ABUSE_RATE', '반품 남용 검토 반품률', 'Return Abuse Review Rate', '반품 남용 검토 반품률', 80, 'Y', '50', 'PERCENT', 'DECIMAL', '20', '100', 'SYSTEM', 'FLYWAY:V220'),
 (102982, 1055, 'MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD', '수신거부 링크 유효 기간', 'Unsubscribe Link Valid Period', '수신거부 링크 유효 기간', 210, 'Y', '90', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V220');
 
--- SYSTEM_POLICY 6개
+-- SYSTEM_POLICY 4개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102648, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_REFUND_ACCOUNT_ONE_WON', '인증번호 유효 시간 (환불 계좌 1원 인증)', 'Verification Expiry (Refund Account One-Won)', '인증번호 유효 시간 (환불 계좌 1원 인증)', 20, 'Y', '10', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
 (102649, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_GIFT_RECIPIENT', '인증번호 유효 시간 (선물 받는 사람 확인)', 'Verification Expiry (Gift Recipient)', '인증번호 유효 시간 (선물 받는 사람 확인)', 30, 'Y', '5', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
-(102651, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_GUEST_ORDER_PASSWORD_RESET', '인증번호 유효 시간 (비회원 조회 비밀번호 재설정)', 'Verification Expiry (Guest Order Password Reset)', '인증번호 유효 시간 (비회원 조회 비밀번호 재설정)', 50, 'Y', '5', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
 (102653, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_REFUND_ACCOUNT_ONE_WON', '인증 시도 한도 (환불 계좌 1원 인증)', 'Verification Attempt Limit (Refund Account One-Won)', '인증 시도 한도 (환불 계좌 1원 인증)', 70, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220'),
-(102654, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GIFT_RECIPIENT', '인증 시도 한도 (선물 받는 사람 확인)', 'Verification Attempt Limit (Gift Recipient)', '인증 시도 한도 (선물 받는 사람 확인)', 80, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220'),
-(102656, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GUEST_ORDER_PASSWORD_RESET', '인증 시도 한도 (비회원 조회 비밀번호 재설정)', 'Verification Attempt Limit (Guest Order Password Reset)', '인증 시도 한도 (비회원 조회 비밀번호 재설정)', 100, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220');
+(102654, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GIFT_RECIPIENT', '인증 시도 한도 (선물 받는 사람 확인)', 'Verification Attempt Limit (Gift Recipient)', '인증 시도 한도 (선물 받는 사람 확인)', 80, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220');
 
 -- CLAIM_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
