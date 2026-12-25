@@ -16,7 +16,7 @@ public final class ClaimRows {
         public Long memberId;
         public Long proxyAdminUserId;
         public LocalDateTime requestedAt;
-        public String claimStatusCd;        // APPROVED → COMPLETED / WITHDRAWN
+        public String claimStatusCd;        // APPROVED → COMPLETED / WITHDRAWN / REJECTED
         public LocalDateTime statusChangedAt;
         public LocalDateTime completedAt;
         public LocalDateTime withdrawnAt;
