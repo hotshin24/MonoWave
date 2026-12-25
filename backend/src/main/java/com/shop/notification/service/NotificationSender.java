@@ -5,6 +5,7 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
@@ -69,10 +70,12 @@ public class NotificationSender {
     private final TransactionTemplate nested;
 
     private final ExternalVendors vendors;
+    private final MemberLockSupport members;
 
     public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationPolicy props, FieldCipher cipher,
                               Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm,
-                              ExternalVendors vendors) {
+                              ExternalVendors vendors, MemberLockSupport members) {
+        this.members = members;
         this.vendors = vendors;
         this.mapper = mapper;
         this.vendor = vendor;
@@ -258,7 +261,7 @@ public class NotificationSender {
     private void lockMemberFor(NotificationSendRow r, boolean failed) {
         if (r.memberId == null) return;
         NotificationBusinessApplier a = failed ? null : applier(r);
-        if (failed || a != null && a.locksMemberFirst()) mapper.lockMemberShared(r.memberId);
+        if (failed || a != null && a.locksMemberFirst()) members.lockShared(r.memberId);
     }
 
     private NotificationSendRow lockClaimed(Claim c) {
