@@ -14,6 +14,7 @@ public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
     static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태
+            "INV_MONTHLY_CLOSING",   // 재고 월 마감 (V217)
             "PRM_CAMPAIGN",   // 캠페인 상태 (V67)
             "MBR_ACCOUNT_MERGE_HIST", "MBR_PROFILE_IMAGE",   // 계정 병합, 프로필 이미지 검수 (2차)
             "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "CLM_INQUIRY", "PRM_EXHIBITION", "PRM_NOTICE", "MBR_SANCTION",   // 배송 사고 (2차), 상품평·1:1 문의·기획전·공지 (3차), 제재 해제 요청
