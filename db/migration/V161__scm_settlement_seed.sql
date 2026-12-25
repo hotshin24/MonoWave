@@ -1,4 +1,4 @@
--- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 7개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 9개(협력사 연락처 1개 포함), 메뉴 4개의 권한 17개
+-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 7개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 -- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 ESCROW_PAYOUT_DUE_DAYS, NOTIFICATION_COUNT_DIFF_RT, BANK_MATCH_WAIT_DAYS, 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).
@@ -76,8 +76,7 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104031, 1601, 'DATA_CHANGE_TARGET', 'DCT_0095', 'PG 수수료 계약 · 수수료율', 'PG Fee Contract · Fee Rate', 'PG 수수료 계약 · 수수료율', 950, 'N', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'FEE_RT', 'VALUE', '4차', NULL, 'SYSTEM', 'FLYWAY:V161'),
 (104032, 1601, 'DATA_CHANGE_TARGET', 'DCT_0096', 'PG 수수료 계약 · 무이자 개월별 분담률', 'PG Fee Contract · Interest Free Share Rate', 'PG 수수료 계약 · 무이자 개월별 분담률', 960, 'N', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'INTEREST_FREE_SHARE_JSON', 'VALUE', '4차', NULL, 'SYSTEM', 'FLYWAY:V161'),
 (104033, 1601, 'DATA_CHANGE_TARGET', 'DCT_0097', 'PG 수수료 계약 · 적용 시작 일자', 'PG Fee Contract · Apply Start Date', 'PG 수수료 계약 · 적용 시작 일자', 970, 'N', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_START_DT', 'VALUE', '4차', NULL, 'SYSTEM', 'FLYWAY:V161'),
-(104034, 1601, 'DATA_CHANGE_TARGET', 'DCT_0098', 'PG 수수료 계약 · 적용 종료 일자', 'PG Fee Contract · Apply End Date', 'PG 수수료 계약 · 적용 종료 일자', 980, 'N', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_END_DT', 'VALUE', '4차', NULL, 'SYSTEM', 'FLYWAY:V161'),
-(105919, 1601, 'DATA_CHANGE_TARGET', 'DCT_0176', '협력사 · 담당자 연락처', 'Supplier · Contact', '협력사 · 담당자 연락처', 1760, 'N', 'SCM_SUPPLIER', 'CONTACT_JSON_ENC', 'FACT', '4차', NULL, 'SYSTEM', 'FLYWAY:V161');
+(104034, 1601, 'DATA_CHANGE_TARGET', 'DCT_0098', 'PG 수수료 계약 · 적용 종료 일자', 'PG Fee Contract · Apply End Date', 'PG 수수료 계약 · 적용 종료 일자', 980, 'N', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_END_DT', 'VALUE', '4차', NULL, 'SYSTEM', 'FLYWAY:V161');
 
 -- 메뉴와 권한. 지급명세서 내려받기(DOWNLOAD)는 주민등록번호가 들어 인터넷망 차단 대상
 INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
