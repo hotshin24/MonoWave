@@ -14,6 +14,12 @@ import java.time.LocalDateTime;
 @Component
 public class SanctionGuard {
 
+    
+
+
+
+    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.ACCOUNT_SUSPENSION);
+
     private final SanctionMapper mapper;
     private final Clock clock;
 
