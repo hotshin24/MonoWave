@@ -8,6 +8,7 @@ CREATE PROCEDURE SYS_GRANT_APP()
 BEGIN
   DECLARE v_done INT DEFAULT 0;
   DECLARE v_table VARCHAR(64);
+  DECLARE v_append TINYINT;
   DECLARE c CURSOR FOR SELECT TABLE_NAME FROM information_schema.TABLES
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'flyway_schema_history';
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
@@ -20,8 +21,13 @@ BEGIN
   l: LOOP
     FETCH c INTO v_table;
     IF v_done = 1 THEN LEAVE l; END IF;
-    SET @g = CONCAT('GRANT ', IF(v_table IN ('SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG', 'INV_STOCK_LEDGER'), 'INSERT', 'INSERT, UPDATE, DELETE'),
-                    ' ON `', DATABASE(), '`.`', v_table, '` TO ''${appUser}''@''%''');
+    SET v_append = v_table IN ('SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG', 'INV_STOCK_LEDGER');
+     
+    IF v_append THEN
+      SET @g = CONCAT('REVOKE IF EXISTS UPDATE, DELETE ON `', DATABASE(), '`.`', v_table, '` FROM ''${appUser}''@''%''');
+      PREPARE s FROM @g; EXECUTE s; DEALLOCATE PREPARE s;
+    END IF;
+    SET @g = CONCAT('GRANT ', IF(v_append, 'INSERT', 'INSERT, UPDATE, DELETE'), ' ON `', DATABASE(), '`.`', v_table, '` TO ''${appUser}''@''%''');
     PREPARE s FROM @g; EXECUTE s; DEALLOCATE PREPARE s;
   END LOOP;
   CLOSE c;
