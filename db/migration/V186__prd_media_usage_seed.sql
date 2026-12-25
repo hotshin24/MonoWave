@@ -1,4 +1,4 @@
--- V186__prd_media_usage_relation_seed.sql: 정책값 1개, 배치 작업 1개
+-- V186__prd_media_usage_seed.sql: 정책값 1개, 배치 작업 1개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
