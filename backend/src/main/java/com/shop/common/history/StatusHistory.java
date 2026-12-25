@@ -13,7 +13,8 @@ import java.util.Set;
 public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
-    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON");   // 시즌 운영 상태
+    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태
+            "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "CLM_INQUIRY", "PRM_EXHIBITION", "PRM_NOTICE");   // 배송 사고 (2차), 상품평·1:1 문의·기획전·공지 (3차)
 
     private final StatusHistMapper mapper;
 
