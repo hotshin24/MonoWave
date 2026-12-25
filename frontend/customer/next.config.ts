@@ -20,6 +20,7 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함
       NEXT_PUBLIC_INQUIRY: process.env.NEXT_PUBLIC_INQUIRY || "off", // 고객센터
       NEXT_PUBLIC_EXHIBITIONS: process.env.NEXT_PUBLIC_EXHIBITIONS || "off", // 기획전
+      NEXT_PUBLIC_STORIES: process.env.NEXT_PUBLIC_STORIES || "off", // 룩북·매거진·코디
       NEXT_PUBLIC_NOTICES: process.env.NEXT_PUBLIC_NOTICES || "off", // 공지와 유출 공지 띠
       NEXT_PUBLIC_WISHLIST: process.env.NEXT_PUBLIC_WISHLIST || "off", // 찜
       NEXT_PUBLIC_PRODUCT_ALERTS: process.env.NEXT_PUBLIC_PRODUCT_ALERTS || "off", // 재입고·발매 알림
