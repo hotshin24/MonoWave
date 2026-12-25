@@ -14,6 +14,9 @@ public enum ErrorCode {
     POINT_IN_USE(HttpStatus.CONFLICT),              // 결제가 끝나지 않은 주문이 적립금을 쓰고 있어 계정을 합칠 수 없음
     POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
     POINT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),   // 관리자 지급에 다른 관리자의 승인이 필요함
+    DEPOSIT_NOT_ENOUGH(HttpStatus.CONFLICT),        // 쓸 수 있는 예치금이 모자람. availableAmt (2차 예치금)
+    DEPOSIT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT), // 같은 요청 번호로 다른 금액
+    DEPOSIT_APPROVAL_REQUIRED(HttpStatus.CONFLICT), // 예치금 조정은 언제나 다른 관리자의 승인이 필요함 (수정 A)
 
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
     LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전
@@ -430,6 +433,7 @@ public enum ErrorCode {
     MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),                // 지금은 합칠 수 없음. reason 칸에 까닭
     MERGE_EVIDENCE_INVALID(HttpStatus.BAD_REQUEST),        // 병합 증빙의 종류, 크기, 가리지 않은 주민등록번호
     MERGE_PREVIEW_CHANGED(HttpStatus.CONFLICT),            // 미리 본 것과 지금이 다름. 다시 보고 승인
+    EVIDENCE_EXTENSION_CONFLICT(HttpStatus.CONFLICT),      // 증빙 보관 연장: 횟수, 상태, 자기 승인
     EMPLOYEE_NOT_OPEN(HttpStatus.CONFLICT),                // 임직원 인증을 아직 열지 않음: 본인 사용 동의 글이 없음 (조건부 A)
     EMPLOYEE_EMAIL_NOT_ALLOWED(HttpStatus.BAD_REQUEST),    // 회사 이메일 목록에 없는 주소
     EMPLOYEE_EMAIL_IN_USE(HttpStatus.CONFLICT),            // 다른 계정이 쓴 회사 이메일
