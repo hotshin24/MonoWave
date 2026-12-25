@@ -26,6 +26,7 @@ public enum NotificationType {
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림, 구현
     CLM_REASON_CHANGED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 관리자가 반품 사유를 바꿔 확정함 (클레임 )
     CLM_PICKUP_EXPIRY_NOTICE(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한 3일 전
+    CLM_REJECTED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 오지 않은 상품의 반품을 거절함. 까닭과 이의를 내는 방법
     CLM_WITHDRAWN(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한이 지나 신청이 끝남
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
