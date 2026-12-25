@@ -42,12 +42,12 @@ const ADS = [
   "ADVERTISING_PUSH",
   "NIGHT_ADVERTISING",
 ] as const;
+ 
 const OPTIONAL = [
   "MARKETING_PRIVACY_COLLECTION",
   ...ADS,
   "BODY_INFORMATION",
   "ADVERTISING_PLATFORM_SHARE",
-  "ANALYTICS_OVERSEAS_TRANSFER",
 ] as const;
 const SHOWN = [...REQUIRED, ...OPTIONAL];
 
@@ -63,8 +63,6 @@ const LABEL: Record<string, string> = {
   BODY_INFORMATION: "(Optional) Body measurements for size advice",
   ADVERTISING_PLATFORM_SHARE:
     "(Optional) Sharing with advertising platforms for tailored ads",
-  ANALYTICS_OVERSEAS_TRANSFER:
-    "(Optional) Transfer of browsing data abroad for analytics",
 };
 
 export function JoinForm({
@@ -515,7 +513,6 @@ export function JoinForm({
               [
                 "BODY_INFORMATION",
                 "ADVERTISING_PLATFORM_SHARE",
-                "ANALYTICS_OVERSEAS_TRANSFER",
               ] as const
             ).map((k) => (
               <label key={k} className={styles.check}>
