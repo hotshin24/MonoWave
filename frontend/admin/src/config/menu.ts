@@ -18,6 +18,10 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRM_MEMBER_COUPON", name: "회원 쿠폰", path: "/discounts/member-coupons", screen: "관리자_프로모션_화면.pdf", tabOf: "PRM_DISCOUNT_POLICY" },   // 22번
       { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번
       ...(READY.contents ? [{ code: "PRM_DISPLAY_CONTENT", name: "매거진·룩북", path: "/contents", screen: "관리자_전시_화면.pdf" }] : []),   // 22번
+      ...(READY.home ? [   // 22번
+        { code: "PRM_DISPLAY_PAGE", name: "메인 화면", path: "/home-pages", screen: "관리자_전시_화면.pdf" },
+        { code: "PRM_DISPLAY_CATEGORY", name: "고객 메뉴", path: "/display-menus", screen: "관리자_전시_화면.pdf" },
+      ] : []),
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번
     ],
   },
