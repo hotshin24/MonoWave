@@ -1,4 +1,4 @@
--- V184__prd_media_usage.sql: 3차 테이블 1개
+-- V284__prd_media_usage.sql: 3차 테이블 1개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
