@@ -36,6 +36,12 @@ public interface AiPhrases {
     /** @param data 근거 자료. 자료가 필요 없는 항목이면 null. 돌려주는 값이 null이면 이 자료로는 그 항목을 쓸 수 없다 */
     String write(Pick pick, Outcome data);
 
+    
+
+
+
+    default List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) { return List.of(); }
+
     /** 고른 것과 상관없이 늘 보이는 확인할 점. 서버의 규칙이 정한 것이다 */
     List<String> checkPoints(Map<String, Outcome> evidence);
 }
