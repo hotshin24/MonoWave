@@ -23,6 +23,9 @@ public class OrderPolicy {
         this.listMaxStartYears = listMaxStartYears;
     }
 
+    /** 회원 장바구니 줄 수 상한 (CART_MEMBER_MAX_ROWS) */
+    public int cartMemberMaxRows() { return p.number(PolicyKey.ORDER_CART_MEMBER_MAX_ROWS); }
+
     /** 기본 배송비 (원, BASE_DELIVERY_FEE) */
     public long baseDeliveryFee() { return p.amount(PolicyKey.ORDER_BASE_DELIVERY_FEE); }
 
