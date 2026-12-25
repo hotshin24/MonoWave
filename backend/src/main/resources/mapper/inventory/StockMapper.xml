@@ -24,6 +24,8 @@
     </resultMap>
 
      
+    <select id="findLedgerCreatedAt" resultType="java.time.LocalDateTime">SELECT CREATED_AT FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = #{stockLedgerId}</select>
+
     <select id="findNormalIncreases" resultMap="increase">
         SELECT l.STOCK_LEDGER_ID, l.NORMAL_DELTA_QTY, l.CREATED_AT
           FROM INV_STOCK st
