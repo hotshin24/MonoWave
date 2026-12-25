@@ -122,11 +122,11 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 43개, 이름으로 부르는 DB 프로시저 21개, 소셜 연결 폐기 재시도, 회원 보관 정리, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 44개, 이름으로 부르는 DB 프로시저 21개, 소셜 연결 폐기 재시도, 회원 보관 정리, 재판매 의심 보류 알림, 알림 기한 감시, 시스템 매일 검증, 공통코드 매일 검증), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(43);
+        assertThat(jobs.codes()).hasSize(44);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 온 것. 코드가 오면 이 목록에서 빼야 통과한다. 그 밖의 작업은 모두 코드가 있다
