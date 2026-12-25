@@ -1,4 +1,4 @@
--- V160__code_scm_settlement.sql: 공통코드 그룹 36개, 값 177개, 사용 칸 96개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V160__code_scm_settlement.sql: 공통코드 그룹 36개, 값 178개, 사용 칸 96개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -101,7 +101,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103803, 1784, 'ADJUSTMENT_TYPE', 'OTHER', '기타', 'Other', NULL, 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160'),
 (103946, 1784, 'ADJUSTMENT_TYPE', 'LATE_LANDED_COST', '늦은 부대비', 'Late Landed Cost', '늦은 부대비', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160'),
 (103947, 1784, 'ADJUSTMENT_TYPE', 'FOREIGN_EXCHANGE_DIFFERENCE', '환차손익', 'Foreign Exchange Difference', '환차손익', 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160'),
-(103958, 1784, 'ADJUSTMENT_TYPE', 'BULK_SALE', '창고 일괄 매각', 'Warehouse Bulk Sale', '창고 일괄 매각', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160');
+(103958, 1784, 'ADJUSTMENT_TYPE', 'BULK_SALE', '창고 일괄 매각', 'Warehouse Bulk Sale', '창고 일괄 매각', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160'),
+(104002, 1784, 'ADJUSTMENT_TYPE', 'TRANSIT_LOSS', '운송 중 분실 손실', 'Transit Loss', '운송 중 분실 손실', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V160');
 
 -- EXTERNAL_FILE_TYPE 외부 자료 종류
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
