@@ -1,4 +1,4 @@
--- V183__prm_content_dictionary_evaluation_seed.sql: 정책값 3개, 상태 이력 대상 1개, 메뉴 2개와 권한 5개
+-- V183__prm_content_dictionary_evaluation_seed.sql: 정책값 3개, 상태 이력 대상 1개, 메뉴 2개와 권한 6개
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -10,16 +10,20 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103455, 1731, 'REVIEW_POLICY', 'REVIEW_REPLY_REPORT_MIN_JOIN_DAYS', '답글 신고를 세는 최소 가입 일수', 'Reply Report Minimum Join Days', '답글 신고를 세는 최소 가입 일수', 270, 'Y', '7', 'DAY', 'INTEGER', '0', '90', 'SYSTEM', 'FLYWAY:V183'),
 (103647, 1581, 'STATUS_HIST_TARGET', 'PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 콘텐츠', 145, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V183');
 
--- 메뉴와 권한. 콘텐츠의 승인은 쓴 사람이 아닌 관리자. 역할은 최고 관리자만 주고, 다른 역할은 관리자 화면에서 준다 (V104와 같음)
+-- 메뉴와 권한. 콘텐츠의 승인은 쓴 사람이 아닌 관리자. 금칙어는 고객 응대(7)가 넣고 다른 관리자가 승인한다. 나머지 역할은 관리자 화면에서 준다
 INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (189, 'PRM_DISPLAY_CONTENT', 'READ', '매거진·룩북', 315, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183'),
 (190, 'PRM_DISPLAY_CONTENT', 'WRITE', '매거진·룩북', 315, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183'),
 (191, 'PRM_DISPLAY_CONTENT', 'APPROVE', '매거진·룩북', 315, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183'),
 (192, 'PRM_SEARCH_DICTIONARY', 'READ', '검색 사전·금칙어', 325, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183'),
-(193, 'PRM_SEARCH_DICTIONARY', 'WRITE', '검색 사전·금칙어', 325, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183');
+(193, 'PRM_SEARCH_DICTIONARY', 'WRITE', '검색 사전·금칙어', 325, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183'),
+(194, 'PRM_SEARCH_DICTIONARY', 'APPROVE', '검색 사전·금칙어', 325, 'Y', 'N', 'SYSTEM', 'FLYWAY:V183');
 INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (1, 189, 'SYSTEM', 'FLYWAY:V183'),
 (1, 190, 'SYSTEM', 'FLYWAY:V183'),
 (1, 191, 'SYSTEM', 'FLYWAY:V183'),
 (1, 192, 'SYSTEM', 'FLYWAY:V183'),
-(1, 193, 'SYSTEM', 'FLYWAY:V183');
+(1, 193, 'SYSTEM', 'FLYWAY:V183'),
+(1, 194, 'SYSTEM', 'FLYWAY:V183'),
+(7, 192, 'SYSTEM', 'FLYWAY:V183'),
+(7, 193, 'SYSTEM', 'FLYWAY:V183');
