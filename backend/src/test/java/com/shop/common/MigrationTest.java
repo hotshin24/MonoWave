@@ -22,7 +22,7 @@ class MigrationTest {
     @Test
     @DisplayName("마이그레이션 26개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(125);   // 상품평 V90~V94. 배송 사고 기준 행 V57, 회수 목표일 설명 V58. 할인·쿠폰·제재 V60~V67. 소셜 재시도 1시간마다 V35. 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
+        assertThat(flyway.info().applied()).hasSize(127);   // 상품평 V90~V94. 배송 사고 기준 행 V57, 회수 목표일 설명 V58. 할인·쿠폰·제재 V60~V67. 소셜 재시도 1시간마다 V35. 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함.  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호.  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개.  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임).   // V26 1차 정리 작업 6개, V18~V25 공통코드 시드, V17 주문 정리, V14 배치 이벤트 프로시저, V15 통계·상품 판매 일 집계 프로시저, V16 비주문 출고 정리
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
         assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
@@ -37,7 +37,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_COLOR WHERE COLOR_CD = 'NONE'", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR", Integer.class)).isEqualTo(6);   // 1차 업체
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(538);   // 상품평 +17 (V91·V92). 할인 정책값 그룹 +1 (V67). 할인·쿠폰·제재 +41 (V66). 배송 2차 +33 (V51).   // 배송 제한 지역 우편번호 +1 (V32).  AI 그룹 +17 (V29).  클레임 그룹 +19 (V27, 2026-12-20).  분리 보관 사유, 저장 결제수단 상태, 현금영수증·결제대금예치·FDS·추가 결제 사유 그룹 +10 (2026-12-19 1차 테이블 4개), 등급 변경 사유 그룹, 공통코드 시드 V18~V25
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(3187);   // 상품평 +92 (V91·V92). 배송 사고 +17 (V57). 할인 정책값 +4, 이력·변경 기록 대상 +9 (V67). 할인·쿠폰·제재 +210 (V66). 배송 2차 정책값 +4 (V52). 배송 2차 +161 (V51).   // 배송 제한 지역 우편번호 +2 (V32).  AI 에이전트 이름 +5 (V29).  AI 값 +89 (V29).  명명 표준화  시드 누락 값 +3 (직권 탈퇴 사유 101041·101042·101052). 클레임 값 +93 (V27, 2026-12-20).  회원당 배송지 최대 개수 정책값 1차,  IP별 결제 실패 허용 횟수 정책값 +1, 결제대금예치 배송 등록 재시도 횟수·간격 정책값 +2 (결제), 위 그룹의 값, 업무 참조 유형 출고 요청, 재판매 의심 보류 알림, 출고 취소 안내, UTM 조회 최대 기간 정책값 1차, 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(3192);   // 상품평 +92 (V91·V92). 배송 사고 +17 (V57). 할인 정책값 +4, 이력·변경 기록 대상 +9 (V67). 할인·쿠폰·제재 +210 (V66). 배송 2차 정책값 +4 (V52). 배송 2차 +161 (V51).   // 배송 제한 지역 우편번호 +2 (V32).  AI 에이전트 이름 +5 (V29).  AI 값 +89 (V29).  명명 표준화  시드 누락 값 +3 (직권 탈퇴 사유 101041·101042·101052). 클레임 값 +93 (V27, 2026-12-20).  회원당 배송지 최대 개수 정책값 1차,  IP별 결제 실패 허용 횟수 정책값 +1, 결제대금예치 배송 등록 재시도 횟수·간격 정책값 +2 (결제), 위 그룹의 값, 업무 참조 유형 출고 요청, 재판매 의심 보류 알림, 출고 취소 안내, UTM 조회 최대 기간 정책값 1차, 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(1083);   // 상품평 +35 (V91). 할인·쿠폰·제재 +83 (V66). 배송 2차 +93 (V51).   // AI 컬럼 +31 (V29).  클레임 코드 컬럼 +34 (V27, 2026-12-20).  배송지 주소록 코드 컬럼 5,  새 1차 테이블 4개의 코드 컬럼, 다운로드 대상 상세의 정보주체 유형 +1, 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027
         // 배치 작업 47행 = 1차 작업 목록 (상품 보관 정리, 재고 보관 정리, 회원 수동 등급 만료, 재고 등급 기준 적용, 배치, 로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양
@@ -45,12 +45,12 @@ class MigrationTest {
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행 + 늦은 권한 4(재고 조정 승인, 상품 마스터 승인, 알림 템플릿 승인, 주문 쓰기),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(12);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(112);   // 상품평 관리 메뉴 3 (V92). AI 사용량 메뉴 (V30),  개인정보 유출 대응 메뉴 3, 고객 요청 처리 메뉴 2, PG 설정 메뉴 2
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(115);   // 상품평 관리 메뉴 3 (V92). AI 사용량 메뉴 (V30),  개인정보 유출 대응 메뉴 3, 고객 요청 처리 메뉴 2, PG 설정 메뉴 2
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
                         "ORD_ORDER:PII_UNMASK", "MBR_MEMBER:READ", "SYS_STAT_SALES:EXPORT", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ")
                 .doesNotContain("SHIPMENT:WRITE", "STOCK_ADJUST:WRITE", "STOCK:READ", "ADMIN_USER:READ");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(226);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(229);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자, 이메일, 배치 감시 알림)
