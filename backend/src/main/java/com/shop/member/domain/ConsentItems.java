@@ -28,6 +28,12 @@ public final class ConsentItems {
     public static final List<String> EDITABLE = List.of("ADVERTISING_EMAIL", "ADVERTISING_SMS", "ADVERTISING_PUSH", "NIGHT_ADVERTISING",
             "MARKETING_PRIVACY_COLLECTION", "BODY_INFORMATION", "ADVERTISING_PLATFORM_SHARE", "ANALYTICS_OVERSEAS_TRANSFER", "PRIVACY_USAGE_NOTICE");
 
+    
+
+
+
+    public static final Set<String> CLOSED = Set.of("ANALYTICS_OVERSEAS_TRANSFER");
+
     /** 안내·통지 최근 발송 일시를 현재 행에 두는 항목 (CK_MBR_CONSENT_NOTICE_SENT_AT) */
     public static final Set<String> NOTICE_CARRIED = Set.of("PRIVACY_USAGE_NOTICE", "ADVERTISING_SMS", "ADVERTISING_EMAIL", "ADVERTISING_PUSH",
             "NIGHT_ADVERTISING");
