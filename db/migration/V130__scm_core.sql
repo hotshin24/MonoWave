@@ -280,7 +280,7 @@ CREATE TABLE SCM_PURCHASE_ORDER_DOCUMENT (
   PRICE_LINKAGE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '하도급대금 연동 구분 코드 | Price Linkage Code',
   PRICE_LINKAGE_REASON_CN VARCHAR(334) NULL COMMENT '미연동 합의 사유 | Price Linkage Reason',
   PRICE_LINKAGE_JSON JSON NULL COMMENT '연동 조건 | Price Linkage Condition',
-  SUBCONTRACT_ACT_APPLIED_YN CHAR(1) NOT NULL DEFAULT ''N'' COMMENT '하도급법 적용 여부 | Subcontract Act Applied Flag',
+  SUBCONTRACT_ACT_APPLIED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '하도급법 적용 여부 | Subcontract Act Applied Flag',
   ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 | Row Version',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier',
