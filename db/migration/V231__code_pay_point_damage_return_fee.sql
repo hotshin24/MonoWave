@@ -1,4 +1,4 @@
--- V227__code_pay_point_damage_return_fee.sql: 공통코드 그룹 0개, 값 2개, 사용 칸 0개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V231__code_pay_point_damage_return_fee.sql: 공통코드 그룹 0개, 값 2개, 사용 칸 0개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- 단일 출처에서 만든다. 손으로 고치지 않는다.
  
 
@@ -6,8 +6,8 @@ SET NAMES utf8mb4;
 
 -- POINT_TRANSACTION_TYPE 적립금 거래 유형 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(105251, 1393, 'POINT_TRANSACTION_TYPE', 'RETURN_SHIPPING_FEE_DEDUCTION', '반품 배송비 차감', 'Return Shipping Fee Deduction', '반품 배송비 차감', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V227');
+(105251, 1393, 'POINT_TRANSACTION_TYPE', 'RETURN_SHIPPING_FEE_DEDUCTION', '반품 배송비 차감', 'Return Shipping Fee Deduction', '반품 배송비 차감', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V231');
 
 -- POINT_ACCRUAL_REASON 적립 사유 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(105250, 1396, 'POINT_ACCRUAL_REASON', 'DAMAGE_COMPENSATION', '손해 배상', 'Damage Compensation', '손해 배상', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V227');
+(105250, 1396, 'POINT_ACCRUAL_REASON', 'DAMAGE_COMPENSATION', '손해 배상', 'Damage Compensation', '손해 배상', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V231');
