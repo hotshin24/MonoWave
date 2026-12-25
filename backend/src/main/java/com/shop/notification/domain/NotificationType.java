@@ -24,6 +24,7 @@ public enum NotificationType {
     DLV_DELAYED(false, List.of("ALIMTALK", "LMS"), 4, null, true, false),   // 결과 반영: 출고 요청 지연 안내 일시 (배송, 알림)
     PAY_ABNORMAL_APPROVAL_CANCELED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림, 구현
+    CLM_REASON_CHANGED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 관리자가 반품 사유를 바꿔 확정함 (클레임 )
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림, 구현
@@ -32,6 +33,8 @@ public enum NotificationType {
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
+    CLM_INQUIRY_ANSWERED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 문의 답변 (고객센터). 내용은 넣지 않는다
+    CLM_INQUIRY_DEADLINE_ALERT(false, List.of("EMAIL"), 5, null, false, false),   // 관리자: 답변 목표 임박과 경과
     PRM_REVIEW_OBJECTION_RESULT(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 이의 결과 (리뷰)
     PRM_REVIEW_RIGHTS_ACTION(false, List.of("ALIMTALK", "LMS"), 3, null, true, true),   // 권리침해 임시조치 통지. 결과 반영: 작성자 통지 일시
     PRM_REVIEW_TEMP_MEASURE_EXPIRING(false, List.of("EMAIL"), 3, null, false, false),   // 관리자: 임시조치 기한 (확정표 8-5)
