@@ -18,7 +18,8 @@ public class SanctionGuard {
 
 
 
-    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.ACCOUNT_SUSPENSION);
+    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.ACCOUNT_SUSPENSION,
+            SanctionRules.Type.COUPON_POINT);   // 쿠폰 받기(CouponIssueService)와 주문에 쓰기(OrderDiscountService). 적립금은 서버를 만들 때 같은 제한을 본다
 
     private final SanctionMapper mapper;
     private final Clock clock;
