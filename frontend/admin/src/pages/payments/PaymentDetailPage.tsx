@@ -22,7 +22,7 @@ import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 결제 상세 (설계 관리자_결제_화면.pdf 2쪽  중 1차). 부가 정보(⑨)·PG 호출 로그(⑩)는 2차.
 // 같은 주문의 결제 시도(⑥)는 목록 API를 주문번호로 한 번 더 부름 (접속 기록 대량 조회 1행 더).
-// 상태를 바꾸는 처리(수동 확정 등)는 예외 처리함에서만. 여기서는 PG 재조회·가림 해제만.
+// 예외 완료와 취소 확정은 예외 처리함에서만. 여기서는 PG 재조회·가림 해제만.
 
 export function PaymentDetailPage() {
   const { paymentNo = "" } = useParams();
