@@ -21,4 +21,7 @@ public class ProductPolicy {
 
     /** 적용 상품정보제공고시 개정 시행일 NOTICE_REGULATION_REVISION_DT  */
     public LocalDate noticeRegulationRevisionDt() { return p.date(PolicyKey.PRODUCT_NOTICE_REGULATION_REVISION_DT); }
+
+    /** 기능성 표시의 성적서가 끝나기 이 일수 전에 알림 TEST_REPORT_EXPIRY_NOTICE_DAYS  */
+    public int testReportExpiryNoticeDays() { return p.number(PolicyKey.PRODUCT_TEST_REPORT_EXPIRY_NOTICE_DAYS); }
 }
