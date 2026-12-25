@@ -11,8 +11,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102390, 1545, 'PAYMENT_POLICY', 'PG_API_LOG_RETENTION', 'PG 호출 로그 보관 기간', 'PG API Log Retention', 'PG 호출 로그 보관 기간', 220, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V75'),
 (102396, 1545, 'PAYMENT_POLICY', 'RECON_RETENTION', '대사 실행·불일치 보관 기간', 'Reconciliation Retention', '대사 실행·불일치 보관 기간', 280, 'N', '5', 'YEAR', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V75'),
 (102398, 1545, 'PAYMENT_POLICY', 'PG_PERF_AGG_RETENTION', 'PG 5분 성능 집계 보관 기간', 'PG 5-Minute Metric Retention', 'PG 5분 성능 집계 보관 기간', 300, 'N', '3', 'YEAR', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V75'),
-(102435, 1545, 'PAYMENT_POLICY', 'ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '적립금 관리자 지급의 승인 기준 금액', 340, 'Y', '60000', 'KRW', 'INTEGER', '0', '1000000', 'SYSTEM', 'FLYWAY:V75'),
-(102436, 1545, 'PAYMENT_POLICY', 'ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '적립금 관리자 지급을 합하는 기간', 350, 'Y', '14', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V75');
+(102436, 1545, 'PAYMENT_POLICY', 'ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '적립금 관리자 지급의 승인 기준 금액', 340, 'Y', '60000', 'KRW', 'INTEGER', '0', '1000000', 'SYSTEM', 'FLYWAY:V75'),
+(102437, 1545, 'PAYMENT_POLICY', 'ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '적립금 관리자 지급을 합하는 기간', 350, 'Y', '14', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V75');
 
 -- STATUS_HIST_TARGET 상태 이력 대상
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
