@@ -23,9 +23,10 @@ type Pick = { styleNo: string; name: string; colorCd?: string };
 
 
 
-export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk, agentCd, tile }: {
+export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk, agentCd, tile, asked }: {
   runNo: string; answer: AiAnswer<ProductCardData>; start: Found; partial: boolean; active: boolean; onToken: (token: string) => void; onAsk: (o: ChoiceOption) => void;
   /** 상품 찾기가 아닌 도우미(사진 검색)의 답이면 그 코드 */ agentCd?: string; tile?: ReactNode;
+  /** 고객이 쓴 글. 사진 검색에서 적용한 조건과 나란히 보여 빠진 조건을 눈으로 알게 한다. 화면이 이 글을 해석하지는 않는다 */ asked?: string;
 }) {
   const [found, setFound] = useState(start);
   const [busy, setBusy] = useState<string | null>(null);
@@ -105,6 +106,8 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
       <span className={ai.badge}>{answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
       {side && <p>Similar items by type and color. They may not be the item in your photo.</p>}
       <div className={`${styles.search} ${side ? styles.searchWide : ""}`}>
+        {side && asked && <p className={styles.asked}>You asked: “{asked}”</p>}
+        {side && <h3 className={styles.asked}>Applied filters{search.conditions.length === 0 && ": none"}</h3>}
         {search.conditions.length > 0 && (
           <ul className={styles.conditions} aria-label="What we looked for">
             {search.conditions.map((c) => (
