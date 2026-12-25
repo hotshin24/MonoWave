@@ -227,11 +227,12 @@ public class NotificationService {
         }
     }
 
-    /** 효력 있는 역할로 (메뉴, 동작) 권한을 가진 사용 중 관리자 (알림 받는 사람) */
+    /** 효력 있는 이 역할을 가진 사용 중 관리자 */
     public List<Long> activeAdminsWithRole(String roleCd) {
         return mapper.findActiveAdminsWithRole(roleCd, now());
     }
 
+    /** 효력 있는 역할로 (메뉴, 동작) 권한을 가진 사용 중 관리자 (알림 받는 사람) */
     public List<Long> activeAdminsWithPermission(String menu, String action) {
         return mapper.findActiveAdminsWithPermission(menu, action, now());
     }
