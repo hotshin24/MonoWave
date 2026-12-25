@@ -12,7 +12,7 @@ CREATE TABLE MBR_MEMBER_SETTING (
   PAYMENT_PIN_LOCKED_AT DATETIME(6) NULL COMMENT '결제 비밀번호 잠금 일시 | Payment PIN Locked At',
   LAST_SAVED_PAYMENT_METHOD_ID BIGINT NULL COMMENT '최근 사용 저장 결제수단 식별 번호 | Last Used Saved Payment Method Identifier',
   CASH_RECEIPT_PURPOSE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 발급 용도 코드 | Default Cash Receipt Purpose Code',
-  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 식별 번호 유형 코드 | Default Cash Receipt Identifier Type Code',
+  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 식별 번호 유형 코드 | Default Cash Receipt Identifier Type Code',
   CASH_RECEIPT_IDENTIFIER_NUMBER_ENC VARBINARY(49) NULL COMMENT '현금영수증 기본 식별 번호 암호문 | Default Cash Receipt Identifier Number Ciphertext',
   REFUND_BANK_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '환불 계좌 은행 코드 | Refund Account Bank Code',
   REFUND_ACCOUNT_NUMBER_ENC VARBINARY(59) NULL COMMENT '환불 계좌 번호 암호문 | Refund Account Number Ciphertext',
