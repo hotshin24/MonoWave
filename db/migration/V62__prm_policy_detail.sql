@@ -61,7 +61,7 @@ CREATE TABLE PRM_DISCOUNT_POLICY_APPROVAL_HIST (
   APPROVAL_ROUND_SN INT NOT NULL COMMENT '결재 회차 | Approval Round Sequence',
   APPROVAL_REQUEST_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '결재 요청 유형 코드 | Approval Request Type Code',
   APPROVAL_STATUS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '결재 상태 코드 | Approval Status Code',
-  APPROVAL_TRIGGER_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '결재 필요 사유 코드 | Approval Trigger Code',
+  APPROVAL_TRIGGER_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '결재 필요 사유 코드 | Approval Trigger Code',
   REQUESTED_BY_ADMIN_USER_ID BIGINT NOT NULL COMMENT '요청 관리자 식별 번호 | Requested By Administrator Identifier',
   REQUESTED_AT DATETIME(6) NOT NULL COMMENT '요청 일시 | Requested At',
   REQUEST_REASON_DESC VARCHAR(334) NOT NULL COMMENT '요청 사유 | Request Reason Description',
