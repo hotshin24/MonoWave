@@ -57,6 +57,7 @@ public enum PolicyKey {
     /** 신고 가액을 적는 기준 금액  */
     DELIVERY_DECLARED_VALUE_THRESHOLD("DELIVERY_POLICY", "DECLARED_VALUE_THRESHOLD", "KRW"),
     /** 정책 그룹이 아니라 출고 요청 원인 코드의 추가 속성 1(내부 목표 출고 영업일 수)이다  */
+    DELIVERY_PICKUP_RETRY_MAX("DELIVERY_POLICY", "PICKUP_RETRY_MAX", "COUNT"),   // 회수 실패 뒤 다시 접수하는 횟수
     DELIVERY_TARGET_DAYS_MISSING_RESHIP("SHIPMENT_REQUEST_REASON", "MISSING_ITEM_RESHIPMENT", null),
     DELIVERY_TARGET_DAYS_NON_ORDER("SHIPMENT_REQUEST_REASON", "NON_ORDER", null),
     // 재고·상품
