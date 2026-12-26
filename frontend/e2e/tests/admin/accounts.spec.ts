@@ -51,8 +51,12 @@ test("관리자 계정: 발급 → 역할 부여 → 회수 → 정지 → 잠�
   await reason(r);
   await ok(page, /회수$/, "회수");
   await page.reload();
-  await expect(roles).toHaveCount(1);
-  await expect(roles.locator("td").filter({ hasText: grantedRole })).toHaveCount(0);
+   
+  await expect(roles).toHaveCount(2);
+  const revoked = roles.filter({ has: page.getByRole("cell", { name: grantedRole, exact: true }) });
+  await expect(revoked).toHaveCount(1);
+  await expect(revoked.locator("td").nth(2)).toContainText("회수");
+  await expect(revoked.getByRole("button", { name: "회수", exact: true })).toHaveCount(0);
 
   // 정지 → 잠금 해제 → 퇴사
   await card(page, "계정 상태").getByRole("button", { name: "정지" }).click();
