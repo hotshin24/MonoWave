@@ -131,6 +131,8 @@ test("쿠폰과 적립금을 함께 쓰면 배송비·결제액과 주문 저장
   expect(remaining.ok(), await remaining.text()).toBe(true);
   expect((await remaining.json()).balanceAmt).toBe(balanceBefore - pointAmt);
   await page.goto(`/account/orders/${no}`);
+   
+  await expect(page.getByRole("main")).toContainText("Coupons");
   await page.reload();
   await expect(page.getByRole("main")).toContainText("Coupons");
   await expect(page.getByRole("main")).toContainText("−₩5,000");
