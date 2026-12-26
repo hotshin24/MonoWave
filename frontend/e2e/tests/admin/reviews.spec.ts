@@ -63,6 +63,11 @@ test("상품평: 신고를 인정해 숨김 → 고객의 이의 → 숨긴 사�
 
   // 상품평 권한이 없는 관리자(데모의 이정민)는 화면을 거치지 않아도 막힌다
   const none = await Admin.as("plan.lee");
+   
+  const me = await none.call<{ loginId: string; superAdmin: boolean; permissions: string[] }>("GET", "/api/admin/me");
+  expect(me.loginId).toBe("plan.lee");
+  expect(me.superAdmin).toBe(false);
+  expect(me.permissions).not.toContain("PRM_REVIEW:APPROVE");
   await expect(none.call("POST", `/api/admin/reviews/${reviewId}/objection/accept`, judge, WHY)).rejects.toThrow(/: 403/);
   await none.close();
 });

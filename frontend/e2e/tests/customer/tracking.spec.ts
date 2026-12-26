@@ -30,7 +30,8 @@ test("택배사 소식이 들어오면 단계와 기록이 보이고, 배송 완
   const admin = await Admin.open();
   const no = await shipped(page, admin);
   const box = (await admin.waybillsOf(no))[0];
-  const parcel = page.getByRole("article", { name: /^Parcel/ });
+   
+  const parcel = page.getByRole("article", { name: "Your parcel", exact: true });
   await page.goto(`/account/orders/${no}`);
   await expect(parcel).toContainText(box.TRACKING_NO);
   await expect(parcel.locator("[aria-current=step]")).toContainText("Shipped");
@@ -81,8 +82,11 @@ test("회수 요청이 생기면 회수 칸이 보이고, 접수 전에는 고�
   await d.getByLabel("Apt, suite or floor*").fill(detail);
   await d.getByRole("button", { name: "Save address" }).click();
   await expect(d).toBeHidden();
-  await expect(panel).toContainText("다른 사람");
+   
+  await page.reload();
+  await expect(panel).toContainText("다***람");
   await panel.getByRole("button", { name: "Change pickup address" }).click();
+  await expect(d.getByLabel("Name*")).toHaveValue("다른 사람");
   await expect(d.getByLabel("Apt, suite or floor*")).toHaveValue(detail);
   await admin.close();
 });

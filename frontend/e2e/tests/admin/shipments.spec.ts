@@ -41,6 +41,15 @@ test("출고 작업 5단계를 화면으로: 작업 지시 → 박스 → 포장
   await d.getByRole("textbox").last().fill("화면 테스트 배송 완료");
   await ok(page, "배송 완료 입력", "배송 완료");
   await expect(waybills(page).getByRole("row").nth(1)).toContainText("배송 완료");
+   
+  await page.reload();
+  await expect(waybills(page).getByRole("row").nth(1)).toContainText("배송 완료");
+  const response = await shop.customer.get(`/api/members/orders/${no}`, { headers: { "X-Sales-Channel": "PC", Authorization: `Bearer ${shop.member.token}` } });
+  expect(response.ok()).toBe(true);
+  const detail = await response.json();
+  expect(detail.items).toHaveLength(1);
+  expect(detail.items[0].orderItemStatusCd).toBe("DELIVERED");
+  expect(detail.items[0].deliveredAt).toEqual(expect.any(String));
 });
 
 // : 서버는 박스를 만들었는데 답만 끊긴 경우. 창이 새 행 버전을 받아 다시 보내면 박스가 하나 더 생긴다
