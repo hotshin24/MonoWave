@@ -1,3 +1,5 @@
+import { FreebiePage } from "./pages/freebies/FreebiePage";
+import { DepositPayoutPage } from "./pages/payments/DepositPayoutPage";
 import { AccountMergePage } from "./pages/account-merges/AccountMergePage";
 import { StockClosingPage } from "./pages/stock-closings/StockClosingPage";
 import { SearchDictionaryPage } from "./pages/search-dictionary/SearchDictionaryPage";
@@ -330,6 +332,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "orders/:orderNo", element: <OrderDetailPage /> },
   ],
   // 관리자 결제 메뉴: 경로 3개 + 상세 2개, 쪽 위 탭
+  PAY_DEPOSIT: [{ path: "deposit-payouts", element: <DepositPayoutPage /> }],
   PAY_PAYMENT: [
     { path: "payments", element: <PaymentListPage /> },
     { path: "payments/:paymentNo", element: <PaymentDetailPage /> },
@@ -427,6 +430,9 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   // 관리자 재고: 재고·예외·대사 실행, 관리자: 창고 이동·세트 풀기·되묶기. 탭은 목록에만
   INV_STOCK: [
+    { path: "freebie-items", element: <FreebiePage key="items" section="items" /> },
+    { path: "freebie-stocks", element: <FreebiePage key="stocks" section="stocks" /> },
+    { path: "freebie-purchases", element: <FreebiePage key="purchases" section="purchases" /> },
     { path: "supply-stocks", element: <SupplyStockListPage /> },   // 운영자재 (4차)
     { path: "supply-stocks/:stockId", element: <SupplyStockDetailPage /> },
     { path: "supply-items", element: <SupplyItemPage /> },
