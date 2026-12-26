@@ -1,5 +1,5 @@
 #!/bin/bash
-# AI 도우미 L2 시험 (가짜 모델, 유료 호출 없음). 전용 컨테이너·포트를 쓴다. 먼저 Docker 차례를 잡는다
+# AI 도우미 L2 시험 (테스트 모델, 유료 호출 없음). 전용 컨테이너·포트를 쓴다. 먼저 Docker 차례를 잡는다
 # 사용: l2.sh up [vc] | l2.sh test <에이전트,에이전트> [playwright 인자] | l2.sh down
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
