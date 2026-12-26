@@ -82,3 +82,57 @@ test("살 수 있는 사이즈에는 알림을 신청할 수 없고, 남의 신�
   await page.goto("/account/alerts");
   await expect(page.getByRole("article")).toHaveCount(1);
 });
+
+ 
+// 발송 성공 E2E는 별도: 이 시험은 발송 스위치를 바꾸지 않고 실제 서버의 신청 저장과 화면을 검증한다.
+test("가격 인하 알림: 동의 없으면 거절 → 동의 후 신청 → 중복 한 건 → 취소와 새로고침", async ({ page }) => {
+  const m = await newMember(page.request);
+  const auth = { ...H, Authorization: `Bearer ${m.token}` };
+  const p = await find(page.request, k => !k.soldOut && k.saleState === "ON_SALE");
+  const path = `/api/members/me/wishlist/${p.styleColorId}`;
+  const saved = await page.request.put(path, { headers: auth, data: { source: "PRODUCT_DETAIL" } });
+  expect(saved.ok()).toBe(true);
+  const read = async () => {
+    const r = await page.request.get("/api/members/me/wishlist", { headers: auth });
+    expect(r.ok()).toBe(true);
+    return await r.json() as { items: { styleColorId: number; priceAlert: boolean }[]; totalCount: number };
+  };
+  expect((await read()).items).toHaveLength(1);
+  expect((await read()).items[0]).toMatchObject({ styleColorId: p.styleColorId, priceAlert: false });
+  await page.goto("/account/wishlist");
+  const ask = page.getByRole("button", { name: /^Email me if the price drops/ });
+  await ask.click();
+  const dialog = page.getByRole("dialog", { name: "Email me if the price drops" });
+  const failed = page.waitForResponse(r => r.url().includes(`${path}/price-alert`) && r.request().method() === "PUT");
+  await dialog.getByRole("button", { name: "Turn on alert" }).click();
+  const rejected = await failed;
+  expect(rejected.status()).toBe(409);
+  expect((await rejected.json()).code).toBe("MARKETING_CONSENT_REQUIRED");
+  await expect(dialog.getByRole("alert")).toContainText("Turn on marketing by email");
+  expect((await read()).items[0].priceAlert).toBe(false);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  const consentResponse = await page.request.get("/api/members/me/consents", { headers: auth });
+  expect(consentResponse.ok()).toBe(true);
+  const consent = (await consentResponse.json()).items.find((i: { item: string }) => i.item === "ADVERTISING_EMAIL");
+  expect(consent).toBeDefined();
+  const agreed = await page.request.put("/api/members/me/consents", { headers: auth,
+    data: { items: [{ item: consent.item, agreed: true, seenChangedAt: consent.changedAt }] } });
+  expect(agreed.ok()).toBe(true);
+  await page.reload();
+  await ask.click();
+  await dialog.getByRole("button", { name: "Turn on alert" }).click();
+  const off = page.getByRole("button", { name: /^Price drop alert is on · Turn off/ });
+  await expect(off).toBeVisible();
+  expect((await read()).items[0].priceAlert).toBe(true);
+   
+  expect((await page.request.put(`${path}/price-alert`, { headers: auth })).status()).toBe(204);
+  expect((await read()).items).toHaveLength(1);
+  await page.reload();
+  await expect(off).toBeVisible();
+  await off.click();
+  await expect(ask).toBeVisible();
+  expect((await read()).items[0].priceAlert).toBe(false);
+  await page.reload();
+  await expect(ask).toBeVisible();
+  expect((await read()).items[0].priceAlert).toBe(false);
+});
