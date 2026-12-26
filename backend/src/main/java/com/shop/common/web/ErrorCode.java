@@ -71,6 +71,8 @@ public enum ErrorCode {
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품
     BAG_SKU_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST),       // 장바구니 줄 조회 SKU가 50개 초과
     INVALID_CURSOR(HttpStatus.BAD_REQUEST),                // 목록 커서가 잘못됐거나 정렬과 맞지 않음
+    SEARCH_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS),   // 접속 주소마다 1분에 찾는 횟수
+    SEARCH_PREVIEW_OFF(HttpStatus.NOT_FOUND),              // 적는 동안 보이기를 꺼 둠. 화면은 엔터로 찾는다
 
     // 재고
     OUT_OF_STOCK(HttpStatus.CONFLICT),                     // 일반 주문 가능 수량 부족
