@@ -1,5 +1,6 @@
 import { test, expect, choose } from "../../lib/adminFixtures";
 
+ 
 test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 상태 확인", async ({ page, admin }) => {
   test.setTimeout(90_000);
    
@@ -38,5 +39,7 @@ test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 �
     const state = latest.find(m => m.closingYm === ym)?.monthlyClosingStatusCd;
     if (!wasOpen && state === "OPEN") await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
     if (wasOpen && state === "PRE_CLOSED") await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close/cancel`, {});
+    const restored = await admin.call<typeof latest>("GET", "/api/admin/stock-closings");
+    expect(restored.find(m => m.closingYm === ym)?.monthlyClosingStatusCd).toBe(selected!.monthlyClosingStatusCd);
   }
 });
