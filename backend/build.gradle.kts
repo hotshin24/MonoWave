@@ -119,3 +119,9 @@ tasks.register<JavaExec>("tossTestConnectionCheck") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.payment.pg.TossTestConnectionCheck")
 }
+
+ 
+tasks.register<JavaExec>("expoOrders") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.ExpoOrders")
+}

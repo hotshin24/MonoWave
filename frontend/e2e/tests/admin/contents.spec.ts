@@ -56,7 +56,8 @@ test("매거진: 임시저장은 새지 않고, 다른 사람이 승인해야 �
   await press(md, "저장하고 닫기");
   await expect(md).toHaveURL(/\/contents\/\d+$/);
   await handle(md, "검수 요청");
-  await expect(md.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
+   
+  await expect(md.getByRole("button", { name: "승인", exact: true })).toBeDisabled();
   expect(await seen()).toEqual([404, false]);
 
   await page.goto(`/contents/${id}`);
