@@ -94,10 +94,11 @@ async function createOutsideBrandStyle(admin: Admin, limited: Admin): Promise<vo
   expect(season, "자료: 품번 발급 가능한 시즌 필요").toBeDefined();
   expect(category, "자료: 사용 중 소분류 필요").toBeDefined();
   const styleNm = `C34-037 범위 ${randomUUID()}`;
+   
   const created = await admin.call<{ styleId: number }>("POST", "/api/admin/styles", {
     brandId: Number(brand!.BRAND_ID), seasonId: Number(season!.SEASON_ID),
     basic: { styleNm, categoryId: Number(category!.CATEGORY_ID), targetGenderCd: "UNISEX",
-      pcExposureYn: "N", mobileWebExposureYn: "N", appExposureYn: "N" },
+      pcExposureYn: "Y", mobileWebExposureYn: "N", appExposureYn: "N" },
   });
   const saved = await admin.call<{ style: { STYLE_NM: string; BRAND_ID: number } }>("GET", `/api/admin/styles/${created.styleId}`);
   expect(saved.style.STYLE_NM).toBe(styleNm);
