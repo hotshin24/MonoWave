@@ -156,6 +156,8 @@ class CustomerCancelReturnTest {
     }
 
     private void cleanRows() {
+         
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?) ORDER BY CORRECTION_SN DESC", maxOrderId);
         clock.set(NOW);
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
@@ -2148,6 +2150,8 @@ class CustomerCancelReturnTest {
                 + " '2026-12-14', '2026-12-17', 'SYSTEM', 'test')", pa.orderId(), pa.paymentId(), "TEST:" + pa.orderId(), now);
         assertThat(archives.targets(maxOrderId, 100, today)).isEmpty();
         assertThat(archives.archive(pa.orderId(), now)).isFalse();
+         
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?) ORDER BY CORRECTION_SN DESC", pa.orderId());
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", pa.orderId());
 
         // 매일 검증: 옮기지 않고 며칠 지나면 누락으로 잡힌다 (DB 날짜 기준이라 날짜를 과거로)
