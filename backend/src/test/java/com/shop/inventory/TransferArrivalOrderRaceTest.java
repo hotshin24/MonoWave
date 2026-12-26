@@ -292,6 +292,7 @@ class TransferArrivalOrderRaceTest {
                  
                 ledger.requestedByAdminUserId = 21L;
                 ledger.approvalThresholdQty = inventoryPolicy.stocktakeApprovalQty();
+                if (Math.abs((long) gap) > ledger.approvalThresholdQty) ledger.approvedByAdminUserId = 22L;
                 ledger.businessDt = StockTransferTest.NOW.toLocalDate(); ledger.reasonNoteCn = "시험 시작 자료의 원장 맞춤"; stocks.insertLedger(ledger);
                 return null;
             });
