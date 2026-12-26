@@ -107,10 +107,12 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
     }
+     
     private void endProductItems(long order) {
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i USING (ORDER_ITEM_ID) SET d.CANCELED_QTY = i.ORDER_QTY WHERE i.ORDER_ID = ?", order);
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i USING (ORDER_ITEM_ID) SET d.ORDER_ITEM_STATUS_CD = 'CANCELED', d.CANCELED_QTY = i.ORDER_QTY WHERE i.ORDER_ID = ?", order);
         assertThat(mapper.allEnded(order)).isTrue();
     }
+     
     @Test void allEndedReleaseTwiceClosesWorkingUnpackedFollowUpOnce() {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         long request = tx.execute(s -> {
@@ -127,6 +129,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
         balanced(f.stock);
     }
+     
     @Test void allEndedReleaseAndDispatchSerialize() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         tx.executeWithoutResult(s -> { lock(f.order); endProductItems(f.order); });
