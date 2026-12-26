@@ -10,7 +10,8 @@ type Demo = { first: Account; second: Account; orderNo: string; covered: Span; m
 // E2E_SESSION_COVERAGE_DEMOS: 프로젝트명별 {first, second, orderNo, covered, missing}.
 // 공용 인증 상태는 읽지 않으며, 전용 계정은 실행 전 61초 이상 인증 요청이 없어야 한다.
 const lastLogin = new Map<string, number>();
-test.describe.configure({ mode: "serial", retries: 0 });
+ 
+test.describe.configure({ retries: 0 });
 test.use({ storageState: { cookies: [], origins: [] } });
 test.setTimeout(180_000);
 
