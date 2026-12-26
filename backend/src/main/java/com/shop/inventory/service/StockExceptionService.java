@@ -9,6 +9,7 @@ import com.shop.inventory.domain.ReconExceptionWrite;
 import com.shop.inventory.domain.ReconRunRow;
 import com.shop.inventory.domain.StockExceptionView;
 import com.shop.inventory.mapper.ReconMapper;
+import com.shop.inventory.mapper.StocktakeMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,10 +36,12 @@ public class StockExceptionService {
     public enum Close { NO_ADJUSTMENT, RESOLVED, ADJUSTED }
 
     private final ReconMapper mapper;
+    private final StocktakeMapper locks;
     private final Clock clock;
 
-    public StockExceptionService(ReconMapper mapper, Clock clock) {
+    public StockExceptionService(ReconMapper mapper, StocktakeMapper locks, Clock clock) {
         this.mapper = mapper;
+        this.locks = locks;
         this.clock = clock;
     }
 
@@ -90,6 +93,13 @@ public class StockExceptionService {
         if (cn.isEmpty() || cn.length() > HANDLING_MAX)
             throw new BusinessException(ErrorCode.STOCK_EXCEPTION_INPUT_INVALID, "처리 내용은 1~" + HANDLING_MAX + "자입니다.");
         StockExceptionView v = detail(id);
+        if ("FIELD_DISCOVERY".equals(v.stockExceptionTypeCd) && v.stockId != null) {
+            // 새 결품·실사 조정과 같은 순서: 현재고 → 예외 PK → 상태 변경.
+            // 현재고를 기다린 뒤 예외 상태·버전도 잠금 조회로 다시 읽는다.
+            locks.lockStock(v.stockId);
+            v = locks.lockException(id);
+            if (v == null) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_NOT_FOUND, "재고 예외 " + id + "이 없습니다.");
+        }
         boolean allowed = switch (kind) {
             case NO_ADJUSTMENT -> RECON_TYPES.contains(v.stockExceptionTypeCd) || "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd);
             case RESOLVED -> SIGNAL_TYPES.contains(v.stockExceptionTypeCd);
