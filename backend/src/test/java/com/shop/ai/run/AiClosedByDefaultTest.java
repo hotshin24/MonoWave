@@ -22,7 +22,7 @@ class AiClosedByDefaultTest {
         assertThat(p.photoExternalEnabled()).isFalse();
         assertThat(p.model().open()).as("모델 없음").isNull();
         assertThat(p.finderServerText()).as("").isTrue();
-        assertThat(p.hiddenChats()).as("").containsExactly("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT");
+        assertThat(p.hiddenChats()).as("").containsExactly("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
         assertThat(read(Map.of("SHOP_AI_HIDDEN_CHATS", "")).hiddenChats()).as("비우면 모두 보인다").isEmpty();
         assertThat(read(Map.of("SHOP_AI_FINDER_SERVER_TEXT", "false")).finderServerText()).isFalse();
         AiProperties photo = read(Map.of("SHOP_AI_PHOTO_EXTERNAL_ENABLED", "true"));
