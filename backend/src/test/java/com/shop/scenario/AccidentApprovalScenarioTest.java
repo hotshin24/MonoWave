@@ -35,14 +35,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("testdata")
-@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
+@Import({com.shop.fixtures.DomainEvidenceConfiguration.class, TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
 @TestPropertySource(properties = "shop.admin.cookie-secure=false")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @DirtiesContext
 class AccidentApprovalScenarioTest extends Phase2Shop {
 
-    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
+     
+    static final byte[] PDF = com.shop.fixtures.DomainEvidenceConfiguration.document();
     static final String LOWER = "CLAIM_AMOUNT_REDUCTION";
 
     @Test
@@ -87,14 +88,15 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
         assertThat(d.at("/actions/WITHDRAW").isNull()).isFalse();
         assertThat(d.toString()).as("파일 주소는 응답에 없다").doesNotContain("sha256").doesNotContain("accident-approvals/");
 
-        // 증빙: 올린 그대로 내려받고, 저장하지 않게 하고, 로그인하지 않으면 어느 주소로도 열리지 않는다
+         
         HttpResponse<byte[]> f = file(ROOT, q, 1);
         assertThat(f.statusCode()).isEqualTo(200);
         assertThat(f.body()).isEqualTo(PDF);
         assertThat(f.headers().firstValue("Content-Type")).hasValue("application/pdf");
         assertThat(f.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
         assertThat(f.headers().firstValue("Content-Disposition").orElse("")).startsWith("attachment");
-        assertThat(file(WAREHOUSE, q, 2).body()).as("요청한 본인").isEqualTo(png);
+         
+        assertThat(file(WAREHOUSE, q, 2).body()).as("요청한 본인의 정제 사진").isEqualTo(new com.shop.common.photo.PhotoSanitizer().sanitize(png).jpeg());
         assertThat(file(ROOT, q, 3).statusCode()).isEqualTo(404);
         assertThat(file(null, q, 1).statusCode()).isEqualTo(401);
         String path = JSON.readTree(jdbc.queryForObject("SELECT EVIDENCE_JSON FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE ACCIDENT_APPROVAL_REQUEST_ID = ?", String.class, q)).get(0).get("path").asString();
