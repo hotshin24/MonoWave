@@ -61,7 +61,7 @@
 
 .list {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   gap: var(--sp10) var(--sp25);
   max-width: 760px;
   margin: 0;
@@ -72,6 +72,9 @@
 }
 
 .list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
   margin: 0;
 }
 

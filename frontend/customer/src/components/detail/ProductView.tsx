@@ -39,8 +39,8 @@ function materialOf(product: ProductDetailData): string | null {
     }
     return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
   };
-  const m = read(product.itemNoticeJson)?.["소재"] ?? read(product.itemNotice)?.["소재"];
-  return m == null ? null : String(m);
+  const m = read(product.itemNotice)?.["소재"] ?? read(product.itemNoticeJson)?.["소재"];
+  return typeof m === "string" && m.trim() ? m : null;
 }
 
 // 상품 상세 본문 (고객): 사진 · 구매 칸 · 상세 정보 아코디언.

@@ -26,6 +26,14 @@ const SILENCE_MS = 15_000, MAX_SPOKEN = 300, READ_AT_ONCE = 3;
 type Sku = { skuId: number; styleNo: string; styleNm: string; colorCd: string; colorDisplayNm: string; sizeCd: string; salePriceAmt: number | null; purchasable: boolean; perOrderLimitQty?: number };
 type Done = { text: string; undo?: { skuId: number; qty: number; turnKey?: string } };
 const LIMIT = "한 번에 살 수 있는 수량을 넘어요.", GONE = "지금은 살 수 없는 사이즈예요.";
+// 공용 장바구니의 영어 안내를 음성 창의 언어로 보여 주고 읽는다.
+const voiceBagProblem = (problem: string): string => {
+  if (problem.startsWith("Your bag is full.") || problem.startsWith("Your bag can hold up to")) return "장바구니가 가득 찼어요. 상품을 뺀 뒤 다시 담아 주세요.";
+  if (problem.startsWith("You can add up to") || problem.startsWith("You can have up to")) return LIMIT;
+  if (problem === "This item isn't available right now.") return GONE;
+  if (problem === "We're handling a lot of orders right now. Please try again in a moment.") return "지금 주문이 많아요. 잠시 뒤 다시 시도해 주세요.";
+  return "장바구니를 변경하지 못했어요. 장바구니를 확인한 뒤 다시 시도해 주세요.";
+};
 const cardsOf = (t?: AiTurn) => readAnswer<ProductCardData>(t?.run?.answer)?.products ?? [];
 
 async function readSku(skuId: number): Promise<Sku | undefined> {
@@ -168,7 +176,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         const bad = addProblem(now, qty, before);
         const problem = bad ? "" : await addToBag(skuId, qty);
         if (bad || problem) {
-          const why = bad === "limit" ? LIMIT : bad ? GONE : problem;
+          const why = bad === "limit" ? LIMIT : bad ? GONE : voiceBagProblem(problem);
           setError(why);
           read(why);
           return;
@@ -412,8 +420,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         const left = before - u.qty;
         const problem = await (left > 0 ? setBagQty(u.skuId, left) : removeFromBag(u.skuId));
         if (problem) {
-          setError(problem);
-          read(problem);
+          const text = voiceBagProblem(problem);
+          setError(text);
+          read(text);
           return;
         }
         const text = "담은 것을 되돌렸어요.";

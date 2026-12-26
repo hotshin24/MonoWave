@@ -50,7 +50,8 @@ export function ProductInfo({ product, color }: { product: ProductDetailData; co
           .map((k) => [k, String(notice[k])] as const),
       ].map(([label, value]) => [label, label === "Product type" ? (NOTICE_GROUP[value] ?? value) : value] as const)
     : [];
-  const material = asObject(product.itemNoticeJson)?.["소재"] ?? notice?.["소재"];
+  const rawMaterial = notice?.["소재"] ?? asObject(product.itemNoticeJson)?.["소재"];
+  const material = typeof rawMaterial === "string" && rawMaterial.trim() ? rawMaterial : null;
   const madeIn = notice?.["제조국"];
   const care = asList(product.careSymbolJson);
   const measure = asObject(measurementOf(product, color)) as Record<string, Record<string, number>> | null;
