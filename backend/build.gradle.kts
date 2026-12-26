@@ -113,3 +113,9 @@ tasks.register<JavaExec>("demoProducts") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoProducts")
 }
+
+ 
+tasks.register<JavaExec>("expoOrders") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.ExpoOrders")
+}
