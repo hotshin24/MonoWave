@@ -9,6 +9,7 @@ public class ShipmentRequestItemRow extends Audited {
     public String shipmentRequestReasonCd;
     public Long orderItemId;
     public Long skuId;
+    public Long freebieOrderId, freebieItemId;
     /** 재발송: 원래 운송장·원래 요청 상품(복합 FK → 운송장 상품 PK)과 재발송 근거  */
     public Long originalShipmentWaybillId;
     public Long originalShipmentRequestItemId;
