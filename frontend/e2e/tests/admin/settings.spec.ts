@@ -41,10 +41,20 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
     const logs = await admin.call<{ items: { dataChangeLogId: number }[] }>("GET", `/api/admin/data-change-logs?targetTableNm=SYS_CODE&targetId=${codeId}&changedColumn=ATTR1_VAL`);
     expect(logs.items.length).toBeGreaterThan(0);
     const logId = logs.items[0].dataChangeLogId;
-    const saved = await admin.call<{ beforeValueJson: string; afterValueJson: string }>("GET", `/api/admin/data-change-logs/${logId}`);
+    const saved = await admin.call<{ beforeValueJson: string; afterValueJson: string; adminActionLogId: number }>("GET", `/api/admin/data-change-logs/${logId}`);
     expect(JSON.parse(saved.beforeValueJson)).toMatchObject({ ATTR1_VAL: before });
     expect(JSON.parse(saved.afterValueJson)).toMatchObject({ ATTR1_VAL: changed });
-    await page.goto(`/action-logs/data-changes?id=${logId}`);
+     
+    expect(Number.isSafeInteger(saved.adminActionLogId)).toBe(true);
+    const action = await admin.call<{ dataChanges: { dataChangeLogId: number }[] }>("GET", `/api/admin/admin-action-logs/${saved.adminActionLogId}`);
+    expect(action.dataChanges.map(c => c.dataChangeLogId)).toContain(logId);
+    await page.goto(`/action-logs?id=${saved.adminActionLogId}`);
+    const changedValues = card(page, /^이 작업으로 바뀐 값/);
+    const changeLink = changedValues.locator(`a[href$="&id=${logId}"]`);
+    await expect(changeLink).toHaveCount(1);
+    await page.reload();
+    await changeLink.click();
+    await expect(page).toHaveURL(new RegExp(`adminActionLogId=${saved.adminActionLogId}&id=${logId}$`));
     const values = card(page, "바뀐 값").getByRole("row").filter({ hasText: "ATTR1_VAL" });
     await expect(values.locator("td").nth(1)).toHaveText(before);
     await expect(values.locator("td").nth(2)).toHaveText(changed);
