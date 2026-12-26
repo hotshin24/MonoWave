@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * 발표판에서 모델의 글이 화면으로 나갈 길. 가짜 모델이 답의 모든 칸과 도구의 인자에 표시(Zorblax)를 넣고,
  * 화면이 받는 응답 전체에서 그 표시를 찾는다. 실제 DB. 답하지 못한 것도 실패로 보인다: 조용히 지나가지 않게
  */
-@SpringBootTest
+ 
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE",
+        "shop.ai.customer-open=false", "shop.ai.photo-external-enabled=false", "shop.ai.photo-open=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiNoModelTextTest extends AiHostileBase {

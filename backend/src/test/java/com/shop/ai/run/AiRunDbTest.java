@@ -42,7 +42,9 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 접수, 저장, 정산, 취소, 서버 중단을 실제 DB로 (인계 10장 3, 5, 8, 12-7의 15, 16, 17, 19). 모델은 가짜 */
-@SpringBootTest
+ 
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE",
+        "shop.ai.customer-open=false", "shop.ai.photo-external-enabled=false", "shop.ai.photo-open=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class, AiRunSaveFailureHook.class})
 class AiRunDbTest {

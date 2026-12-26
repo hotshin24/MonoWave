@@ -40,7 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 관리자가 정책 화면 API로 바꾼 접수 대기 한도가 실제 대기 시간에 적용되는지 (허용 5~30초). 대기를 실제 시계로 잰다. 모델은 가짜 */
-@SpringBootTest
+ 
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE",
+        "shop.ai.customer-open=false", "shop.ai.photo-external-enabled=false", "shop.ai.photo-open=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiQueueWaitPolicyTest.Config.class})

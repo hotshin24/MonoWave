@@ -119,7 +119,8 @@ class FreebieLifecycleConcurrencyTest {
             lock(f.order); endProductItems(f.order); String key = "FREEBIE:" + f.order + ":1";
             mapper.insertFollowUp(f.order, key, now, new Audited() {});
             long id = mapper.followUpId(key); lifecycle.attach(f.order, id);
-            jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'WAREHOUSE_WORKING' WHERE SHIPMENT_REQUEST_ID = ?", id);
+             
+            jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'WAREHOUSE_WORKING', WAREHOUSE_RELEASED_AT = ? WHERE SHIPMENT_REQUEST_ID = ?", now, id);
             return id;
         });
         tx.executeWithoutResult(s -> { lock(f.order); lifecycle.releaseIfAllEnded(f.order, now); lifecycle.releaseIfAllEnded(f.order, now); });
