@@ -18,5 +18,9 @@ public class OrderShipmentItem {
     public LocalDate currentPromisedSupplyDt;
     public LocalDateTime firstShippedAt;
     public LocalDateTime deliveredAt;
+    /** 저장된 자동 구매 확정 예정일  */
+    public LocalDate autoPurchaseConfirmDueDt;
+     
+    public String autoPurchaseConfirmBasisCd;
     public LocalDateTime purchaseConfirmedAt;
 }
