@@ -873,6 +873,35 @@ class OrderDiscountFlowTest {
         }
     }
 
+     
+    @Test
+    @DisplayName("F067: 쿠폰과 적립금 동시 사용 주문을 전체 취소하면 쿠폰·잔액·원장·환불액이 함께 복원된다")
+    void couponAndPointsCancelTogether() {
+        long member = rich(3_000, 0);
+        long cp = coupon(member, policy(101, 5_000, null, 0, "Y", 1));
+        var lines = List.of(line(1, 1, cp));
+        Quote q = pointQuote(member, lines, 1);
+        assertThat(q.couponDiscountAmt()).isEqualTo(5_000);
+        assertThat(q.pointUsedAmt()).isEqualTo(1);
+        assertThat(q.paymentAmt()).isEqualTo(359_000 - 5_000 - 1);
+        long id = pointOrder(member, lines, 1, q.paymentAmt());
+        pay(member, id);
+        assertThat(state(cp)).isEqualTo("USED");
+        assertThat(points.balance(member)).isEqualTo(2_999);
+        assertThat(useState(id)).isEqualTo("CONFIRMED");
+        cancelOrder(member, id);
+         
+        cancelOrder(member, id);
+        assertThat(state(cp)).isEqualTo("AVAILABLE");
+        assertThat(events(cp, "RESTORED")).isEqualTo(1);
+        assertThat(points.balance(member)).isEqualTo(3_000);
+        assertThat(restored(id)).containsExactly(1L);
+        assertThat(refunded(id)).isEqualTo(353_999);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL LIKE ?", Integer.class,
+                "USE_CANCEL:%:" + jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", Long.class, "USE:" + id))).isEqualTo(1);
+        pointChecks();
+    }
+
     @Test
     @DisplayName("적립금: 상품 금액에 비례해 나눠 쓰고 미리 보기, 주문, 상품 행, 원장의 합이 같다. 결제하면 확정되고 전체 취소하면 결제 금액과 적립금을 모두 돌려준다")
     void pointsPayAndCancel() {

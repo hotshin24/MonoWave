@@ -78,6 +78,7 @@ class StocktakeTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.testcontainers.mysql.MySQLContainer mysql;
     @Autowired StocktakeService stocktake;
     @Autowired StockExceptionService exceptions;
     @Autowired StockCommitmentService commitments;
@@ -332,6 +333,66 @@ class StocktakeTest {
         // 새 결품은 언제나 확인 중인 예외에 남는다: 먼저 닫혔으면 새 예외, 아니면 같은 예외
         assertThat(jdbc.queryForObject("SELECT x.STOCK_EXCEPTION_STATUS_CD FROM INV_STOCK_LEDGER l JOIN INV_STOCK_EXCEPTION x ON x.STOCK_EXCEPTION_ID = l.STOCK_EXCEPTION_ID"
                 + " WHERE l.LEDGER_KEY_VAL = ?", String.class, "DLV_PICK:9624:S19B0004:" + ICH_STOCK)).isEqualTo("CHECKING");
+    }
+
+     
+    @Test
+    @DisplayName("실제 MySQL: 현재고 잠금 → 닫기의 잠금 대기 확인 → 새 결품을 고정 순서로 겹쳐 교착 없이 오래된 닫기를 거절한다")
+    void pickShortageCloseDeterministicMysql() throws Exception {
+        int start = qty("NORMAL_QTY", ICH_STOCK);
+        long id = pickShortage(9625, "DLV_PICK:9625:C34055A");
+        long version = exceptions.detail(id).rowVer;
+        allocate(9626);
+        CountDownLatch stockLocked = new CountDownLatch(1), append = new CountDownLatch(1), closing = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicLong connectionId = new java.util.concurrent.atomic.AtomicLong();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Future<?> writer = null, closer = null;
+        try {
+            writer = pool.submit(() -> inTx(() -> {
+                jdbc.queryForObject("SELECT STOCK_ID FROM INV_STOCK WHERE STOCK_ID = ? FOR UPDATE", Long.class, ICH_STOCK);
+                stockLocked.countDown();
+                try {
+                    if (!append.await(15, TimeUnit.SECONDS)) throw new AssertionError("새 결품 진행 신호 시간 초과");
+                } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+                shortage(9626, "DLV_PICK:9626:C34055B");
+                return null;
+            }));
+            assertThat(stockLocked.await(10, TimeUnit.SECONDS)).isTrue();
+            closer = pool.submit(() -> outcome(() -> inTx(() -> {
+                connectionId.set(jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
+                closing.countDown();
+                return as(21, () -> exceptions.closePickShortage(id, List.of("A-01"), "다시 찾아도 없음", version));
+            })));
+            assertThat(closing.await(10, TimeUnit.SECONDS)).isTrue();
+            boolean waited = false;
+            // 컨테이너 관리자 연결로 이 닫기 트랜잭션의 실제 InnoDB 대기를 확인한다. 임의 sleep으로 경합 시작을 추측하지 않는다.
+            try (var monitor = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+                 var query = monitor.prepareStatement("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id = ? AND trx_state = 'LOCK WAIT'")) {
+                query.setLong(1, connectionId.get());
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (System.nanoTime() < deadline) {
+                    try (var rows = query.executeQuery()) { rows.next(); waited = rows.getInt(1) == 1; }
+                    if (waited || closer.isDone()) break;
+                    Thread.sleep(150); // INNODB_TRX 관측 갱신 간격
+                }
+            }
+            assertThat(waited).as("현재고를 잡은 새 결품과 닫기가 실제 MySQL에서 겹쳤음").isTrue();
+            append.countDown();
+            writer.get(20, TimeUnit.SECONDS);
+            assertThat(closer.get(20, TimeUnit.SECONDS)).isEqualTo("ROW_VERSION_CONFLICT");
+        } finally {
+            append.countDown();
+            pool.shutdown();
+            if (!pool.awaitTermination(25, TimeUnit.SECONDS)) {
+                pool.shutdownNow();
+                assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).as("정리 전에 DB 작업 종료").isTrue();
+            }
+        }
+        assertThat(exceptions.detail(id).stockExceptionStatusCd).isEqualTo("CHECKING");
+        assertThat(exceptions.detail(id).rowVer).isGreaterThan(version);
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(start - 2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_EXCEPTION_ID = ? AND LEDGER_KEY_VAL IN (?, ?)", Integer.class,
+                id, "DLV_PICK:9625:C34055A:" + ICH_STOCK, "DLV_PICK:9626:C34055B:" + ICH_STOCK)).isEqualTo(2);
     }
 
     // ---------------------------------------------------------------- HTTP

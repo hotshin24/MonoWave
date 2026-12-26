@@ -140,5 +140,24 @@ test("쿠폰과 적립금을 함께 쓰면 배송비·결제액과 주문 저장
   await expect(page.getByRole("tab", { name: "Available (1)" })).toBeVisible();
   await page.getByRole("tab", { name: "Used and expired" }).click();
   await expect(mine.getByRole("link", { name: `Order ${no}` })).toBeVisible();
+   
+  await page.goto(`/account/orders/${no}`);
+  await page.getByRole("button", { name: "Cancel order", exact: true }).click();
+  const cancelDialog = page.locator("dialog[open]").filter({ hasText: "Cancel this order?" });
+  await expect(cancelDialog).toBeVisible();
+  await cancelDialog.getByRole("button", { name: "Cancel order", exact: true }).click();
+  await expect(page.getByText("Cancellation completed")).toBeVisible();
+  const restoredBalance = await page.request.get("/api/members/me/points", { headers });
+  expect(restoredBalance.ok(), await restoredBalance.text()).toBe(true);
+  expect((await restoredBalance.json()).balanceAmt).toBe(balanceBefore);
+  const history = await page.request.get("/api/members/me/points/history?size=50", { headers });
+  expect(history.ok(), await history.text()).toBe(true);
+  const restoredRows = (await history.json()).items.filter((row: { orderNo: string; transactionTypeCd: string }) => row.orderNo === no && row.transactionTypeCd === "USE_CANCEL");
+  expect(restoredRows).toHaveLength(1);
+  await page.goto("/account/coupons");
+  await expect(page.getByRole("tab", { name: "Available (2)" })).toBeVisible();
+  await expect(mine).toBeVisible();
+  await page.reload();
+  await expect(mine).toBeVisible();
   } finally { await root.close(); await md.close(); }
 });
