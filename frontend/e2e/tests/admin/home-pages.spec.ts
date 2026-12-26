@@ -134,7 +134,9 @@ test("고객 메뉴: 만들고 조건을 정하면 미리 본 수만큼 바로 �
   await choose(one.getByRole("combobox", { name: "무엇으로" }), "GENDER");
   await choose(one.getByRole("combobox", { name: "대상 (필수)" }), "FEMALE");
   await d.getByRole("button", { name: "상품 수 미리 보기" }).click();
-  const seen = Number(/저장하면 ([\d,]+)개/.exec(await d.getByRole("status").innerText())![1].replace(",", ""));
+   
+  await expect(d.getByRole("status")).toContainText(/저장하면 [\d,]+개/);
+  const seen = Number(/저장하면 ([\d,]+)개/.exec(await d.getByRole("status").innerText())![1].replaceAll(",", ""));
   expect(seen).toBeGreaterThan(0);
   await shot(page, "메뉴-조건");
 
