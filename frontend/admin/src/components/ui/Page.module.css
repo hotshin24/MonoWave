@@ -129,7 +129,7 @@
 
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--sp15);
 }
 
@@ -307,6 +307,8 @@
 /* 체크 상자가 많아 줄이 바뀌는 검색 줄 (관리자 재고 목록) */
 .checksWrap {
   flex: 1 1 320px;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   height: auto;
   min-height: 36px;
@@ -327,4 +329,11 @@
 /* 좁은 화면에서 오른쪽 끝의 글이 쪽을 넓히지 않게 가둔다 */
 .clip {
   overflow-x: clip;
+}
+
+/* 재고 이동·등급의 긴 체크 문구와 실사 입력은 390px에서도 본문 안에 둔다. */
+@media (max-width: 767px) {
+  .checks { min-width: 0; max-width: 100%; }
+  .checks label { white-space: normal; overflow-wrap: anywhere; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
 }
