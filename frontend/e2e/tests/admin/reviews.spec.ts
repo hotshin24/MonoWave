@@ -67,7 +67,7 @@ test("상품평: 신고를 인정해 숨김 → 고객의 이의 → 숨긴 사�
   const me = await none.call<{ loginId: string; superAdmin: boolean; permissions: string[] }>("GET", "/api/admin/me");
   expect(me.loginId).toBe("plan.lee");
   expect(me.superAdmin).toBe(false);
-  expect(me.permissions).not.toContain("REVIEW:APPROVE");
+  expect(me.permissions).not.toContain("PRM_REVIEW:APPROVE");
   await expect(none.call("POST", `/api/admin/reviews/${reviewId}/objection/accept`, judge, WHY)).rejects.toThrow(/: 403/);
   await none.close();
 });

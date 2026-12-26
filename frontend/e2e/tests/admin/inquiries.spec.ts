@@ -59,7 +59,7 @@ test("문의 한 건의 길: 답변과 되묻기는 고객에게, 내부 메모�
   const me = await other.call<{ loginId: string; superAdmin: boolean; permissions: string[] }>("GET", "/api/admin/me");
   expect(me.loginId).toBe("plan.lee");
   expect(me.superAdmin).toBe(false);
-  expect(me.permissions).not.toContain("INQUIRY:READ");
+  expect(me.permissions).not.toContain("CLM_INQUIRY:READ");
   await expect(other.call("GET", "/api/admin/inquiries", undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" })).rejects.toThrow(/: 403/);
   await other.close();
   await expect(admin.call("GET", "/api/admin/inquiries")).rejects.toThrow(/ACCESS_REASON_REQUIRED/);
