@@ -114,6 +114,12 @@ tasks.register<JavaExec>("demoProducts") {
     mainClass.set("com.shop.demo.DemoProducts")
 }
 
+// 운영 담당자가 환경 변수를 주입하여 명시적으로 실행한다.
+tasks.register<JavaExec>("tossTestConnectionCheck") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.payment.pg.TossTestConnectionCheck")
+}
+
  
 tasks.register<JavaExec>("expoOrders") {
     classpath = sourceSets["test"].runtimeClasspath

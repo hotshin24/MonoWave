@@ -9,6 +9,9 @@ import java.util.List;
 
 @Mapper
 public interface PaymentMapper {
+    List<java.util.Map<String, Object>> pgEnvironmentCounts();
+    String findPgEnvironment(@Param("paymentNo") String paymentNo);
+
 
     /** 회원 탈퇴 확정 미루기 (회원) */
     int countOpenMemberRefunds(long memberId);
