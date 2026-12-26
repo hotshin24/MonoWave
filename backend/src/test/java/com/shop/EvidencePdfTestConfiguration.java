@@ -30,6 +30,21 @@ public class EvidencePdfTestConfiguration {
     // 진단이 지연 초기화나 컨테이너 재시작을 일으키지 않도록 별도로 보관한다.
     private static volatile GenericContainer<?> observedBox;
 
+    // : FULL 예외 출력에 최근 관측을 싣는다. 본문·주소·인증 자료는 넣지 않는다.
+    private static final java.util.ArrayDeque<String> EVENTS = new java.util.ArrayDeque<>();
+    private static final AtomicLong BEANS = new AtomicLong();
+    private static void record(String pattern, Object... args) {
+        String line = org.slf4j.helpers.MessageFormatter.arrayFormat(pattern, args).getMessage();
+        synchronized (EVENTS) {
+            if (EVENTS.size() == 80) EVENTS.removeFirst();
+            EVENTS.addLast(line.length() > 500 ? line.substring(0, 500) : line);
+        }
+        LOG.warn("{}", line);
+    }
+    public static String failureSummary() {
+        synchronized (EVENTS) { return String.join("\n", EVENTS); }
+    }
+
     /** : 상태만 관찰한다. TURNS를 얻거나 되돌리지 않으며 제품 기대값은 바꾸지 않는다. */
     private static int permits() {
         try {
@@ -37,7 +52,7 @@ public class EvidencePdfTestConfiguration {
             field.setAccessible(true);
             return ((Semaphore) field.get(null)).availablePermits();
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.warn("PDF_DIAG permits_unavailable type={}", e.getClass().getSimpleName());
+            record("PDF_DIAG permits_unavailable type={}", e.getClass().getSimpleName());
             return -1;
         }
     }
@@ -48,46 +63,47 @@ public class EvidencePdfTestConfiguration {
             var field = EvidenceDocumentSanitizer.class.getDeclaredField("renderer");
             field.setAccessible(true);
             var renderer = (PdfRenderer) field.get(sanitizer);
-            LOG.warn("PDF_DIAG actual_sanitizer={} actual_renderer={} enabled={}",
+            record("PDF_DIAG actual_sanitizer={} actual_renderer={} enabled={}",
                     sanitizer.getClass().getName(), renderer.getClass().getName(), renderer.enabled());
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.warn("PDF_DIAG actual_renderer_unavailable type={}", e.getClass().getSimpleName());
+            record("PDF_DIAG actual_renderer_unavailable type={}", e.getClass().getSimpleName());
         }
-        LOG.warn("PDF_DIAG upload_failed permits_snapshot={} render_calls={}", permits(), CALLS.get());
+        record("PDF_DIAG upload_failed permits_snapshot={} render_calls={}", permits(), CALLS.get());
         var box = observedBox;
         if (box == null) {
-            LOG.warn("PDF_DIAG container_not_created_or_start_failed");
+            record("PDF_DIAG container_not_created_or_start_failed");
         } else {
             try {
                 var info = DockerClientFactory.instance().client().inspectContainerCmd(box.getContainerId()).exec();
                 var state = info.getState();
-                LOG.warn("PDF_DIAG container running={} status={} oom={} exit={} readonly={}",
+                record("PDF_DIAG container running={} status={} oom={} exit={} readonly={}",
                         state.getRunning(), state.getStatus(), state.getOOMKilled(), state.getExitCodeLong(),
                         info.getHostConfig().getReadonlyRootfs());
             } catch (RuntimeException e) {
-                LOG.warn("PDF_DIAG container_inspect_failed type={}", e.getClass().getSimpleName());
+                record("PDF_DIAG container_inspect_failed type={}", e.getClass().getSimpleName());
             }
         }
         Path probe = null;
         try {
             probe = Files.createTempFile("evidence-pdf-diagnostic-", ".tmp");
             Files.write(probe, new byte[] {1});
-            LOG.warn("PDF_DIAG java_tmp_create_write=ok usable_bytes={}", Files.getFileStore(probe).getUsableSpace());
+            record("PDF_DIAG java_tmp_create_write=ok usable_bytes={}", Files.getFileStore(probe).getUsableSpace());
         } catch (java.io.IOException | RuntimeException e) {
-            LOG.warn("PDF_DIAG java_tmp_create_write=failed type={}", e.getClass().getSimpleName());
+            record("PDF_DIAG java_tmp_create_write=failed type={}", e.getClass().getSimpleName());
         } finally {
             if (probe != null) try { Files.deleteIfExists(probe); }
             catch (java.io.IOException | RuntimeException e) {
-                LOG.warn("PDF_DIAG java_tmp_cleanup_failed type={}", e.getClass().getSimpleName());
+                record("PDF_DIAG java_tmp_cleanup_failed type={}", e.getClass().getSimpleName());
             }
         }
     }
     @Bean @Primary
     PdfRenderer evidencePdfRenderer() {
+        record("PDF_DIAG bean_created sequence={} holder_scope=classloader", BEANS.incrementAndGet());
         // 문서를 쓰는 시험에서만 컨테이너를 준비하며 같은 시험 JVM에서는 재사용한다.
         return new PdfRenderer("") {
             @Override public boolean enabled() {
-                LOG.warn("PDF_DIAG enabled=true thread={} permits_snapshot={}",
+                record("PDF_DIAG enabled=true thread={} permits_snapshot={}",
                         Thread.currentThread().getName(), permits());
                 return true;
             }
@@ -95,17 +111,21 @@ public class EvidencePdfTestConfiguration {
                 long call = CALLS.incrementAndGet();
                 long start = System.nanoTime();
                 String result = "initialization_or_runtime_failure";
-                LOG.warn("PDF_DIAG render_enter call={} thread={} bytes={} sha256={}", call,
+                record("PDF_DIAG render_enter call={} thread={} bytes={} sha256={}", call,
                         Thread.currentThread().getName(), body.length, fingerprint(body));
                 try {
-                    var pages = RendererHolder.CLIENT.render(body);
+                    // 홀더 초기화(이미지 빌드·시작)는 CLIENT.render의 55초보다 먼저 끝난다.
+                    var client = RendererHolder.CLIENT;
+                    record("PDF_DIAG client_enter call={} init_elapsed_ms={} client_limit_ms=55000",
+                            call, (System.nanoTime() - start) / 1_000_000);
+                    var pages = client.render(body);
                     result = "ok_pages_" + pages.size();
                     return pages;
                 } catch (PdfException e) {
                     result = e.reason.name();
                     throw e;
                 } finally {
-                    LOG.warn("PDF_DIAG render_exit call={} elapsed_ms={} result={} client_limit_ms=55000",
+                    record("PDF_DIAG render_exit call={} elapsed_ms={} result={} client_limit_ms=55000",
                             call, (System.nanoTime() - start) / 1_000_000, result);
                 }
             }
@@ -166,7 +186,10 @@ public class EvidencePdfTestConfiguration {
             var box = new GenericContainer<>(new ImageFromDockerfile("shop-evidence-pdf-test", false)
                     .withFileFromPath("Dockerfile", context.resolve("Dockerfile"))
                     .withFileFromString("server.py", diagnosticServer(context)))
-                    .withLogConsumer(frame -> LOG.warn("PDF_CONTAINER {}", frame.getUtf8String().strip()))
+                    .withLogConsumer(frame -> {
+                        String line = frame.getUtf8String().strip();
+                        if (line.startsWith("PDF_DIAG ")) record("PDF_CONTAINER {}", line);
+                    })
                     .withNetwork(NETWORK)
                     .withCreateContainerCmdModifier(c -> c.getHostConfig().withReadonlyRootfs(true)
                             .withCapDrop(com.github.dockerjava.api.model.Capability.ALL)
@@ -177,10 +200,10 @@ public class EvidencePdfTestConfiguration {
             long start = System.nanoTime();
             try {
                 box.start();
-                LOG.warn("PDF_DIAG container_started elapsed_ms={}", (System.nanoTime() - start) / 1_000_000);
+                record("PDF_DIAG container_started elapsed_ms={}", (System.nanoTime() - start) / 1_000_000);
                 return box;
             } catch (RuntimeException | Error e) {
-                LOG.warn("PDF_DIAG container_start_failed elapsed_ms={} type={}",
+                record("PDF_DIAG container_start_failed elapsed_ms={} type={}",
                         (System.nanoTime() - start) / 1_000_000, e.getClass().getSimpleName());
                 throw e;
             }

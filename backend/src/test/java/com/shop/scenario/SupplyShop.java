@@ -149,7 +149,7 @@ abstract class SupplyShop extends PickupShop {
         out.writeBytes(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         out.writeBytes(PDF);
         out.writeBytes(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        // : 정상 PDF의 기존 200 기대값을 유지하고, 실패 원인 관측만 추가한다. 재시도하지 않는다.
+         
         long started = System.nanoTime();
         try {
             return send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin" + path)).header("Content-Type", "multipart/form-data; boundary=" + b).header("Cookie", s.cookie())
@@ -163,7 +163,10 @@ abstract class SupplyShop extends PickupShop {
             catch (RuntimeException | LinkageError diagnosticFailure) {
                 failure.addSuppressed(diagnosticFailure);
             }
-            throw failure;
+            throw new AssertionError(failure.getMessage() + "\nPDF_DIAG upload_failed elapsed_ms="
+                    + (System.nanoTime() - started) / 1_000_000
+                    + " fixture_sha256=" + com.shop.EvidencePdfTestConfiguration.fingerprint(PDF)
+                    + "\n" + com.shop.EvidencePdfTestConfiguration.failureSummary(), failure);
         }
     }
 }
