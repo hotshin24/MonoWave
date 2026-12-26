@@ -268,6 +268,12 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   } finally {
     await admin.call("POST", `${path}/cancel`, { reason: "화면 시험 예약 정리" });
     expect((await admin.call<{ versionStatus: string }>("GET", path)).versionStatus).toBe("CANCELED");
+     
+    await page.goto(`/stocks/grade-standards?grade=NONE&id=${result.gradeStandardId}`);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "상세" })).toContainText("취소");
+    const after = await admin.call<{ gradeStandardId: number; versionStatus: string }[]>("GET", "/api/admin/stock-grade-standards?grade=NONE");
+    expect(after.filter(v => v.versionStatus === "CURRENT").map(v => v.gradeStandardId)).toEqual(versions.filter(v => v.versionStatus === "CURRENT").map(v => v.gradeStandardId));
   }
 });
 
