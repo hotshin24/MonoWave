@@ -315,18 +315,26 @@
 
     <!-- 알림 종류 × 채널: 지금 쓰는 버전, 검수 대기 버전 수, 오늘 발송·실패 -->
     <select id="templateTypes" resultType="java.util.LinkedHashMap">
-        SELECT t.NOTIFICATION_TYPE_CD AS typeCd, t.NOTIFICATION_CHANNEL_CD AS channelCd,
-               MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VER END) AS currentVersionNo,
-               SUM(t.TEMPLATE_APPROVAL_STATUS_CD = 'IN_REVIEW') AS inReviewCnt,
-               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x
-                 WHERE x.NOTIFICATION_TYPE_CD = t.NOTIFICATION_TYPE_CD AND x.NOTIFICATION_CHANNEL_CD = t.NOTIFICATION_CHANNEL_CD
-                   AND x.CREATED_AT &gt;= #{from} AND x.CREATED_AT &lt; #{to} AND x.NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS todaySentCnt,
-               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x
-                 WHERE x.NOTIFICATION_TYPE_CD = t.NOTIFICATION_TYPE_CD AND x.NOTIFICATION_CHANNEL_CD = t.NOTIFICATION_CHANNEL_CD
-                   AND x.CREATED_AT &gt;= #{from} AND x.CREATED_AT &lt; #{to} AND x.NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS todayFailedCnt
-          FROM SYS_NOTIFICATION_TEMPLATE t
-         GROUP BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
-         ORDER BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
+        <!-- 템플릿 버전과 발송 이력을 각각 먼저 묶어 건수가 버전 수만큼 늘지 않게 한다.
+             발송 이력은 종류마다 두 번 찾지 않고 기간 안의 행을 한 번 집계한다. -->
+        SELECT t.typeCd, t.channelCd, t.currentVersionNo, t.inReviewCnt,
+               COALESCE(s.todaySentCnt, 0) AS todaySentCnt, COALESCE(s.todayFailedCnt, 0) AS todayFailedCnt
+          FROM (
+            SELECT t.NOTIFICATION_TYPE_CD AS typeCd, t.NOTIFICATION_CHANNEL_CD AS channelCd,
+                   MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VER END) AS currentVersionNo,
+                   SUM(t.TEMPLATE_APPROVAL_STATUS_CD = 'IN_REVIEW') AS inReviewCnt
+              FROM SYS_NOTIFICATION_TEMPLATE t
+             GROUP BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
+          ) t
+          LEFT JOIN (
+            SELECT x.NOTIFICATION_TYPE_CD, x.NOTIFICATION_CHANNEL_CD,
+                   SUM(x.NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS todaySentCnt,
+                   SUM(x.NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS todayFailedCnt
+              FROM SYS_NOTIFICATION_SEND x
+             WHERE x.CREATED_AT &gt;= #{from} AND x.CREATED_AT &lt; #{to}
+             GROUP BY x.NOTIFICATION_TYPE_CD, x.NOTIFICATION_CHANNEL_CD
+          ) s ON s.NOTIFICATION_TYPE_CD = t.typeCd AND s.NOTIFICATION_CHANNEL_CD = t.channelCd
+         ORDER BY t.typeCd, t.channelCd
     </select>
 
     <select id="recentFailures" resultType="java.util.LinkedHashMap">

@@ -14,7 +14,7 @@
     <select id="sumStored" resultType="java.util.LinkedHashMap">
         SELECT st.SEASON_ID AS seasonId, <include refid="amounts"/>, SUM(x.RETURNED_AMT) AS returnedAmt,
                <choose><when test="returnsSince != null">MAX(CASE WHEN x.AGGREGATED_AT &lt; #{returnsSince} THEN x.SALES_DT END)</when><otherwise>MAX(x.SALES_DT)</otherwise></choose> AS returnsMissingToDt
-          FROM PRD_STYLE st JOIN PRD_SKU_SALES_DAILY_STAT x ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= #{storedTo}
+          FROM PRD_STYLE st JOIN PRD_SKU_SALES_DAILY_STAT x FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT) ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= #{storedTo}
         <include refid="ofSeasons"/>
     </select>
 
