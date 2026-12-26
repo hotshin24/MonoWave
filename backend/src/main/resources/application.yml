@@ -200,7 +200,7 @@ shop:
   payment:
     monitor:                          # 결제 감시 PAY_MONITOR
       other-failure-min-count: 25
-    # PG 어댑터. PG 계약 전이라 가짜 구현(fake)만 있다
+    # PG 어댑터: 기본 fake, 명시적인 toss-test 설정만 테스트 연결을 켠다
     pg:
       client: fake
   delivery:
