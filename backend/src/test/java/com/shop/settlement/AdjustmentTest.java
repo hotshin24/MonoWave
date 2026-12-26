@@ -57,7 +57,8 @@ class AdjustmentTest {
         jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('203110', 'SYSTEM', 'ADJTEST')");
         account = service.options().accounts().getFirst().accountCd;
         counter = service.options().accounts().get(1).accountCd;
-        file = service.upload(STAFF, "%PDF-1.7 test".getBytes(StandardCharsets.US_ASCII));
+         
+        file = service.upload(STAFF, com.shop.EvidencePdfTestConfiguration.document());
         assertThat(service.options().openYm()).as("시험 자료에 다른 열린 달이 없어야 함").isEqualTo("2031-10");
     }
 

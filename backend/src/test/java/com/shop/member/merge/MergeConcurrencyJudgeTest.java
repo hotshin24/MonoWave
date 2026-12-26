@@ -70,7 +70,8 @@ class MergeConcurrencyJudgeTest {
     static final long ASKER = 7, APPROVER = 1, SKU = 7;
     static final int ROUNDS = 20;
     static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000 * 1000);
-    static final byte[] PAPER = "%PDF-1.4 fake paper for tests".getBytes(StandardCharsets.UTF_8);
+     
+    static final byte[] PAPER = com.shop.EvidencePdfTestConfiguration.document();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Clocks {

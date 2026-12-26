@@ -63,8 +63,9 @@ class FabricClaimTest {
             @Override public boolean enabled() { return true; }
             @Override public List<byte[]> render(byte[] body) { return List.of(PAGE); }
         };
+         
         return new com.shop.common.upload.EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer())
-                .sanitize("%PDF-1.4".getBytes(StandardCharsets.US_ASCII));
+                .sanitize(com.shop.EvidencePdfTestConfiguration.document());
     }
     static final Checks ALL = new Checks(true, true, true, true);
     static final Slot SHELL = new Slot(null, 1, "SHELL"), LINING = new Slot(null, 1, "LINING");
