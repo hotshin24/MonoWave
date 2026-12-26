@@ -93,7 +93,7 @@ export function quote(lines: OrderLine[], postalCode?: string, coupons: CouponPi
 }
 
 /** 주문 생성 (기기 OS도 함께): 요청 키가 같으면 같은 주문을 돌려준다. expectedPaymentAmt는 미리 보기 금액  */
-export function createOrder(
+export async function createOrder(
   key: string,
   lines: OrderLine[],
   expectedPaymentAmt: number,
@@ -103,8 +103,8 @@ export function createOrder(
   book: { deliveryAddressId?: number | null; saveAddress?: boolean; makeDefaultAddress?: boolean } = {},
   payment?: PayCondition,
   pointUseAmt?: number,
-): Promise<OrderView> {
-  return memberCall(
+): Promise<OrderView & { freebieNotice?: string | null }> {
+  const result = await memberCall<OrderView & { freebieNotice?: string | null }>(
     "/api/members/orders",
     {
       method: "POST",
@@ -113,6 +113,11 @@ export function createOrder(
     },
     key,
   );
+  // 생성 응답에만 있는 안내. 저장소 제한이 주문 성공을 실패로 바꾸면 안 된다.
+  if (result.orderNo && result.freebieNotice) {
+    try { sessionStorage.setItem(`monowave.freebie-notice:${result.orderNo}`, result.freebieNotice); } catch { /* 안내 저장만 생략 */ }
+  }
+  return result;
 }
 
 /** expectedPaymentAmt: 화면이 보인 금액. 주문의 금액과 다르면 서버가 결제를 시작하지 않는다 (의 조건) */
