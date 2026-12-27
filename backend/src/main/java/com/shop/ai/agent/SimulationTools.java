@@ -34,7 +34,7 @@ public class SimulationTools {
     private static final Set<String> FIELDS = Set.of("plan", "cutAmt", "setPriceAmt", "targetAmt", "neededQtyChangeRt", "neededQty", "discountRt", "qtyChangeRt", "projectedQty", "projectedSalesAmt", "salesDiffAmt", "salesDiffRt", "fromFirstPlanAmt", "discountGivenAmt", "stockLimitedAmt", "sellOutAmt", "sellOutQty", "breakEvenRt", "afterCostAmt",
             "newPrices", "firstSoldOut", "firstSoldOutDt",
             "soldQty", "salesAmt", "netSales", "baseAmt", "priceChangeAmt", "listPrice", "limitRt", "orderableQty", "baseAfterCostAmt");
-    private static final String NOTE = "할인율과 주문량 변화는 사람이 넣은 가정이고 예측이 아니다. 실제 자료는 soldQty, salesAmt, netSales, listPrice, orderableQty이고 나머지 금액은 가정으로 계산한 값이다."
+    private static final String NOTE = "할인율과 주문량 변화는 사람이 넣은 가정이고 예측이 아니다. 실제 자료는 soldQty, salesAmt, netSales, listPrice, orderableQty이고 나머지 금액은 가정으로 계산한 값이다. soldQty와 salesAmt, 계산한 금액은 취소와 반품을 빼기 전이다."
             + " 비교는 지금 판매가로 다시 곱한 baseAmt와 한다. 상품 판매가의 합계라 할인과 환불을 빼기 전 금액이다.";
     private static final List<String> SUFFIX = List.of("", "B", "C"), PLAN = List.of("첫째 안", "둘째 안", "셋째 안");
 
