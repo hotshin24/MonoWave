@@ -235,9 +235,10 @@ public class OperationsTools {
 
     private AiTool openRefunds() {
         return new AiTool("open_refunds", "아직 끝나지 않은 환불 요청을 상태로 나눈 건수, 아직 돌려주지 않은 금액(leftAmt), 환불 기한이 지난 건수(lateCnt), 가장 이른 환불 기한(oldestDueDt)과 그 기한에서 오늘까지 지난 날수(overdueDays, 지나지 않았으면 비어 있음)", List.of(), "PAY_PAYMENT", Scope.NONE, true, Set.of("status", "count", "leftAmt", "lateCnt", "oldestDueDt", "overdueDays", "total"), MAX_ROWS, c -> {
-            List<Map<String, Object>> rows = home.openRefunds().stream().map(m -> row("status", ToolKit.name(codes, "REFUND_REQUEST_STATUS", m.get("REFUND_REQUEST_STATUS_CD")), "count", ToolKit.num(m.get("CNT")),
+            List<Map<String, Object>> raw = home.openRefunds(), rows = raw.stream().map(m -> row("status", ToolKit.name(codes, "REFUND_REQUEST_STATUS", m.get("REFUND_REQUEST_STATUS_CD")), "count", ToolKit.num(m.get("CNT")),
                     "leftAmt", ToolKit.won(m.get("LEFT_AMT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")), "oldestDueDt", day(m.get("OLDEST_DUE_DT")), "overdueDays", overdue(day(m.get("OLDEST_DUE_DT")), home.today()))).toList();
-            java.time.LocalDate oldest = rows.stream().map(m -> (java.time.LocalDate) m.get("oldestDueDt")).filter(Objects::nonNull).min(java.util.Comparator.naturalOrder()).orElse(null);
+            // row는 날짜를 글자로 바꾸므로 읽은 원래 줄에서 센다
+            java.time.LocalDate oldest = raw.stream().map(m -> day(m.get("OLDEST_DUE_DT"))).filter(Objects::nonNull).min(java.util.Comparator.naturalOrder()).orElse(null);
             return new Rows(rows, rows.size(), row("total", total(rows, "count"), "leftAmt", total(rows, "leftAmt"), "lateCnt", total(rows, "lateCnt"), "oldestDueDt", oldest, "overdueDays", overdue(oldest, home.today())),
                     row("note", "overdueDays는 가장 이른 기한 하나의 날수이고 쉬는 날까지 센 달력 날수다. 다른 환불은 이보다 덜 지났을 수 있다."));
         });
