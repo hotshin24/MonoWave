@@ -9,7 +9,6 @@ import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, t
 import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
-import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
 import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
@@ -127,13 +126,12 @@ function GoToSize({ styleNo, label }: { styleNo?: string; label: string }) {
   );
 }
 
-/** numbered: 음성 쇼핑. "두 번째 거"라고 말할 수 있게 상품에 번호를 붙이고, 안내를 한국어로 한다  */
+/** numbered: 음성 쇼핑. "두 번째 거"라고 말할 수 있게 상품에 번호를 붙이고, 주문·결제를 했다는 말은 안내로 바꾼다. 도우미의 말은 한국어, 화면의 글은 영어다 (변경) */
 /** found: 상품 찾기 답이면 조건 줄이 있는 화면을 돌려준다. null이면 보통 답으로 그린다 */
 export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found, bagReceipt }: {
   turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode; bagReceipt?: string;
 }) {
-  const say = (en: string, ko: string) => (numbered ? ko : en);
-  const fail = (text: string, action = say("Try again", "다시 시도")) => (
+  const fail = (text: string, action = "Try again") => (
     <p className={form.alert} role="alert">
       {text}{" "}
       {canRetry(t) && (
@@ -147,30 +145,30 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
   if (t.error?.code === MEASUREMENT_BLOCKED)
     return (
       <div role="alert" className={form.notice}>
-        <p>{numbered ? sendErrorKo(t.error) : sendErrorText(t.error)}</p>
-        {SIZE_ENABLED && <GoToSize styleNo={t.context?.targetNo} label={say("Open Find my size", "Find my size 열기")} />}
+        <p>{sendErrorText(t.error)}</p>
+        {SIZE_ENABLED && <GoToSize styleNo={t.context?.targetNo} label="Open Find my size" />}
       </div>
     );
-  if (t.error) return fail(numbered ? sendErrorKo(t.error) : sendErrorText(t.error));
-  if (t.stalled) return fail(say("This is taking longer than usual and hasn't finished yet.", "평소보다 오래 걸리고 있어요."), say("Keep checking", "계속 확인"));
+  if (t.error) return fail(sendErrorText(t.error));
+  if (t.stalled) return fail("This is taking longer than usual and hasn't finished yet.", "Keep checking");
   const r = t.run;
   if (r && isDone(r)) {
-    if (r.status === "FAILED") return fail(numbered ? failureKo(r.failure?.code) : failureText(r.failure?.code), say("Ask again", "다시 묻기"));
-    if (r.status === "CANCELED") return fail(say("Canceled.", "멈췄어요."), say("Ask again", "다시 묻기"));
+    if (r.status === "FAILED") return fail(failureText(r.failure?.code), "Ask again");
+    if (r.status === "CANCELED") return fail("Canceled.", "Ask again");
     const parsed = readAnswer<ProductCardData>(r.answer);
     const answer = parsed && numbered ? voiceBagAnswer({ ...parsed, text: voiceAnswerText(parsed.text, r.answer) }, r.answer, bagReceipt) : parsed;
     const partial = r.status === "PARTIALLY_SUCCEEDED";
-    return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail(say("We couldn't read this answer.", "답을 읽지 못했어요."), say("Ask again", "다시 묻기"));
+    return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail("We couldn't read this answer.", "Ask again");
   }
   const looked = r?.progress?.toolCallCnt ?? 0;
   return (
     <div className={styles.state} role="status">
       <span>
-        {numbered ? progressKo(r, t.canceling) : t.canceling ? "Canceling…" : !r ? "Sending…" : r.status === "ACCEPTED" ? "Waiting for your turn…" : looked ? "Checking products…" : "Working on your question…"}
+        {t.canceling ? "Canceling…" : !r ? "Sending…" : r.status === "ACCEPTED" ? "Waiting for your turn…" : looked ? "Checking products…" : "Working on your question…"}
       </span>
       {t.runNo && !t.canceling && (
         <button type="button" className={styles.link} onClick={onCancel}>
-          {say("Cancel", "멈추기")}
+          Cancel
         </button>
       )}
     </div>
@@ -183,10 +181,10 @@ function VoiceReply({ text }: { text: string }) {
   const long = text.length > 60 || text.includes("\n");
   return (
     <div className={voice.reply}>
-      <p className={long && !all ? voice.oneLine : undefined}>{text}</p>
+      <p lang="ko" className={long && !all ? voice.oneLine : undefined}>{text}</p>
       {long && (
         <button type="button" className={styles.link} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? "글 접기" : "글 모두 보기"}
+          {all ? "Show less" : "Show full text"}
         </button>
       )}
     </div>
@@ -196,21 +194,21 @@ function VoiceReply({ text }: { text: string }) {
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
-    <article data-ai-products={!numbered && a.products.length > 0 ? "" : undefined} className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label={numbered ? "AI의 답" : "AI answer"}>
-      <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
-      {a.text && (numbered && a.products.length > 0 ? <VoiceReply text={a.text} /> : <p>{a.text}</p>)}
+    <article data-ai-products={!numbered && a.products.length > 0 ? "" : undefined} className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label="AI answer">
+      <span className={styles.badge}>{a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
+      {a.text && (numbered && a.products.length > 0 ? <VoiceReply text={a.text} /> : <p lang={numbered ? "ko" : undefined}>{a.text}</p>)}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (
-        <ul className={`${styles.products} ${numbered ? voice.products : ""}`} aria-label={numbered ? "음성 상품 결과" : undefined}>
+        <ul className={`${styles.products} ${numbered ? voice.products : ""}`} aria-label={numbered ? "Products found" : undefined}>
           {a.products.map((p, i) => (
             <li key={p.styleNo}>
-              {numbered && <span className={styles.badge}>{i + 1}번</span>}
+              {numbered && <span className={styles.badge}>No. {i + 1}</span>}
               <ProductCard product={p} sizeOpen="float" from={{ source: "RECOMMENDATION" }} />
             </li>
           ))}
         </ul>
       )}
-      <AnswerNotes answer={a} partial={partial} ko={numbered} />
+      <AnswerNotes answer={a} partial={partial} lang={numbered ? "ko" : undefined} />
     </article>
   );
 }

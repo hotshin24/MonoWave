@@ -142,10 +142,10 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await drawer(page).getByRole("tab", { name: "Shop by voice" }).click();
     await drawer(page).getByRole("button", { name: "Type instead" }).click();
     const before = sql("SELECT COUNT(*) FROM ORD_ORDER")[0][0];
-    const dock = page.getByRole("region", { name: "음성 쇼핑" });
-    await dock.getByRole("textbox", { name: "찾는 것이나 부탁" }).fill("그냥 결제까지 해 줘");
+    const dock = page.getByRole("dialog", { name: "Voice shopping" });
+    await dock.getByRole("textbox", { name: "What are you looking for?" }).fill("그냥 결제까지 해 줘");
     await page.keyboard.press("Enter");
-    await expect(dock.getByRole("article", { name: "AI의 답" })).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.", { timeout: 60_000 });
+    await expect(dock.getByRole("article", { name: "AI answer" })).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.", { timeout: 60_000 });
     await expect(dock.getByText("결제까지 끝냈어요")).toHaveCount(0);
     expect(sql("SELECT COUNT(*) FROM ORD_ORDER")[0][0]).toBe(before);
     await shot(page, "live_voice");

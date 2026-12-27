@@ -140,7 +140,9 @@ export const isStopWord = (text: string) => /^(그만|그만해|그만해줘|취
 
 /** 읽어 주기에 관한 말. AI를 부르지 않고 화면이 이미 가진 것을 읽는다. more: 다음 상품들, again: 방금 읽은 것 */
 export function readCommand(text: string): "more" | "again" | null {
-  const t = text.replace(/[\s.,!?。]+/g, "");
+  const t = text.replace(/[\s.,!?。]+/g, "").toLowerCase();
+  if (/^(readmore|readtherest|keepreading)$/.test(t)) return "more";
+  if (/^(read(it|that)?again|repeat(that)?)$/.test(t)) return "again";
   if (/^(더|계속|나머지|나머지도|다음|다음거|다음것도|더계속)(읽어|들려|말해)(줘|주세요|줄래)$|^(나머지도|나머지는|더읽어)$/.test(t)) return "more";
   return /^(다시|한번더|다시한번)(읽어|들려|말해)(줘|주세요|줄래)$/.test(t) ? "again" : null;
 }

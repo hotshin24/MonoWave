@@ -8,7 +8,7 @@ export class RepeatBag {
   /** undefined는 일반 대화, null은 추가할 상품을 먼저 물어야 하는 경우다. */
   request(raw: string): number | null | undefined {
     const text = raw.trim().toLowerCase().replace(/[.!?。]+$/u, '').replace(/\s+/gu, '');
-    const more = /^(?:(?:하나|한개|한벌|1개)더(?:(?:추가해|담아)(?:줘|주세요|줘요)?|요)?|추가해(?:줘|주세요|줘요)?|더담아(?:줘|주세요|줘요)?)$/u.test(text);
+    const more = /^(?:(?:하나|한개|한벌|1개)더(?:(?:추가해|담아)(?:줘|주세요|줘요)?|요)?|추가해(?:줘|주세요|줘요)?|더담아(?:줘|주세요|줘요)?|(?:add)?(?:one)?more(?:please)?|addanother(?:one)?)$/u.test(text);
     const yes = /^(?:네|예|응|좋아요|맞아요|네맞아요|yes|ok|okay)$/u.test(text);
     return more || (yes && this.skuId !== null) ? this.skuId : undefined;
   }

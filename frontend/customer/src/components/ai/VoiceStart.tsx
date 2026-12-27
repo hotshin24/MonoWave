@@ -7,7 +7,7 @@ import { installVoice, voiceSupport, type VoiceSupport } from "@/lib/voice";
 import { openDock } from "@/lib/voiceStore";
 import styles from "./Ai.module.css";
 
-/** AI Studio 서랍의 "Shop by voice" 탭: 이 브라우저에서 되는지 알리고 음성 막대를 연다. 여기서는 마이크를 켜지 않는다 */
+/** AI Studio 서랍의 "Shop by voice" 탭: 이 브라우저에서 되는지 알리고 음성 쇼핑 화면을 연다. 여기서는 마이크를 켜지 않는다 */
 export function VoiceStart() {
   const { closeAi } = useShell();
   const [support, setSupport] = useState<VoiceSupport | null>(null);
@@ -34,8 +34,8 @@ export function VoiceStart() {
 
   return (
     <section className={styles.conversation} aria-label="Shop by voice">
-      <p>Products open in a full-width panel after you start. You can make it smaller to see the page behind it.</p>
-      <p>Find products, pick a size and fill your bag by speaking in Korean. You always confirm and pay yourself.</p>
+      <p>Voice shopping fills the screen. When it opens a page for you, it folds into a microphone button in the corner.</p>
+      <p>Find products, pick a size and fill your bag by speaking in Korean. The assistant answers in Korean. You always confirm and pay yourself.</p>
       <p className={form.notice}>We ask your browser to turn your voice into text on this device. We don&apos;t record or upload audio.</p>
       {support === null && <p role="status">Checking this browser…</p>}
       {support === "ready" && (

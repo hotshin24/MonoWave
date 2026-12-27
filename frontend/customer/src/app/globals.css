@@ -74,7 +74,7 @@ img {
   position: relative;
   outline: 3px solid var(--c-accent);
   outline-offset: 3px;
-  scroll-margin: 100px 0 calc(50dvh + 40px);   /* 머리줄과 음성 막대에 가리지 않는 자리까지 굴린다 */
+  scroll-margin: 100px 0 40px;   /* 머리줄에 가리지 않는 자리까지 굴린다 */
 }
 
 [data-ai-focus]::after {
@@ -92,14 +92,14 @@ img {
   background: var(--c-accent);
 }
 
-/* 음성 막대가 쪽의 마지막 내용을 가리지 않게 */
-body:has([data-voice-dock="full"]) {
-  padding-bottom: 50dvh;
+/* 음성 쇼핑이 화면을 덮은 동안 뒤 쪽이 따라 굴러가지 않게 */
+body:has([data-voice-dock="full"][open]) {
+  overflow: hidden;
 }
 
-/* 상품 결과를 크게 보일 때의 높이 (VoiceDock.module.css.results) */
-body:has([data-voice-tall]) {
-  padding-bottom: 85dvh;
+/* 접힌 마이크 단추나 안내 줄이 쪽의 마지막 내용을 가리지 않게 */
+body:has([data-voice-dock="corner"]) {
+  padding-bottom: 100px;
 }
 
 body:has([data-voice-dock="small"]) {

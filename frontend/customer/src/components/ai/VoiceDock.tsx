@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { addToBag, qtyInBag, removeFromBag, setBagQty } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
@@ -18,21 +19,29 @@ import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { MIC_ERRORS } from "@/lib/voiceText";
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
+import { MicIcon } from "./MicIcon";
 import styles from "./VoiceDock.module.css";
 
-// 음성 쇼핑 막대 (#9). 화면을 덮지 않아 도우미가 가리킨 상품이 보인다. 태그 트리: (구현 승인 2026-12-25)
-// 지키는 것: 마이크는 단추를 누를 때만 켜짐 · 막는 화면에서는 단추가 없음 · 담기는 상품·색·사이즈·수량이 모두 확실할 때만 바로, 나머지는 단추로 · 주문과 결제는 이 막대에 없음
+ 
+// 고객은 한국어로 말한다(ko-KR 인식). 화면의 글은 영어, 도우미의 말(답과 읽어 주는 소리)은 한국어다
+// 지키는 것: 마이크는 단추를 누를 때만 켜짐 · 막는 화면에서는 단추가 없음 · 담기는 상품·색·사이즈·수량이 모두 확실할 때만 바로, 나머지는 단추로 · 주문과 결제는 이 화면에 없음 · 도우미나 고객이 쪽을 열면 접혀서 그 쪽을 가리지 않음
 const SILENCE_MS = 15_000, MAX_SPOKEN = 300, READ_AT_ONCE = 3;
 type Sku = { skuId: number; styleNo: string; styleNm: string; colorCd: string; colorDisplayNm: string; sizeCd: string; salePriceAmt: number | null; purchasable: boolean; perOrderLimitQty?: number };
 type Done = { text: string; undo?: { skuId: number; qty: number; turnKey?: string } };
-const LIMIT = "한 번에 살 수 있는 수량을 넘어요.", GONE = "지금은 살 수 없는 사이즈예요.";
-// 공용 장바구니의 영어 안내를 음성 창의 언어로 보여 주고 읽는다.
-const voiceBagProblem = (problem: string): string => {
-  if (problem.startsWith("Your bag is full.") || problem.startsWith("Your bag can hold up to")) return "장바구니가 가득 찼어요. 상품을 뺀 뒤 다시 담아 주세요.";
+ 
+type Trouble = { en: string; ko: string };
+const LIMIT: Trouble = { en: "That's more than you can buy at once.", ko: "한 번에 살 수 있는 수량을 넘어요." };
+const GONE: Trouble = { en: "That size isn't available right now.", ko: "지금은 살 수 없는 사이즈예요." };
+const NO_BAG: Trouble = { en: "We couldn't check your bag.", ko: "장바구니를 확인하지 못했어요." };
+const NOT_ADDED: Trouble = { en: "We couldn't add it. Please try again.", ko: "담지 못했어요. 다시 시도해 주세요." };
+const NOT_UNDONE: Trouble = { en: "We couldn't undo that. Please try again.", ko: "되돌리지 못했어요. 다시 시도해 주세요." };
+// 공용 장바구니의 안내 가운데 아는 것만 짝을 짓고, 모르는 것은 그대로 보이지 않는다
+const bagTrouble = (problem: string): Trouble => {
+  if (problem.startsWith("Your bag is full.") || problem.startsWith("Your bag can hold up to")) return { en: "Your bag is full. Remove something first, then try again.", ko: "장바구니가 가득 찼어요. 상품을 뺀 뒤 다시 담아 주세요." };
   if (problem.startsWith("You can add up to") || problem.startsWith("You can have up to")) return LIMIT;
   if (problem === "This item isn't available right now.") return GONE;
-  if (problem === "We're handling a lot of orders right now. Please try again in a moment.") return "지금 주문이 많아요. 잠시 뒤 다시 시도해 주세요.";
-  return "장바구니를 변경하지 못했어요. 장바구니를 확인한 뒤 다시 시도해 주세요.";
+  if (problem === "We're handling a lot of orders right now. Please try again in a moment.") return { en: problem, ko: "지금 주문이 많아요. 잠시 뒤 다시 시도해 주세요." };
+  return { en: "We couldn't change your bag. Please check it and try again.", ko: "장바구니를 변경하지 못했어요. 장바구니를 확인한 뒤 다시 시도해 주세요." };
 };
 const cardsOf = (t?: AiTurn) => readAnswer<ProductCardData>(t?.run?.answer)?.products ?? [];
 
@@ -46,7 +55,7 @@ async function readSku(skuId: number): Promise<Sku | undefined> {
 }
 const inBag = qtyInBag;
 
-/** 막대의 실제 높이를 쪽에 알린다. 아래에 붙는 결제 막대가 이만큼 올라가 가려지지 않는다 (Checkout.module.css.payDock) */
+/** 마이크를 막는 쪽의 안내 줄 높이를 쪽에 알린다. 아래에 붙는 결제 막대가 이만큼 올라가 가려지지 않는다 (Checkout.module.css.payDock) */
 function reportHeight(el: HTMLElement | null) {
   if (!el) return;
   const root = document.documentElement;
@@ -83,8 +92,10 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [speaking, setSpeaking] = useState(false);
   const [readAloud, setReadAloud] = useState(mode === "voice");
   const [showAll, setShowAll] = useState(false);
-  const [compact, setCompact] = useState(false);
-  const shrunk = useRef(false);   // 도우미가 쪽을 열거나 고르느라 줄였는지. 고객이 줄인 것은 다음 답에서도 그대로 둔다
+  const [folded, setFolded] = useState(false);
+  const [at, setAt] = useState(path);
+  const screen = useRef<HTMLDialogElement>(null);
+  const corner = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ sku: Sku; qty: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -125,7 +136,21 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     setSpeaking(false);
   }, []);
 
-  useEffect(() => heading.current?.focus(), []);
+  // 쪽이 바뀌면(도우미가 열었든 고객이 눌렀든) 접어서 그 쪽을 보인다
+  if (at !== path) {
+    setAt(path);
+    setFolded(true);
+  }
+  // 펼치면 뒤 쪽은 누를 수도 초점이 갈 수도 없고(showModal), 접으면 바로 풀린다
+  useEffect(() => {
+    const d = screen.current;
+    if (!d) return;
+    if (folded) d.close();
+    else if (!d.open) {
+      d.showModal();
+      heading.current?.focus();
+    }
+  }, [folded, allowed]);
   // 쪽이 바뀌면 마이크를 끈다. 도우미가 옮긴 것이 아니면(고객이 직접 이동) 도는 답의 동작도 버린다
   useEffect(() => {
     micOff();
@@ -146,24 +171,30 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     };
   }, [micOff, gate]);
 
-  // 가리킨 것이 막대 뒤에 있으면 보이는 자리까지만 굴린다. 옮겨 간 쪽이 그려질 때까지 잠깐 기다린다. 막대 안의 카드는 뺀다
+  // 가리킨 것을 보이는 자리까지 굴린다: 펼쳐져 있으면 결과 안의 카드, 접혀 있으면 쪽의 상품·색·사이즈. 옮겨 간 쪽이 그려질 때까지 잠깐 기다린다
   const focus = useAiFocus();
   useEffect(() => {
     if (!focus) return;
     let left = 20;
     const t = setInterval(() => {
-      const el = document.querySelector("main [data-ai-focus]");
-      if (el) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      const el = document.querySelector(folded ? "main [data-ai-focus]" : "[data-voice-dock] [data-ai-focus]");
+      if (el) el.scrollIntoView({ block: folded ? "center" : "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (el || !--left) clearInterval(t);
     }, 150);
     return () => clearInterval(t);
-  }, [focus, path]);
+  }, [focus, path, folded]);
 
-  /** 도우미가 뒤 화면에서 열거나 고른 것을 막대가 가리지 않게 줄인다 */
-  const showPage = useCallback(() => setCompact((small) => {
-    if (!small) shrunk.current = true;
-    return true;
-  }), []);
+  /** 뒤의 쪽을 보인다. 접힌 동안에는 마이크를 켜 두지 않는다 */
+  const showPage = useCallback(() => {
+    micOff();
+    setFolded(true);
+  }, [micOff]);
+  /** 고객이 알아야 하는 문제: 접혀 있었으면 다시 펼쳐 영어로 보이고 한국어로 읽는다 */
+  const problem = useCallback((why: Trouble) => {
+    setError(why.en);
+    setFolded(false);
+    read(why.ko);
+  }, [read]);
   const go = useCallback(
     (href: string) => {
       showPage();
@@ -177,11 +208,10 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     try {
       return inBag(skuId);
     } catch {
-      setError("장바구니를 확인하지 못했어요");
-      read("장바구니를 확인하지 못했어요");
+      problem(NO_BAG);
       return null;
     }
-  }, [read]);
+  }, [problem]);
 
   /** 담는 순간의 판매 가능과 한도를 다시 보고 담는다 */
   const add = useCallback(
@@ -194,13 +224,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         const now = await readSku(skuId), before = checkedQty(skuId);
         if (before === null) return;
         const bad = addProblem(now, qty, before);
-        const problem = bad ? "" : await addToBag(skuId, qty);
-        if (bad || problem) {
-          const why = bad === "limit" ? LIMIT : bad ? GONE : voiceBagProblem(problem);
-          setError(why);
-          read(why);
-          return;
-        }
+        const refused = bad ? "" : await addToBag(skuId, qty);
+        if (bad || refused) return problem(bad === "limit" ? LIMIT : bad ? GONE : bagTrouble(refused));
         setAiFocus({ styleNo: now!.styleNo, skuId });
         const text = `${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} 사이즈 ${qty}개를 담았어요.`;
         setDone({ text, undo: { skuId, qty, turnKey } });
@@ -208,13 +233,12 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         repeatBag.succeeded(skuId);
         read(text);
       } catch {
-        setError("담지 못했어요. 다시 시도해 주세요.");
-        read("담지 못했어요. 다시 시도해 주세요.");
+        problem(NOT_ADDED);
       } finally {
         adding.current = false;
       }
     },
-    [read, repeatBag, last?.key, checkedQty],
+    [read, problem, repeatBag, last?.key, checkedQty],
   );
 
   const perform = useCallback(
@@ -233,13 +257,12 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           const before = checkedQty(a.skuId);
           if (before === null) continue;
           const bad = addProblem(sku, a.qty, before), now = readChosen()?.skuId ?? null;
-          if (bad) {
-            setError(bad === "limit" ? LIMIT : GONE);
-            read(bad === "limit" ? LIMIT : GONE);
-          } else if (certain(a.needs, a.skuId, seen.current, now)) await add(a.skuId, a.qty);
+          if (bad) problem(bad === "limit" ? LIMIT : GONE);
+          else if (certain(a.needs, a.skuId, seen.current, now)) await add(a.skuId, a.qty);
           else {
             setOffer({ sku: sku!, qty: a.qty });   // 무엇을 담는지 보이고 고객이 누른다. 서버가 되묻는 말은 이미 읽었다
-            if (!a.needs.length) read("화면에서 고른 것과 달라요. 맞으면 담기 단추를 눌러 주세요.");
+            setFolded(false);
+            if (!a.needs.length) read("화면에서 고른 것과 달라요. 맞으면 Add 단추를 눌러 주세요.");
           }
         } else if (a.type === "OPEN_BAG") go("/bag");
         else {
@@ -248,7 +271,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         }
       }
     },
-    [go, showPage, add, read, checkedQty],
+    [go, showPage, add, read, problem, checkedQty],
   );
 
   // 끝난 답: 읽어 주고, 동작은 한 번만 (createActionGate)
@@ -261,7 +284,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     void Promise.resolve().then(() => {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다
-        // 바로 담을 때는 "담을게요"가 아니라 담은 결과를 읽는다
+        // 바로 담을 때는 담겠다는 말이 아니라 담은 결과를 읽는다
         if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer));
       }
       return perform(actions);
@@ -321,7 +344,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     }
     if (hasLongNumber(q)) {
       setText("");
-      setError("안전을 위해 카드번호, 전화번호 같은 긴 숫자는 말하지 말아 주세요. 보내지 않았어요.");
+      setError("For your safety, please don't say long numbers such as card or phone numbers. We didn't send it.");
       return;
     }
     const command = readCommand(q);
@@ -356,9 +379,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         const bad = addProblem(sku, 1, current);
         if (bad) {
           repeatBag.clear();
-          const why = bad === "limit" ? LIMIT : GONE;
-          setError(why);
-          read(why);
+          problem(bad === "limit" ? LIMIT : GONE);
         } else {
           setOffer({ sku: sku!, qty: 1 });
           read(`${sku!.styleNm}, ${sku!.colorDisplayNm}, ${sku!.sizeCd} 사이즈 1개 더 담을까요?`);
@@ -377,8 +398,6 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     spoken.current ??= "";
     const key = c.ask(q, context, follow);
     if (key) {
-      if (shrunk.current) setCompact(false);
-      shrunk.current = false;
       gate.arm(key);
       setText("");
     }
@@ -441,22 +460,15 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     void (async () => {
       try {
         const left = before - u.qty;
-        const problem = await (left > 0 ? setBagQty(u.skuId, left) : removeFromBag(u.skuId));
-        if (problem) {
-          const text = voiceBagProblem(problem);
-          setError(text);
-          read(text);
-          return;
-        }
+        const refused = await (left > 0 ? setBagQty(u.skuId, left) : removeFromBag(u.skuId));
+        if (refused) return problem(bagTrouble(refused));
         const text = "담은 것을 되돌렸어요.";
         if (u.turnKey) setBagReceipts((receipts) => ({ ...receipts, [u.turnKey!]: text }));
         setOffer(null);
         setDone({ text });
         read(text);
       } catch {
-        const text = "되돌리지 못했어요. 다시 시도해 주세요.";
-        setError(text);
-        read(text);
+        problem(NOT_UNDONE);
       } finally {
         adding.current = false;
       }
@@ -465,14 +477,14 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   const endButton = (
     <button type="button" className={form.textLink} onClick={end}>
-      끝내기
+      End
     </button>
   );
   if (!allowed)
     return (
-      <section ref={reportHeight} className={styles.dock} aria-label="음성 쇼핑" lang="ko" data-voice-dock="small">
+      <section ref={reportHeight} className={styles.strip} aria-label="Voice shopping" data-voice-dock="small">
         <p className={styles.row} role="status">
-          이 화면에서는 마이크를 켤 수 없어요. 직접 적어 주세요. {endButton}
+          The microphone stays off on this page. Please fill it in yourself. {endButton}
         </p>
       </section>
     );
@@ -482,135 +494,173 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const about = cards.find((p) => p.styleNo === here) ?? (cards.length === 1 ? cards[0] : undefined);
   const handOver = (tab: "size" | "style") => (micOff(), quiet(), openAi(tab, about!.styleNo!, about!.styleNm));
   const turns = showAll ? c.turns : c.turns.slice(-1);
-  const state = listening ? interim || "듣고 있어요…" : speaking ? "읽고 있어요…" : mode === "voice" ? "마이크 꺼짐" : "";
+  const waiting = last && !isDone(last.run) && !last.error;
+  const state = listening ? interim || "Listening…" : speaking ? "Reading aloud…" : waiting ? "" : mode === "voice" ? "Microphone off" : "";
+  function unfold() {
+    quiet();
+    setFolded(false);
+  }
+  /** 고객이 직접 접음: 초점을 다시 열 단추로 옮긴다 */
+  function minimize() {
+    flushSync(showPage);
+    corner.current?.focus();
+  }
   return (
-    <section className={`${styles.dock} ${cards.length && !compact ? styles.results : ""} ${compact ? styles.compact : ""}`} aria-label="음성 쇼핑" lang="ko" data-voice-dock="full" data-voice-tall={(cards.length > 0 && !compact) || undefined}>
-      <div className={styles.row}>
-        <h2 ref={heading} tabIndex={-1}>
-          음성 쇼핑
-        </h2>
-        {c.turns.length > 1 && (
-          <button type="button" className={form.textLink} aria-expanded={showAll} aria-controls="voice-log" onClick={() => setShowAll(!showAll)}>
-            {showAll ? "마지막 답만 보기" : "대화 모두 보기"}
-          </button>
-        )}
-        <label className={form.check}>
-          <input
-            type="checkbox"
-            checked={readAloud}
-            onChange={(e) => {
-              setReadAloud(e.target.checked);
-              if (!e.target.checked) quiet();
-            }}
-          />
-          <span>답을 소리로 읽기</span>
-        </label>
-        <button type="button" className={form.textLink} aria-expanded={!compact} aria-controls="voice-log" onClick={() => (shrunk.current = false, setCompact(!compact))}>
-          {compact ? "크게" : "작게"}
+    <>
+      {folded && (
+        <button ref={corner} type="button" className={styles.corner} aria-label="Open voice shopping" aria-haspopup="dialog" data-voice-dock="corner" onClick={unfold}>
+          <MicIcon />
         </button>
-      </div>
-      <div id="voice-log" className={styles.log} role="log" aria-label="질문과 답" tabIndex={0}>
-        {c.turns.length === 0 && <p>“검은색 코트 보여 줘”, “30만 원 이하 가방 찾아 줘”처럼 말해 보세요.</p>}
-        {turns.map((t) => (
-          <div key={t.key}>
-            <p className={styles.question}>{t.question || "질문을 불러오고 있어요…"}</p>
-            <TurnState
-              turn={t}
-              busy={c.busy}
-              numbered
-              bagReceipt={bagReceipts[t.key]}
-              onRetry={() => {
-                offerRequest.current++;
-                repeatBag.clear();
-                setOffer(null);
-                seen.current = readChosen()?.skuId ?? null;
-                const key = c.retry(t);
-                if (key) gate.arm(key);
-              }}
-              onCancel={stop}
-            />
-          </div>
-        ))}
-        {about && !c.busy && (
-          <div className={styles.row} role="group" aria-label={`${about.styleNm} 더 보기`}>
-            {SIZE_ENABLED && (
-              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("size")}>
-                사이즈 견주기
-              </button>
-            )}
-            {agents.includes(AGENT.style) && (
-              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("style")}>
-                이 상품으로 코디 보기
-              </button>
-            )}
-          </div>
-        )}
-        {error && (
-          <p className={form.alert} role="alert">
-            {error}
-            {mic !== null && error === MIC_ERRORS["no-speech"] && (
-              <>
-                <br />
-                {mic ? `지금 마이크는 “${mic}”이에요. ` : ""}말하는 마이크가 아니면 컴퓨터의 소리 설정에서 다른 입력을 고르고 다시 시작해 주세요.
-              </>
-            )}
-          </p>
-        )}
-        {offer && (
-          <div className={styles.row} role="group" aria-label="담을까요?">
-            <p>
-              {offer.sku.styleNm} · {offer.sku.colorDisplayNm} · {offer.sku.sizeCd} · {offer.qty}개
-              {offer.sku.salePriceAmt != null && ` · ${formatPrice(offer.sku.salePriceAmt * offer.qty)}`}
-            </p>
-            <button type="button" className={styles.small} onClick={() => {
-                setOffer(null);
-                void add(offer.sku.skuId, offer.qty);
-              }}>
-              담기
-            </button>
-            <button type="button" className={form.textLink} onClick={() => setOffer(null)}>
-              안 담기
-            </button>
-          </div>
-        )}
-        {done && (
-          <p role="status">
-            {done.text}{" "}
-            {done.undo && (
-              <button type="button" className={form.textLink} onClick={() => undo(done.undo!)}>
-                되돌리기
-              </button>
-            )}
-          </p>
-        )}
-      </div>
-      <form
-        className={styles.ask}
-        onSubmit={(e) => {
-          e.preventDefault();
-          micOff();
-          send(text);
-        }}
-      >
-        {mode === "voice" && (
-          <button type="button" className={styles.mic} aria-pressed={listening} onClick={listening ? micOff : startMic}>
-            {listening ? "듣기 멈추기" : "말하기"}
-          </button>
-        )}
-        <label>
-          <span className={form.srOnly}>찾는 것이나 부탁</span>
-          <input type="text" maxLength={1000} placeholder="말하거나 글로 적어 주세요" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-        </label>
-        <button type="submit" className={styles.small} disabled={c.busy || !text.trim()}>
-          보내기
-        </button>
-        {endButton}
-      </form>
-      {state && (
-        <p className={styles.state} role="status">
-          {state}
+      )}
+      {folded && done && (
+        <p role="status" className={form.srOnly} lang="ko">
+          {done.text}
         </p>
       )}
-    </section>
+      <dialog ref={screen} className={styles.screen} aria-label="Voice shopping" data-voice-dock="full" onCancel={(e) => {
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          minimize();
+        }}>
+        <header className={styles.head}>
+          <h2 ref={heading} tabIndex={-1}>
+            Voice shopping
+          </h2>
+          {c.turns.length > 1 && (
+            <button type="button" className={form.textLink} aria-expanded={showAll} aria-controls="voice-log" onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Show last answer" : "Show whole chat"}
+            </button>
+          )}
+          <label className={form.check}>
+            <input
+              type="checkbox"
+              checked={readAloud}
+              onChange={(e) => {
+                setReadAloud(e.target.checked);
+                if (!e.target.checked) quiet();
+              }}
+            />
+            <span>Read answers aloud</span>
+          </label>
+          <button type="button" className={form.textLink} onClick={minimize}>
+            Minimize
+          </button>
+          {endButton}
+        </header>
+        {/* 상품이나 링크를 누르면 접어서 연 쪽을 보인다. 지금 보고 있는 상품을 눌러 주소가 그대로일 때도 */}
+        <div
+          id="voice-log"
+          className={`${styles.log} ${c.turns.length ? "" : styles.start}`}
+          role="log"
+          aria-label="Questions and answers"
+          tabIndex={0}
+          onClickCapture={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && (e.target as Element).closest("a[href]")) showPage();
+          }}
+        >
+          {c.turns.length === 0 && <p>Speak in Korean, or type in Korean or English. Try <span lang="ko">“검은색 코트 보여 줘”</span> or <span lang="ko">“30만 원 이하 가방 찾아 줘”</span>.</p>}
+          {turns.map((t) => (
+            <div key={t.key}>
+              <p className={styles.question} lang={/[가-힣]/.test(t.question) ? "ko" : undefined}>
+                {t.question || "Loading your question…"}
+              </p>
+              <TurnState
+                turn={t}
+                busy={c.busy}
+                numbered
+                bagReceipt={bagReceipts[t.key]}
+                onRetry={() => {
+                  offerRequest.current++;
+                  repeatBag.clear();
+                  setOffer(null);
+                  seen.current = readChosen()?.skuId ?? null;
+                  const key = c.retry(t);
+                  if (key) gate.arm(key);
+                }}
+                onCancel={stop}
+              />
+            </div>
+          ))}
+          {about && !c.busy && (
+            <div className={styles.row} role="group" aria-label={`More about ${about.styleNm}`}>
+              {SIZE_ENABLED && (
+                <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("size")}>
+                  Compare sizes
+                </button>
+              )}
+              {agents.includes(AGENT.style) && (
+                <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("style")}>
+                  Style this item
+                </button>
+              )}
+            </div>
+          )}
+          {error && (
+            <p className={form.alert} role="alert">
+              {error}
+              {mic !== null && error === MIC_ERRORS["no-speech"] && (
+                <>
+                  <br />
+                  {mic ? `Your current microphone is “${mic}”. ` : ""}If that isn&apos;t the one you&apos;re speaking into, choose another input in your computer&apos;s sound settings and start again.
+                </>
+              )}
+            </p>
+          )}
+          {offer && (
+            <div className={styles.row} role="group" aria-label="Add to bag?">
+              <p>
+                {offer.sku.styleNm} · {offer.sku.colorDisplayNm} · Size {offer.sku.sizeCd} · Qty {offer.qty}
+                {offer.sku.salePriceAmt != null && ` · ${formatPrice(offer.sku.salePriceAmt * offer.qty)}`}
+              </p>
+              <button type="button" className={styles.small} onClick={() => {
+                  setOffer(null);
+                  void add(offer.sku.skuId, offer.qty);
+                }}>
+                Add
+              </button>
+              <button type="button" className={form.textLink} onClick={() => setOffer(null)}>
+                Don&apos;t add
+              </button>
+            </div>
+          )}
+          {done && (
+            <p role="status">
+              <span lang="ko">{done.text}</span>{" "}
+              {done.undo && (
+                <button type="button" className={form.textLink} onClick={() => undo(done.undo!)}>
+                  Undo
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+        <div className={styles.talk}>
+          <p className={styles.state} role="status" lang={listening && interim ? "ko" : undefined}>
+            {state}
+          </p>
+          {mode === "voice" && (
+            <button type="button" className={styles.mic} data-listening={listening || undefined} aria-label={listening ? "Stop listening" : "Start talking"} onClick={listening ? micOff : startMic}>
+              <MicIcon on={listening} />
+            </button>
+          )}
+          <form
+            className={styles.ask}
+            onSubmit={(e) => {
+              e.preventDefault();
+              micOff();
+              send(text);
+            }}
+          >
+            <label>
+              <span className={form.srOnly}>What are you looking for?</span>
+              <input type="text" maxLength={1000} placeholder="Or type what you're looking for" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+            </label>
+            <button type="submit" className={styles.small} disabled={c.busy || !text.trim()}>
+              Send
+            </button>
+          </form>
+        </div>
+      </dialog>
+    </>
   );
 }

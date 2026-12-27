@@ -70,7 +70,11 @@ export function sendErrorText(e: AiError): string {
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
   if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";
   if (e.status === 409) return "This request has expired. Please ask again.";
-  if (e.status === 429) return "The assistant is busy, or you've reached today's limit. Please try again later.";
+  // 서버가 까닭을 나눠 준다. 둘을 한 문장에 섞으면 하루 횟수를 다 쓴 것으로 오해한다
+  if (e.status === 429)
+    return e.reason === "BUSY" ? "Still answering your last question. Please wait for it to finish."
+      : e.reason === "DAILY_LIMIT" ? "You've used all of today's questions. Please come back tomorrow."
+      : "We can't take this question right now. Please try again in a moment.";
   if (e.status === 503) return "The assistant isn't available right now. Please try again later.";
   if (e.status === 400) return "Please check your question and try again.";
   return "The connection was lost. Try again to pick up the same request.";
@@ -94,5 +98,6 @@ export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "Something 
 
 export const canRetry = (t: AiTurn) =>
   !photoSpent(t) &&
+  t.error?.reason !== "DAILY_LIMIT" &&   // 오늘은 다시 눌러도 같다
   !(t.error?.code === "AI_STATE_CHANGED" && t.follow?.choice) &&   // 지난 단추는 다시 보내지 않는다
   (t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? ""));

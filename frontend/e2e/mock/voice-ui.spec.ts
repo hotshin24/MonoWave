@@ -26,7 +26,29 @@ async function voice(page: Page, mode: "ready" | "none" = "ready") {
     Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ lang: "ko-KR", localService: true }], cancel() {}, speak: (u: { text: string; onend?: () => void }) => { w.spoken.push(u.text); setTimeout(() => u.onend?.(), 50); } } });
   }, mode);
 }
-const dock = (page: Page) => page.getByRole("region", { name: "음성 쇼핑" });
+// 펼친 화면(전체), 접었을 때의 마이크 단추, 마이크를 막는 쪽의 안내 줄
+const dock = (page: Page) => page.getByRole("dialog", { name: "Voice shopping" });
+const corner = (page: Page) => page.getByRole("button", { name: "Open voice shopping", exact: true });
+const strip = (page: Page) => page.getByRole("region", { name: "Voice shopping" });
+async function minimize(page: Page) {
+  await dock(page).getByRole("button", { name: "Minimize", exact: true }).click();
+  await expect(corner(page)).toBeFocused();
+}
+/** 접힌 마이크 단추가 이것을 가리지 않는가 */
+async function clearOfCorner(page: Page, target: string) {
+  await expect.poll(async () => {
+    const [m, c] = [await page.locator(target).first().boundingBox(), await corner(page).boundingBox()];
+    return !!m && !!c && m.y >= 0 && m.y + m.height <= page.viewportSize()!.height
+      && (m.x + m.width <= c.x || m.x >= c.x + c.width || m.y + m.height <= c.y || m.y >= c.y + c.height);
+  }).toBe(true);
+}
+/** 화면의 글은 영어, 도우미와 고객의 말만 한국어(lang="ko"). 한글이 그 밖에 있으면 돌려준다 */
+const strayKorean = (page: Page) => page.locator("[data-voice-dock]").evaluateAll((roots) => roots.flatMap((root) => {
+  const out: string[] = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/[가-힣]/.test(n.textContent!) && !n.parentElement!.closest('[lang="ko"]')) out.push(n.textContent!);
+  for (const el of [root, ...root.querySelectorAll("*")]) for (const a of ["aria-label", "placeholder", "title", "alt"]) if (/[가-힣]/.test(el.getAttribute(a) ?? "")) out.push(`${a}=${el.getAttribute(a)}`);
+  return out;
+}));
 // 성공한 시험도 촬영한다. 시험별 출력 경로라 병렬 실행·재시도 사이에 덮어쓰지 않는다.
 async function evidence(page: Page, state: "products" | "selected" | "added" | "compact") {
   const width = page.viewportSize()!.width;
@@ -42,7 +64,7 @@ async function evidenceAtBothWidths(page: Page, state: "added" | "compact") {
   try {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      await expect(dock(page)).toBeVisible();
+      await expect(state === "compact" ? corner(page) : dock(page)).toBeVisible();
       await evidence(page, state);
     }
   } finally {
@@ -53,18 +75,22 @@ async function evidenceAtBothWidths(page: Page, state: "added" | "compact") {
 const micOn = (page: Page) => page.evaluate(() => (window as unknown as Win).micOn());
 const bagQty = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem("monowave.bag") ?? "[]") as { qty: number }[]).reduce((n, l) => n + l.qty, 0));
 async function say(page: Page, text: string) {
-  await dock(page).getByRole("button", { name: "말하기" }).click();
+  if (await corner(page).isVisible()) await corner(page).click();
+  await dock(page).getByRole("button", { name: "Start talking" }).click();
   await page.evaluate((t) => (window as unknown as Win).say(t), text);
 }
-async function open(page: Page, start = "Start shopping by voice") {
+async function open(page: Page, unfold = true) {
   await page.route("**/api/products/skus?*", (r) => json(r, [sku]));
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();   // 화면이 준비되기 전의 누름은 사라진다
   const from = page.url();
   await openStudio(page, "Start talking");
-  await page.getByRole("button", { name: start }).click();
+  await page.getByRole("button", { name: "Start shopping by voice" }).click();
   await expect(dock(page)).toBeVisible();
-  await page.goBack();   // 음성 막대는 쪽을 옮겨도 남는다. 시험이 시작한 쪽에서 이어 간다
+  await page.goBack();   // 쪽을 옮겨도 남고, 옮긴 쪽을 가리지 않게 접힌다. 시험이 시작한 쪽에서 이어 간다
   await expect(page).toHaveURL(from);
+  await expect(dock(page)).toBeHidden();
+  await expect(corner(page)).toBeVisible();
+  if (unfold) await corner(page).click();
 }
 /** 주문·결제로 나가는 요청을 센다 */
 async function orders(page: Page) {
@@ -85,16 +111,17 @@ async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
   steps[0] = ok({ text: "주문 화면으로 옮깁니다.", actions: [{ type: "OPEN_CHECKOUT" }] });
   await say(page, "주문할래");
   await expect(page).toHaveURL(/\/checkout$/);
-  await expect(dock(page)).toContainText("이 화면에서는 마이크를 켤 수 없어요");
-  await expect(dock(page).getByRole("button", { name: /말하기|듣기/ })).toHaveCount(0);
-  await expect(dock(page).getByRole("textbox")).toHaveCount(0);
+  await expect(strip(page)).toContainText("The microphone stays off on this page.");
+  await expect(corner(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /talking|listening/ })).toHaveCount(0);
+  await expect(strip(page).getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: /I agree to the Terms/ }).waitFor();
   for (const c of await page.getByRole("checkbox").all()) await c.check();
   const pay = page.getByRole("button", { name: /^Pay now/ });
-  // 좁은 화면: 결제 막대와 음성 막대가 둘 다 아래에 붙는다. 결제 단추가 음성 막대에 가리면 안 된다
+  // 좁은 화면: 결제 막대와 음성 안내 줄이 둘 다 아래에 붙는다. 결제 단추가 가리면 안 된다
   if (page.viewportSize()!.width < 1024) await expect.poll(async () => {
-    const [b, bar] = [await pay.boundingBox(), await dock(page).boundingBox()];
+    const [b, bar] = [await pay.boundingBox(), await strip(page).boundingBox()];
     return !!b && !!bar && b.y >= 0 && b.y + b.height <= bar.y;
   }).toBe(true);
   await pay.click();
@@ -108,13 +135,13 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   const log = await fakeAi(page, "members", steps);
   await page.goto(CUSTOMER);
   await open(page);
-  expect(await micOn(page)).toBe(0);                       // 막대를 연 것만으로 켜지지 않음
-  await dock(page).getByRole("button", { name: "말하기" }).click();
+  expect(await micOn(page)).toBe(0);                       // 연 것만으로 켜지지 않음
+  await dock(page).getByRole("button", { name: "Start talking" }).click();
   expect(await micOn(page)).toBe(1);
   await page.evaluate(() => (window as unknown as Win).say("검은", false));
   await expect(dock(page).getByRole("status").filter({ hasText: "검은" })).toBeVisible();
   await page.evaluate(() => (window as unknown as Win).say("검은색 코트 보여 줘"));
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("1번");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("No. 1");
   expect(log.starts[0].body).toMatchObject({ agentCd: "VOICE_SHOPPING", question: "검은색 코트 보여 줘", context: { screenCd: "VOICE_LIST" } });
   await expect(page.locator("article[data-ai-focus]").first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken)).toEqual(["검은색 코트를 찾았습니다."]);
@@ -124,28 +151,27 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await expect(page).toHaveURL(/\/products\/MOCK001/);
   await expect(page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await bagQty(page)).toBe(0);                      // 고르기만 하고 담지 않음
-  await expect.poll(async () => {                          // 고른 사이즈가 막대에 가리지 않음
-    const [m, bar] = [await page.locator("main [data-ai-focus]").boundingBox(), await dock(page).boundingBox()];
-    return !!m && !!bar && m.y >= 0 && m.y + m.height <= bar.y;
-  }).toBe(true);
+  await expect(dock(page)).toBeHidden();                   // 고른 쪽이 보이게 접힌다
+  await clearOfCorner(page, "main [data-ai-focus]");
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/voice-${test.info().project.name}.png` });
 
   // 보고 있는 상품의 골라 둔 사이즈: 바로 담고 되돌리기
   steps[0] = ok({ text: "장바구니에 담았습니다.", actions: [add] });
   await say(page, "이거 담아 줘");
-  const offer = dock(page).getByRole("group", { name: "담을까요?" });
+  const offer = dock(page).getByRole("group", { name: "Add to bag?" });
   await expect(dock(page).getByRole("status").filter({ hasText: /Mock Wool Coat, Black, M 사이즈 1개를 담았어요/ })).toBeVisible();
   expect(await bagQty(page)).toBe(1);
   await evidenceAtBothWidths(page, "added");
-  await dock(page).getByRole("button", { name: "되돌리기" }).click();
+  await dock(page).getByRole("button", { name: "Undo" }).click();
   expect(await bagQty(page)).toBe(0);
   // 사이즈를 말하지도 고르지도 않았으면 서버가 SIZE를 확인하지 못했다고 하고, 무엇을 담는지 보이고 단추로
+  await minimize(page);
   await page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "Black", exact: true }).click();
   steps[0] = ok({ text: "사이즈는 무엇으로 할까요?", actions: [{ ...add, needs: ["SIZE"] }] });
   await say(page, "다시 담아 줘");
   await expect(offer).toContainText("₩199,000");
   expect(await bagQty(page)).toBe(0);
-  await offer.getByRole("button", { name: "담기", exact: true }).click();
+  await offer.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => bagQty(page)).toBe(1);
 
   await toReview(page, steps);
@@ -199,7 +225,7 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   const log = await fakeAi(page, "members", steps as never);
   await page.goto(CUSTOMER);
   await open(page);
-  const answers = dock(page).getByRole("article", { name: "AI의 답" });
+  const answers = dock(page).getByRole("article", { name: "AI answer" });
   await say(page, "네, 주문해");
   await expect(answers).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
   await expect(answers).not.toContainText("주문했습니다.");
@@ -219,7 +245,7 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   // 도는 중에 "그만": 취소를 보내고, 늦게 온 답의 담기는 하지 않는다
   steps[0] = running;
   await say(page, "코트 담아 줘");
-  await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
+  await expect(dock(page).getByText("Checking products…")).toBeVisible();
   let stoppedAt = false;   // 취소를 받은 뒤에야 답이 끝난다: 컴퓨터가 느려도 "그만"보다 먼저 끝나지 않게
   page.on("request", (r) => void (stoppedAt ||= r.url().endsWith("/cancel")));
   await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R3", conversationNo: "C1", ...(stoppedAt ? ok({ text: "늦은 답", actions: [add] }) : running) }));
@@ -227,7 +253,7 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await expect(dock(page).getByText("멈췄어요.", { exact: true }).first()).toBeVisible();
   await expect(answers).toContainText("늦은 답");
   await page.waitForTimeout(300);
-  await expect(dock(page).getByRole("group", { name: "담을까요?" })).toHaveCount(0);
+  await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
   expect(log.starts.length).toBe(3);                       // "그만"은 AI에 보내지 않음
 
   // 새로고침하고 다시 연 답은 글만 보인다
@@ -235,12 +261,12 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await open(page);
   await expect(answers).toContainText("늦은 답");
   await page.waitForTimeout(300);
-  await expect(dock(page).getByRole("group", { name: "담을까요?" })).toHaveCount(0);
+  await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
 
   // 긴 숫자는 보내지 않고 지운다
   await say(page, "카드 번호 4111 1111 1111 1111");
-  await expect(dock(page).getByRole("alert")).toContainText("보내지 않았어요");
-  await expect(dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" })).toHaveValue("");
+  await expect(dock(page).getByRole("alert")).toContainText("We didn't send it.");
+  await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toHaveValue("");
   expect(log.starts.length).toBe(3);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage))).not.toContain("4111");
   expect([n.orders, n.payments, await bagQty(page)]).toEqual([0, 0, 0]);
@@ -256,7 +282,7 @@ for (const text of ["주문했습니다.", "결제가 완료되었습니다.", "
     await page.goto(CUSTOMER);
     await open(page);
     await say(page, "진행해 줘");
-    const answer = dock(page).getByRole("article", { name: "AI의 답" });
+    const answer = dock(page).getByRole("article", { name: "AI answer" });
     await expect(answer).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
     await expect(answer).not.toContainText(text);
     await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken.at(-1))).toBe("주문과 결제는 화면에서 직접 눌러 주세요.");
@@ -271,11 +297,11 @@ test("담기 직전에 다시 확인: 누르기 전에 품절되면 담지 않�
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "담아 줘");
-  const offer = dock(page).getByRole("group", { name: "담을까요?" });
+  const offer = dock(page).getByRole("group", { name: "Add to bag?" });
   await expect(offer).toBeVisible();
   await page.route("**/api/products/skus?*", (r) => json(r, [{ ...sku, purchasable: false }]));
-  await offer.getByRole("button", { name: "담기", exact: true }).click();
-  await expect(dock(page).getByRole("alert")).toContainText("지금은 살 수 없는 사이즈예요.");
+  await offer.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dock(page).getByRole("alert")).toContainText("That size isn't available right now.");
   expect(await bagQty(page)).toBe(0);
 });
 
@@ -289,16 +315,18 @@ test("음성을 못 쓰는 브라우저: 까닭을 알리고 글로 같은 일�
   await expect(page.getByText("Voice isn't available in this browser.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start shopping by voice" })).toHaveCount(0);
   await page.getByRole("button", { name: "Type instead" }).click();
-  await expect(dock(page).getByRole("heading", { name: "음성 쇼핑" })).toBeFocused();
-  await expect(dock(page).getByRole("button", { name: /말하기|듣기/ })).toHaveCount(0);
-  await dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" }).fill("가방");
+  await expect(dock(page).getByRole("heading", { name: "Voice shopping" })).toBeFocused();
+  await expect(dock(page).getByRole("button", { name: /talking|listening/ })).toHaveCount(0);
+  await dock(page).getByRole("textbox", { name: "What are you looking for?" }).fill("가방");
   await page.keyboard.press("Enter");
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("찾았습니다.");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("찾았습니다.");
   const axe = await new AxeBuilder({ page }).include("[data-voice-dock]").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await dock(page).getByRole("button", { name: "끝내기", exact: true }).click();
+  expect(await strayKorean(page)).toEqual([]);
+  await dock(page).getByRole("button", { name: "End", exact: true }).click();
   await expect(dock(page)).toHaveCount(0);
+  await expect(corner(page)).toHaveCount(0);
 });
 
 test("인식기가 아무 답도 주지 않으면 15초 뒤 마이크를 끄고 까닭을 알리며, 글로 이어 할 수 있다", async ({ page }) => {
@@ -308,17 +336,17 @@ test("인식기가 아무 답도 주지 않으면 15초 뒤 마이크를 끄고 
   const log = await fakeAi(page, "members", [ok({ text: "찾았습니다." })]);
   await page.goto(CUSTOMER);
   await open(page);
-  await dock(page).getByRole("button", { name: "말하기" }).click();
+  await dock(page).getByRole("button", { name: "Start talking" }).click();
   expect(await micOn(page)).toBe(1);
   await page.clock.runFor(14_000);
   expect(await micOn(page)).toBe(1);
   await page.clock.runFor(1_500);
   expect(await micOn(page)).toBe(0);
-  await expect(dock(page).getByRole("alert")).toContainText("말소리가 들리지 않았어요.");
+  await expect(dock(page).getByRole("alert")).toContainText("We didn't hear anything.");
   expect(log.starts).toHaveLength(0);                      // 들은 말이 없으면 AI를 부르지 않음
-  await dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" }).fill("가방");
+  await dock(page).getByRole("textbox", { name: "What are you looking for?" }).fill("가방");
   await page.keyboard.press("Enter");
-  await expect(dock(page).getByText("말소리가 들리지 않았어요.")).toHaveCount(0);
+  await expect(dock(page).getByText("We didn't hear anything.")).toHaveCount(0);
   await expect.poll(() => log.starts.length).toBe(1);
 });
 
@@ -330,19 +358,19 @@ test("소리가 들어오지 않으면 지금 마이크 이름과 고치는 법�
   const log = await fakeAi(page, "members", [ok({ text: "찾았습니다." })]);
   await page.goto(CUSTOMER);
   await open(page);
-  const alert = dock(page).getByRole("alert"), start = dock(page).getByRole("button", { name: "말하기" });
+  const alert = dock(page).getByRole("alert"), start = dock(page).getByRole("button", { name: "Start talking" });
   await start.click();
   await page.clock.runFor(15_500);
-  await expect(alert).toContainText("말소리가 들리지 않았어요.");
-  await expect(alert).toContainText("지금 마이크는 “Studio Display Microphone”");
+  await expect(alert).toContainText("We didn't hear anything.");
+  await expect(alert).toContainText("Your current microphone is “Studio Display Microphone”");
   await start.click();
   await expect(alert).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Win).speechStart());
   await page.clock.runFor(15_500);
-  await expect(alert).toContainText("알아듣지 못했어요");
+  await expect(alert).toContainText("couldn't make out the words");
   await expect(alert).not.toContainText("Studio Display");
   expect(log.starts).toHaveLength(0);
-  await dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" }).fill("가방");
+  await dock(page).getByRole("textbox", { name: "What are you looking for?" }).fill("가방");
   await page.keyboard.press("Enter");
   await expect(alert).toHaveCount(0);
   await expect.poll(() => log.starts.length).toBe(1);
@@ -351,7 +379,7 @@ test("소리가 들어오지 않으면 지금 마이크 이름과 고치는 법�
 /** 상품 쪽을 열고 M을 손으로 골라 둔 상태 */
 async function onProduct(page: Page) {
   await page.goto(`${CUSTOMER}/products/MOCK001`);
-  await open(page);
+  await open(page, false);
   await page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true }).click();
 }
 const spoken = (page: Page) => page.evaluate(() => (window as unknown as Win).spoken);
@@ -363,7 +391,7 @@ test("고른 사이즈를 함께 보낸다: 이 대화의 답에 보인 상품�
   const log = await fakeAi(page, "members", steps);
   await onProduct(page);
   await say(page, "이거 어때?");
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("한 가지를 찾았어요.");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("한 가지를 찾았어요.");
   expect(log.starts[0].body).toMatchObject({ context: { screenCd: "VOICE_PRODUCT", targetNo: "MOCK001" } });
   expect(log.starts[0].body).not.toHaveProperty("selected");
   steps[0] = ok({ text: "담을게요.", actions: [add] });
@@ -383,22 +411,22 @@ test("듣는 중에 온 답은 읽지 않고, \"그만\"이라고 한 답은 먼
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "코트 보여 줘");
-  await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
-  await dock(page).getByRole("button", { name: "말하기" }).click();
+  await expect(dock(page).getByText("Checking products…")).toBeVisible();
+  await dock(page).getByRole("button", { name: "Start talking" }).click();
   steps[0] = ok({ text: "듣는 중에 온 답" });
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("듣는 중에 온 답");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("듣는 중에 온 답");
   expect(await micOn(page)).toBe(1);
   expect(await spoken(page)).toEqual([]);
-  await dock(page).getByRole("button", { name: "듣기 멈추기" }).click();
+  await dock(page).getByRole("button", { name: "Stop listening" }).click();
   // 취소를 보냈지만 답이 먼저 끝난 경우
   steps[0] = running;
   await say(page, "가방 보여 줘");
-  await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
+  await expect(dock(page).getByText("Checking products…")).toBeVisible();
   let stoppedAt = false;   // 취소를 받은 뒤에야 답이 끝난다: 컴퓨터가 느려도 "그만"보다 먼저 끝나지 않게
   page.on("request", (r) => void (stoppedAt ||= r.url().endsWith("/cancel")));
   await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R2", conversationNo: "C1", ...(stoppedAt ? ok({ text: "이미 끝난 답" }) : running) }));
   await say(page, "그만");
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("이미 끝난 답");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("이미 끝난 답");
   await page.waitForTimeout(300);
   expect(await spoken(page)).toEqual([]);
 });
@@ -410,8 +438,8 @@ test("끝내기를 누르면 도는 답을 취소한다", async ({ page }) => {
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "코트 보여 줘");
-  await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
-  await dock(page).getByRole("button", { name: "끝내기", exact: true }).click();
+  await expect(dock(page).getByText("Checking products…")).toBeVisible();
+  await dock(page).getByRole("button", { name: "End", exact: true }).click();
   await expect(dock(page)).toHaveCount(0);
   await expect.poll(() => log.cancels).toBe(1);
 });
@@ -430,7 +458,7 @@ test("되돌리기는 담은 만큼만 뺀다: 그사이 수량을 바꿨어도 
     localStorage.setItem("monowave.bag", JSON.stringify(lines));
     window.dispatchEvent(new StorageEvent("storage", { key: "monowave.bag" }));
   });
-  await dock(page).getByRole("button", { name: "되돌리기" }).click();
+  await dock(page).getByRole("button", { name: "Undo" }).click();
   expect(await bagQty(page)).toBe(2);
 });
 
@@ -461,13 +489,13 @@ test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단
   await open(page);
   await say(page, "코트 보여 줘");
   await expect(dock(page).getByText("두 개를 찾았습니다.")).toBeVisible();
-  await expect(dock(page).getByRole("button", { name: "이 상품으로 코디 보기" })).toHaveCount(0);
+  await expect(dock(page).getByRole("button", { name: "Style this item" })).toHaveCount(0);
   steps[0] = ok({ text: "한 개를 찾았습니다.", products: [card], actions: [] });
   await say(page, "검은색만");
-  await expect(dock(page).getByRole("button", { name: "사이즈 견주기" })).toBeVisible();
-  await dock(page).getByRole("button", { name: "말하기" }).click();
+  await expect(dock(page).getByRole("button", { name: "Compare sizes" })).toBeVisible();
+  await dock(page).getByRole("button", { name: "Start talking" }).click();
   expect(await micOn(page)).toBe(1);
-  await dock(page).getByRole("button", { name: "이 상품으로 코디 보기" }).click();
+  await dock(page).getByRole("button", { name: "Style this item" }).click();
   await expect(page.getByRole("dialog", { name: "AI Studio" }).getByText("Starting with Mock Wool Coat.")).toBeVisible();
   expect(await micOn(page)).toBe(0);
 });
@@ -479,22 +507,22 @@ test("추가 한 개는 같은 상품을 보여 주고 확인 뒤 담으며 되�
   const log = await fakeAi(page, "members", steps);
   await onProduct(page);
   await say(page, "M으로 담아 줘");
-  const offer = dock(page).getByRole("group", { name: "담을까요?" });
+  const offer = dock(page).getByRole("group", { name: "Add to bag?" });
   await expect(dock(page).getByRole("article")).toContainText("1개 담을까요?");
-  await expect(offer).toContainText("Mock Wool Coat · Black · M · 1개");
+  await expect(offer).toContainText("Mock Wool Coat · Black · Size M · Qty 1");
   await expect.poll(async () => (await spoken(page)).at(-1)).toBe("1개 담을까요?");
   expect(await bagQty(page)).toBe(0);
-  await offer.getByRole("button", { name: "담기", exact: true }).click();
+  await offer.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => bagQty(page)).toBe(1);
   await expect(dock(page).getByRole("note")).toContainText("M 사이즈 1개를 담았어요.");
   await expect(dock(page)).not.toContainText("아직 담거나 주문한 것은 없어요");
   await say(page, "하나 더 담아 줘");
-  await expect(offer).toContainText("Mock Wool Coat · Black · M · 1개");
+  await expect(offer).toContainText("Mock Wool Coat · Black · Size M · Qty 1");
   expect(await bagQty(page)).toBe(1);
   expect(log.starts).toHaveLength(1);
-  await offer.getByRole("button", { name: "담기", exact: true }).click();
+  await offer.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => bagQty(page)).toBe(2);
-  await dock(page).getByRole("button", { name: "되돌리기" }).click();
+  await dock(page).getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => bagQty(page)).toBe(1);
   await expect(dock(page).getByRole("note")).toHaveText("담은 것을 되돌렸어요.");
   await say(page, "하나 더 담아 줘");
@@ -517,7 +545,7 @@ test("다른 검색 뒤 추가 요청은 앞서 담은 상품으로 이어지지
   await expect(dock(page)).toContainText("가방을 찾아봤어요.");
   await say(page, "하나 더 담아 줘");
   await expect(dock(page)).toContainText("어떤 상품을 더 담을까요?");
-  await expect(dock(page).getByRole("group", { name: "담을까요?" })).toHaveCount(0);
+  await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
   expect(await bagQty(page)).toBe(1);
   expect(log.starts).toHaveLength(2);
 });
@@ -534,15 +562,15 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "상품 보여 줘");
-  const products = dock(page).getByRole("list", { name: "음성 상품 결과" });
+  const products = dock(page).getByRole("list", { name: "Products found" });
   await expect(products.locator(":scope > li")).toHaveCount(8);
   // 긴 글은 한 줄로 줄고, 화면에 한 번만 있으며, 눌러서 모두 볼 수 있다
-  const reply = dock(page).getByRole("article", { name: "AI의 답" }).getByText(/^상품 안내/);
+  const reply = dock(page).getByRole("article", { name: "AI answer" }).getByText(/^상품 안내/);
   await expect(reply).toHaveCount(1);
   const short = (await reply.boundingBox())!.height;
-  await dock(page).getByRole("button", { name: "글 모두 보기" }).click();
+  await dock(page).getByRole("button", { name: "Show full text" }).click();
   expect((await reply.boundingBox())!.height).toBeGreaterThan(short);
-  await dock(page).getByRole("button", { name: "글 접기" }).click();
+  await dock(page).getByRole("button", { name: "Show less" }).click();
   for (const [width, height, columns] of [[390, 844, 2], [768, 1024, 3], [1440, 900, 4]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => products.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
@@ -565,16 +593,18 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
       return parseFloat(badge.top) + parseFloat(badge.lineHeight) <= el.getBoundingClientRect().height;
     })).toBe(true);
     await first.locator("article").evaluate((el) => el.removeAttribute("data-ai-focus"));
-    const resize = dock(page).getByRole("button", { name: "작게", exact: true });
-    // CSS에는 inline-flex로 적었지만 부모(.row)가 flex라서 브라우저가 flex로 계산한다 (CSS 규칙). 지키려는 것은 글자의 가운데 맞춤과 누를 수 있는 높이다
-    await expect(resize).toHaveCSS("display", "flex");
-    await expect(resize).toHaveCSS("align-items", "center");
-    await expect(resize).toHaveCSS("justify-content", "center");
-    expect((await resize.boundingBox())!.height).toBeGreaterThanOrEqual(30);
-    const inputY = (await dock(page).getByRole("textbox").boundingBox())!.y;
-    expect((await dock(page).getByRole("button", { name: "말하기", exact: true }).boundingBox())!.y).toBe(inputY);
-    expect((await dock(page).getByRole("button", { name: "끝내기", exact: true }).boundingBox())!.y).toBe(inputY);
-    for (const control of [dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" }), dock(page).getByRole("button", { name: "말하기", exact: true }), dock(page).getByRole("button", { name: "끝내기", exact: true })]) {
+    // 화면 전체를 덮고, 마이크는 크고 가운데에 있으며, 글 칸과 보내기는 한 줄이다
+    expect(await dock(page).boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    const mic = (await dock(page).getByRole("button", { name: "Start talking", exact: true }).boundingBox())!;
+    expect(Math.min(mic.width, mic.height)).toBeGreaterThanOrEqual(64);
+    expect(Math.abs(mic.x + mic.width / 2 - width / 2)).toBeLessThanOrEqual(2);
+    const input = dock(page).getByRole("textbox", { name: "What are you looking for?" });
+    expect((await dock(page).getByRole("button", { name: "Send", exact: true }).boundingBox())!.y).toBeCloseTo((await input.boundingBox())!.y, 0);
+    for (const name of ["Minimize", "End"]) expect((await dock(page).getByRole("button", { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(30);
+    // 큰 화면에서 상품 줄이 가운데에 있다
+    const row = (await products.boundingBox())!;
+    expect(Math.abs(row.x + row.width / 2 - width / 2)).toBeLessThanOrEqual(10);
+    for (const control of [input, ...["Start talking", "Send", "Minimize", "End"].map((name) => dock(page).getByRole("button", { name, exact: true }))]) {
       const r = (await control.boundingBox())!;
       expect(r.x).toBeGreaterThanOrEqual(0);
       expect(r.x + r.width).toBeLessThanOrEqual(width);
@@ -584,11 +614,10 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await dock(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await evidence(page, "products");
-    const before = (await dock(page).boundingBox())!.height;
-    await dock(page).getByRole("button", { name: "작게", exact: true }).click();
-    expect((await dock(page).boundingBox())!.height).toBeLessThan(before);
-    await expect(dock(page).getByRole("textbox")).toBeVisible();
-    await dock(page).getByRole("button", { name: "크게", exact: true }).click();
+    await minimize(page);
+    await expect(dock(page)).toBeHidden();
+    await corner(page).click();
+    await expect(input).toBeVisible();
   }
 });
 
@@ -613,7 +642,7 @@ test("선택 표지와 실제 찜 단추는 2열·4열에서 겹치지 않고 �
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "코트 보여 줘");
-  const results = dock(page).getByRole("list", { name: "음성 상품 결과" });
+  const results = dock(page).getByRole("list", { name: "Products found" });
   const selected = results.locator("article[data-ai-focus]");
   await expect(selected).toHaveCount(1);
   const wish = selected.getByRole("button", { name: "Save Mock Wool Coat, Black to wishlist", exact: true });
@@ -648,7 +677,7 @@ test("선택 표지와 실제 찜 단추는 2열·4열에서 겹치지 않고 �
   expect(saves).toBe(2);
 });
 
-test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 자동 축소하며 다음 상품 답에서 다시 펼친다", async ({ page }) => {
+test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 저절로 접히며, 마이크 단추로 다시 펼쳐 이어 묻는다", async ({ page }) => {
   await memberSession(page);
   await voice(page);
   const steps = [ok({ text: "코트를 찾았습니다.", products: [card] })];
@@ -656,59 +685,97 @@ test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 자동 축소하며 다�
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "코트 보여 줘");
-  const resize = dock(page).getByRole("button", { name: "작게", exact: true });
-  await expect(resize).toHaveAttribute("aria-expanded", "true");
-  // 상품이 보여 창이 커진 뒤의 높이. 답이 오기 전의 낮은 창과 견주면 안 된다
-  const tall = page.viewportSize()!.height * 0.8;
-  await expect.poll(async () => (await dock(page).boundingBox())!.height).toBeGreaterThan(tall);
-  const before = (await dock(page).boundingBox())!.height;
+  await expect(dock(page)).toBeVisible();
   steps[0] = ok({ text: "상품을 열었습니다.", products: [card], actions: [{ type: "OPEN_PRODUCT", styleNo: "MOCK001" }] });
   await say(page, "첫 번째 상품 열어 줘");
   await expect(page).toHaveURL(/\/products\/MOCK001$/);
-  await expect(dock(page).getByRole("button", { name: "크게", exact: true })).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(async () => (await dock(page).boundingBox())!.height).toBeLessThan(before);
+  await expect(dock(page)).toBeHidden();
+  await expect(corner(page)).toBeVisible();
   expect(await micOn(page)).toBe(0);
   await evidenceAtBothWidths(page, "compact");
   steps[0] = ok({ text: "다른 코트를 찾았습니다.", products: [card] });
   await say(page, "다른 코트 보여 줘");
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("다른 코트를 찾았습니다.");
-  await expect(resize).toHaveAttribute("aria-expanded", "true");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("다른 코트를 찾았습니다.");
+  await expect(dock(page)).toBeVisible();
   expect(log.starts).toHaveLength(3);
 });
 
-test("도우미가 상품 쪽을 열면 결과 창이 저절로 줄어 연 쪽을 가리지 않고, 다음 답은 다시 크게 보인다", async ({ page }) => {
+test("펼치면 화면 전체이고 뒤 쪽은 누를 수 없다. 접으면 그 쪽을 그대로 쓰고, 상품을 눌러도 접힌다", async ({ page }) => {
   await memberSession(page);
   await voice(page);
   const steps = [ok({ text: "코트를 찾았습니다.", products: [card] })];
   await fakeAi(page, "members", steps);
   await page.goto(CUSTOMER);
   await open(page);
-  const visible = async () => (await dock(page).boundingBox())!.y / page.viewportSize()!.height;   // 막대 위로 보이는 몫
   await say(page, "코트 보여 줘");
-  await expect.poll(visible).toBeLessThan(0.2);
-  // 크게 보이는 동안에도 쪽의 맨 끝까지 굴려 볼 수 있다
+  await expect(dock(page).getByRole("list", { name: "Products found" })).toBeVisible();
+  expect(await dock(page).boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  expect(await dock(page).evaluate((el) => el.matches(":modal"))).toBe(true);       // 뒤 쪽은 초점도 누름도 받지 않는다
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe("hidden");
+  await page.keyboard.press("Escape");                                               // Esc는 접기만 하고 끝내지 않는다
+  await expect(dock(page)).toBeHidden();
+  await expect(corner(page)).toBeFocused();
+  // 접은 뒤: 쪽의 맨 끝도 마이크 단추에 가리지 않는다
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => {
-    const [end, bar] = [await page.locator("footer").last().boundingBox(), await dock(page).boundingBox()];
-    return end!.y + end!.height <= bar!.y + 1;
+    const [end, c] = [await page.locator("footer").last().boundingBox(), await corner(page).boundingBox()];
+    return end!.y + end!.height <= c!.y + 1;
   }).toBe(true);
+  await corner(page).click();
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("코트를 찾았습니다.");   // 대화는 남아 있다
 
   steps[0] = ok({ text: "M 사이즈를 골랐습니다.", products: [card], actions: [{ type: "SELECT_SIZE", styleNo: "MOCK001", skuId: 11 }] });
   await say(page, "첫 번째 거 엠 사이즈로");
   await expect(page).toHaveURL(/\/products\/MOCK001/);
-  await expect(page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(visible).toBeGreaterThan(0.45);
-  await expect.poll(async () => {
-    const [m, bar] = [await page.locator("main [data-ai-focus]").boundingBox(), await dock(page).boundingBox()];
-    return !!m && !!bar && m.y >= 0 && m.y + m.height <= bar.y;
-  }).toBe(true);
-  // 저절로 줄어든 것은 다음 답에서 돌아오고, 고객이 줄인 것은 그대로다
-  steps[0] = ok({ text: "코트를 찾았습니다.", products: [card] });
-  await say(page, "다른 코트 보여 줘");
-  await expect.poll(visible).toBeLessThan(0.2);
-  await dock(page).getByRole("button", { name: "작게", exact: true }).click();
-  await say(page, "코트 또 보여 줘");
-  await expect(dock(page).getByRole("log")).toContainText("코트 또 보여 줘");
-  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toBeVisible();
-  await expect.poll(visible).toBeGreaterThan(0.45);
+  const size = page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true });
+  await expect(size).toHaveAttribute("aria-pressed", "true");
+  await expect(dock(page)).toBeHidden();
+  await clearOfCorner(page, "main [data-ai-focus]");
+  await size.click();                                                                // 쪽을 바로 쓸 수 있다
+  // 지금 보고 있는 상품의 카드를 눌러도(주소가 그대로여도) 접힌다
+  await corner(page).click();
+  await dock(page).getByRole("link", { name: "Mock Wool Coat" }).first().click();
+  await expect(dock(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/products\/MOCK001/);
 });
+
+test("화면의 글은 영어이고 도우미의 말만 한국어다. 오류는 영어로 보이고 한국어로 읽는다. 듣는 중은 모양도 바뀐다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "코트를 찾았습니다.", products: [card] })];
+  await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  expect(await strayKorean(page)).toEqual([]);
+  const mic = dock(page).getByRole("button", { name: "Start talking" }), off = await mic.innerHTML();
+  await mic.click();
+  const stop = dock(page).getByRole("button", { name: "Stop listening" });
+  await expect(dock(page).getByText("Listening…")).toBeVisible();
+  expect(await stop.innerHTML()).not.toBe(off);
+  await stop.click();
+  await say(page, "코트 보여 줘");
+  await expect(dock(page).getByText("코트를 찾았습니다.")).toHaveAttribute("lang", "ko");
+  await expect(dock(page).getByText(/^No\. 1$/)).toBeVisible();
+  expect(await strayKorean(page)).toEqual([]);
+  steps[0] = ok({ text: "담을게요.", actions: [add] });
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ ...sku, purchasable: false }]));
+  await say(page, "하나 담아 줘");
+  await expect(dock(page).getByRole("alert")).toHaveText("That size isn't available right now.");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("지금은 살 수 없는 사이즈예요.");
+  expect(await strayKorean(page)).toEqual([]);
+});
+
+for (const [reason, shown, retry] of [["BUSY", "Still answering your last question.", 1], ["DAILY_LIMIT", "You've used all of today's questions.", 0], [undefined, "We can't take this question right now.", 1]] as const) {
+  test(`429의 까닭을 나눠 알린다: ${reason ?? "까닭 없음"}`, async ({ page }) => {
+    await memberSession(page);
+    await voice(page);
+    await fakeAi(page, "members", [running], async (_, r) => (await json(r, { status: 429, code: "MOCK_429", reason }, 429), true));
+    await page.goto(CUSTOMER);
+    await open(page);
+    await say(page, "코트 보여 줘");
+    const alert = dock(page).getByRole("alert");
+    await expect(alert).toContainText(shown);
+    for (const other of ["Still answering", "today's questions", "right now"]) if (!shown.includes(other)) await expect(alert).not.toContainText(other);
+    await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(retry);
+  });
+}

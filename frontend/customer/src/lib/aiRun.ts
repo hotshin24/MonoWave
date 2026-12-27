@@ -35,7 +35,7 @@ export type AiApi = {
   get: (runNo: string) => Promise<AiRun>;
   cancel: (runNo: string) => Promise<unknown>;
 };
-export type AiError = { status?: number; code?: string; detail?: string };
+export type AiError = { status?: number; code?: string; detail?: string; /** 429의 까닭: BUSY(앞 질문에 답하는 중) / DAILY_LIMIT(하루 횟수를 다 씀) */ reason?: string };
 export type AiTurn = { key: string; question: string; context?: AiContext; follow?: AiFollow; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
   /** 사진을 보낸 질문. 다시 보내려면 고객이 사진과 동의를 새로 골라야 한다 */ photo?: boolean;
   /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */

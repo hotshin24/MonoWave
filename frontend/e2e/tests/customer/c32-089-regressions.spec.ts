@@ -123,30 +123,31 @@ for (const [name, notice, legacy, expected] of [
 });
 
 for (const operation of ["담기", "되돌리기"] as const) {
-  for (const [problem, korean] of [
-    ["Your bag can hold up to 50 items.", "장바구니가 가득 찼어요. 상품을 뺀 뒤 다시 담아 주세요."],
-    ["You can have up to 3 of this item in your bag.", "한 번에 살 수 있는 수량을 넘어요."],
-    ["This item isn't available right now.", "지금은 살 수 없는 사이즈예요."],
-    ["We're handling a lot of orders right now. Please try again in a moment.", "지금 주문이 많아요. 잠시 뒤 다시 시도해 주세요."],
-    ["Unknown cart error", "장바구니를 변경하지 못했어요. 장바구니를 확인한 뒤 다시 시도해 주세요."],
+  for (const [problem, korean, english] of [
+    ["Your bag can hold up to 50 items.", "장바구니가 가득 찼어요. 상품을 뺀 뒤 다시 담아 주세요.", "Your bag is full. Remove something first, then try again."],
+    ["You can have up to 3 of this item in your bag.", "한 번에 살 수 있는 수량을 넘어요.", "That's more than you can buy at once."],
+    ["This item isn't available right now.", "지금은 살 수 없는 사이즈예요.", "That size isn't available right now."],
+    ["We're handling a lot of orders right now. Please try again in a moment.", "지금 주문이 많아요. 잠시 뒤 다시 시도해 주세요.", "We're handling a lot of orders right now. Please try again in a moment."],
+    ["Unknown cart error", "장바구니를 변경하지 못했어요. 장바구니를 확인한 뒤 다시 시도해 주세요.", "We couldn't change your bag. Please check it and try again."],
   ]) test(`C32-088 음성 ${operation}: ${problem}`, async ({page}) => {
     const unexpected = await mount(page);
     await page.evaluate(() => (window as any).mountVoice());
-    const dock = page.getByRole('region', {name:'음성 쇼핑'});
-    await dock.getByRole('checkbox', {name:'답을 소리로 읽기'}).check();
-    await dock.getByRole('textbox', {name:'찾는 것이나 부탁'}).fill('이 상품 하나 담아 줘');
-    await dock.getByRole('button', {name:'보내기',exact:true}).click();
-    const add = dock.getByRole('button', {name:'담기',exact:true});
+    const dock = page.getByRole('dialog', {name:'Voice shopping'});
+    await dock.getByRole('checkbox', {name:'Read answers aloud'}).check();
+    await dock.getByRole('textbox', {name:'What are you looking for?'}).fill('이 상품 하나 담아 줘');
+    await dock.getByRole('button', {name:'Send',exact:true}).click();
+    const add = dock.getByRole('button', {name:'Add',exact:true});
     await expect(add).toBeVisible();
     if (operation === '되돌리기') {
       await add.click();
-      await expect(dock.getByRole('button', {name:'되돌리기',exact:true})).toBeVisible();
+      await expect(dock.getByRole('button', {name:'Undo',exact:true})).toBeVisible();
     }
     await page.evaluate(p => { (window as any).__problem=p; }, problem);
-    await dock.getByRole('button', {name:operation,exact:true}).click();
-    await expect(dock.getByRole('alert')).toHaveText(korean);
+    await dock.getByRole('button', {name:operation === '담기' ? 'Add' : 'Undo',exact:true}).click();
+    await expect(dock.getByRole('alert')).toHaveText(english);
     await expect.poll(() => page.evaluate(() => (window as any).__spoken.at(-1))).toBe(korean);
-    await expect(dock).not.toContainText(problem);
+    // 주문이 몰렸다는 안내만 공용 글과 같다. 나머지 공용 글은 그대로 보이지 않는다
+    if (problem !== english) await expect(dock).not.toContainText(problem);
     expect(await page.evaluate(() => (window as any).__bag)).toEqual(operation === '담기' ? [] : [{skuId:1,qty:1}]);
     expect(unexpected).toEqual([]);
   });

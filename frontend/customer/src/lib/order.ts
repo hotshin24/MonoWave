@@ -75,13 +75,13 @@ async function send<T>(path: string, init: RequestInit, key?: string): Promise<T
     },
   }));
   if (!res.ok) {
-    let body: { code?: string; detail?: string; paymentAmt?: number; paymentNo?: string } = {};
+    let body: { code?: string; detail?: string; reason?: string; paymentAmt?: number; paymentNo?: string } = {};
     try {
       body = await res.json();
     } catch {
       // 본문 없는 오류
     }
-    throw { status: res.status, code: body.code, detail: body.detail, paymentAmt: body.paymentAmt, paymentNo: body.paymentNo } as ApiError & { paymentAmt?: number; paymentNo?: string };
+    throw { status: res.status, code: body.code, detail: body.detail, reason: body.reason, paymentAmt: body.paymentAmt, paymentNo: body.paymentNo } as ApiError & { paymentAmt?: number; paymentNo?: string };
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

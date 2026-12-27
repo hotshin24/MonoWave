@@ -1,18 +1,48 @@
-/* 음성 쇼핑 막대 (#9): 화면 아래에 붙고, 뒤 화면은 그대로 쓸 수 있다 */
-.dock {
+/* 음성 쇼핑 (#9): 펼치면 화면 전체, 접으면 오른쪽 아래 마이크 단추 하나. 밀려 올라오는 움직임은 없다 */
+.screen {
   position: fixed;
-  inset: auto 0 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp10);
-  max-height: 85dvh;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
   box-sizing: border-box;
-  padding: var(--sp15) var(--container-pad);
+  padding: var(--sp15) max(var(--container-pad), calc((100% - var(--container-max)) / 2)) calc(var(--sp15) + env(safe-area-inset-bottom, 0px));
+  border: 0;
   font-size: var(--fs14);
   color: var(--c-text);
   background: var(--c-bg);
-  border-top: solid var(--c-text);
+}
+
+.screen[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+}
+
+.head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp05) var(--sp20);
+}
+
+.head h2 {
+  margin: 0 auto 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs24);
+  font-weight: 400;
+}
+
+.head label {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.head button {
+  min-height: var(--sp30);
 }
 
 .row {
@@ -23,19 +53,26 @@
   margin: 0;
 }
 
-.row h2 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs20);
-  font-weight: 400;
-}
-
 .log {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
   flex: 1 1 auto;
   overscroll-behavior: contain;
+}
+
+/* 첫 질문 전: 넓은 화면이 비어 보이지 않게 안내를 가운데에 크게 */
+.start {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  font-size: var(--fs20);
+  line-height: 1.6;
+}
+
+.start p {
+  max-width: 40ch;
 }
 
 .question {
@@ -45,12 +82,71 @@
   background: var(--c-surface);
 }
 
+/* 아래: 좁은 화면은 상태 → 마이크 → 글 칸, 넓은 화면은 한 줄(상태 | 마이크 | 글 칸) */
+.talk {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: var(--sp10);
+}
+
+.state {
+  margin: 0;
+  min-height: 1.4em;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mic,
+.corner {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--c-text-strong);
+  border-radius: 50%;
+  color: var(--c-paper);
+  background: var(--c-text-strong);
+  cursor: pointer;
+}
+
+.mic {
+  width: var(--sp80);
+  height: var(--sp80);
+}
+
+.mic svg {
+  width: var(--sp40);
+  height: var(--sp40);
+}
+
+.mic:focus-visible,
+.corner:focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+/* 듣는 중: 색이 바뀌고, 그림이 네모로 바뀌고, 바깥 고리가 생긴다 (색만으로 알리지 않는다) */
+.mic[data-listening] {
+  border-color: var(--c-paper);
+  background: var(--c-error);
+  box-shadow: 0 0 0 3px var(--c-error);
+  animation: listening 1.4s ease-in-out infinite;
+}
+
+@keyframes listening {
+  50% { box-shadow: 0 0 0 8px var(--c-error); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic[data-listening] { animation: none; }
+}
+
 .ask {
   display: flex;
-  flex-wrap: nowrap;
-  flex: none;
   align-items: center;
-  gap: var(--sp05);
+  gap: var(--sp10);
+  width: 100%;
 }
 
 .ask label {
@@ -59,12 +155,12 @@
 }
 
 .ask input {
-  display: block;   /* 글자 줄의 여백 때문에 단추와 높이가 어긋나지 않게 */
-  min-width: 0;
+  display: block;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   height: var(--sp40);
-  padding: 0 var(--sp05);
+  padding: 0 var(--sp10);
   font: inherit;
   font-size: var(--fs16);
   color: var(--c-text);
@@ -77,51 +173,38 @@
   composes: btn dark from "../ui/Button.module.css";
 }
 
-.mic {
-  composes: btn line from "../ui/Button.module.css";
-}
-
-.mic[aria-pressed="true"]::before {
-  content: "";
-  width: var(--sp10);
-  height: var(--sp10);
-  margin-right: var(--sp10);
-  border-radius: 50%;
-  background: var(--c-error);
-}
-
-.state {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.results {
-  height: 85dvh;
-}
-
-.compact .log {
-  max-height: 15dvh;
-}
-
-.dock > .row {
-  flex: none;
-  gap: var(--sp05) var(--sp10);
-}
-
 .ask button {
   flex: none;
   height: var(--sp40);
-  padding: 0 var(--sp05);
-  font-size: var(--fs12);
   line-height: normal;
-  white-space: nowrap;
 }
 
-.question {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
+/* 접었을 때 */
+.corner {
+  position: fixed;
+  right: var(--container-pad);
+  bottom: calc(var(--sp20) + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  width: var(--sp60);
+  height: var(--sp60);
+  border-color: var(--c-paper);
+}
+
+.corner svg {
+  width: var(--sp30);
+  height: var(--sp30);
+}
+
+/* 마이크를 막는 쪽(체크아웃, 로그인 등): 한 줄 안내만. 결제 막대는 이 줄 위로 올라간다 (Checkout.module.css.payDock) */
+.strip {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 60;
+  padding: var(--sp10) var(--container-pad);
+  font-size: var(--fs14);
+  color: var(--c-text);
+  background: var(--c-bg);
+  border-top: solid var(--c-text);
 }
 
 .voiceAnswer {
@@ -203,23 +286,23 @@
   pointer-events: none;
 }
 
-.dock > .row label {
-  align-items: center;
-  margin-bottom: 0;
-}
-
-.dock > .row button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--sp30);
-  line-height: 1.4;
-}
-
-/* 넓은 화면: 사진은 정사각형 그대로 두고, 첫 줄의 상품이 창 안에 다 보이게 상품 하나의 폭을 창 높이에 맞춘다 */
+/* 넓은 화면: 사진은 정사각형 그대로, 첫 줄의 상품이 다 보이는 만큼 크게. 줄은 가운데에 모은다 */
 @media (min-width: 768px) {
   .voiceAnswer ul.products {
-    max-width: calc(var(--grid-cols) * min(28dvh, var(--sp140) * 2) + (var(--grid-cols) - 1) * var(--sp10));
+    max-width: calc(var(--grid-cols) * min(36dvh, var(--sp110) * 3) + (var(--grid-cols) - 1) * var(--sp10));
     margin-inline: auto;
   }
+}
+
+@media (min-width: 1024px) {
+  .talk {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--sp30);
+  }
+
+  .state { text-align: right; justify-self: end; }
+
+  /* 글로만 쓸 때는 마이크 자리가 없다 */
+  .state + .ask { grid-column: 1 / -1; }
 }
