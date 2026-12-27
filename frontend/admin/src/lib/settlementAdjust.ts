@@ -6,15 +6,18 @@ import { useSafeAction } from "./useSafeAction";
 // 손실·조정 요청 (4차 정산, 30번, . 서버 AdminSettlementAdjustmentController, 20번). 요청한 사람은 승인할 수 없고, 승인한 뒤에만 원장에 줄이 생긴다.
 type Opt<T> = T | null;
 export type Adjustment = {
-  adjustmentRequestId: number; adjustmentRequestNo: string; adjustmentRequestStatusCd: string; adjustmentTypeCd: string; /** 비용은 +, 돌려받은 돈은 − */ adjustmentAmt: number; adjustmentYm: string; originalYm: string; accountCd: string; accountNm: string;
+  adjustmentRequestId: number; adjustmentRequestNo: string; adjustmentRequestStatusCd: string; adjustmentTypeCd: string; /** 비용은 +, 돌려받은 돈은 − */ adjustmentAmt: number; adjustmentYm: string; originalYm: string; accountCd: string; accountNm: string; /** 짝이 되는 계정  */ counterAccountCd?: Opt<string>;
   correctionYn: string; reasonCn: string; requestedByAdminNm?: Opt<string>; requestedAt: string; decidedByAdminNm?: Opt<string>; decidedAt?: Opt<string>; decisionReasonCn?: Opt<string>; originalAdjustmentLedgerId?: Opt<number>;
   reconciliationDifferenceId?: Opt<number>; adjustmentLedgerId?: Opt<number>; occurredAt: string; evidenceCnt: number; rowVer: number; actions: Actions;
 };
 export type AdjustmentPageData = Sourced & { page: number; size: number; totalCnt: number; waitingCnt: number; items: Adjustment[] };
 export type AdjustmentOptions = { /** 없으면 지금 요청할 수 있는 달이 없다 */ openYm?: Opt<string>; adjustmentTypeCds: string[]; accounts: { accountCd: string; accountNm: string }[] };
 export type AdjustmentInput = {
-  requestKey: string; adjustmentTypeCd: string; adjustmentAmt: number; originalYm: string; accountCd: string; reconciliationDifferenceId: Opt<number>; occurredAt: string; reasonCn: string; evidenceFiles: string[];
+  requestKey: string; adjustmentTypeCd: string; adjustmentAmt: number; originalYm: string; accountCd: string; /** 요청하는 사람이 고르는 유형만. 나머지는 서버가 회계 기준에서 정한다 */ counterAccountCd: Opt<string>; reconciliationDifferenceId: Opt<number>; occurredAt: string; reasonCn: string; evidenceFiles: string[];
 };
+
+/** 상대 계정을 요청하는 재무 담당이 고르는 유형  */
+export const PICKS_COUNTER: readonly string[] = ["CLOSED_MONTH_ADJUSTMENT", "OTHER"];
 
 export const ADJUSTMENT_KEYS = ["status", "ym", "mine", "page", "size"] as const;
 const A = "/api/admin/settlement-adjustments";

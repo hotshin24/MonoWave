@@ -18,7 +18,7 @@ async function open(page: Page, perms: string[], one = row(), openYm: string | n
     s.sent.push({ step: "request", body: r.request().postDataJSON() });
     return s.fail ? json(r, s.fail, 409) : json(r, s.one, 201);
   });
-  await page.route("**/api/admin/settlement-adjustments/options", (r) => json(r, { openYm, adjustmentTypeCds: ["REFUND_OVERPAYMENT_LOSS", "INVENTORY_VALUATION", "CLOSED_MONTH_ADJUSTMENT", "OTHER"], accounts: [{ accountCd: "FREIGHT", accountNm: "운반비" }] }));
+  await page.route("**/api/admin/settlement-adjustments/options", (r) => json(r, { openYm, adjustmentTypeCds: ["REFUND_OVERPAYMENT_LOSS", "INVENTORY_VALUATION", "CLOSED_MONTH_ADJUSTMENT", "OTHER"], accounts: [{ accountCd: "FREIGHT", accountNm: "운반비" }, { accountCd: "ACCOUNTS_PAYABLE", accountNm: "미지급금" }] }));
   await page.route("**/api/admin/settlement-adjustments/evidence-files", (r) => { s.uploads++; return json(r, { fileName: "00000000-0000-0000-0000-000000000001.pdf" }); });
   await page.route("**/api/admin/settlement-adjustments/7", (r) => json(r, s.one));
   await page.route(/settlement-adjustments\/7\/(approve|reject|withdraw|corrections)$/, (r) => { s.sent.push({ step: r.request().url().split("/").pop()!, body: r.request().postDataJSON() }); return s.fail ? json(r, s.fail, 409) : json(r, s.one); });
@@ -49,6 +49,7 @@ test("요청: 증빙이 필수이고, 막혀 다시 눌러도 같은 키로 보�
   await d.getByLabel("금액 (원)").fill("300000");
   await expect(d.getByText("원장에 +300,000원으로 적힙니다.")).toBeVisible();
   await choose(page, "계정", "운반비");
+  await choose(page, "상대 계정", "미지급금");
   await d.getByLabel("원래 달 (일이 생긴 달)").fill("2026-11");
   await expect(d.getByRole("alert")).toContainText("보다 앞이어야 합니다.");
   await d.getByLabel("원래 달 (일이 생긴 달)").fill("2026-10");
@@ -66,7 +67,7 @@ test("요청: 증빙이 필수이고, 막혀 다시 눌러도 같은 키로 보�
   expect(s.uploads).toBe(1);
   expect(s.sent).toHaveLength(2);
   expect(s.sent[1].body.requestKey).toBe(s.sent[0].body.requestKey);
-  expect(s.sent[1].body).toMatchObject({ adjustmentTypeCd: "CLOSED_MONTH_ADJUSTMENT", adjustmentAmt: 300000, originalYm: "2026-10", accountCd: "FREIGHT", reconciliationDifferenceId: null, occurredAt: "2026-10-31T18:00:00", reasonCn: "10월 택배비 누락", evidenceFiles: ["00000000-0000-0000-0000-000000000001.pdf"] });
+  expect(s.sent[1].body).toMatchObject({ adjustmentTypeCd: "CLOSED_MONTH_ADJUSTMENT", adjustmentAmt: 300000, originalYm: "2026-10", accountCd: "FREIGHT", counterAccountCd: "ACCOUNTS_PAYABLE", reconciliationDifferenceId: null, occurredAt: "2026-10-31T18:00:00", reasonCn: "10월 택배비 누락", evidenceFiles: ["00000000-0000-0000-0000-000000000001.pdf"] });
 });
 
 test("내가 올린 요청은 승인할 수 없고 까닭이 보인다. 다른 사람이 승인하면 본 판 번호를 보낸다", async ({ page }) => {

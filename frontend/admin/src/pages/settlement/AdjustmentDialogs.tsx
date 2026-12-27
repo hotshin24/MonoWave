@@ -8,7 +8,7 @@ import { ADJUSTMENT_STATUS, ADJUSTMENT_TYPE, DIFFERENCE_TYPE, label } from "../.
 import { errorText } from "../../lib/errors";
 import { dateTime, isAmount, num } from "../../lib/format";
 import { fetchDifference, signed, ymText } from "../../lib/settlement";
-import { correctAdjustment, decideAdjustment, downloadAdjustmentEvidence, fetchAdjustment, fetchAdjustmentOptions, requestAdjustment, uploadAdjustmentEvidence, useAdjustmentAction, type Adjustment, type AdjustmentInput } from "../../lib/settlementAdjust";
+import { correctAdjustment, decideAdjustment, downloadAdjustmentEvidence, fetchAdjustment, fetchAdjustmentOptions, requestAdjustment, uploadAdjustmentEvidence, useAdjustmentAction, type Adjustment, type AdjustmentInput, PICKS_COUNTER } from "../../lib/settlementAdjust";
 import { NotReady } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -20,15 +20,15 @@ export function AdjustmentRequestDialog({ differenceId, onClose, onDone }: { dif
   const opt = useQuery({ queryKey: ["settlementAdjustmentOptions"], queryFn: fetchAdjustmentOptions });
   const diff = useQuery({ queryKey: ["settlementDifference", differenceId], queryFn: () => fetchDifference(differenceId!), enabled: differenceId !== null });
   const [requestKey] = useState(() => crypto.randomUUID());
-  const [v, setV] = useState({ type: "", sign: "", amt: "", ym: "", account: "", at: "", why: "" });
+  const [v, setV] = useState({ type: "", sign: "", amt: "", ym: "", account: "", counter: "", at: "", why: "" });
   const [files, setFiles] = useState<File[]>([]);
   const uploaded = useRef(new Map<File, string>());
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
-  const open = opt.data?.openYm ?? null, late = v.type === "CLOSED_MONTH_ADJUSTMENT";
+  const open = opt.data?.openYm ?? null, late = v.type === "CLOSED_MONTH_ADJUSTMENT", picks = PICKS_COUNTER.includes(v.type);
   const ymBad = !!v.ym && !!open && (late ? v.ym >= open : v.ym > open);
   const fileBad = files.length > FILES ? `증빙은 ${FILES}개까지 붙일 수 있습니다.` : files.some((f) => f.size > MAX) ? "10MB를 넘는 파일은 올릴 수 없습니다." : null;
   const amount = isAmount(v.amt) && Number(v.amt) > 0 && v.sign ? Number(v.amt) * (v.sign === "COST" ? 1 : -1) : null;
-  const ok = !!open && !!v.type && amount !== null && !!v.ym && !ymBad && !!v.account && !!v.at && !!v.why.trim() && !fileBad && (differenceId !== null || files.length > 0) && (differenceId === null || !!diff.data);
+  const ok = !!open && !!v.type && amount !== null && !!v.ym && !ymBad && !!v.account && (!picks || (!!v.counter && v.counter !== v.account)) && !!v.at && !!v.why.trim() && !fileBad && (differenceId !== null || files.length > 0) && (differenceId === null || !!diff.data);
   // 올린 파일은 이름을 기억해, 요청이 막혀 다시 눌러도 또 올리지 않는다
   const m = useAdjustmentAction(async (b: Omit<AdjustmentInput, "evidenceFiles">) => {
     const names: string[] = [];
@@ -42,7 +42,7 @@ export function AdjustmentRequestDialog({ differenceId, onClose, onDone }: { dif
   const d = diff.data;
   return (
     <FormDialog id="adjustment-request" title="조정 요청" okText="요청" wide ok={ok} busy={m.isPending} error={m.error} onClose={onClose}
-      onSubmit={() => amount !== null && m.mutate({ requestKey, adjustmentTypeCd: v.type, adjustmentAmt: amount, originalYm: v.ym, accountCd: v.account, reconciliationDifferenceId: differenceId, occurredAt: `${v.at}:00`, reasonCn: v.why.trim() })}>
+      onSubmit={() => amount !== null && m.mutate({ requestKey, adjustmentTypeCd: v.type, adjustmentAmt: amount, originalYm: v.ym, accountCd: v.account, counterAccountCd: picks ? v.counter : null, reconciliationDifferenceId: differenceId, occurredAt: `${v.at}:00`, reasonCn: v.why.trim() })}>
       {opt.error && <p className={form.alert} role="alert">고를 목록을 읽지 못했습니다. {errorText(opt.error)}</p>}
       {opt.data && !open && <p className={form.alert} role="alert">지금 열린 달이 없어 요청할 수 없습니다. 월 마감 화면에서 달의 상태를 확인하세요.</p>}
       {diff.error && <p className={form.alert} role="alert">차이 건을 읽지 못했습니다. {errorText(diff.error)}</p>}
@@ -53,6 +53,8 @@ export function AdjustmentRequestDialog({ differenceId, onClose, onDone }: { dif
       <label className={form.field}><span>금액 (원)</span><input className={form.control} inputMode="numeric" maxLength={14} value={v.amt} onChange={(e) => set("amt")(e.target.value)} /></label>
       {amount !== null && <p role="status" className={form.small}>원장에 {signed(amount)}으로 적힙니다.</p>}
       <SelectField label="계정" value={v.account} onChange={set("account")} empty="고르세요" list={(opt.data?.accounts ?? []).map((a) => [a.accountCd, a.accountNm] as const)} />
+      {picks && <SelectField label="상대 계정" value={v.counter} onChange={set("counter")} empty="고르세요" list={(opt.data?.accounts ?? []).filter((a) => a.accountCd !== v.account).map((a) => [a.accountCd, a.accountNm] as const)} />}
+      {picks && <p className={form.small}>금액 하나는 두 계정에 함께 적힙니다. 비용이면 계정이 차변, 상대 계정이 대변이고, 돌려받은 돈이면 반대입니다.</p>}
       <label className={form.field}><span>원래 달 (일이 생긴 달)</span><input type="month" className={form.control} value={v.ym} onChange={(e) => set("ym")(e.target.value)} aria-invalid={ymBad || undefined} /></label>
       {ymBad && open && <p className={form.alert} role="alert">원래 달은 {ymText(open)}{late ? "보다 앞이어야" : "보다 늦지 않아야"} 합니다.</p>}
       <DateTimeField label="일이 생긴 일시" value={v.at} onChange={set("at")} />
@@ -74,6 +76,7 @@ const STEP: Record<Step, { name: string; ok: string; lead: string; done: string 
 
 export function AdjustmentDialog({ id, onClose, onDone }: { id: number; onClose: () => void; onDone: (t: string) => void }) {
   const { data: a, error, isLoading, refetch } = useQuery({ queryKey: ["settlementAdjustment", id], queryFn: () => fetchAdjustment(id) });
+  const names = useQuery({ queryKey: ["settlementAdjustmentOptions"], queryFn: fetchAdjustmentOptions });
   const [step, setStep] = useState<Step | null>(null);
   const [why, setWhy] = useState("");
   const file = useMutation({ mutationFn: (no: number) => downloadAdjustmentEvidence(id, no) });
@@ -89,7 +92,7 @@ export function AdjustmentDialog({ id, onClose, onDone }: { id: number; onClose:
         {m.error ? <p className={form.alert} role="alert">{errorText(m.error)}</p> : null}
         <InfoList rows={[
           ["상태", label(ADJUSTMENT_STATUS, a.adjustmentRequestStatusCd)], ["유형", `${label(ADJUSTMENT_TYPE, a.adjustmentTypeCd)}${a.correctionYn === "Y" ? ` (원장 #${a.originalAdjustmentLedgerId}의 정정)` : ""}`],
-          ["금액", `${signed(a.adjustmentAmt)} (${a.adjustmentAmt > 0 ? "비용" : "돌려받은 돈"})`], ["계정", a.accountNm], ["원래 달", ymText(a.originalYm)], ["반영할 달", ymText(a.adjustmentYm)], ["일이 생긴 일시", dateTime(a.occurredAt)], ["까닭", a.reasonCn],
+          ["금액", `${signed(a.adjustmentAmt)} (${a.adjustmentAmt > 0 ? "비용" : "돌려받은 돈"})`], ["계정", a.accountNm], ["상대 계정", names.data?.accounts.find((x) => x.accountCd === a.counterAccountCd)?.accountNm ?? a.counterAccountCd ?? "-"], ["원래 달", ymText(a.originalYm)], ["반영할 달", ymText(a.adjustmentYm)], ["일이 생긴 일시", dateTime(a.occurredAt)], ["까닭", a.reasonCn],
           ["차이 건", a.reconciliationDifferenceId == null ? "없음" : `#${a.reconciliationDifferenceId}`], ["요청", `${a.requestedByAdminNm ?? "-"}, ${dateTime(a.requestedAt)}`],
           ["판단", a.decidedAt ? `${a.decidedByAdminNm ?? "-"}, ${dateTime(a.decidedAt)}${a.decisionReasonCn ? ` (${a.decisionReasonCn})` : ""}` : "아직"], ["원장", a.adjustmentLedgerId == null ? "아직 적히지 않음" : `#${a.adjustmentLedgerId}에 적힘`],
         ]} />

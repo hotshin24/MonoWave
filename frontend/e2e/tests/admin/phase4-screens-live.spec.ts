@@ -74,7 +74,7 @@ test("기준 견본: 등록 → 색 확인 → 폐기", async ({ admin, page }) 
   expect(await read()).toMatchObject({ swatchStatusCd: "DISPOSED", disposalReasonCn: "시험 견본 정리" });
 });
 
-test("정산 대사: 은행 파일 → 거래 → 대사 실행 → 차이 건을 맡아 처리하고 조정은 다른 사람이 반려", async ({ admin, page }) => {
+test("정산 대사: 은행 파일 → 거래 → 대사 실행 → 차이 건을 맡아 처리하고 조정은 다른 사람이 반려", async ({ admin, page, browser }) => {
   test.setTimeout(120_000);
   const no = `E2E${randomUUID().replaceAll("-", "").slice(0, 14).toUpperCase()}`, today = kst();
   const head = ["회사 계좌", "은행 거래번호", "거래 일시", "입출금", "거래 금액", "거래 후 잔액", "적요", "상대 계좌", "이체 참조 번호"];
@@ -122,12 +122,25 @@ test("정산 대사: 은행 파일 → 거래 → 대사 실행 → 차이 건�
   // 손실·조정: 김하늘이 이 차이로 요청하고, 요청하지 않은 최고 관리자가 화면에서 반려한다
   const open = (await admin.call<{ openYm: string | null }>("GET", "/api/admin/settlement-adjustments/options")).openYm;
   if (open) {
-    const md = await mdAdmin();
+    const md = await mdAdmin(), ctx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
     try {
-      const a = await md.call<{ adjustmentRequestId: number; adjustmentRequestNo: string }>("POST", "/api/admin/settlement-adjustments", {
-        requestKey: randomUUID(), adjustmentTypeCd: "OTHER", adjustmentAmt: 12345, originalYm: open, accountCd: (await admin.call<{ accounts: { accountCd: string }[] }>("GET", "/api/admin/settlement-adjustments/options")).accounts[0].accountCd,
-        reconciliationDifferenceId: diff.reconciliationDifferenceId, occurredAt: `${today}T00:00:01`, reasonCn: `화면 시험 ${no}`, evidenceFiles: [],
-      });
+      const f = await ctx.newPage();
+      await f.goto(`/settlement-adjustments?differenceId=${diff.reconciliationDifferenceId}`);
+      const ask = dialog(f, "조정 요청"), send2 = ask.getByRole("button", { name: "요청", exact: true });
+      await choose(ask.getByRole("combobox", { name: "유형" }), "OTHER");
+      await choose(ask.getByRole("combobox", { name: "비용인가 돌려받은 돈인가" }), "COST");
+      await ask.getByLabel("금액 (원)").fill("12345");
+      await choose(ask.getByRole("combobox", { name: "계정", exact: true }), { index: 1 });
+      await ask.getByLabel("원래 달 (일이 생긴 달)").fill(open);
+      await ask.getByLabel("일이 생긴 일시").fill(`${today}T00:00`);
+      await ask.getByLabel("까닭 (필수)").fill(`화면 시험 ${no}`);
+      await expect(send2).toBeDisabled();   // 상대 계정이 없으면 서버가 받지 않는다
+      await choose(ask.getByRole("combobox", { name: "상대 계정", exact: true }), { index: 1 });
+      await send2.click();
+      await expect(ask).toBeHidden();
+      const a = (await admin.call<{ items: { adjustmentRequestId: number; adjustmentRequestNo: string; reasonCn: string; accountCd: string; counterAccountCd: string }[] }>("GET", "/api/admin/settlement-adjustments?status=REQUESTED")).items.find((x) => x.reasonCn.includes(no))!;
+      expect(a.counterAccountCd).toBeTruthy();
+      expect(a.counterAccountCd).not.toBe(a.accountCd);
       await expect(md.call("POST", `/api/admin/settlement-adjustments/${a.adjustmentRequestId}/reject`, { rowVer: 0, reasonCn: "본인" })).rejects.toThrow(/: 4\d\d/);
       await page.goto("/settlement-adjustments");
       await page.getByRole("button", { name: `${a.adjustmentRequestNo} 보기` }).click();
@@ -137,7 +150,7 @@ test("정산 대사: 은행 파일 → 거래 → 대사 실행 → 차이 건�
       await req.getByRole("button", { name: "반려", exact: true }).click();
       await expect(req).toBeHidden();
       expect(await admin.call("GET", `/api/admin/settlement-adjustments/${a.adjustmentRequestId}`)).toMatchObject({ adjustmentRequestStatusCd: "REJECTED", adjustmentLedgerId: null });
-    } finally { await md.close(); }
+    } finally { await ctx.close(); await md.close(); }
   } else {
     // 열린 정산 달이 없는 시험 DB: 요청을 막고 까닭을 말한다
     test.info().annotations.push({ type: "일부만", description: "열린 정산 달이 없어 조정 요청과 반려는 보지 못함" });
