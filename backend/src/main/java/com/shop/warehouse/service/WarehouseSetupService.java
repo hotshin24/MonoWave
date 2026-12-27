@@ -254,6 +254,31 @@ public class WarehouseSetupService {
         mapper.updateLocation(r);
     }
 
+    static final Set<String> MIXED_RULES = Set.of("SINGLE_ITEM", "SAME_STYLE", "FREE");
+
+    /** 선반 규칙 3칸 (4차). 지금 놓인 것과 맞지 않으면 바꾸지 않는다. 선반 재고도 로케이션을 먼저 잠그고 바뀐다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void changeShelfRule(long id, String ruleCd, Integer capacity, Integer pickSequence, LocalDateTime expectUpdatedAt) {
+        requireAdmin();
+        lockLocation(id, expectUpdatedAt);
+        if (ruleCd == null || !MIXED_RULES.contains(ruleCd)) throw locInvalid("혼적 규칙을 골라 주세요.");
+        if (capacity != null && capacity < 1 || pickSequence != null && pickSequence < 1) throw locInvalid("적치 한도와 피킹 순번은 1 이상입니다.");
+        Map<String, Object> c = mapper.shelfContent(id);
+        long items = num(c, "itemCnt"), styles = num(c, "styleCnt"), others = num(c, "otherItemCnt"), qty = num(c, "onHandQty");
+        String no = "SINGLE_ITEM".equals(ruleCd) && items > 1 ? "지금 품목이 " + items + "개 놓여 있어 한 품목만으로 바꿀 수 없습니다."
+                : "SAME_STYLE".equals(ruleCd) && items > 1 && (styles > 1 || others > 0) ? "지금 다른 스타일이 함께 놓여 있어 같은 스타일만으로 바꿀 수 없습니다."
+                : capacity != null && qty > capacity ? "지금 " + qty + "개가 놓여 있어 한도를 " + capacity + "개로 줄일 수 없습니다." : null;
+        if (no != null) throw new BusinessException(ErrorCode.LOCATION_IN_USE, no);
+        WarehouseLocationRow r = new WarehouseLocationRow();
+        r.warehouseLocationId = id;
+        r.mixedItemRuleCd = ruleCd;
+        r.capacityQty = capacity;
+        r.pickSequenceSn = pickSequence;
+        mapper.updateShelfRule(r);
+    }
+
+    private static long num(Map<String, Object> m, String k) { return ((Number) m.get(k)).longValue(); }
+
     // ---------------------------------------------------------------- 엑셀
 
     @Transactional(readOnly = true)
@@ -377,7 +402,7 @@ public class WarehouseSetupService {
         });
         for (String k : List.of("updatedAt", "responsibleAdminUserId", "responsibleAdminNm", "detailAddr", "courierCustomerCd", "courierPickupBranchCd"))
             if (r.containsKey("warehouseCd")) o.putIfAbsent(k, null);
-        for (String k : List.of("updatedAt", "binCd", "locationStopReasonCd", "locationStopReasonCn")) if (r.containsKey("locationCd")) o.putIfAbsent(k, null);
+        for (String k : List.of("updatedAt", "binCd", "locationStopReasonCd", "locationStopReasonCn", "capacityQty", "pickSequenceSn")) if (r.containsKey("locationCd")) o.putIfAbsent(k, null);
         return o;
     }
 
