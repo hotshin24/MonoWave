@@ -261,7 +261,12 @@ final class MeetingList {
         for (Line x : u.lines()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("styleNo", x.styleNo());
-            if (x.rank() != null) m.put("rank", x.rank());
+            if (x.name() != null) m.put("name", x.name());
+            if (x.rank() != null) {
+                m.put("rank", x.rank());
+                if (u.rankBy() != null) m.put("rankBy", u.rankBy());
+                if (u.from() != null && u.to() != null) { m.put("from", u.from()); m.put("to", u.to()); }
+            }
             if (x.soldQty() != null) m.put("soldQty", x.soldQty());
             if (x.salesAmt() != null) m.put("salesAmt", x.salesAmt());
             if (x.stockQty() != null) m.put("orderableQty", x.stockQty());

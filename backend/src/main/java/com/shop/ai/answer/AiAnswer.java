@@ -162,8 +162,10 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
     public record Synthesis(List<Finding> findings, List<Proposal> actions) {}
 
-    /** @param agents 이 문장의 근거를 조회한 도우미의 코드 */
-    public record Finding(String text, List<String> agents) {}
+    /** @param agents 이 문장의 근거를 조회한 도우미의 코드 @param writer SERVER면 모델이 틀리게 쓴 자리를 서버가 조회한 값으로 바로잡은 글, 없으면 총괄이 쓴 글 */
+    public record Finding(String text, List<String> agents, @JsonInclude(JsonInclude.Include.NON_NULL) String writer) {
+        public Finding(String text, List<String> agents) { this(text, agents, null); }
+    }
 
     /** @param no 이어 묻기에서 가리키는 차례 @param effort LOW, MID, HIGH. 모델의 어림이고 조회한 값이 아니다 */
     public record Proposal(int no, String text, String agent, String effort) {}

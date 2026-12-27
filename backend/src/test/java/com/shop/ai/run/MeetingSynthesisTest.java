@@ -87,6 +87,47 @@ class MeetingSynthesisTest {
             assertThat(MeetingSynthesis.kept(t, "", all, RULES)).as(t).isEqualTo(t);
     }
 
+    private static final Map<String, Outcome> DENIM = Map.of("r1", read("selling_short", Map.of(), List.of(Map.of("styleNo", "MW26FWDP106", "styleNm", "Denim", "color", "Indigo", "size", "W30", "soldQty", 15L, "orderableQty", 11L))),
+            "r2", read("meeting_facts", Map.of(), List.of(Map.of("styleNo", "MW26FWDP106", "color", "White", "size", "M", "orderableQty", 0L), Map.of("styleNo", "MW26FWDP106", "color", "Black", "size", "W32", "orderableQty", 4L))));
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Denim의 Indigo / W30은 재고가 0입니다.",
+            "Denim Indigo W30은 매진입니다.",
+            "Denim Indigo W30은 다 팔렸습니다.",
+            "Denim Indigo W30은 재고가 동났습니다.",
+            "Denim Indigo W30은 구매할 수 없습니다.",
+            "Denim Indigo W30의 주문 가능 재고는 0입니다.",
+            "Denim Indigo W30의 주문 가능 수량은 0입니다.",
+            "Denim Indigo W30, Black W32는 남은 수량이 0입니다.",
+            "재고가 0인 옵션은 W30 Indigo입니다.",
+            "Denim Indigo W30: 0",
+            "Denim은 모든 옵션이 품절입니다.",
+            "Denim Indigo와 Black은 모두 품절입니다.",
+            "Denim Indigo W30은 11장 남아 품절입니다."})
+    @DisplayName("틀리기 쉬운 말: 남아 있는 옵션을 없다고 한 문장은 두지 않고, 그 자리에 실제 재고를 적는다")
+    void goneWords(String t) {
+        assertThat(MeetingSynthesis.kept(t, "", DENIM, RULES)).isNull();
+        MeetingSynthesis.Checked c = MeetingSynthesis.check("{\"findings\":[" + f(t, "OPERATIONS_ASSISTANT") + "],\"actions\":[]}", "", List.copyOf(DENIM.values()), Set.of("OPERATIONS_ASSISTANT"), RULES);
+        assertThat(c.synthesis().findings()).singleElement().satisfies(x -> {
+            assertThat(x.writer()).isEqualTo("SERVER");
+            assertThat(x.text()).containsPattern("Indigo / W30 옵션은 지금 주문 가능 재고가 11개|Black / W32 옵션은 지금 주문 가능 재고가 4개").contains("재고가 0인 옵션은 White / M");
+        });
+        assertThat(c.dropped()).as("바로잡았으면 뺐다고 하지 않는다").isFalse();
+        assertThat(MeetingSynthesis.origin(c.synthesis()).told()).contains("바로잡았습니다");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Denim White M은 품절입니다.",
+            "Denim White M은 품절이고 Indigo W30은 11장 남았습니다.",
+            "Denim Indigo W30은 품절이 아닙니다.",
+            "Denim Indigo W30은 품절될 수 있습니다.",
+            "Denim Indigo W30은 재고가 11장이라 품절 위험이 있습니다.",
+            "Denim Indigo W30이 품절되기 전에 채우세요."})
+    @DisplayName("30번이 넣은 참말은 둔다")
+    void notGone(String t) { assertThat(MeetingSynthesis.kept(t, "", DENIM, RULES)).isEqualTo(t); }
+
     @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {
