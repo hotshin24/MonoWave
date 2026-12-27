@@ -30,7 +30,7 @@ test("관리자 옆 창은 읽는 중·빈 대화·권한 회수 안내를 구�
   await page.getByRole("textbox",{name:"질문"}).fill("현황 확인");
   await page.getByRole("button",{name:"보내기",exact:true}).click();
   await expect(page.getByRole("status").filter({hasText:"재고를 읽는 중"})).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText("권한이 바뀌어 이 답을 볼 수 없습니다.");
+  await expect(page.getByRole("alert").filter({ hasText: "권한이 바뀌어 이 답을 볼 수 없습니다." })).toBeVisible();
 });
 
 test("상품 찾기 서버 오류는 성공 답이나 상품 0건으로 표시하지 않는다",async({page})=>{

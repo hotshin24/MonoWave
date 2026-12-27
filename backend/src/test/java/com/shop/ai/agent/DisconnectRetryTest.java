@@ -111,7 +111,7 @@ class DisconnectRetryTest {
                 assertThat(w.modelCalls()).as(at).isEqualTo(up.size()).isLessThanOrEqualTo(d.caps().modelCalls());
                 assertThat(w.inputTokens()).as(at).isLessThanOrEqualTo(Math.min(120_000, d.caps().inputTokens() + up.getFirst()));
                 assertThat(ok || r.failure() == AiRunLoop.Failure.MODEL_ERROR).as(at + " " + r.failure()).isTrue();
-                if (s.equals("ta") || s.equals("xta")) assertThat(ok).as(at + " " + r.failure()).isTrue();
+                if (s.equals("ta") || s.equals("xta")) assertThat(ok).as(at + " " + r.failure() + " 입력 상한 " + up + " 쓴 비용 " + w.spent()).isTrue();
                 if (s.equals("xx")) assertThat(up).as(at).hasSize(2);
                 if (s.startsWith("x")) assertThat(w.spent()).as(at).isGreaterThanOrEqualTo(d.caps().prices().cacheWrite().multiply(BigDecimal.valueOf(up.getFirst())).movePointLeft(6));
                 line.append(String.format(" | %s %s %s 호출 %d 입력상한 %s 쓴입력 %d 비용 %s", s, r.end() == AiRunLoop.End.SUCCEEDED ? "성공" : "실패", r.failure() == null ? "" : r.failure(), w.modelCalls(), up, w.inputTokens(), w.spent()));
