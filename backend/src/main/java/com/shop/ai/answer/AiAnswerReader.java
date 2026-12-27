@@ -308,8 +308,14 @@ public class AiAnswerReader {
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
         if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
+        text = commas(text);
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, null, null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
+
+    private static final Pattern BARE = Pattern.compile("(?<![0-9A-Za-z.,-])([0-9]{4,15})(?= ?(?:원|건|개|명|장|벌|won))");
+
+    /** 단위가 붙은 네 자리 넘는 수에 쉼표를 넣는다. 품번, 주문번호, 연도, 시각에는 이 단위가 붙지 않는다. 값은 바꾸지 않는다 */
+    static String commas(String text) { return BARE.matcher(text).replaceAll(r -> String.format("%,d", new java.math.BigInteger(r.group(1)))); }
 
     /** 답이 JSON으로 읽히지 않는가 (중간에 끊긴 답) */
     static boolean broken(String raw) {

@@ -238,6 +238,7 @@ final class Completion {
         List<String> codes = CODE.matcher(c).results().map(java.util.regex.MatchResult::group).toList();
         boolean everything = ALL.matcher(c).find();
         List<BigDecimal> counts = COUNT.matcher(spelled(c)).results().map(m -> new BigDecimal(m.group(1).replace(",", ""))).toList();
+        if (w == Work.HOLD && codes.isEmpty() && !everything && stopped(c, evidence, counts)) return true;
         if (!codes.isEmpty()) return codes.stream().allMatch(no -> evidence.stream().filter(Outcome::ok).anyMatch(o -> {
             boolean whole = o.conditions().containsValue(no) || o.summary().containsValue(no);
             return whole && proves(w, o.summary(), labels, true) || o.rows().stream().anyMatch(r -> r.containsValue(no) && proves(w, r, labels, true));
@@ -256,6 +257,17 @@ final class Completion {
             } else if (done > 0 && done == o.rows().size() || o.rows().isEmpty() && proves(w, o.summary(), labels, finished) || o.rows().size() > 1 && finished && o.summary().entrySet().stream().anyMatch(e -> number(w, e, labels, null))) return true;
         }
         return false;
+    }
+
+    private static final Pattern STOPPED_JOB = Pattern.compile("중단(?:된|됐던|되었던) (?:배치 ?)?(?:작업|배치|실행)");
+
+    /** 배치가 중단되었다는 말이 조회한 실행의 상태를 그대로 옮긴 것인가. 이름을 부른 작업은 그 작업의 상태가 중단이어야 한다  */
+    private static boolean stopped(String c, Collection<Outcome> evidence, List<BigDecimal> counts) {
+        List<Map<String, Object>> runs = evidence.stream().filter(o -> o.ok() && o.tool().equals("batch_runs")).flatMap(o -> o.rows().stream()).toList();
+        List<Map<String, Object>> named = runs.stream().filter(r -> r.get("jobNm") instanceof String s && !s.isBlank() && c.contains(s)).toList(), of = named.isEmpty() ? runs : named;
+        long n = of.stream().filter(r -> "중단".equals(r.get("status"))).count();
+        if (n == 0 || !counts.isEmpty() && counts.stream().noneMatch(x -> x.compareTo(BigDecimal.valueOf(n)) == 0)) return false;
+        return named.isEmpty() ? STOPPED_JOB.matcher(c).find() : named.stream().map(r -> r.get("jobNm")).distinct().allMatch(j -> named.stream().anyMatch(r -> j.equals(r.get("jobNm")) && "중단".equals(r.get("status"))));
     }
 
     private static final Pattern ALL = Pattern.compile("모두|모든|전부|전체|전량|하나도 빠짐|빠짐없이|일괄|(?:^| )다 ");

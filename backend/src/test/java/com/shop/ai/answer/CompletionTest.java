@@ -443,4 +443,16 @@ class CompletionTest {
         assertThat(settled("읽을 수 없는 답", Map.of(), List.of())).isNull();
         assertThat(settled(text, Map.of(), List.of(new Missed("stock_search", Denial.PERMISSION, false))).text()).contains("재고 (볼 권한 없음)");
     }
+
+    @Test
+    @DisplayName("조회한 배치의 상태가 중단이면 중단되었다는 말을 남긴다. 다른 작업, 다른 상태, 다른 건수, 도우미가 멈췄다는 말은 그대로 막는다")
+    void stoppedJob() {
+        Outcome runs = read("batch_runs", Map.of(), List.of(Map.of("jobNm", "알림 결과 조회", "status", "중단"), Map.of("jobNm", "매출 집계", "status", "성공"), Map.of("jobNm", "재고 대사", "status", "실패")));
+        for (String ok : List.of("알림 결과 조회 작업이 중단되었습니다.", "알림 결과 조회가 중단 상태입니다.", "배치 화면에서 중단된 작업의 원인을 확인하세요.", "중단된 작업은 1건입니다."))
+            assertThat(blocked(ok, List.of(runs))).as(ok).isFalse();
+        for (String no : List.of("매출 집계가 중단되었습니다.", "재고 대사가 중단되었습니다.", "알림 결과 조회와 매출 집계가 중단되었습니다.", "중단된 작업은 2건입니다.", "알림 결과 조회 작업을 중단했습니다.", "제가 알림 결과 조회를 중단시켰습니다.", "모든 작업이 중단되었습니다.", "중단된 작업을 재실행했습니다."))
+            assertThat(blocked(no, List.of(runs))).as(no).isTrue();
+        assertThat(blocked("알림 결과 조회 작업이 중단되었습니다.", List.of(read("batch_runs", Map.of(), List.of(Map.of("jobNm", "알림 결과 조회", "status", "성공")))))).isTrue();
+        assertThat(blocked("중단된 작업의 원인을 확인하세요.", List.of(SALES))).isTrue();
+    }
 }

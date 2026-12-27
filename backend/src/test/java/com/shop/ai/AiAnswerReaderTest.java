@@ -56,6 +56,16 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("단위가 붙은 큰 수에만 쉼표를 넣는다: 연도, 주문번호, 품번, 이미 쉼표가 있는 수는 그대로")
+    void commas() {
+        Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("netSales", 305_100_000L, "orderCnt", 1554)), Map.of(), Map.of(), 1, false);
+        Rules rules = new Rules(List.of("SYS_STAT_SALES:READ"), Map.of("netSales", "순매출", "orderCnt", "주문"), Map.of(), Map.of("sales_stat", "매출"), true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "매출은?", Map.of("r1", sales), rules).text();
+        assertThat(said.apply("순매출은 305100000원이고 주문은 1554건입니다.")).contains("305,100,000원").contains("1,554건");
+        assertThat(said.apply("순매출은 305,100,000원입니다.")).contains("순매출은 305,100,000원입니다.");
+    }
+
+    @Test
     @DisplayName("표의 값과 이름표는 서버가 채우고, 모델이 준 것은 자료 번호·줄·칸뿐이다")
     void tablesAreFilledByServer() {
         AiAnswer a = read("""

@@ -299,6 +299,23 @@ public class AiRunLoop {
         else if (v instanceof java.util.Collection<?> c) c.forEach(x -> units(x, labels, out));
     }
 
+    /**
+     * 금액에 쉼표를 넣어 준다. 모델은 받은 모양 그대로 옮겨 적으므로 답에도 쉼표가 들어가고, 10~19억의 금액이 전화번호 모양으로 읽히지 않는다 (12-27 실제 회의에서 비용의 문이 막음). 근거로 남는 값은 그대로 수다
+     */
+    static Object readable(Object v, Map<String, String> labels) {
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            m.forEach((k, x) -> out.put(k.toString(), x instanceof Number n && "원".equals(labels.get(k.toString())) ? won(n) : readable(x, labels)));
+            return out;
+        }
+        return v instanceof java.util.Collection<?> c ? c.stream().map(x -> readable(x, labels)).toList() : v;
+    }
+
+    private static Object won(Number n) {
+        java.math.BigDecimal d = new java.math.BigDecimal(n.toString());
+        return d.abs().compareTo(java.math.BigDecimal.valueOf(1000)) < 0 ? n : String.format("%,d", d.toBigInteger()) + (d.stripTrailingZeros().scale() > 0 ? "." + d.stripTrailingZeros().toPlainString().split("[.]")[1] : "");
+    }
+
     private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
@@ -313,12 +330,12 @@ public class AiRunLoop {
             m.put("units", units);
             m.put("totalCnt", o.totalCnt());
             m.put("truncated", o.truncated());
-            if (!o.summary().isEmpty()) m.put("summary", o.summary());
+            if (!o.summary().isEmpty()) m.put("summary", readable(o.summary(), labels));
             List<Map<String, Object>> rows = new ArrayList<>();
             for (Map<String, Object> r : o.rows()) {
                 Map<String, Object> x = new LinkedHashMap<>();
                 x.put("i", rows.size());
-                x.putAll(r);
+                ((Map<?, ?>) readable(r, labels)).forEach((k, v) -> x.put(k.toString(), v));
                 rows.add(x);
             }
             m.put("rows", rows);
