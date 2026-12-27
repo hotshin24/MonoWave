@@ -245,7 +245,7 @@ class PricePhrasesTest {
         Outcome all = sale(X, "상품 전체", "2027-01-05T00:00", "2027-01-12T00:00", "예약"), black = sale(Y, "컬러 Black", "2027-01-08T00:00", "2027-01-15T00:00", "예약", "maxDiscountRt", 58);
         String said = X + "(상품 전체)와 " + Y + "(컬러 Black)는 " + A + "에서 2027-01-08 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.\n" + wait;
         Map<String, Outcome> both = new java.util.TreeMap<>(Map.of("r2", all, "r3", black));
-        assertThat(read(change + ",{\"item\":\"OVERLAP\",\"ref\":\"r2\"}", both)).startsWith(said + "\n").doesNotContain("답하지 못한 것").contains("최대 할인율은 " + X + "(40%)가 " + Y + "(58%)보다 낮습니다.");
+        assertThat(read(change + ",{\"item\":\"OVERLAP\",\"ref\":\"r2\"}", both)).startsWith(said + "\n").doesNotContain("답하지 못한 것", "보다 낮습니다");
         assertThat(read("{\"item\":\"STATUS\",\"ref\":\"r2\"}", both)).startsWith("요청 " + X + ": 결재를 기다리고 있습니다.").contains(said);
         assertThat(read("{\"item\":\"COMPARE_RATES\",\"ref\":\"r2\"}", both)).as("번호 둘을 적어 할인율을 물음").startsWith("최대 할인율은 " + X + "(40%)가");
         assertThat(times(all, sale(Y, "상품 전체", "2027-01-12T00:00", null, "예약"))).containsExactly(X + "와 " + Y + "의 판매가 기간은 겹치지 않습니다.");

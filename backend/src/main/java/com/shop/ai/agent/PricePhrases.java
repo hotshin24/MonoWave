@@ -77,7 +77,7 @@ final class PricePhrases implements AiPhrases {
     @Override public Both together(List<Pick> picks, Map<String, Outcome> evidence) {
         List<String> rates = new ArrayList<>(), times = new ArrayList<>(), first = new ArrayList<>(), last = new ArrayList<>();
         List<Outcome> read = evidence.values().stream().filter(PricePhrases::request).toList();
-        rates.add(compared(read.stream().map(Outcome::summary).distinct().toList(), false));
+        if (picked(picks, "COMPARE_RATES") || picked(picks, "APPROVAL_BASIS")) rates.add(compared(read.stream().map(Outcome::summary).distinct().toList(), false));
         evidence.forEach((ref, o) -> {
             if (!is(o, "price_requests") && !is(o, "price_requests_review")) return;
             List<Pick> mine = picks.stream().filter(p -> ref.equals(p.ref()) && List.of("REQUEST_LIST", "REVIEWED", "COMPARE_RATES").contains(p.item())).toList();
