@@ -7,14 +7,14 @@
           FROM PRD_SEASON WHERE DELETED_AT IS NULL ORDER BY SEASON_START_DT DESC, SEASON_ID DESC LIMIT #{limit}
     </select>
 
-    <!-- 금액은 할인 전 판매가 × 수량이고 취소와 반품은 일어난 날의 행에 있다. 시즌의 상품에서 시작해 (STYLE_ID, SALES_DT) 색인으로 찾는다 -->
+    <!-- 금액은 할인 전 판매가 × 수량이고 취소와 반품은 일어난 날의 행에 있다. 시즌의 상품에서 시작해 더할 칸이 모두 든 색인만 읽는다 -->
     <sql id="amounts">SUM(x.ORDER_AMT) AS orderAmt, SUM(x.CANCELED_AMT) AS canceledAmt, MIN(CASE WHEN x.ORDER_QTY &gt; 0 THEN x.SALES_DT END) AS firstSalesDt, MAX(CASE WHEN x.ORDER_QTY &gt; 0 THEN x.SALES_DT END) AS lastSalesDt</sql>
     <sql id="ofSeasons">WHERE st.SEASON_ID IN <foreach collection="seasonIds" item="i" open="(" separator="," close=")">#{i}</foreach> GROUP BY st.SEASON_ID</sql>
 
     <select id="sumStored" resultType="java.util.LinkedHashMap">
         SELECT st.SEASON_ID AS seasonId, <include refid="amounts"/>, SUM(x.RETURNED_AMT) AS returnedAmt,
                <choose><when test="returnsSince != null">MAX(CASE WHEN x.AGGREGATED_AT &lt; #{returnsSince} THEN x.SALES_DT END)</when><otherwise>MAX(x.SALES_DT)</otherwise></choose> AS returnsMissingToDt
-          FROM PRD_STYLE st JOIN PRD_SKU_SALES_DAILY_STAT x FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT) ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= #{storedTo}
+          FROM PRD_STYLE st JOIN PRD_SKU_SALES_DAILY_STAT x FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_SEASON_SUM) ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= #{storedTo}
         <include refid="ofSeasons"/>
     </select>
 

@@ -22,7 +22,7 @@ class SeasonStoredIndexTest {
         for (boolean returns : new boolean[]{false, true}) {
             args.put("returnsSince", returns ? LocalDate.of(2026, 12, 1).atStartOfDay() : null);
             String sql = c.getMappedStatement("com.shop.stat.mapper.SeasonStatMapper.sumStored").getBoundSql(args).getSql();
-            assertThat(sql).contains("FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT)",
+            assertThat(sql).contains("FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_SEASON_SUM)",
                     "x.STYLE_ID = st.STYLE_ID", "x.SALES_DT <= ?", "SUM(x.RETURNED_AMT)", "GROUP BY st.SEASON_ID");
             assertThat(sql).contains(returns ? "x.AGGREGATED_AT < ?" : "MAX(x.SALES_DT)");
         }

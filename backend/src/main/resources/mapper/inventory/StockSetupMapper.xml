@@ -124,8 +124,9 @@
          ORDER BY s.STYLE_NO, c.SORT_SN, k.SORT_SN, k.SKU_ID LIMIT #{limit}
     </select>
 
+    <!-- 사유 색인으로 찾는다 (IX_INV_STOCK_LEDGER_REASON_CREATED_AT). 최근 순 50행을 뽑으려고 원장을 뒤에서부터 모두 읽는 계획은 막는다 -->
     <sql id="openingFrom">
-          FROM INV_STOCK_LEDGER l
+          FROM INV_STOCK_LEDGER l IGNORE INDEX FOR ORDER BY (PRIMARY)
           JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
           JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID

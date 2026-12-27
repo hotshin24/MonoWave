@@ -34,8 +34,10 @@ class SeasonStoredIndexDbTest {
             Object[] values = bound.getParameterMappings().stream().map(p -> bound.hasAdditionalParameter(p.getProperty())
                     ? bound.getAdditionalParameter(p.getProperty()) : args.get(p.getProperty())).toArray();
             String sql = bound.getSql();
-            var original = jdbc.queryForList(sql.replace("FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT)", ""), values);
+            var original = jdbc.queryForList(sql.replace("FORCE INDEX (IX_PRD_SKU_SALES_DAILY_STAT_SEASON_SUM)", ""), values);
             assertThat(jdbc.queryForList(sql, values)).containsExactlyInAnyOrderElementsOf(original);
+            // 표의 행을 다시 찾아가면 170만 행에서 20초가 넘는다. 색인만 읽는지 본다
+            assertThat(jdbc.queryForObject("EXPLAIN FORMAT=TREE " + sql, String.class, values)).containsPattern("Covering index [a-z ]+ on x using IX_PRD_SKU_SALES_DAILY_STAT_SEASON_SUM");   // 자료가 적으면 이 표부터 읽어 lookup 대신 scan일 수 있다
         }
     }
 }

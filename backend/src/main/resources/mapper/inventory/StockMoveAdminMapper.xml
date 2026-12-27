@@ -161,8 +161,9 @@
 
     <!-- 처리 1건 = 세트 SKU 쪽 처음 원장 1행(풀기 출고 또는 되묶기 입고, 정정·재기록 행 제외). 요청 키는 원장 키의 가운데.
          기간은 업무 일자 IX, 정정 행은 REVERSED UK, 재기록 행은 원장 키 UK(REPOST:{원장 ID})로 찾는다 -->
+    <!-- 사유 색인으로 찾는다 (IX_INV_STOCK_LEDGER_REASON_CREATED_AT). 최근 순 50행을 뽑으려고 원장을 뒤에서부터 모두 읽는 계획은 막는다 -->
     <sql id="conversionFrom">
-          FROM INV_STOCK_LEDGER l
+          FROM INV_STOCK_LEDGER l IGNORE INDEX FOR ORDER BY (PRIMARY)
           JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
           JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
