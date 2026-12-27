@@ -102,14 +102,17 @@ final class PricePhrases implements AiPhrases {
         return head + at(r.get("returnAt")) + "에 " + won(r.get("returnPrice")) + "으로 돌아옵니다" + state(r) + ".";
     }
 
-    /** 한도 초과는 요청이 저장한 근거를 옮긴다. 다시 판정하지 않는다 */
+    /** 저장된 결재 대상 표시와 실제 적용 한도를 구별한다. 가격 허용·결재 규칙은 바꾸지 않는다 */
     private static String basis(Pick p, Outcome o) {
         Map<String, Object> s = o.summary();
         List<String> l = new ArrayList<>();
         l.add(yes(s, "approvalRequired") ? (waiting(s) ? "결재가 필요한 요청입니다. 상품 " : "결재가 필요했던 요청입니다. 상품 ") + s.get("styleCnt") + "개" + (s.get("maxDiscountRt") == null ? "" : ", 가장 큰 할인율 " + rate(s.get("maxDiscountRt")))
-                + (num(s.get("overLimitStyleCnt")) > 0 ? ", 할인 한도를 넘는 상품 " + s.get("overLimitStyleCnt") + "개" : "") + "입니다." : "결재가 필요 없는 요청입니다.");
+                + (num(s.get("overLimitStyleCnt")) > 0 ? ", 특별 할인 결재 대상 상품 " + s.get("overLimitStyleCnt") + "개" : "") + "입니다." : "결재가 필요 없는 요청입니다.");
         List<String> each = rows(p, o).stream().filter(r -> r.get("styleLimitRt") != null).map(r -> r.get("styleNo") + ": 요청의 최대 할인율 " + rate(r.get("styleMaxDiscountRt")) + ", 한도 " + rate(r.get("styleLimitRt"))
-                + ("예".equals(r.get("overLimit")) ? "로 한도를 넘습니다." : "로 한도 안입니다.")).distinct().toList();
+                + ("예".equals(r.get("overLimit"))
+                        ? new BigDecimal(r.get("styleMaxDiscountRt").toString()).compareTo(new BigDecimal(r.get("styleLimitRt").toString())) > 0
+                            ? "로 한도를 넘습니다." : "로 한도 안이며 특별 할인 결재 대상입니다."
+                        : "로 한도 안입니다.")).distinct().toList();
         l.addAll(cut(each));
         return String.join("\n", l);
     }
@@ -134,7 +137,7 @@ final class PricePhrases implements AiPhrases {
         if (o.rows().isEmpty()) return what + "이 없습니다. 철회한 요청은 세지 않았습니다.";
         List<String> l = new ArrayList<>(List.of(what + "이 " + o.totalCnt() + "건입니다. 철회한 요청은 세지 않았습니다."));
         List<String> each = o.rows().stream().map(r -> r.get("requestNo") + ": " + r.get("styleNo") + (num(r.get("styleCnt")) > 1 ? " 외 " + (num(r.get("styleCnt")) - 1) + "개" : "") + ", " + r.get("approvalStatus")
-                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + (num(r.get("overLimitStyleCnt")) > 0 ? ", 한도를 넘는 상품 " + r.get("overLimitStyleCnt") + "개" : "")
+                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + (num(r.get("overLimitStyleCnt")) > 0 ? ", 특별 할인 결재 대상 상품 " + r.get("overLimitStyleCnt") + "개" : "")
                 + (r.get("requestedAt") == null ? "" : ", " + at(r.get("requestedAt")) + " 요청")).toList();
         l.addAll(each.stream().limit(LINES).toList());
         if (o.totalCnt() > LINES && each.size() > LINES) l.add("이 밖에 " + (o.totalCnt() - LINES) + "건이 있습니다.");

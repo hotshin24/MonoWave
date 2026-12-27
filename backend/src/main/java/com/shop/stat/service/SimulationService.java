@@ -3,7 +3,7 @@ package com.shop.stat.service;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.product.ProductPolicy;
+import com.shop.product.service.DiscountLimitService;
 import com.shop.stat.StatProperties;
 import com.shop.stat.mapper.SimulationMapper;
 import com.shop.stat.service.SalesSimulation.Assumption;
@@ -76,15 +76,15 @@ public class SimulationService {
     private final StatService stats;
     private final SimulationMapper mapper;
     private final AdminAuthorization authz;
-    private final ProductPolicy policy;
+    private final DiscountLimitService limits;
     private final StatProperties props;
     private final Clock clock;
 
-    public SimulationService(StatService stats, SimulationMapper mapper, AdminAuthorization authz, ProductPolicy policy, StatProperties props, Clock clock) {
+    public SimulationService(StatService stats, SimulationMapper mapper, AdminAuthorization authz, DiscountLimitService limits, StatProperties props, Clock clock) {
         this.stats = stats;
         this.mapper = mapper;
         this.authz = authz;
-        this.policy = policy;
+        this.limits = limits;
         this.props = props;
         this.clock = clock;
     }
@@ -130,7 +130,7 @@ public class SimulationService {
         if (o.base() == null) notes.add("이 기간에 지금 파는 상품의 판매가 없어 계산할 수 없습니다.");
         else if (o.base().droppedQty() > 0) notes.add("이제 팔지 않는 사이즈의 판매 " + o.base().droppedQty() + "장은 계산에서 뺐습니다.");
         Long listPrice = list ? won(style.get("LIST_PRICE_AMT")) : null;
-        Integer limit = !list ? null : style.get("DISCOUNT_LIMIT_RT") != null ? (int) num(style.get("DISCOUNT_LIMIT_RT")) : (Integer) policy.maxDiscountRateDefault();
+        Integer limit = list ? limits.state(num(style.get("STYLE_ID"))).effectiveRt() : null;
         Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
         rows.forEach(r -> byId.put(num(r.get("SKU_ID")), r));
         return new View(styleNo, (String) style.get("STYLE_NM"), p.from(), p.to(), days, LocalDateTime.now(clock), costRt,

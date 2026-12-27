@@ -28,7 +28,7 @@ import static com.shop.ai.tool.AiTool.row;
 
 /**
  * 가격 변경 결재 검토(#13)의 도구 (구현 명세 3-1). 요청·결재 화면과 같은 서비스를 읽고 승인·반려는 없다.
- * 한도 초과는 요청이 저장한 결재 근거를 옮기고 다시 판정하지 않는다. 관리자 이름과 사람이 적은 글(요청 제목, 결재 의견, 철회 사유)은 보내지 않는다.
+ * 특별 할인 결재 여부는 요청이 저장한 근거를 옮기고 다시 판정하지 않는다. 관리자 이름과 사람이 적은 글(요청 제목, 결재 의견, 철회 사유)은 보내지 않는다.
  */
 public class PriceTools {
 
@@ -70,7 +70,7 @@ public class PriceTools {
                         "styleNo", "type", "target", "reason", "state", "currentPrice", "newPrice", "startAt", "endAt", "beforeEndAt", "discountRt", "styleMaxDiscountRt", "styleLimitRt", "overLimit", "returnPrice", "returnAt", "otherPlannedCnt", "checks"),
                 REQUEST_ROWS, c -> {
             String no = c.code("requestNo");
-            Map<String, Object> cond = row("requestNo", no, "note", STATE_NOTE + " 한도 초과는 요청할 때 저장한 근거다.");
+            Map<String, Object> cond = row("requestNo", no, "note", STATE_NOTE + " 특별 할인 결재 여부는 요청할 때 저장한 근거다.");
             List<Long> brands;
             try {
                 brands = prices.brandsOfRequest(no);
@@ -114,7 +114,7 @@ public class PriceTools {
     /** 확인할 점 (가격-2). 결재에 알아야 할 사실만 고르고 승인이나 반려는 말하지 않는다. 돌려주는 줄까지만 본다 */
     static List<String> checks(List<Map<String, Object>> rows, Map<String, Object> request, LocalDateTime now) {
         List<String> l = new ArrayList<>();
-        if (ToolKit.num(request.get("overLimitStyleCnt")) > 0) l.add("할인 한도를 넘는 상품 " + request.get("overLimitStyleCnt") + "개");
+        if (ToolKit.num(request.get("overLimitStyleCnt")) > 0) l.add("특별 할인 결재 대상 상품 " + request.get("overLimitStyleCnt") + "개");
         List<Map<String, Object>> live = rows.stream().filter(r -> "예약".equals(r.get("state")) && r.get("startAt") != null).toList();
         List<LocalDateTime> starts = live.stream().map(r -> LocalDateTime.parse(r.get("startAt").toString())).sorted().toList();
         if (!starts.isEmpty() && !starts.getFirst().isAfter(now)) l.add("적용 시작이 지난 가격 있음. 가장 이른 시작 " + at(starts.getFirst()));
