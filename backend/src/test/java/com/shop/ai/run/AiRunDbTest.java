@@ -1521,6 +1521,8 @@ class AiRunDbTest {
         assertThat(jdbc.queryForObject("SELECT a.STARTED_AT >= b.ENDED_AT FROM SYS_AI_RUN a JOIN SYS_AI_RUN b ON b.PARENT_AI_RUN_ID = a.PARENT_AI_RUN_ID AND b.CHILD_SN = 2 WHERE a.CHILD_SN = 1", Integer.class)).as("앞이 끝난 뒤 시작했다").isEqualTo(1);
         assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(OPS)).findFirst().orElseThrow().messages().toString()).contains("[먼저 끝난 도우미의 결과", "앞의 상품 재고 확인");
         assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(SALES)).findFirst().orElseThrow().messages().toString()).doesNotContain("[먼저 끝난 도우미의 결과");
+        assertThat((List<?>) meetingOf(r).get("handed")).as("매출의 결과가 운영에 넘어간 것만 한 줄").singleElement().satisfies(h -> assertThat(((Map<?, ?>) h).get("from") + " " + ((Map<?, ?>) h).get("to")).isEqualTo(SALES + " " + OPS));
+        assertThat(meetingOf(r).get("handed").toString()).as("총괄이 맡긴 글은 없다 ").doesNotContain("앞의 상품 재고 확인");
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of(MeetingSynthesis.DROPPED));
         assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출과 재고를 함께 조회했습니다.", "1. 옵션마다 재고를 확인합니다. (보통)");
         assertThat(r.get("answer").toString()).doesNotContain("987654").doesNotContain("승인하세요");

@@ -18,7 +18,9 @@ export type Asked = { label: string; from: string; to: string; matched: boolean 
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
 /** 종합과 개선안. effort는 조회한 값이 아니라 AI의 어림이다 */
 export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
+/** 앞 에이전트가 다음 에이전트에게 실제로 넘긴 것. 서버가 넘긴 글에서 읽어 적는다. 표가 비었으면 서버가 쓴 요약만 넘긴 것이다 */
+export type Handed = { from: string; to: string; tables: { title: string; rows: number; leftOut: number }[]; styleNos: string[]; periods: string[] };
+export type Meeting = { /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
   /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[]; /** AI가 여러 에이전트의 결과를 이어 쓴 글. 없으면 null */ synthesis: Synthesis | null };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
@@ -71,6 +73,14 @@ export function withoutSynthesis(t: string, s: Synthesis | null): string {
   return t.split("\n").filter((x) => !same(x.trim())).join("\n").trim();
 }
 
+const count = (v: unknown): v is number => nums(v) && Number.isInteger(v) && v >= 0;
+/** 한 줄이라도 읽지 못하면 null: 일부만 보이면 이것만 넘긴 것으로 읽힌다 */
+function handedOf(v: unknown): Handed[] | null {
+  const strings = (l: unknown): l is string[] => Array.isArray(l) && l.every(text);
+  if (!Array.isArray(v) || !v.every((h) => obj(h) && text(h.from) && text(h.to) && strings(h.styleNos) && strings(h.periods) && Array.isArray(h.tables) && h.tables.every((t) => obj(t) && typeof t.title === "string" && count(t.rows) && count(t.leftOut)))) return null;
+  return v as Handed[];
+}
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -79,6 +89,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     && m.notCompared.every(text) && m.basis.every((b) => obj(b) && text(b.agent) && text(b.what));
   if (!good) return null;
   return {
+    handed: handedOf(m.handed),
     conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (전의 보고서)

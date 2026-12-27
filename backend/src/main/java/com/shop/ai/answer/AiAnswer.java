@@ -98,17 +98,32 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      */
     public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Ranking> rankings,
                           @JsonInclude(JsonInclude.Include.NON_NULL) Subject subject, @JsonInclude(JsonInclude.Include.NON_NULL) Ask ask, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ProductFacts> products, @JsonInclude(JsonInclude.Include.NON_NULL) String compareText,
-                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis) {
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Handed> handed) {
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, AskedPeriod asked, SystemCheck systemCheck, Boolean compared, List<Ranking> rankings, Subject subject, Ask ask, List<ProductFacts> products, String compareText) {
-            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null);
+            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null, List.of());
         }
 
-        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis); }
+        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis, handed); }
 
-        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s); }
+        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s, handed); }
+
+        public Meeting withHanded(List<Handed> h) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, h); }
 
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null, List.of(), null, null, List.of(), null); }
     }
+
+    /**
+     * 앞 도우미가 뒤의 도우미에게 실제로 넘긴 것. 넘긴 글에서 그대로 읽어 적는다. 총괄이 맡긴 글은 적지 않는다
+     * @param from 넘긴 도우미의 코드
+     * @param to 받은 도우미의 코드
+     * @param tables 넘긴 표. 비었으면 서버가 쓴 요약만 넘겼다
+     * @param styleNos 넘긴 표의 줄에 있던 품번
+     * @param periods 앞 도우미가 조회한 기간. 날짜가 없는 조회면 비어 있다
+     */
+    public record Handed(String from, String to, List<HandedTable> tables, List<String> styleNos, List<String> periods) {}
+
+    /** @param leftOut 길이를 맞추느라 넘기지 않은 줄 수 */
+    public record HandedTable(String title, int rows, int leftOut) {}
 
     /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
     public record Synthesis(List<Finding> findings, List<Proposal> actions) {}
