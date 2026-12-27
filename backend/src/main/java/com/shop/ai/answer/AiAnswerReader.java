@@ -63,6 +63,8 @@ public class AiAnswerReader {
     private static final Pattern CLOCK = Pattern.compile("(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?::[0-9]{2}(?:\\.[0-9]+)?)?(?![0-9:])");
     private static final Pattern HOUR = Pattern.compile("(오전|오후)?\\s*(?<![0-9])([0-9]{1,2})시(?!간)(?:\\s*([0-9]{1,2})분)?");
     private static final Pattern YEAR = Pattern.compile("(?<![0-9])([0-9]{4})년"), MONTH = Pattern.compile("(?<![0-9])([0-9]{1,2})월"), DAY = Pattern.compile("(?<![0-9])([0-9]{1,2})일(?!\\s*(?:동안|간|치|째|연속|이내|전|뒤|후))");
+    /** "12월 14일부터 20일까지", "12월 14일~20일": 뒤의 날이 앞의 달을 이어받는다. "부터"는 "까지"나 "사이"가 있을 때만이라 "14일부터 20일 걸렸습니다"의 20일은 날짜로 보지 않는다 */
+    private static final Pattern NEXT_DAY = Pattern.compile("(?<![0-9])([0-9]{1,2})(월\\s*[0-9]{1,2}일)((?:\\([월화수목금토일]\\))?\\s*(?:(?:부터|에서)(?=\\s*[0-9]{1,2}일(?:\\([월화수목금토일]\\))?\\s*(?:까지|사이))|[~∼〜–—-]|[과와,·]|및)\\s*)([0-9]{1,2}일)(?!\\s*(?:동안|간|치|째|연속|이내|전|뒤|후))");
     private static final Pattern LIST_MARK = Pattern.compile("(?m)^\\s*[0-9]{1,2}[.)]\\s");
 
     /** 초안을 쓸 수 있는 칸: 이름표와 글자 수. 편집 창의 길이와 같다 */
@@ -962,6 +964,9 @@ public class AiAnswerReader {
         return false;
     }
 
+    /** 칸의 이름으로 정한 갈래 (시험에서 이름표의 단위와 맞댄다) */
+    public static String kindOf(String key) { return Allowed.kind(key); }
+
     private static class Allowed {
         private final Set<BigDecimal> numbers = new HashSet<>();
         private final Set<String> codes = new HashSet<>();
@@ -978,6 +983,8 @@ public class AiAnswerReader {
         /** 질문에만 있는 수. 조회한 사실의 근거가 아니다 (HX-34) */
         private final Set<BigDecimal> asked = new HashSet<>();
         private final Set<String> longNos = new HashSet<>();
+        /** 이번에 조회한 날. 질문에만 있는 날은 들지 않는다 */
+        private final Set<String> read = new HashSet<>();
         private final String given;
 
         Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
@@ -992,12 +999,14 @@ public class AiAnswerReader {
                 asked.addAll(numbers);
                 numbers.clear();
             }
+            for (Outcome o : outcomes) if (o.ok()) add(o.asOf().toString());   // 읽은 때는 조회한 날이 아니다
+            Set<String> only = Set.copyOf(dates);
+            dates.clear();
             for (Outcome o : outcomes) {
                 if (!o.ok()) continue;
                 numbers.add(BigDecimal.valueOf(o.totalCnt()));
                 numbers.add(BigDecimal.valueOf(o.rows().size()));
                 for (long n : new long[]{o.totalCnt(), o.rows().size()}) kinds.computeIfAbsent(number(String.valueOf(n)), z -> new HashSet<>()).add("수");
-                add(o.asOf().toString());
                 collect(o.summary());
                 collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
                 days(o.conditions().get("from"), o.conditions().get("to"));
@@ -1008,6 +1017,8 @@ public class AiAnswerReader {
                     kinds.computeIfAbsent(number(String.valueOf(n)), z -> new HashSet<>()).add("수");
                 });
             }
+            read.addAll(dates);
+            dates.addAll(only);
             asked.removeAll(numbers);
             typed = facts;
         }
@@ -1017,7 +1028,31 @@ public class AiAnswerReader {
         private final Map<BigDecimal, Set<String>> kinds = new java.util.HashMap<>();
         private static final Pattern UNIT = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(%|퍼센트|프로(?![가-힣])|원|장|개(?!월)|건|명|벌|켤레)");
 
-        private static String kind(String key) {
+        /**
+         * 이름표에 적은 단위가 이름의 끝과 다르면 단위가 맞다: discount는 count로 끝나지만 원이고, 건수로 읽어 맞는 할인 금액의 문장을 모두 뺐었다 (12-27 실제 매출-2, 매출-3).
+         * 이름으로 알 수 없던 칸은 단위가 있어도 그대로 모르는 것으로 둔다: 막는 문장을 늘리지 않는다
+         */
+        static String kind(String key) {
+            String named = named(key), unit = UNITS.getOrDefault(key, "");
+            return named.isEmpty() || unit.isEmpty() ? named : unit;
+        }
+
+        private static final Map<String, String> UNITS = units();
+
+        private static Map<String, String> units() {
+            Map<String, String> out = new java.util.HashMap<>();
+            try (java.io.InputStream in = AiAnswerReader.class.getResourceAsStream("/ai/labels.tsv")) {
+                for (String l : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                    String[] p = l.strip().split("\t");
+                    if (p.length > 2) out.put(p[0], p[2].startsWith("원") ? "원" : p[2].startsWith("%") ? "%" : List.of("건", "개", "장", "명", "벌").contains(p[2]) ? "수" : "");
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return out;
+        }
+
+        private static String named(String key) {
             return key.matches(".*(?:Rt|Rate|Ratio|Pct|Percent)$") ? "%" : key.matches(".*(?:Amt|Price|netSales|NetSales|Amount)$") ? "원" : key.matches(".*(?:Qty|Cnt|count|Count)$") ? "수" : "";
         }
 
@@ -1041,9 +1076,19 @@ public class AiAnswerReader {
         /** 질문이나 자료에 똑같이 있는 긴 번호를 지운 글. 없는 번호는 남아 아래의 수 검사에 걸린다 */
         private String knownNo(String s) { return LONG_NO.matcher(s).replaceAll(x -> longNos.contains(x.group()) ? " " : x.group()); }
 
+        /** 앞의 달을 이어받은 날에 그 달을 적은 글. 이번에 조회한 날일 때만 적으므로, 조회하지 않은 날은 질문의 수로 남아 걸린다 */
+        private String nextDays(String s) {
+            for (int i = 0; i < 31; i++) {   // "14일, 16일, 20일"처럼 이어지면 하나씩
+                String t = NEXT_DAY.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + m.group(2) + m.group(3) + (read.contains(two(m.group(1)) + "-" + two(m.group(4).replace("일", ""))) ? m.group(1) + "월 " : "") + m.group(4)));
+                if (t.equals(s)) return s;
+                s = t;
+            }
+            return s;
+        }
+
         /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
         String echoed(String s) {
-            String rest = CODE.matcher(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("")).replaceAll(" ");
+            String rest = CODE.matcher(nextDays(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""))).replaceAll(" ");
             for (Pattern p : List.of(ISO_DATE, DATE, CLOCK)) rest = p.matcher(rest).replaceAll(" ");
             rest = knownNo(rest);
             if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
