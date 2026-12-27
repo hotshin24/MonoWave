@@ -206,6 +206,46 @@ class AiAnswerReaderTest {
         assertThat(compared("{\"ref\":\"r1\",\"title\":\"10월과 11월 매출 비교\",\"columns\":[\"date\",\"netSales\"],\"rows\":[0,1]}", Map.of(), Map.of(), days).columns()).containsExactly("기간", "순매출", "주문", "결제 금액", "취소·환불");
     }
 
+    /** 12-27 실제 매출-2, 매출-3의 조회 결과 그대로 */
+    private static final Outcome DISCOUNTS = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 23, 25, 34),
+            java.util.stream.Stream.of("등급 할인", "쿠폰 할인", "프로모션 할인", "임직원 할인", "결제 수단 할인").map(n -> Map.<String, Object>of("segment", n, "discount", n.startsWith("등급") ? 115_476_400L : 0L, "discountShareRt", new java.math.BigDecimal(n.startsWith("등급") ? "100.0" : "0.0"))).toList(),
+            Map.of("netSales", 12_786_236_600L, "paidAmt", 13_551_688_600L, "orderCnt", 20158L, "discount", 115_476_400L, "canceled", 765_452_000L, "perOrderAmt", 672_273L),
+            Map.of("from", "2026-12-14", "to", "2026-12-20", "channel", "전체", "groupBy", "할인 종류"), 5, false);
+
+    private static AiAnswer discounts(String text) {
+        return AiAnswerReader.read("{\"text\":\"" + text + "\"}", "12월 14일부터 20일까지 쿠폰으로 깎아 준 금액은 얼마야?", Map.of("r2", DISCOUNTS), new Rules(List.of("SYS_STAT_SALES:READ"), SALES_LABELS, Map.of(), Map.of("sales_stat", "매출 통계"), true));
+    }
+
+    @Test
+    @DisplayName("할인 금액: 조회한 값으로 쓴 문장은 0원도 남는다. 없는 금액과 단위를 바꾼 값은 여전히 빠진다")
+    void discountIsMoney() {
+        List<String> gone = new java.util.ArrayList<>();
+        for (String t : List.of("쿠폰 할인은 0원입니다.", "2026-12-14부터 2026-12-20까지 쿠폰으로 할인된 금액은 0원입니다.", "그 기간의 할인은 모두 등급 할인입니다.", "할인 합계는 115,476,400원입니다.", "12월 14일부터 20일까지 할인은 115,476,400원이고, 모두 등급 할인입니다.",
+                "등급 할인이 115,476,400원으로 전체 할인의 100.0%입니다.", "쿠폰, 프로모션, 임직원, 결제 수단 할인은 모두 0원입니다.", "쿠폰 할인은 없었습니다."))
+            if (!discounts(t).text().contains(t)) gone.add(t);
+        assertThat(gone).isEmpty();
+        for (String t : List.of("쿠폰 할인은 5,000원입니다.", "할인 합계는 115,476,401원입니다.", "할인 합계는 115,476,400%입니다.", "할인 합계는 115,476,400건입니다.", "등급 할인의 비중은 100.0원입니다.")) {
+            AiAnswer a = discounts(t);
+            assertThat(a == null ? "" : a.text()).as(t).doesNotContain(t);
+        }
+        AiAnswer part = discounts("쿠폰 할인은 0원입니다. 할인 합계는 999,999원입니다.");
+        assertThat(part.text()).contains("쿠폰 할인은 0원입니다.").doesNotContain("999,999");
+    }
+
+    @Test
+    @DisplayName("이름표에 단위를 적은 칸은 검사의 갈래와 어긋나지 않는다: 어긋나면 맞는 문장이 빠진다")
+    void kindsMatchUnits() throws Exception {
+        List<String> wrong = new java.util.ArrayList<>();
+        for (String l : new String(getClass().getResourceAsStream("/ai/labels.tsv").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+            String[] p = l.strip().split("\t");
+            if (p.length < 3) continue;
+            String unit = p[2].startsWith("원") ? "원" : p[2].startsWith("%") ? "%" : List.of("건", "개", "장", "명", "벌").contains(p[2]) ? "수" : "", kind = AiAnswerReader.kindOf(p[0]);
+            if (!kind.isEmpty() && !unit.isEmpty() && !kind.equals(unit)) wrong.add(p[0] + " " + unit + " " + kind);
+        }
+        assertThat(wrong).isEmpty();
+        assertThat(List.of(AiAnswerReader.kindOf("discount"), AiAnswerReader.kindOf("count"), AiAnswerReader.kindOf("soldQty"), AiAnswerReader.kindOf("discountShareRt"), AiAnswerReader.kindOf("canceled"))).containsExactly("원", "수", "수", "%", "");
+    }
+
     @Test
     @DisplayName("표의 값과 이름표는 서버가 채우고, 모델이 준 것은 자료 번호·줄·칸뿐이다")
     void tablesAreFilledByServer() {

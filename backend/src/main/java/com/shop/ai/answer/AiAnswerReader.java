@@ -945,6 +945,9 @@ public class AiAnswerReader {
         return false;
     }
 
+    /** 칸의 이름으로 정한 갈래 (시험에서 이름표의 단위와 맞댄다) */
+    public static String kindOf(String key) { return Allowed.kind(key); }
+
     private static class Allowed {
         private final Set<BigDecimal> numbers = new HashSet<>();
         private final Set<String> codes = new HashSet<>();
@@ -1000,7 +1003,31 @@ public class AiAnswerReader {
         private final Map<BigDecimal, Set<String>> kinds = new java.util.HashMap<>();
         private static final Pattern UNIT = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(%|퍼센트|프로(?![가-힣])|원|장|개(?!월)|건|명|벌|켤레)");
 
-        private static String kind(String key) {
+        /**
+         * 이름표에 적은 단위가 이름의 끝과 다르면 단위가 맞다: discount는 count로 끝나지만 원이고, 건수로 읽어 맞는 할인 금액의 문장을 모두 뺐었다 (12-27 실제 매출-2, 매출-3).
+         * 이름으로 알 수 없던 칸은 단위가 있어도 그대로 모르는 것으로 둔다: 막는 문장을 늘리지 않는다
+         */
+        static String kind(String key) {
+            String named = named(key), unit = UNITS.getOrDefault(key, "");
+            return named.isEmpty() || unit.isEmpty() ? named : unit;
+        }
+
+        private static final Map<String, String> UNITS = units();
+
+        private static Map<String, String> units() {
+            Map<String, String> out = new java.util.HashMap<>();
+            try (java.io.InputStream in = AiAnswerReader.class.getResourceAsStream("/ai/labels.tsv")) {
+                for (String l : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                    String[] p = l.strip().split("\t");
+                    if (p.length > 2) out.put(p[0], p[2].startsWith("원") ? "원" : p[2].startsWith("%") ? "%" : List.of("건", "개", "장", "명", "벌").contains(p[2]) ? "수" : "");
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return out;
+        }
+
+        private static String named(String key) {
             return key.matches(".*(?:Rt|Rate|Ratio|Pct|Percent)$") ? "%" : key.matches(".*(?:Amt|Price|netSales|NetSales|Amount)$") ? "원" : key.matches(".*(?:Qty|Cnt|count|Count)$") ? "수" : "";
         }
 
