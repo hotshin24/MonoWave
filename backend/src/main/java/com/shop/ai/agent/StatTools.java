@@ -66,6 +66,15 @@ public class StatTools {
 
     private static boolean compared(AiTool.Call c) { return "Y".equals(c.code("compare")) || c.date("compareFrom") != null || c.date("compareTo") != null; }
 
+    /** 기간의 뜻은 sales_stat에만 적는다. 도구마다 되풀이하면 질문마다 보내는 글이 그만큼 늘고, 회의실에서는 네 도우미가 입력 몫을 나눠 쓴다 */
+    private static List<Param> samePeriod(Param... more) {
+        List<Param> l = new ArrayList<>(List.of(Param.code("period", "기간. 뜻은 sales_stat과 같다", false, NAMED), Param.date("from", "시작일", false), Param.date("to", "끝나는 날", false)));
+        l.addAll(List.of(more));
+        return l;
+    }
+
+    private static List<Param> sameAgainst() { return List.of(ToolKit.yes("compare", "비교하려면 Y"), Param.date("compareFrom", "사용자가 말한 비교 기간의 시작일", false), Param.date("compareTo", "그 끝나는 날", false)); }
+
     private static List<Param> period(Param... more) {
         List<Param> l = new ArrayList<>(List.of(Param.code("period", "말로 부르는 기간. 지난주 LAST_WEEK(월~일), 이번 주 THIS_WEEK, 지난달 LAST_MONTH, 이번 달 THIS_MONTH, 최근 7일 LAST_7_DAYS. from, to와 함께 쓰지 않는다", false, NAMED),
                 Param.date("from", "시작일. 없으면 끝나는 날까지 7일", false), Param.date("to", "끝나는 날. 오늘까지. 없으면 어제", false)));
@@ -257,15 +266,15 @@ public class StatTools {
         });
     }
 
-    private static final String ASSUMPTION = "실제 자료는 netSales와 deliveryFeeAmt뿐이고 assumed로 시작하는 값은 모두 물은 사람이 말한 원가율로 계산한 가정이다. 회사의 원가 자료가 아니다."
+    private static final String ASSUMPTION = "netSales와 deliveryFeeAmt만 실제 자료이고 assumed로 시작하는 값은 말한 원가율로 계산한 가정이다. 회사의 원가 자료가 아니다."
             + " 원가율은 팔린 때의 판매가(쿠폰과 등급 할인 전)에서 원가가 차지하는 몫으로 보고 모든 상품과 두 기간에 똑같이 썼다. 취소·환불된 상품은 원가도 돌아온 것으로 보았고 부가세를 뺐다."
-            + " 결제 수수료, 배송비, 광고비, 인건비는 빼지 않아 영업이익이 아니다. 원가율이 같다고 보았으므로 이익률의 차이는 할인과 배송비의 비중이 달라진 것에서만 나온다. 판매가를 내려 판 것은 원가도 함께 내려간 것으로 계산되어 이익률에 나타나지 않고, 취소·환불은 이익 금액만 줄이고 이익률은 바꾸지 않는다. 그래서 이익률이 그대로라는 결과를 수익성이 그대로라고 말하지 않는다. 실제 원가가 달라졌는지는 알 수 없다.";
+            + " 결제 수수료, 배송비, 광고비, 인건비는 빼지 않아 영업이익이 아니다. 이익률의 차이는 할인과 배송비의 비중에서만 나온다. 판매가를 내려 판 것은 이익률에 나타나지 않고, 취소·환불은 이익 금액만 줄인다. 실제 원가가 달라졌는지는 알 수 없다.";
 
      
     private AiTool assumedProfit() {
         List<Param> params = new ArrayList<>(List.of(Param.number("costRt", "원가율(%). 사용자가 말한 값만. 말하지 않았으면 이 도구를 부르지 말고 원가율을 묻는다", true, 1, 99).notKept()));
-        params.addAll(period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
-        params.addAll(against());
+        params.addAll(samePeriod(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
+        params.addAll(sameAgainst());
         return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 매출총이익을 계산한 가정. 회사의 실제 원가나 이익이 아니다. 비교하면 두 기간을 같은 원가율로 계산한다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
                 Set.of("segment", "netSales", "deliveryFeeAmt", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
             Period p = asked(c, MAX_GROUPED_DAYS);
@@ -452,9 +461,9 @@ public class StatTools {
     private static long daily(long amt, long n) { return java.math.BigDecimal.valueOf(amt).divide(java.math.BigDecimal.valueOf(n), 0, java.math.RoundingMode.HALF_UP).longValue(); }
 
     private AiTool products() {
-        List<Param> params = period(Param.code("groupBy", "무엇으로 묶을지. 없으면 상품", false, Set.of("STYLE", "CATEGORY", "BRAND")), Param.text("category", "이 분류의 상품만. 분류의 한글 이름(예: 아우터, 코트)", false, 1, 30), ToolKit.styleNo(false),
-                Param.code("sortBy", "무엇이 큰 순서로 볼지. 없으면 판매 금액. 판매 수량 QTY, 취소와 반품을 뺀 수량 NET_QTY, 반품 수량 RETURN, 취소 수량 CANCEL, 앞 기간보다 늘어난 금액 UP, 줄어든 금액 DOWN", false, SORTS.keySet()));
-        params.addAll(against());
+        List<Param> params = samePeriod(Param.code("groupBy", "무엇으로 묶을지. 없으면 상품", false, Set.of("STYLE", "CATEGORY", "BRAND")), Param.text("category", "이 분류의 상품만. 분류의 한글 이름(예: 아우터, 코트)", false, 1, 30), ToolKit.styleNo(false),
+                Param.code("sortBy", "큰 순서. 없으면 판매 금액. 판매 수량 QTY, 순판매 수량 NET_QTY, 반품 RETURN, 취소 CANCEL, 앞 기간보다 늘어난 금액 UP, 줄어든 금액 DOWN", false, SORTS.keySet()));
+        params.addAll(sameAgainst());
         params.add(ToolKit.limit());
         return ToolKit.tool("product_stat", "상품 판매. 없으면 판매 금액(할인 전)이 큰 순이고 sortBy로 바꾼다. 분류나 품번으로 좁힐 수 있다. 비교하면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
                 params,
@@ -559,7 +568,7 @@ public class StatTools {
     private static Long amount(Map<Object, Long> m, Object key) { return m.containsKey(key) ? m.get(key) : m.containsKey(null) ? null : Long.valueOf(0); }
 
     private AiTool members() {
-        return ToolKit.tool("member_stat", "날짜별 가입과 탈퇴 확정 수", period(Param.code("channel", "가입한 채널. 없으면 전체", false, CHANNEL)),
+        return ToolKit.tool("member_stat", "날짜별 가입과 탈퇴 확정 수", samePeriod(Param.code("channel", "가입한 채널. 없으면 전체", false, CHANNEL)),
                 "SYS_STAT_MEMBER", Scope.NONE, false, Set.of("date", "joinCnt", "withdrawnCnt"), MAX_DAYS, c -> {
             Period p = asked(c, MAX_DAYS);
             String ch = c.code("channel");
@@ -574,7 +583,7 @@ public class StatTools {
     }
 
     private AiTool attribution() {
-        return ToolKit.tool("attribution_stat", "가입한 회원이 어디서 왔는지. 가입이 많은 순", period(Param.code("basis", "JOIN은 가입 직전, FIRST_VISIT은 첫 방문. 없으면 JOIN", false, Set.of("JOIN", "FIRST_VISIT")),
+        return ToolKit.tool("attribution_stat", "가입한 회원이 어디서 왔는지. 가입이 많은 순", samePeriod(Param.code("basis", "JOIN은 가입 직전, FIRST_VISIT은 첫 방문. 없으면 JOIN", false, Set.of("JOIN", "FIRST_VISIT")),
                 Param.code("groupBy", "SOURCE 출처, SOURCE_MEDIUM 출처와 매체, CAMPAIGN 출처와 캠페인. 없으면 SOURCE", false, Set.of("SOURCE", "SOURCE_MEDIUM", "CAMPAIGN")), ToolKit.limit()),
                 "SYS_STAT_MEMBER", Scope.NONE, true, Set.of("group", "joinCnt", "joinRt"), ToolKit.MAX_ROWS, c -> {
             Period p = asked(c, MAX_DAYS);
