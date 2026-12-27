@@ -198,6 +198,25 @@ class AiBusinessToolDbTest {
     }
 
     @Test
+    @DisplayName("물은 화면(채널)에서 숨긴 상품은 상품 정보와 견주기에 나오지 않고, 보이는 채널에서는 나온다")
+    void hiddenInTheAskedChannel() throws Exception {
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN = 'N' WHERE STYLE_NO = ?", COAT);
+        try {
+            for (var channel : List.of(com.shop.common.web.SalesChannel.PC, com.shop.common.web.SalesChannel.MOBILE_WEB)) {
+                AiTool.Talk talk = new AiTool.Talk("", null, new AiTool.Screen(null, null, null, channel));
+                List<Object> shown = new ArrayList<>();
+                for (Outcome o : List.of(gate.call(root, tools, "product_info", Map.of("styleNo", COAT), talk), gate.call(root, tools, "compare_products", Map.of("styleNos", COAT + "," + KNIT), talk))) {
+                    assertThat(o.denial()).as(channel + " " + o.tool()).isNull();
+                    o.rows().forEach(r -> shown.add(r.get("styleNo")));
+                }
+                assertThat(shown).as(channel.name()).containsExactlyElementsOf(channel == com.shop.common.web.SalesChannel.PC ? List.of(COAT, COAT, KNIT) : List.of(KNIT));
+            }
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN = 'Y' WHERE STYLE_NO = ?", COAT);
+        }
+    }
+
+    @Test
     @DisplayName("도중에 담당 브랜드, 역할, 로그인을 거두면 바로 다음 호출부터 막힌다")
     void revokedInTheMiddle() {
         assertThat(call(md, "styles").denial()).isNull();

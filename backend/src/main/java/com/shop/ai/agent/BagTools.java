@@ -11,7 +11,6 @@ import com.shop.ai.tool.AiTool.Call;
 import com.shop.ai.tool.AiTool.Param;
 import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Scope;
-import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.domain.ProductDetail.Color;
 import com.shop.product.domain.ProductDetail.Sku;
@@ -43,7 +42,7 @@ class BagTools {
     private Rows run(Call c) {
         String no = c.code("styleNo");
         Map<String, Object> cond = row("styleNo", no);
-        ProductDetail d = ToolKit.visible(products, SalesChannel.PC, no);
+        ProductDetail d = ToolKit.visible(products, c.talk().screen().channel(), no);   // 물은 화면의 채널에서 보이는 상품만
         if (d == null) return new Rows(List.of(), 0, Map.of(), cond);
         Picking p = new Picking(d, c.talk(), products.colorFamilies());
         BagPick b = p.pick(c.text("color"), c.code("size"), c.number("qty", 0));

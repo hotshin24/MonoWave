@@ -6,7 +6,6 @@ import com.shop.ai.tool.AiTool.Param;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
 import com.shop.common.code.CodeRows;
-import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.ProductQueryService;
 
@@ -35,7 +34,8 @@ public class SizeTools {
         return v == null || v.codeEnglishNm == null ? code : v.codeEnglishNm;
     }
 
-    private ProductDetail detail(String styleNo) { return ToolKit.visible(products, SalesChannel.PC, styleNo); }
+    /** 물은 화면의 채널에서 보이는 상품만 */
+    private ProductDetail detail(AiTool.Call c, String styleNo) { return ToolKit.visible(products, c.talk().screen().channel(), styleNo); }
 
     /** 고객 화면은 영어라 세트의 구성품 번호도 영어로. 실측은 화면의 표와 같은 상품 실측만 쓴다: 컬러별 예외(colors[].sizeMeasurementJson)는 화면과 표시 기록이 담기 전까지 쓰지 않는다 */
     private List<Map<String, Object>> measurements(ProductDetail d) {
@@ -56,7 +56,7 @@ public class SizeTools {
                         Param.no("styleNos", "2 to 4 styleNo, comma separated", true, "(?:" + ToolKit.STYLE_NO + ")(?:,(?:" + ToolKit.STYLE_NO + ")){1,3}"),
                         Param.no("size", "Compare measurements in this size. Default: the first size they all have", false, "[A-Z0-9]{1,10}").notKept()),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "materials", "fit", "size", "measurements", "sizesInStock"), 4, c -> {
-            List<ProductDetail> all = java.util.Arrays.stream(c.code("styleNos").split(",")).distinct().map(this::detail).filter(java.util.Objects::nonNull).toList();
+            List<ProductDetail> all = java.util.Arrays.stream(c.code("styleNos").split(",")).distinct().map(no -> detail(c, no)).filter(java.util.Objects::nonNull).toList();
             List<List<Map<String, Object>>> cm = all.stream().map(this::measurements).toList();
             String size = c.code("size") != null ? c.code("size") : cm.isEmpty() ? null : cm.getFirst().stream().map(m -> m.get("size").toString())
                     .filter(z -> cm.stream().allMatch(x -> x.stream().anyMatch(m -> m.get("size").equals(z)))).findFirst().orElse(null);
@@ -78,7 +78,7 @@ public class SizeTools {
         return ToolKit.tool("product_info", "One product: fit, materials, garment measurements in cm, the model's height and size, and stock per color and size", List.of(ToolKit.styleNo(true)),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "fit", "materials", "measurements", "modelInfo", "colors", "deliveryFee"), 1, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
-            ProductDetail d = detail(c.code("styleNo"));
+            ProductDetail d = detail(c, c.code("styleNo"));
             if (d == null) return Found.none(cond);
             return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d),
                     "modelInfo", d.colors.stream().filter(x -> x.fittingModelHeightCmVal != null).map(x -> row("color", x.colorDisplayNm, "heightCm", x.fittingModelHeightCmVal, "size", x.fittingSizeCd)).toList(),
