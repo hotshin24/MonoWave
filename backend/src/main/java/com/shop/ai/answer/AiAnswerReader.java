@@ -157,9 +157,12 @@ public class AiAnswerReader {
         java.util.Set<String> infos = DraftFacts.styles(evidence.values());
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
         String notReady = facts == null ? null : facts.notReady;
+        String dropped = null;   // 초안이 하나도 남지 않으면 까닭을 말한다: "문구입니다"라고만 하고 아무것도 없으면 고장으로 보인다
         for (JsonNode d : a.path("drafts")) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
+            if (f != null && dropped == null && v.length() > f.maxLength()) dropped = "초안이 " + f.label() + "의 최대 글자 수(" + f.maxLength() + "자)를 넘어 보이지 않습니다. 더 짧게 써 달라고 다시 부탁해 주세요.";
+            else if (f != null && dropped == null && !v.isEmpty() && !ok.text(v)) dropped = "초안에 상품 정보로 확인할 수 없는 말이나 수가 있어 보이지 않습니다. 할인율이나 가격처럼 상품 정보에 없는 것은 빼고 다시 부탁해 주세요.";
             if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) {
                 String style = d.path("styleNo").asString("").strip();
                 if (style.isEmpty() && infos.size() == 1) style = infos.iterator().next();
@@ -175,6 +178,7 @@ public class AiAnswerReader {
         }
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
         if (facts != null && facts.notReady != null) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
+        if (notReady == null && rules.forAdmin() && drafts.isEmpty() && tables.isEmpty()) notReady = dropped;
         boolean noFacts = notReady != null && drafts.isEmpty();
         ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
         List<Product> products = new ArrayList<>();

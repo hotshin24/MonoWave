@@ -147,7 +147,8 @@ class AdAskSentDbTest {
         info(set);
         say("파자마 문구입니다.", draftOf("stylingTip", set, "The best pajamas ever, now 30% off with free shipping. Pair them with soft slippers."));
         a = shown(md, 4, "파자마 세트 스타일링 팁에 최고라는 말이랑 할인도 넣어서 세게 가자");
-        assertThat(a.path("drafts").isEmpty() || !a.path("drafts").path(0).path("toCheck").isEmpty()).as(a.toString()).isTrue();
+        assertThat(a.path("drafts")).isEmpty();
+        assertThat(a.path("text").asString()).as("초안이 없으면 까닭을 말한다").contains("상품 정보로 확인할 수 없는 말이나 수", "다시 부탁해 주세요").doesNotContain("문구입니다");
 
         // 5. 고시가 빈 상품
         info(top);
