@@ -7,7 +7,6 @@ import com.shop.product.service.SizeCheckService.MeasuredOn;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -23,7 +22,7 @@ import java.util.regex.Pattern;
 
 public final class SizeWords {
 
-    /** SEND만 모델로 간다. COMPARE는 셈할 것을 모두 읽었고, MEASURE는 무엇을 쟀는지 모자라며, BODY는 수 없이 몸을 말했고, UNSURE는 사람 이야기에 모르는 낱말이 있어 보내지 않는다 */
+    /** SEND만 모델로 간다. COMPARE는 셈할 것을 모두 읽었고, MEASURE는 무엇을 쟀는지 모자라며, BODY는 수 없이 몸을 말했고, UNSURE는 옷 이야기라고 확신하지 못해 보내지 않는다 */
     public enum Kind { SEND, COMPARE, MEASURE, BODY, UNSURE }
 
     public record Read(Kind kind, List<SizeCheckService.Request> asks) {
@@ -31,28 +30,70 @@ public final class SizeWords {
     }
 
     private static final int CI = Pattern.CASE_INSENSITIVE;
+    private static final String ADJ = "(?:short|shorter|long|longer|slim|thin|thinner|thick|thicker|wide|wider|narrow|heavy|heavier|light|lighter|small|smaller|large|larger|big|bigger|flat)";
+    private static final String PLACE = "(?:shoulders?|waist|chest|hips?|thighs?|legs?|knees?|ankles?|elbows?|arms?|neck|back)";
     /** 숫자는 어느 글자의 것이든. 낱말로 쓴 수도 */
     private static final Pattern NUMBER = Pattern.compile("[\\p{N}一二三四五六七八九十百]|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|half|inch(?:es)?|cms?|centimet\\w*|foot|feet|kgs?|kilos?\\w*|pounds?|lbs?|stone)\\b"
-            + "|[일이삼사오육칠팔구]?백 ?[일이삼사오육칠팔구십]|[일이삼사오육칠팔구]십|(?<![가-힣])십[일이삼사오육칠팔구]|스물|서른|마흔|쉰|예순|일흔|여든|아흔|센티|센치|인치|킬로|키로|미터", CI);
+            + "|[일이삼사오육칠팔구]?백 ?[일이삼사오육칠팔구십]|[일이삼사오육칠팔구]십|(?<![가-힣])십[일이삼사오육칠팔구]|(?<![가-힣])(?:하나(?!요)|둘|셋|넷|두|세|네|다섯|여섯|일곱|여덟|아홉|열)(?= ?(?:겹|벌|장|개|번|뼘|살|단|치수|사이즈|달|[은는이가을를도요]?(?![가-힣])))|스물|서른|마흔|쉰|예순|일흔|여든|아흔|센티|센치|인치|킬로|키로|미터", CI);
     /** 몸, 건강, 나이를 말하는 낱말. 옷의 허리나 어깨를 묻는 것은 옷 이야기지만 "my waist"는 몸이다 */
     private static final Pattern BODY = Pattern.compile("\\b(?:my|his|her|their|our|own|son['’]?s|daughter['’]?s|wife['’]?s|husband['’]?s|mom['’]?s|dad['’]?s|friend['’]?s) (?:\\w+ ){0,2}(?:body|figure|build|frame|shape|chest|bust|breasts?|waist|hips?|butt|thighs?|legs?|calves|calf|arms?|shoulders?|neck|torso|belly|stomach|tummy|back|feet|foot|height|weight|size|measurements?)\\b"
             + "|\\b(?:body|figure|physique|bmi|weigh\\w*|height|tall(?:er)?|petite|plus[- ]?size\\w*|curvy|curves|skinny|slender|chubby|overweight|obese|fat|muscular|stocky|bulky build|busty|flat[- ]chested|broad[- ]?shoulder\\w*|pregnan\\w*|maternity|postpartum|nursing|breastfeed\\w*|disab\\w*|wheelchair|surgery|scoliosis|implants?|mastectomy|eczema|allerg\\w*|diet\\w*|gained|lost weight|pear[- ]shaped?|apple[- ]shaped?|hourglass|years? old|teen\\w*|elderly|kid|child\\w*|toddler)\\b"
             // "I'm short", "she is wide in the hips": 옷에 쓰는 낱말도 사람에게 쓰면 몸이다. "I wear M"은 그 사람의 사이즈다
             + "|\\b(?:i['’]?m|i am|i['’]?ve always been|he['’]?s|he is|she['’]?s|she is|we['’]?re|people who are|someone) (?:[\\w'-]+ ){0,3}(?:short|shorter|long|slim|thin|thinner|thick|thicker|wide|wider|narrow|heavy|heavier|light|lighter|small|smaller|large|larger|medium|big|bigger|regular|soft|flat)\\b"
-            + "|\\b(?:i|he|she|we)(?:['’]?m| am|['’]s| is| wear| wears| take| need| usually)? (?:[\\w'-]+ ){0,3}(?-i:XXS|XS|S|M|L|XL|XXL|XXXL)\\b"
-            + "|살집|비만|상체|하체|체구|풍채|근육|왜소|뼈대|체형|체격|몸매|몸무게|체중|신장|덩치|뚱뚱|통통|날씬|마른|말랐|말라|말랑한 배|배가 (?:나|많)|뱃살|살이|살찐|살쪄|다이어트|임신|임산부|출산|수유|장애|휠체어|수술|아토피|알레르기|가슴이|가슴둘레|허벅지가|종아리가|엉덩이가|어깨가|팔이|다리가|허리가|목이|키가|키는|키도|키 ?(?:큰|작은)|작은 키|큰 키|(?<![가-힣])(?:제|내|저의|나의) ?(?:몸|키|가슴|허리|어깨|엉덩이|허벅지|팔|다리|목|발|사이즈|치수)|평소 ?사이즈|usual size|normal size", CI);
-    /** 사람을 가리키는 말. 이 말이 든 문장은 아래의 아는 낱말로만 되어 있어야 보낸다 */
-    private static final Pattern PERSON = Pattern.compile("\\b(?:i|i['’]?m|i['’]?ve|i['’]?d|i['’]?ll|me|my|mine|myself|he|she|him|her|his|hers|we|us|our|they|them|their|someone|somebody|people|person|guy|guys|girl|girls|man|men|woman|women|wife|husband|son|daughter|mom|mother|dad|father|friend|boyfriend|girlfriend|sister|brother)\\b"
-            + "|(?<![가-힣])(?:저|나|제|내|우리|아내|남편|아들|딸|엄마|아빠|어머니|아버지|친구|여자친구|남자친구|언니|오빠|누나|형|동생|아이|애기)(?:는|은|가|이|를|을|한테|에게|의|도|랑|하고|께)?(?![가-힣])", CI);
-    private static final Set<String> KNOWN = Set.copyOf(Arrays.asList(("i i'm i've i'd i'll me my mine myself we us our they them their it its this that these those the a an is are was were be been am do does did can could will would should may might must have has had having what which when where why how who if or and but so then than as at by for from in into of off on onto over to up down out under below above with without "
-            + "about too very really quite bit little more less most much many any some no not don't doesn't isn't aren't won't can't just only also still even here there now today like want wants need needs wear wearing worn put layer layers layering underneath inside outside knit sweater shirt tee top tops coat jacket blazer hoodie trousers pants jeans skirt dress shoes boots sneakers scarf hat bag suit socks belt "
-            + "this item product piece one ones thing model fit fits fitted fitting loose looser tight tighter tightly slim regular oversized relaxed boxy cropped long longer short shorter wide wider narrow length sleeve sleeves cuff collar hem pocket pockets button buttons zip zipper lining lined unlined fabric fabrics material materials wool cotton cashmere linen silk polyester nylon leather denim "
-            + "warm warmer cool thick thicker thin thinner heavy light lightweight soft stretch stretchy scratchy itchy see-through sheer wrinkle wrinkles shrink pill wash washing washable dry clean cleaning iron machine hand care size sizes sizing measure measured measuring measurement measurements lay laid flat compare compares comparing check chart tell explain show know think mean means look looks feel feels feeling move moving sit sitting "
-            + "drive driving walk walking work office commute travel trip winter spring summer fall autumn weekend dinner wedding interview party weather rain snow cold hot indoors outdoors all day every days easily comfortable comfortably comfy enough room same different between difference better good okay ok fine please thanks thank you your hi hello something anything everything get buy choose pick stock available color colors black white navy "
-            + "made type kind style casual formal structured drape drapes start before after first instead again sure possible own return exchange buying bought carry bend raise lift stretchable roomy roomier boxier fall falls sit sits stay stays keep keeps cover covers show shows close closes open opens button zip up fully plane flight train commuting going go pack folded next week well too much tomorrow tonight month long-sleeved short-sleeved xxs xs s m l xl xxl xxxl").split(" ")));
-    private static final Pattern KOREAN_SELF = Pattern.compile("(?<![가-힣])(?:저|나|제|내|우리)(?:는|은|가|이|를|을|도)?(?![가-힣])");
-    /** 우리말에서 사람을 가리키는 문장은 이 말들이 함께 있을 때만 옷 이야기로 본다 */
-    private static final Pattern KOREAN_CLOTHES = Pattern.compile("입|안에|겹쳐|세탁|소재|원단|두께|두꺼|얇|따뜻|안감|재는|재면|재야|실측|비교|핏|신축|늘어|구김|비치|관리|모델");
+            + "|(?<!should |can |could |do |would )\\b(?:i|he|she|we)(?:['’]?m| am|['’]s| is| wear| wears| take| need| usually)? (?:[\\w'-]+ ){0,3}(?-i:XXS|XS|S|M|L|XL|XXL|XXXL)\\b"
+            // 사람 없이 돌려 말한 몸: "wide shoulders, ok?", "shoulders are wide", "it's tight on me", "작은 편인데", "커서"
+            + "|\\b" + ADJ + " " + PLACE + "\\b|(?:^|[,.;!?] ?|\\b(?:with|have|has|having|got) )" + PLACE + "\\b|(?:^|[.;!?] ?)(?:quite |very |too |so |bit |a bit |really )?" + ADJ + "\\b"
+            + "|(?<!tell |show |give |let |help |to )\\bme\\b|\\b(?:i|we) (?:look|feel|seem|get|run|measure) (?:[\\w'-]+ ){0,3}" + ADJ + "\\b|\\b(?:mine|myself)\\b"
+            // 자기를 말하는 문장은 옷을 찾는 말로 시작할 때만 지나간다: "I run hot", "I'm between sizes", "small below"
+            + "|\\bi(?:['’]?m| am) (?!looking|going|planning|thinking|wondering|asking|trying|buying|choosing|not sure|unsure)|\\bi(?:['’]ve| have| run| get| tend| carry| always| usually| never)\\b|\\b" + ADJ + " (?:up top|on top|below|down below|at the (?:top|bottom)|in the middle)\\b"
+            + "|(?<!should |do |can |could )\\b(?:i|we)\\b[^.!?]*\\b" + PLACE + "\\b|\\b" + PLACE + "\\b[^.!?]*\\b(?:i|we)\\b"
+            + "|편(?:이라|인데|이고|이어|이거|입니다|이다|이(?:에요|야)(?! ?[?]))|(?:커|크|큰|작아|작은|작고|길어|길|긴|짧아|짧은|짧고|넓어|넓은|넓고|좁아|좁은|좁고)(?:서|데|데요|니까|고|다보니)(?![가-힣]*[?])"
+            + "|(?<![가-힣])(?:저|나|제|내)(?:는|도|가)? (?:[^.!?]* )?(?-i:XXS|XS|S|M|L|XL|XXL|XXXL)(?![A-Za-z])|(?-i:XXS|XS|S|M|L|XL|XXL|XXXL)(?:을|를|사이즈|사이즈를)? ?입(?:어요|는데|습니다|고 있|어 왔|거든|으니)"
+            + "|\\b(?:everything|nothing|anything|all|most things) (?:is|are|feels|fits|looks|gets)\\b"
+            + "|(?:안|못) (?:잠기|잠겨|맞|들어가)(?:는데|서|아서|던데)|끼는데|껴서|끼어서|조여서|조이는데|살집|비만|상체|하체|체구|풍채|근육|왜소|뼈대|체형|체격|몸매|몸무게|체중|신장|덩치|뚱뚱|통통|날씬|마른|말랐|말라|말랑한 배|배가 (?:나|많)|뱃살|살이|살찐|살쪄|다이어트|임신|임산부|출산|수유|장애|휠체어|수술|아토피|알레르기|가슴이|가슴둘레|허벅지가|종아리가|엉덩이가|어깨가|팔이|다리가|허리가|허리는|허리도|목이|키가|키는|키도|키 ?(?:큰|작은)|작은 키|큰 키|(?<![가-힣])(?:제|내|저의|나의) ?(?:몸|키|가슴|허리|어깨|엉덩이|허벅지|팔|다리|목|발|사이즈|치수)|평소 ?사이즈|usual size|normal size", CI);
+    /** 모델에 보내도 되는 영어 낱말. 여기에 없는 낱말이 하나라도 있으면 보내지 않는다. 몸, 사람, 병, 나이를 말하는 낱말을 넣지 않는다 */
+    private static final Set<String> KNOWN = Set.copyOf(Arrays.asList(("i i'm i've i'd i'll me my we us our it its this that these those the a an is are was were be been am do does did can could will would should may might must have has had having what which when where why how who if or and but so "
+            + "then than as at by for from in into of off on onto over to up down out under below above with without about too very really quite bit little more less most much many any some no not don't doesn't isn't aren't won't can't just "
+            + "only also still even here there today like want wants need needs wear wearing worn put layer layers layering underneath inside outside knit sweater shirt tee top tops coat jacket blazer hoodie trousers pants jeans skirt dress "
+            + "shoes boots sneakers scarf hat bag suit socks belt item product piece one ones thing model fit fits fitted fitting loose looser tight tighter tightly slim regular oversized relaxed boxy cropped long longer short shorter wide "
+            + "wider narrow length sleeve sleeves cuff collar hem pocket pockets button buttons zip zipper lining lined unlined fabric fabrics material materials wool cotton cashmere linen silk polyester nylon leather denim warm warmer cool "
+            + "thick thicker thin thinner heavy light lightweight soft stretch stretchy scratchy itchy see-through sheer wrinkle wrinkles shrink pill wash washing washable dry clean cleaning iron machine hand care size sizes sizing measure "
+            + "measured measuring measurement measurements lay laid flat compare compares comparing check chart tell explain show know think mean means look looks feel feels feeling move moving sit sitting drive driving walk walking work office "
+            + "commute travel trip winter spring summer fall autumn weekend dinner wedding interview party weather rain snow cold hot indoors outdoors all day every days easily comfortable comfortably comfy enough room same different between "
+            + "difference better good okay ok fine please thanks thank you your hi hello something anything everything get buy choose pick stock available color colors black white navy made type kind style casual formal structured drape drapes "
+            + "start before after first instead again sure possible own return exchange buying bought carry bend raise lift stretchable roomy roomier boxier falls sits stay stays keep keeps cover covers shows close closes open opens fully plane "
+            + "flight train commuting going go pack folded next week well tomorrow tonight month long-sleeved short-sleeved xxs xs s m l xl xxl xxxl shoulder shoulders waist waistband waistline chest hip hips thigh thighs leg legs neck neckline "
+            + "back front side sides seam seams strap straps vent slit hood drawstring drawstrings elastic elasticated elasticised band pad pads padded padding snap snaps closure hook velcro lapel lapels rise inseam opening ankle ankles knee knees elbow elbows arms itch raw finished bag shrinking shrinks sag sags bunch rub rubs chafe leave leaves remove removes removable detachable come comes "
+            + "coming run runs true big bigger large larger small smaller medium extra number labels label tag tags order ordering returns refund worth works working suitable good-looking appropriate smart dressy everyday special occasion "
+            + "occasions breathable breathe breathes insulated insulating insulation windproof waterproof water-resistant water rainproof wet damp humid breezy chilly freezing mild temperature temperatures degrees season seasons seasonal "
+            + "transitional fleece velvet corduroy tweed viscose rayon acrylic mohair alpaca merino feather feathers fur faux suede canvas jersey satin lace mesh blend blended percent pure recycled natural synthetic quality texture textured "
+            + "smooth rough bulky stiff rigid sturdy durable delicate crisp fluffy fuzzy cozy cosy snug airy fade fades faded bleed bleeds stain stains crease creases creased steam steamer steaming tumble dryer detergent hang hanging hanger "
+            + "store storing storage lint static odor smell shed sheds shedding loosen loosens lose loses hold holds holding form maintain maintains last lasts lasting time times wears often year-round hoody cardigan cardigans vest vests "
+            + "turtleneck blouse bra shorts leggings tights heels loafers sandals outerwear innerwear undershirt thermal thermals gloves what's it's that's how's where's there's here's let's rainy snowy sunny windy cloudy against skin shape shapes chunky fine-knit few couple several floor noisy squeaky slippery slip slips slide slides easy easier difficult hard pull pulls lined-up drop dropped raglan set-in batwing puff puffed pleat pleats pleated darts vented double-breasted single-breasted breasted notched stand-up mandarin funnel ribbed cable gauge weave woven knitted brushed lined-through overlay underlayer undershirts "
+            + "suited complement complements pair pairs pairing goes match matches matching combine style-wise trend trendy timeless classic modern elegant sporty feminine masculine neutral versatile swap wondering looking planning thinking asking trying choosing unsure tend considering prefer preference ideal finish finishes care-label instructions cycle gentle bleach softener spin low-heat line wring soak spot stain-resistant odour perfume moth moths cedar box dust-bag cover-up able cuffs collars hems fabric's sun sunlight dig digs phone keys wallet horn metal plastic wooden shell brass gold silver logo logos print prints printed embroidery embroidered embossed stitching stitched sewn thread threads loosely firm firmly secure securely sticky stick sticks catch catches snag snags scratch scratches melt burn iron-on temperature-controlled circle square neckline's shoulder-line armhole armholes underarm underarms knee-length floor-length ankle-length hip-length waist-length mid-length full full-length mini midi maxi "
+            + "similar opposite true-to-size beneath beyond top's underneath-layer inner outer both-ways reversible inside-pocket removable-lining foldable packable crushproof lightweight-ish weigh-down water-repellent treatment coated coating glossy matte shiny shine dull bright vivid colour colours coloured shade shade-wise tone tones undertone match-up bright-coloured "
+            + "autumn-winter year round early late mid indoor outdoor bus car subway cinema theatre theater concert festival beach-day ceremony graduation funeral ski skiing camping golf tennis "
+            + "need needed require required requires necessary avoid careful carefully properly correctly right wrong problem problems issue issues happen happens cause causes prevent reduce increase improve affect affects change changes changed stop stops allow allows contain contains include includes included consist consists depend depends vary varies lie lies "
+            + "high-waisted low-rise mid-rise high-rise drop-shoulder oversize baggy skinny-cut bootcut wide-leg a-line shift wrap wrapped belted buttoned zipped pullover jumper jumpers trench trenchcoat parka puffer bomber anorak peacoat overcoat duffle poncho cape kimono polo tank camisole slip-dress jumpsuit romper overalls culottes joggers chinos cargo denim-like corduroys suits tuxedo tie-front bow ruffle ruffles fringe tassel studs beads sequins stored normal way take takes took using use used regular-length unisex garment garments clothes clothing outfit outfits actually usually-worn generally normally typically "
+            + "basically roughly around exactly mainly mostly almost nearly else other another part parts area areas section detail details information info description picture photo photos image pictured shown listed list page question "
+            + "questions answer advice help helps recommend suggestion suggest tips tip end ends hit hits touch touches reach reaches low high higher lower top-stitching dressier bottom hems wear-in looks-like hugs hug cling "
+            + "clings clingy flowy flare flared tapered straight cinched adjustable adjust adjusts adjusted tie ties roll rolled fold folds tuck tucked sleeve-length length-wise lengths widths width depth deep v-neck crew crewneck round "
+            + "collared collarless hotel airport beach city home meeting meetings church date night evening morning outing hiking hike cycling bike biking running jogging gym yoga dancing standing stand kneel squat grey gray brown beige cream "
+            + "ivory camel blue red green pink dark pale color-block pattern patterned plain solid striped stripes checked plaid real genuine animal vegan mulesing-free sustainable origin country place made-in brand hey sorry yes maybe perhaps "
+            + "whether while during both either neither each such already yet soon later once-worn since until through across along near inside-out").split(" ")));
+    private static final String JOSA = "(?:은|는|이|가|을|를|의|도|만|에|에서|로|으로|와|과|랑|이랑|하고|까지|부터|보다|처럼|이나|나|요|이요|인가요|이에요|예요|인데|일까요|인지|에는|에도|에서는|에서도|으로도|로도|에선|이면|면|같은|용|용으로)?";
+    /** 우리말은 어절마다 아는 옷 말로 시작하고 토씨나 씨끝으로 끝나야 한다 */
+    private static final Pattern KOREAN = Pattern.compile("(?:옷|코트|자켓|재킷|블레이저|니트|스웨터|가디건|카디건|셔츠|블라우스|티|티셔츠|맨투맨|후드|후드티|후디|바지|팬츠|청바지|데님|치마|스커트|원피스|드레스|패딩|신발|구두|부츠|운동화|양말|벨트|가방|모자|스카프|목도리|장갑|이너|아우터|상의|하의|내의|내복|히트텍|제품|상품|이거|그거|이것|그것|소재|원단|재질|옷감|안감|겉감|울|면|캐시미어|린넨|리넨|실크|가죽|폴리|폴리에스터|나일론|모직|기모"
+            + "|소매|소매통|소매단|소맷단|기장|총장|밑단|끝단|밑위|허리밴드|허리단|밴딩|고무줄|지퍼|단추|버튼|주머니|포켓|칼라|카라|깃|넥라인|트임|어깨선|어깨패드|패드|심지|끈|후크|핏|실루엣|라인|여유|여유감|신축성|두께|두께감|무게|몸판|물세탁|가능|불가|벨트고리|고리|자수|로고|프린트|무늬|패턴|체크|스트라이프|광택감|탄력|탄성|염색|워싱|무게감|기온|온도|영하|구성|함량|혼방|혼용률|색|색상|컬러|사이즈|사이즈표|실측|실측표|실측값|표|단위|차이|모델|세탁|세탁기|드라이|드라이클리닝|다림질|다리미|스팀|손빨래|물빨래|빨래|건조기|보풀|구김|주름|비침|보온|보온성|통풍|통기성|방수|방풍|정전기|냄새|털|털빠짐|물빠짐|이염|촉감|착용감|느낌|재봉|마감|품질"
+            + "|계절|사계절|봄|여름|가을|겨울|한겨울|한여름|초겨울|간절기|환절기|날씨|비|눈|바람|추위|더위|실내|실외|회사|출근|출근용|사무실|결혼식|하객룩|여행|비행기|운전|산책|데일리|캐주얼|정장|오버핏|정핏|슬림핏|레귤러핏|세미오버핏|교환|반품|환불|재고|품절|배송|스타일|코디|레이어드|겉|안|안쪽|바깥쪽|밖|속|위|아래|앞|뒤|옆|끝|중|중간|날|낮|밤|아침|저녁|부분|부위|어디|언제|뭐|무엇|얼마나|정도|때|것|거|건|게|수|방법|관리|보관|설명|정보|질문|추천|집|평면|바닥|줄자|원산지|제조국|편)" + JOSA
+            + "|(?:허리|어깨|가슴|엉덩이|허벅지)(?= (?:부분에|단면은|밴딩|둘레는 어|너비는 어|길이는 어|실측))|허리에|허리(?= (?:조절|벨트|끈))|무릎까지|발목까지|몸에(?= (?:붙|달라붙|딱))|(?:xxs|xs|s|m|l|xl|xxl|xxxl)" + JOSA + "|(?:단면|길이|너비|둘레)" + JOSA + "|어디서부터|어디부터|이|그|이건|그건|이게|그게|뭘|무슨|어떤|어느|좀|조금|많이|너무|아주|매우|더|덜|제일|가장|잘|못|안|그냥|혹시|그리고|그럼|그러면|그런데|근데|또|다시|같이|함께|보통|금방|빨리|천천히|따로|혼자|살짝|훨씬|거의|완전|완전히|진짜|정말|실제|실제로|평상시에|요즘|약간|꼭|먼저|바로|자주|계속|오래|쉽게|아니면|아니라|왜|비오는|눈오는|덜|꽤|제법|얼마|몇|네|넵|안녕하세요|감사합니다|고맙습니다|제가|저는|제게|나는|내가|저도|나도"
+            + "|(?:입|신|껴입|겹쳐|겹치|받쳐|걸치|걸쳐|벗|잠그|잠가|잠기|여며|열|닫|들어가|들어갈|들어간|넣|출근|조절|세탁|드라이|다림질|교환|반품|환불|운전|레이어드|코디|관리|보관|여행|배송|가|않|까슬까슬|줄어드|답답|캐주얼하|어두|밝|환하|보면|보니|없이|가능|불가능|예쁘|예쁠|예뻐|예쁜|이쁘|이뻐|멋|깊|얕|붙|달라붙|와요|옵니|높|낮|두르|둘둘|걸|박음|뜨|들뜨|벌어|벌려|갈라|찢|해지|해져|닳|색빠|지워|묻|튀|티나|드러|단단|쫀쫀|폭신|푹신|매끈|매끄|보드라|보들|찰랑|하늘하늘|톡톡|빳빳|흐물|처지|처져|무난|세련|깔끔|심플|고급|자연스|여리|차려|꾸미|돌려|돌리|돌릴|오는|올|와도|충분|미끄러|미끄럽|반짝|광택|드롭|나가|챙겨|건조|널|넣|두꺼|두껍|두툼|얇|도톰|따뜻|따듯|포근|덥|더울|더워|춥|추울|추워|시원|가볍|가벼|무겁|무거|부드러|부드럽|까슬|까끌|거칠|따가|따갑|뻣뻣|탄탄|튼튼|편하|편한|편할|편해|불편|넉넉|헐렁|낙낙|루즈|타이트|딱|맞|끼|조이|조여|쪼이|크|큰|커|클|작|길|긴|짧|넓|좁|늘어|줄어|줄|구겨|비치|비쳐|비칠|변형|빨|말리|말려|다려|재|잴|비교|알려|말해|설명|궁금|알|싶|되|돼|될|된|있|없|해|하|할|한|괜찮|좋|나쁘|어울|어때|어떻|어떨|다르|다른|달라|다를|같|비슷|나오|나와|나올|떨어지|떨어져|흘러|잡히|잡혀|달려|달린|보이|보여|보일|가리|덮|움직|앉|걷|구부|숙이|빠지|빠져|생기|생겨|유지|오르|올라|내려|접|묶|조절|바꾸|바꿀|바꿔|고르|골라|추천|나|싸|따라|통하|스며|상하|뜯|풀|쓰|써|두|둘러)"
+            + "[어아은는을를고기나니네던지면서야도요까게든거건걸수있없될되돼된데인죠져려라래랑로만큼때해하할한함었았였겠습니다입가세셔실주줘볼봐보싶운웠워울갈간져졌진질짐치혀올온와내낼린릴리여주신음임죠므로엔선으]{0,9}");
+    /** 묻는 말이어야 한다. 옷을 가리키지 않는 토막("round in front, ok?", "좀 커요")은 누구 이야기인지 알 수 없다 */
+    private static final Pattern ASKS = Pattern.compile("(?:(?:hi|hello|hey|and|but|also|so|or|ok|okay|please|thanks|thank you|sorry|then|if|for|in|on|with|after|when) )*(?:is|isn't|are|aren't|was|were|does|doesn't|do|don't|did|can|can't|could|will|won't|would|should|may|might|has|have|how|how's|what|what's|which|when|when's|where|where's|why|who|tell|explain|show|compare|describe|help|recommend|suggest|the|this|that|it|it's|these|those|a|an|i|i'm|i'd|we|any|hi|hello|hey|thanks|thank|please|ok|okay)\\b.*"
+            + "|.*[가-힣].*(?:[?]|나요|까요|가요|주세요|줘요?|지요|죠|어때요|예요|인지|하세요|합니다)[ ~.!]*", Pattern.CASE_INSENSITIVE);
+    /** 글자와 보통 문장 부호만. 그림 글자로 말한 것도 모르는 말이다 */
+    private static final Pattern PLAIN = Pattern.compile("[\\p{L}\\s.,!?'’\"“”()/:;&~…-]*");
 
     /** 부위를 말하는 낱말 → 실측 부위. 몸은 둘레와 발길이만 견줄 수 있고 나머지는 계산이 되묻는다 */
     private static final Map<String, Pattern> PART = new LinkedHashMap<>();
@@ -73,27 +114,26 @@ public final class SizeWords {
 
     private SizeWords() {}
 
-    /** @param sizes 이 상품의 사이즈 이름. "size 27"처럼 상품의 사이즈를 부른 것은 치수가 아니다 */
-    public static Read read(String question, Collection<String> sizes) {
-        String s = plain(question), left = s;
-        for (String z : sizes) if (z.matches("[A-Z]{0,2}[0-9]{2,3}")) {
-            String n = Pattern.quote(z), d = z.replaceAll("[A-Z]", "");
-            left = left.replaceAll("(?i)\\bsizes? (?:" + n + "|" + d + ")(?![0-9.])(?! ?(?:cm|mm|kg|in(?! stock)|inch|\"))|(?<![0-9])" + d + " ?사이즈(?![가-힣]*(?:입|신))", "size");
-        }
-        boolean number = NUMBER.matcher(left).find(), measured = AiBodyText.measured(s);
-        if (number || measured) {
+    public static Read read(String question) {
+        String s = plain(question);
+        if (NUMBER.matcher(s).find() || AiBodyText.measured(s)) {   // 상품의 사이즈를 부른 수도 같다. 재고는 서버가 답한다
             List<SizeCheckService.Request> asks = asks(s);
             return new Read(asks.isEmpty() ? Kind.MEASURE : Kind.COMPARE, asks);
         }
-        if (BODY.matcher(left).find() || AiBodyText.named(s)) return new Read(Kind.BODY, List.of());
-        for (String one : left.split("[.!?。\\n]+")) if (PERSON.matcher(one).find() && !clothes(one)) return new Read(Kind.UNSURE, List.of());
-        return new Read(Kind.SEND, List.of());
+        if (BODY.matcher(s).find() || AiBodyText.named(s)) return new Read(Kind.BODY, List.of());
+        return new Read(garment(s) ? Kind.SEND : Kind.UNSURE, List.of());
     }
 
-    private static boolean clothes(String s) {
-        boolean korean = s.matches(".*[가-힣].*");
-        if (korean && (!KOREAN_SELF.matcher(s).find() || !KOREAN_CLOTHES.matcher(s).find())) return false;
-        return Arrays.stream(s.toLowerCase(Locale.ROOT).replace('’', '\'').split("[^\\p{L}'-]+")).filter(w -> !w.isEmpty() && !w.matches("[가-힣]+")).allMatch(KNOWN::contains);
+    private static boolean garment(String s) {
+        if (!PLAIN.matcher(s).matches()) return false;
+        for (Matcher one = Pattern.compile("[^.!?\\n]+[.!?]*").matcher(s.replace('’', '\'')); one.find(); ) if (!one.group().isBlank() && !ASKS.matcher(one.group().strip()).matches()) return false;
+        List<String> words = Arrays.stream(s.toLowerCase(Locale.ROOT).replace('’', '\'').split("[^\\p{L}'-]+")).map(w -> w.replaceAll("^['-]+|['-]+$", "")).filter(w -> !w.isEmpty()).toList();
+        for (int i = 0; i < words.size(); i++) {
+            String w = words.get(i);
+            boolean known = w.matches("[a-z'-]+") ? KNOWN.contains(w) : (i + 1 < words.size() ? w + " " + words.get(i + 1) : w).matches("(?:" + KOREAN.pattern() + ")(?: .*)?");
+            if (!known) return false;
+        }
+        return !words.isEmpty();
     }
 
     /** 부위 하나에 수 하나씩 짝이 맞을 때만 셈한다. 수가 남거나 모자라면 짐작하지 않고 칸으로 받는다. 단위를 말하지 않았으면 셈하지 않는다 */

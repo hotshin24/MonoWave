@@ -234,10 +234,15 @@ public class AiRunService {
 
 
 
-    public Accepted askSize(AiSubject.Member subject, SalesChannel channel, String key, String styleNo, String conversationNo, String question, java.util.Collection<String> sizes) {
-        if (com.shop.ai.size.SizeWords.read(question, sizes).kind() != com.shop.ai.size.SizeWords.Kind.SEND) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");
+    public Accepted askSize(AiSubject.Member subject, SalesChannel channel, String key, String styleNo, String conversationNo, String question) {
+        AiDefinition def = engine.definitions().get("SIZE_HELPER");
+        if (def == null) throw unavailable();
+        if (!garmentOnly(def, question)) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");
         return accepted(subject, channel, key, new Start("SIZE_HELPER", conversationNo, question, new Context("PRODUCT_DETAIL", styleNo)));
     }
+
+    /** 글을 받지 않던 도우미(사이즈)의 글: 정해 둔 단추의 문장이거나, 문지기가 옷 이야기라고 본 것만 */
+    private static boolean garmentOnly(AiDefinition def, String text) { return def.topics().containsValue(text) || com.shop.ai.size.SizeWords.read(text).kind() == com.shop.ai.size.SizeWords.Kind.SEND; }
 
     private Accepted accepted(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
@@ -370,7 +375,8 @@ public class AiRunService {
             if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             AiAnswerAccess.Viewer viewer = access.viewer(subject);
             before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
-                    .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
+                    .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc)))
+                    .filter(p -> !def.noFreeText() || garmentOnly(def, AiAsked.read(cipher.decryptToString(p.questionEnc)).text())).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다. 사이즈는 지금의 문지기로 다시 본다
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);
@@ -564,6 +570,7 @@ public class AiRunService {
     }
 
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
+        if (def.noFreeText() && !garmentOnly(def, turn.asked().text())) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");   // 보내기 바로 앞에서 한 번 더
         if (def.noFreeText() && before.isEmpty()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);

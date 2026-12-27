@@ -225,7 +225,7 @@ class SizeBoundaryDbTest {
         assertThat(one.path("kind").asString()).isEqualTo("COMPARED");
         assertThat(one.at("/results/0/rows/0/roomCm").decimalValue()).isEqualByComparingTo("18.7");
         assertThat(one.path("message").asString()).doesNotContain("97");
-        for (String q : List.of("가슴둘레가 97.3인데 M이면 넉넉해요?", "I am 174, which size?", "waist ninety, hips a hundred", "저는 어깨가 넓은 편이에요", "I'm a big guy, will it fit?", "I'm pregnant. Does it button up?"))
+        for (String q : List.of("가슴둘레가 97.3인데 M이면 넉넉해요?", "I am 174, which size?", "waist ninety, hips a hundred", "저는 어깨가 넓은 편이에요", "I'm a big guy, will it fit?", "I'm pregnant. Does it button up?", "복부가 두툼한 편인데 편하게 맞을까요?", "Is size M27 in stock?", "🤰 ok?", "corpulent build ok?"))
             assertThat(typed(token, "typed-" + n++, q, null, 200).path("kind").asString()).as(q).isIn("MEASURE", "BODY");
         assertThat(model.requests()).hasSize(from);
         assertThat(rows()).isEqualTo("0/0/0/0");
@@ -239,6 +239,12 @@ class SizeBoundaryDbTest {
         JsonNode next = typed(token, "typed-" + n++, "And how long are the sleeves?", no, 202);
         assertThat(finished(token, next.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
         assertThat(model.requests().getLast().toString()).contains("Can I layer a thick knit under it?", "And how long are the sleeves?", COAT).doesNotContain("97.3", "18.7");
+        // 문지기가 느슨하던 때 받아 둔 글은 이어 물어도 다시 나가지 않는다
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = ? WHERE RUN_NO = ?", cipher.encrypt("복부가 두툼한 편인데 맞을까요?"), sent.at("/run/runNo").asString());
+        answer("Wool.");
+        JsonNode third = typed(token, "typed-" + n++, "Is it warm enough for winter?", no, 202);
+        assertThat(finished(token, third.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
+        assertThat(model.requests().getLast().toString()).contains("Is it warm enough for winter?", "And how long are the sleeves?").doesNotContain("복부", "두툼");
         // 같은 대화를 이어도 치수가 든 글은 나가지 않는다
         String before = rows();
         assertThat(typed(token, "typed-" + n++, "chest 97.3 cm", no, 200).path("kind").asString()).isEqualTo("COMPARED");

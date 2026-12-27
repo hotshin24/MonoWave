@@ -68,9 +68,12 @@ public class SizeQuestionService {
         ProductDetail d = products.detail(channel, styleNo);
         List<String> labels = labels(d);
         boolean korean = HANGUL.matcher(text).find();
-        SizeWords.Read read = SizeWords.read(text, labels);
-        if (read.kind() == SizeWords.Kind.SEND) return new Answer("AI", null, List.of(), List.of(), runs.askSize(member, channel, key, d.styleNo, q.conversationNo(), text, labels));
+        SizeWords.Read read = SizeWords.read(text);
+        if (read.kind() == SizeWords.Kind.SEND) return new Answer("AI", null, List.of(), List.of(), runs.askSize(member, channel, key, d.styleNo, q.conversationNo(), text));
         List<Part> parts = parts(d);
+        // "Is size 27 in stock?": 상품의 사이즈를 부른 수도 모델에 보내지 않는다. 어느 사이즈를 물었는지 짐작하지 않고 모두 알린다
+        if (read.kind() == SizeWords.Kind.MEASURE && labels.stream().map(z -> z.replaceAll("[^0-9]", "")).filter(n -> !n.isEmpty()).anyMatch(n -> text.matches("(?is).*(?:\\bsizes? [a-z]{0,2}" + n + "(?![0-9.])|(?<![0-9])" + n + " ?사이즈).*")))
+            return new Answer("MEASURE", (korean ? "숫자가 든 질문은 AI에 보내지 않아요. 지금 살 수 있는 사이즈: " : "We don't send questions with numbers to AI. Sizes you can buy now: ") + buyable(d, korean), List.of(), parts, null);
         if (parts.isEmpty()) return new Answer("MEASURE", korean ? "이 상품에는 실측이 없어 견줄 수 없어요. 적어 주신 내용은 AI에 보내지 않았고 저장하지 않았어요." : "This product has no garment measurements to compare. What you typed wasn't sent to AI or saved.", List.of(), parts, null);
         if (read.kind() == SizeWords.Kind.COMPARE) {
             List<SizeCheckService.Result> out = new ArrayList<>();
@@ -79,12 +82,17 @@ public class SizeQuestionService {
                     : "Here is how your measurement compares with this garment. It wasn't sent to AI or saved. For anything else, ask again without measurements.", out, parts, null);
         }
         String message = read.kind() == SizeWords.Kind.UNSURE
-                ? korean ? "사람 이야기가 든 질문이라 AI에 보내지 않았어요. 옷만 물어 주시면 AI가 답하고, 치수를 넣으면 이 옷의 실측과 견줘 드릴게요."
-                    : "Your question mentions someone, so we didn't send it to AI. Ask only about the item, or enter a measurement below to compare."
+                ? korean ? "옷에 대한 질문인지 확실하지 않아 AI에 보내지 않았어요. 소재, 두께, 핏, 세탁처럼 옷만 짧게 물어 주세요. 치수는 아래 칸에 넣으면 이 옷의 실측과 견줘 드려요."
+                    : "We couldn't be sure this is only about the garment, so we didn't send it to AI. Try a short question about its fabric, thickness, fit or care, or enter a measurement below to compare."
                 : read.kind() == SizeWords.Kind.BODY
                 ? korean ? "몸에 대한 이야기는 AI에 보내지 않아요. 부위와 치수를 넣으면 이 옷의 실측과 견줘 드릴게요." : "We don't send anything about your body to AI. Enter a measurement below, and we'll compare it with this garment."
                 : korean ? "숫자가 든 질문은 AI에 보내지 않아요. 어느 부위를 쟀는지와 단위를 골라 주시면 견줘 드릴게요." : "We don't send questions with numbers to AI. Choose what you measured and the unit below, and we'll compare it.";
         return new Answer(read.kind() == SizeWords.Kind.UNSURE ? "BODY" : read.kind().name(), message, List.of(), parts, null);
+    }
+
+    private static String buyable(ProductDetail d, boolean korean) {
+        String all = d.colors.stream().flatMap(c -> c.skus.stream()).filter(k -> k.purchasable).map(k -> k.sizeCd).distinct().collect(java.util.stream.Collectors.joining(", "));
+        return all.isEmpty() ? korean ? "없음" : "none" : all;
     }
 
     private static List<String> labels(ProductDetail d) { return d.colors.stream().flatMap(c -> c.skus.stream()).map(k -> k.sizeCd).distinct().toList(); }
