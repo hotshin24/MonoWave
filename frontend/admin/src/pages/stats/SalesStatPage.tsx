@@ -25,6 +25,7 @@ import { StatTabs } from "./StatTabs";
 // 관리자 매출 통계 (설계 통계  2~5, 화면).
 // 채널 전체면 날짜마다 합계 1행, 누르면 채널별 행. 오늘처럼 집계 전 날짜는 원천에서 바로 센 값(live)
 const KEYS = ["from", "to", "channel"];
+const LINES = [["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]];
 const discount = (r: Row) => DISCOUNT_KEYS.reduce((a, [k]) => a + n0(r[k]), 0);
 
 function Cells({ r }: { r: Row }) {
@@ -53,6 +54,8 @@ export function SalesStatPage() {
   const days = byDate(rows, "salesDt", SALES_SUM_KEYS);
   const total = sum(rows, SALES_SUM_KEYS);
   const oneChannel = !!query.get("channel");
+  // 오늘은 꺾은선에 그리지 않고 아래 한 줄로 (홈의 HistoryTrend와 같은 모양). 전날 집계가 끝나지 않았으면 전날 행도 live라 서버가 알려 준 오늘만 고른다
+  const today = q.data?.coverage?.liveDate, now = today ? days.find((d) => d.live && d.date === today)?.total : undefined;
   const toggle = (d: string) => setOpen((p) => { const n = new Set(p); if (n.has(d)) n.delete(d); else n.add(d); return n; });
 
   return (
@@ -75,7 +78,8 @@ export function SalesStatPage() {
           <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 : 일별 금액은 꺾은선, 채널 몫은 원, 할인 출처는 가로 막대. 같은 숫자는 아래 표에 */}
           <LineChart empty="집계 전·자료 없음" title="일별 순매출·결제·환불 (원)" format={won} tick={shortWon} labels={days.map((d) => `${d.date.slice(5)}${d.live || d.date === q.data?.coverage?.liveDate ? " 집계 전" : ""}`)}
-            series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: chartValues(days, k, q.data?.coverage?.liveDate) }))} />
+            series={LINES.map(([k, n]) => ({ name: n, values: chartValues(days, k, q.data?.coverage?.liveDate) }))} />
+          {today && <p>○ 오늘 (진행 중) · {LINES.map(([k, n]) => `${n} ${now ? won(n0(now[k])) : "미집계"}`).join(" · ")}</p>}
           <DataNote from={query.get("from")} to={query.get("to")} />
           <div className={styles.grid2}>
             {!oneChannel && (
