@@ -81,12 +81,19 @@
 
 /* 카테고리 타일 (시안 Accessories: 가로 사진 + 굵은 대문자 이름) */
 .tiles {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  --cols: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center; /* 일곱 칸이라 마지막 줄이 모자랄 때 가운데로 */
   gap: var(--sp15);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.tiles > li {
+  flex: 0 0 calc((100% - var(--sp15) * (var(--cols) - 1)) / var(--cols) - 0.02px);
+  min-width: 0;
 }
 
 .tile {
@@ -212,7 +219,7 @@
   }
 
   .tiles {
-    grid-template-columns: repeat(4, 1fr);
+    --cols: 4;
   }
 
   .tileName {
@@ -268,7 +275,7 @@
   }
 
   .tiles {
-    grid-template-columns: repeat(7, 1fr);
+    --cols: 7;
   }
 }
 
@@ -296,6 +303,6 @@
 
 @media (min-width: 1024px) {
   .displayTiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --cols: 4;
   }
 }

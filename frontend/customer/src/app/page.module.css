@@ -11,10 +11,20 @@
   object-fit: cover;
 }
 
+/* 사진의 밝은 잎과 가방 무늬 위에서도 글이 읽히게 아래쪽만 어둡게 */
+.hero::after {
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(to bottom, transparent, var(--c-overlay) 45%);
+  content: "";
+  pointer-events: none;
+}
+
 .heroTitle,
 .heroText,
 .heroBtn {
   position: absolute;
+  z-index: 1;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -49,7 +59,7 @@
 
 @media (min-width: 768px) {
   .hero {
-    height: 864px;
+    height: clamp(680px, 100svh, 864px); /* 글과 단추가 첫 화면 안에 들어오게 */
   }
 
   .heroTitle {
@@ -74,7 +84,7 @@
 
 @media (min-width: 1024px) {
   .hero {
-    height: 1080px;
+    height: clamp(680px, 100svh, 1080px);
   }
 
   .heroTitle {

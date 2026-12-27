@@ -95,6 +95,13 @@
   list-style: none;
 }
 
+/* 상품평의 빈 안내와 같은 왼쪽 줄 */
+.none {
+  margin: 0;
+  padding-block: var(--sp20);
+  font-size: var(--fs14);
+}
+
 .rows > li,
 .questions > li {
   border-bottom: 1px solid var(--c-line);

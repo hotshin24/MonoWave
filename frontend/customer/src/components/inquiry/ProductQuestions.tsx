@@ -36,7 +36,7 @@ export function ProductQuestions({ styleNo, colors }: { styleNo: string; colors:
           </>
         )}
       </p>
-      <CursorList list={list} className={styles.questions} failed="Questions couldn't be loaded." empty="No questions yet. Be the first to ask.">
+      <CursorList list={list} className={styles.questions} failed="Questions couldn't be loaded." emptyClass={styles.none} empty="No questions yet. Be the first to ask.">
         {list.page?.items.map((q) => (
           <li key={q.questionId}>
             <article>

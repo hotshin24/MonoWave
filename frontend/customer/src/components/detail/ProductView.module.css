@@ -1,4 +1,4 @@
-/* 사진 + 구매 칸 (시안.detailPageContainer > div:nth-of-type(2)). 모바일·태블릿은 위아래, PC는 사진 55% · 구매 칸 */
+/* 사진 + 구매 칸 (시안.detailPageContainer > div:nth-of-type(2)). 모바일은 위아래, 768px부터 나란히(사진이 화면을 다 차지해 사이즈와 단추가 밀리지 않게), PC는 사진 55% */
 .top {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -244,11 +244,17 @@
   composes: srOnly from "../ui/Form.module.css";
 }
 
+@media (min-width: 768px) {
+  .top {
+    grid-template-columns: minmax(0, 52%) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
 @media (min-width: 1024px) {
   .top {
     grid-template-columns: minmax(0, 55%) minmax(0, 1fr);
     gap: var(--sp60);
-    align-items: start;
   }
 
   .buy {

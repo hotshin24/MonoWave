@@ -3,6 +3,7 @@
   position: relative; /* 숨김 글자(srOnly)가 스크롤 상자 밖을 기준으로 놓여 문서 폭을 늘리지 않게 */
   display: flex;
   flex-direction: column;
+  height: 100%; /* 같은 줄에서 가격이 두 줄인 카드가 있어도 단추의 자리가 나란하게 */
   text-align: center;
   color: var(--c-text);
 }
@@ -140,6 +141,7 @@
 }
 
 .add {
+  margin-top: auto;
   composes: btn dark full from "../ui/Button.module.css";
 }
 

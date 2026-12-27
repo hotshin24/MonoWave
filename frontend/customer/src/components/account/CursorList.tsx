@@ -47,7 +47,7 @@ export function useList<T>(load: (cursor: string | null) => Promise<CursorPage<T
 }
 
 /** failed: 처음 읽기가 실패했을 때의 문구 */
-export function CursorList<T>({ list, empty, failed, className, children }: { list: ReturnType<typeof useList<T>>; empty: string; failed: string; className?: string; children: ReactNode }) {
+export function CursorList<T>({ list, empty, emptyClass = account.empty, failed, className, children }: { list: ReturnType<typeof useList<T>>; empty: string; emptyClass?: string; failed: string; className?: string; children: ReactNode }) {
   if (!list.page)
     return list.state === "error" ? (
       <p className={form.alert} role="alert">
@@ -61,7 +61,7 @@ export function CursorList<T>({ list, empty, failed, className, children }: { li
     );
   return (
     <>
-      {list.page.items.length === 0 ? <p className={account.empty}>{empty}</p> : <ul className={className}>{children}</ul>}
+      {list.page.items.length === 0 ? <p className={emptyClass}>{empty}</p> : <ul className={className}>{children}</ul>}
       {list.state === "moreError" && (
         <p className={form.alert} role="alert">
           More couldn&apos;t be loaded. Please try again.

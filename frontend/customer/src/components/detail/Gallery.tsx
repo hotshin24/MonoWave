@@ -44,7 +44,7 @@ export function Gallery({ media, name, colorName }: { media: DetailMedia[]; name
                 src={mediaSrc(m.mediaUrl)!}
                 alt={mediaAlt(m, name, colorName)}
                 fill
-                sizes="(min-width: 1024px) 55vw, 100vw"
+                sizes="(min-width: 768px) 55vw, 100vw"
                 priority={i === 0}
                 unoptimized
               />

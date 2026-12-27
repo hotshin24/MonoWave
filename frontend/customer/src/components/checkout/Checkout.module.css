@@ -35,7 +35,7 @@
 
 .panel { min-width: 0; padding-top: var(--sp25); border-top: 1px solid var(--c-line); }
 .summary { min-width: 0; padding: var(--sp30); background: var(--c-surface); }
-.pageHead { border-bottom: 1px solid var(--c-line); margin-bottom: var(--sp40); }
+.pageHead { margin-bottom: var(--sp20); } /* 선은 첫 구역의 위 선 하나만 */
 .orderer { margin: 0; font-size: var(--fs15); }
 .quoteStatus { margin: 0 0 var(--sp15); font-size: var(--fs14); }
 .quoteStatus:empty { display: none; }
