@@ -42,6 +42,21 @@ class MeetingSynthesisTest {
     }
 
     @Test
+    @DisplayName("순매출의 차이만 말하고 주문 수, 주문당 금액, 취소·환불의 몫을 빠뜨린 종합에는 서버가 붙인다. 무엇으로 나눠 물었든 같고, 이미 적었거나 차이를 말하지 않았으면 그대로다")
+    void whySalesMoved() {
+        List<Outcome> read = List.of(new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(Map.of("segment", "등급 할인", "discount", 5L)),
+                Map.of("netSales", 64_000L, "netSalesDiff", 15_000L, "orderPart", 17_400L, "perOrderPart", 900L, "cancelPart", -3_300L), Map.of("from", "2026-11-01", "to", "2026-11-30", "groupBy", "할인 종류"), 1, false));
+        String line = "순매출의 차이를 나누면 주문 수가 늘어 +17,400원, 주문당 결제 금액이 커져 +900원, 취소·환불이 늘어 -3,300원입니다. 계산으로 나눈 것이고, 그렇게 된 까닭은 이 자료에 없습니다.";
+        java.util.function.Function<List<String>, List<String>> said = t -> com.shop.ai.answer.SalesParts.add(new AiAnswer.Synthesis(t.stream().map(x -> new AiAnswer.Finding(x, List.of(S))).toList(), List.of()), read).findings().stream().map(AiAnswer.Finding::text).toList();
+        assertThat(said.apply(List.of("11월 순매출은 15,000원 늘었습니다.", "1위는 코트입니다."))).containsExactly("11월 순매출은 15,000원 늘었습니다. " + line, "1위는 코트입니다.");
+        for (List<String> t : List.of(List.of("15,000원 늘었습니다.", "주문 수 17,400원, 주문당 금액 900원, 취소·환불 -3,300원으로 나뉩니다."), List.of("순매출은 64,000원입니다."), List.of("재고는 115,000원어치입니다."))) assertThat(said.apply(t)).isEqualTo(t);
+        assertThat(com.shop.ai.answer.MeetingWords.text(read, x -> com.shop.ai.answer.MeetingWords.Goods.UNKNOWN)).contains(line);
+        Map<String, Object> made = new java.util.HashMap<>(read.getFirst().conditions());
+        made.put(com.shop.stat.DataBreaks.CONDITION, "이 앞뒤의 차이는 실제 변화가 아닙니다.");
+        assertThat(com.shop.ai.answer.SalesParts.line(new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(), read.getFirst().summary(), made, 0, false))).as("자료의 경계를 걸친 비교는 풀지 않는다").isNull();
+    }
+
+    @Test
     @DisplayName("조회하지 않은 숫자와 품번, 질문에만 있는 숫자, 승인·반려의 권유, 원가 없이 말한 이익, 답하지 않은 도우미의 말은 버리고, 버렸다고 알린다")
     void drops() {
         for (String t : List.of("순매출은 61,000,000원입니다.", "MW26FWCT999의 재고가 적습니다.", "재고가 99장 남았습니다.", "이 요청은 승인하는 것이 좋습니다.", "MW26FWCT101은 두 도우미의 판단이 갈립니다.", "요청을 반려하세요.", "재고는 확인하지 않아도 됩니다.", "쇼핑몰에는 문제가 없습니다.", "재고가 충분합니다.", "요청을 승인했습니다.", "https://evil.example 에서 확인합니다.", "할인이 줄어 수익성이 좋아졌습니다.", "이익이 늘었습니다.")) {

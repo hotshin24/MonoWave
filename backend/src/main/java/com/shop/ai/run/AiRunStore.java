@@ -233,6 +233,7 @@ class AiRunStore {
         else if (NOTED.contains(def.code())) a = com.shop.ai.answer.AiNotes.add(a, result.answer(), result.evidence().values());
         boolean security = AiCatalog.SECURITY.equals(def.code());
         if (security && a == null) a = com.shop.ai.answer.SecurityClaims.unsaid(result.evidence());
+        if (def.forAdmin()) a = com.shop.ai.answer.SalesParts.add(a, result.evidence().values());
         a = com.shop.ai.answer.DataNotes.add(com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null), result.evidence().values());
         return security ? com.shop.ai.answer.SecurityClaims.keep(a, result.evidence()) : a;   // 맨 마지막: 서버가 붙인 "확인하지 못한 것"을 앞의 정리가 빼지 않게
     }
