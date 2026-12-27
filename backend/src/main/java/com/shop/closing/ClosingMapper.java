@@ -58,6 +58,8 @@ public interface ClosingMapper {
     /** 재고 마감 행을 잠근 뒤 같은 달 정산의 확정 여부를 읽는다. */
     String settlementStatus(@Param("ym") String ym);
     List<Row> findAll();
+    /** 그 달의 상태. 잠그지 않는다. 행이 없으면 null */
+    String findStatus(@Param("ym") String ym);
     int insertOpen(Row row);
     List<Long> findNegativeFreebieMonthEnd(@Param("to") LocalDate to);
     int fillFreebieSnapshot(@Param("ym") String ym, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("w") Audited w);

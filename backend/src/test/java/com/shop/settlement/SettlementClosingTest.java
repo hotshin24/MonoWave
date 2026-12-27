@@ -40,7 +40,7 @@ class SettlementClosingTest {
 
     @TestConfiguration
     static class Inventory {
-        @Bean InventoryClosingStatus inventoryClosingStatus() { return m -> inventoryClosed; }
+        @Bean @org.springframework.context.annotation.Primary InventoryClosingStatus inventoryClosingStatus() { return m -> inventoryClosed; }
     }
 
     static final YearMonth SEP = YearMonth.of(2026, 9), OCT = YearMonth.of(2026, 10);

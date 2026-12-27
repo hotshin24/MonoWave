@@ -46,6 +46,7 @@ class ClosingServiceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ClosingService closing;
     @Autowired ClosingLedgerGuard guard;
+    @Autowired com.shop.settlement.InventoryClosingStatus forSettlement;
     @Autowired ClosingBatchService batch;
     @Autowired AdminStockClosingController api;
     @Autowired StockMapper stocks;
@@ -176,6 +177,21 @@ class ClosingServiceTest {
         closing.cancelPreClose(last, ADMIN);
         ledger(last.atDay(10), 1);
         assertThat(status(last)).isEqualTo("OPEN");
+    }
+
+    @Test
+    @DisplayName("정산이 묻는 재고 월 마감: 마감과 결산 확정만 끝난 것이고, 미마감, 가마감, 다시 연 달, 없는 달은 아니다")
+    void statusForSettlement() {
+        assertThat(forSettlement.closed(last)).as("미마감").isFalse();
+        closing.preClose(last, ADMIN);
+        assertThat(forSettlement.closed(last)).as("가마감").isFalse();
+        closing.close(last, NOTE, ADMIN);
+        assertThat(forSettlement.closed(last)).as("마감").isTrue();
+        closing.allowRevision(last, "늦게 온 자료", OTHER, ADMIN);
+        assertThat(forSettlement.closed(last)).as("다시 연 달").isFalse();
+        closing.close(last, NOTE, ADMIN);
+        assertThat(forSettlement.closed(last)).as("다시 마감").isTrue();
+        assertThat(forSettlement.closed(YearMonth.of(2019, 1))).as("없는 달").isFalse();
     }
 
     @Test
