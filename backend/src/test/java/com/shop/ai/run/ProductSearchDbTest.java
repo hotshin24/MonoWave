@@ -118,7 +118,7 @@ class ProductSearchDbTest {
         assertThat((List<String>) search(run).get("notApplied"))
                 .contains("Lower price (comparison price unknown)");
         assertThat(((Map<?, ?>) run.get("answer")).get("text").toString())
-                .contains("We couldn't apply", "comparison price unknown");
+                .contains("적용하지 못한 조건", "견줄 가격을 알 수 없음");
     }
 
     @Test
