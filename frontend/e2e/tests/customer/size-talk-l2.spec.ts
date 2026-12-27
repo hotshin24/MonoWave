@@ -43,9 +43,11 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
       await expect(d.getByRole("status").getByText(answer)).toBeVisible();
       await expect(d.getByRole("button", { name: "Go to Compare measurements" })).toBeVisible();
     }
-    // 막혀도 막다른 길이 아니다: 정해 둔 질문 넷이 같은 자리에 그대로 있다
+    // 무엇을 물었는지 모르면 고를 것을 준다. 고르면 서버가 답한다(세탁)
     await ask(page, "tell me a joke");
-    await expect(d.getByRole("status")).toContainText("Choose one of the questions above");
+    await expect(d.getByRole("status")).toContainText("Here is what we can tell you.");
+    await d.getByRole("group", { name: "Questions we can answer" }).getByRole("button", { name: "How do I wash it?" }).click();
+    await expect(d.getByRole("status")).toContainText("This comes from the product's care labels, not from AI.");
     // 세탁은 상품의 기호로 서버가 답한다
     await ask(page, "Can I machine wash it?");
     await expect(d.getByRole("status")).toContainText("This comes from the product's care labels, not from AI.");

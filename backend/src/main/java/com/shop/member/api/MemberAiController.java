@@ -98,6 +98,7 @@ public class MemberAiController {
         else {
             out.put("results", a.results());
             out.put("parts", a.parts());
+            if (!a.choices().isEmpty()) out.put("choices", a.choices());
         }
         return ResponseEntity.status(a.run() != null && a.run().created() ? HttpStatus.ACCEPTED : HttpStatus.OK).cacheControl(org.springframework.http.CacheControl.noStore()).body(out);
     }

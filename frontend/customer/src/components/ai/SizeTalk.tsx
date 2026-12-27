@@ -17,9 +17,9 @@ import styles from "./Size.module.css";
 const MAX = 300;   // 서버와 같음 (SizeQuestionService.MAX)
 const memoryOnly: TurnStore = { load: () => [], save: () => {} };
 
-type Reply = { kind: string; message?: string; facts?: string[]; run?: AiRun; results?: unknown[]; parts?: unknown[] };
-/** AI를 부르지 않은 답. canMeasure: 치수 칸에서 견줄 수 있는 상품 */
-type Ours = { message: string; results: SizeResult[]; canMeasure: boolean };
+type Reply = { kind: string; message?: string; facts?: string[]; run?: AiRun; results?: unknown[]; parts?: unknown[]; choices?: string[] };
+/** AI를 부르지 않은 답. canMeasure: 치수 칸에서 견줄 수 있는 상품, choices: 대신 물을 수 있는 것 */
+type Ours = { message: string; results: SizeResult[]; canMeasure: boolean; choices?: string[] };
 
 export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: () => void }) {
   const [text, setText] = useState("");
@@ -46,7 +46,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
           return r.run;
         }
         if (!r.message || !["COMPARED", "MEASURE", "BODY"].includes(r.kind)) throw { status: 502 };
-        return done({ message: r.message, results: (r.results ?? []).map(readSize), canMeasure: !!r.parts?.length });
+        return done({ message: r.message, results: (r.results ?? []).map(readSize), canMeasure: !!r.parts?.length, choices: r.choices });
       },
     }),
     [styleNo],
@@ -84,6 +84,15 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
             <button type="button" className={styles.link} onClick={onMeasure}>
               Go to Compare measurements
             </button>
+          )}
+          {!!mine.choices?.length && (
+            <div role="group" aria-label="Questions we can answer" className={`${styles.topics} ${styles.choices}`}>
+              {mine.choices.map((q) => (
+                <button key={q} type="button" className={styles.topic} lang={koreanLang(q)} disabled={c.busy} onClick={() => c.ask(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
           )}
         </div>
       ) : (

@@ -32,7 +32,7 @@ public final class SizeTopics {
                 "안감|안쪽|주머니|포켓|단추|버튼|지퍼|후드|모자|카라|칼라|깃|넥라인|목선|벨트|트임|패드|로고|무늬|패턴|프린트|박음|봉제|마감|여밈|잠그|잠기|끈|굽|밑창"),
         FABRIC("Explain what this product's materials are generally like to wear.", "fabric", "소재",
                 "fabrics?|materials?|made (?:of|from|out of|with)|composition|wool|cotton|cashmere|linen|silk|polyester|nylon|leather|suede|denim|real|genuine|vegan|soft\\w*|itch\\w*|scratch\\w*|rough|stiff\\w*|chunky|crisp|fluffy|fuzzy|dense|smooth|textures?|sheer|see[- ]through|transparent|pill(?:s|ing)?|wrinkl\\w*|creas\\w*|lint|shed\\w*|static|quality|durable|shiny|smell\\w*",
-                "소재|재질|원단|옷감|혼용률|면이|면인|울이|울인|캐시미어|린넨|실크|가죽|폴리|기모|부드러|부드럽|까슬|까칠|따가|따갑|맨살|피부|뻣뻣|힘 ?있|촉감|감촉|비치|비침|비쳐|보풀|구김|구겨|주름|털|먼지|(?<![가-힣])울(?=[ 이은도을])|정전기|광택|냄새|질감|튼튼|내구|뭘로 만|무엇으로 만|뭐로 만"),
+                "소재|재질|원단|옷감|혼용률|(?<![가-힣])면(?:이|인)|울이|울인|캐시미어|린넨|실크|가죽|폴리|기모|부드러|부드럽|까슬|까칠|따가|따갑|맨살|피부|뻣뻣|힘 ?있|촉감|감촉|비치|비침|비쳐|보풀|구김|구겨|주름|털|먼지|(?<![가-힣])울(?=[ 이은도을])|정전기|광택|냄새|질감|튼튼|내구|뭘로 만|무엇으로 만|뭐로 만"),
         STYLE("Describe this product's cut and materials for someone deciding where to wear it.", "where to wear it", "어디에 입을지",
                 "style[ds]?|styling|occasions?|office|formal|casual|smart|dress(?:y|ier| up| down)|wedding|party|dinner|interview|event|evening|occasion|travel\\w*|trip|commut\\w*|subway|flight|daily|weekend|everyday|go(?:es)? with|match(?:es)?|pair(?:s|ed)?|outfits?|versatile",
                 "코디|어울|스타일|출근|회사|오피스|결혼식|하객|격식|정장|캐주얼|데일리|여행|파티|면접|행사|외출|나들이|매치|(?:랑|이랑|하고|와|과)도? 잘 맞"),

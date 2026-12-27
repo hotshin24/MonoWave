@@ -107,7 +107,7 @@ public final class SizeWords {
     private static final Pattern DOES = Pattern.compile("\\b(?:can|could|should|may|will|would|must|do|how|where|when|if)(?: (?:it|this|be able|also|still|really))? (?:i|we)(?: (?:be able to|need to|have to|still|also|safely|easily|just|ever|not))? (?:wear|wash|machine wash|hand wash|dry|tumble dry|dry clean|iron|steam|clean|care|store|fold|hang|layer|put|measure|choose|pick|size|order|buy|return|exchange|button|zip|roll|tuck|bend|raise|lift|sit|drive|walk|move|combine|match|pair|style|dress|compare|check|use|keep|want|prefer|remove|adjust|tie|pack|protect|avoid)\\b"
             + "|\\bi'?m (?:looking|going|planning|thinking|wondering|asking|trying|buying|choosing|not sure|unsure) |\\bi(?:'d| would) (?:like|love|prefer|wear|want) |\\bi (?:want|like|prefer|need) (?:to|it|this|a|the) ", Pattern.CASE_INSENSITIVE);
     private static final Pattern KOREAN_DOES = Pattern.compile("입|신어|신을|신으|신고|걸치|세탁|빨|고르|골라|교환|반품|재면|재야|재나|관리|보관");
-    private static final Pattern KOREAN_MINE = Pattern.compile("(?<![가-힣])(?:저|나|제|내|우리)(?:는|은|가|이|를|을|도|게|에게|한테)?(?![가-힣])");
+    private static final Pattern KOREAN_MINE = Pattern.compile("(?<![가-힣])(?:저|나|제|내|우리)(?:는|은|가|이|를|을|도|게|에게|한테|랑|하고|처럼|보다|만|같이)?(?![가-힣])");
 
     private static final Pattern KOREAN_ABOUT = Pattern.compile("이거|그거|이것|그것|이건|그건|이게|그게|옷|코트|자켓|재킷|블레이저|니트|스웨터|디건|셔츠|블라우스|티|맨투맨|반팔|긴팔|후드|후디|바지|팬츠|데님|치마|스커트|원피스|드레스|패딩|신발|구두|부츠|운동화|이너|아우터|상의|하의|내의|제품|상품|소재|원단|재질|안감|겉감|울|면|캐시미어|린넨|리넨|실크|가죽|기모|소매|기장|총장|밑단|끝단|밑위|밴딩|허리|어깨|지퍼|단추|버튼|주머니|포켓|칼라|카라|깃|넥라인|트임|벨트|핏|여유|신축성|두께|무게|색|컬러|사이즈|실측|모델|세탁|드라이|다림질|빨래|건조기|보풀|구김|주름|비침|비치|보온|통풍|방수|털|촉감|입|두꺼|두껍|얇|따뜻|더울|시원|까슬|늘어|봄|여름|가을|겨울|교환|반품|재고|품절|코디|어울|보관|차이|바람");
 
@@ -158,7 +158,7 @@ public final class SizeWords {
     }
 
     /** 문지기가 옷 이야기라고 확신하지 못한 글(UNSURE) 가운데 사람을 말하는 것. 글은 어차피 나가지 않지만 주제도 고르지 않고 몸 이야기로 답한다 */
-    private static final Pattern PERSON = Pattern.compile("\\b(?:persons?|people|someone|somebody|guys?|mom|mum|mother|dad|father|sons?|daughters?|husband|wife|brother|sister|friends?|boyfriend|girlfriend|grand(?:ma|pa|mother|father)|baby|build|belly|tummy|hurts?|pain\\w*|hospital|cast|injur\\w*|post-?op|operation|recover\\w*|older|ages?|hide|always|never|forgiving|flattering|around the middle|(?:bigger|smaller|larger) (?:ok|okay)|hard now)\\b|사람|남편|아내|엄마|아빠|어머니|아버지|아들|딸(?!기)|친구|남친|여친|할머니|할아버지|아이가|아담|(?:많은|있는|드신) 분|아기|동생|언니|오빠|누나|(?<![가-힣])(?:배|몸|나이|키)(?:가|이|는|만| ?부분)|거동|재활|병원|예민|굽어|굽은|(?<![가-힣])(?:항상|늘|언제나) |생활하는데|어려운데|불편한데|불편해요$|껴요$", CI);
+    private static final Pattern PERSON = Pattern.compile("\\b(?:persons?|people|someone|somebody|guys?|mom|mum|mother|dad|father|sons?|daughters?|husband|wife|brother|sister|friends?|boyfriend|girlfriend|grand(?:ma|pa|mother|father)|baby|build|belly|tummy|hurts?|pain\\w*|hospital|cast|injur\\w*|post-?op|operation|recover\\w*|older|ages?|hide|always|never|forgiving|flattering|around the middle|(?:bigger|smaller|larger) (?:ok|okay)|hard now)\\b|사람|남편|아내|엄마|아빠|어머니|아버지|아들|딸(?!기)|친구|남친|여친|할머니|할아버지|아이가|아담|(?:많은|있는|드신) 분|아기|동생|언니|오빠|누나|(?<![가-힣])(?:배|몸|나이|키)(?:가|이|는|만| ?부분)|거동|재활|병원|예민|굽어|굽은|(?<![가-힣])(?:항상|늘|언제나) |생활하는데|어려운데|불편한데|불편해요$|껴요$|튼실|살쪘|살쪄|살 ?찐|당뇨|혈압|디스크|질환|환자|아프|아파|아픈|통증|골절|깁스|부었|붓는|부어", CI);
     private static final Pattern MAY = Pattern.compile("\\b(?:can|could|should|may|do|will) (?:i|we) (?!(?:be|look|fit|fall|feel|seem|have|weigh|need|always|usually)\\b)[a-z]+", CI);
 
     static boolean personal(String question) {
@@ -171,7 +171,7 @@ public final class SizeWords {
     }
 
     /** 묻는 글인가 */
-    static boolean isQuestion(String question) { return question.contains("?") || ASKS.matcher(plain(question).strip()).matches(); }
+    static boolean isQuestion(String question) { return question.contains("?") || ASKS.matcher(plain(question).strip()).matches() || SizeSaid.asks(plain(question).strip()); }
 
     private static boolean garment(String s) {
         if (!PLAIN.matcher(s).matches()) return false;
