@@ -19,6 +19,8 @@ public class DeliveryDailyCheckService {
 
     public static final String JOB = "DLV_DAILY_CHECK";
     public static final List<String> RULES = List.of("BUNDLE_SINGLE_LINE");
+    /** 실제 실행하는 1·2차 전체 규칙. 안내 자료와 검증에서도 이 목록을 사용한다. */
+    public static final List<String> ALL_RULES = Stream.concat(RULES.stream(), PickupCheckMapper.RULES.stream()).toList();
 
     private final BatchRunner runner;
     private final DailyChecks checks;
@@ -36,8 +38,7 @@ public class DeliveryDailyCheckService {
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
         // 한 번에 돌린다. 위반 알림이 실행마다 한 통이라 나누면 뒤의 위반을 알리지 못한다
-        List<String> all = Stream.concat(RULES.stream(), PickupCheckMapper.RULES.stream()).toList();
-        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "배송 매일 검증", all, r -> RULES.contains(r) ? mapper.countCheck(r) : pickup.countCheck(r),
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "배송 매일 검증", ALL_RULES, r -> RULES.contains(r) ? mapper.countCheck(r) : pickup.countCheck(r),
                 (r, n) -> RULES.contains(r) ? mapper.check(r, n) : pickup.check(r, n), null, List.of(), java.util.Set.of("PICKUP_TIME_UNKNOWN")));
     }
 }

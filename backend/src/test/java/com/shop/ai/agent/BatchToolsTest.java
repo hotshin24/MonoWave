@@ -268,7 +268,7 @@ class BatchToolsTest {
     @Test
     @DisplayName("작업마다 돌아야 하는 규칙이 코드의 규칙 목록과 같다. 다르면 돌지 않은 수를 잘못 말한다")
     void rulesByJob() {
-        Map<String, List<String>> code = Map.of("ORD_DAILY_CHECK", all(Stream.concat(OrderDailyCheckService.RULES.stream(), OrderDailyCheckService.COMPUTED_RULES.stream()).toList(), SumChecks.ORDER), "PAY_DAILY_CHECK", all(PaymentDailyCheckService.RULES, SumChecks.PAYMENT), "DLV_DAILY_CHECK", DeliveryDailyCheckService.RULES,
+        Map<String, List<String>> code = Map.of("ORD_DAILY_CHECK", all(Stream.concat(OrderDailyCheckService.RULES.stream(), OrderDailyCheckService.COMPUTED_RULES.stream()).toList(), SumChecks.ORDER), "PAY_DAILY_CHECK", all(PaymentDailyCheckService.RULES, SumChecks.PAYMENT), "DLV_DAILY_CHECK", DeliveryDailyCheckService.ALL_RULES,
                 "INV_RECON", INVENTORY, "MBR_WITHDRAWAL_BATCH", MemberWithdrawalBatchService.CHECK_RULES, "PRD_DAILY_CHECK", ProductDisplayBatchService.RULES,
                 "SYS_CODE_DAILY_CHECK", CodeDailyCheckService.RULES, "SYS_DAILY_CHECK", SystemDailyCheckService.RULES);
         code.forEach((job, rules) -> assertThat(BatchTools.RULES.get(job)).as(job).containsExactlyInAnyOrderElementsOf(rules));

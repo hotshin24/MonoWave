@@ -125,3 +125,24 @@ ORD_DAILY_CHECK	EMPLOYEE_DISCOUNT_SUM	주문의 임직원 할인액이 주문 �
 ORD_DAILY_CHECK	EMPLOYEE_LIMIT_BALANCE	임직원 할인 한도에서 쓴 금액이 그 한도로 산 상품의 합과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
 재고 예외	INTERNAL_RECONCILIATION_FREEBIE	사은품의 예약 수량과 실제 확보 기록이 맞지 않음	STOCK_EXCEPTIONS	사은품 확보와 출고 기록 확인
 DLV_DAILY_CHECK	PICKUP_TIME_UNKNOWN	수기 도착 확인 등으로 집화 시각을 모르는 회수 관찰이며 위반이 아님	SHIPMENTS	필요하면 회수 추적 기록을 확인하고 시각을 추측해서 채우지 않음
+DLV_DAILY_CHECK	PICKUP_ITEM_TOTAL	회수 요청 상품의 수량과 유효한 박스별 수량 합계가 다름	SHIPMENTS	회수 요청 상품과 박스별 예약·도착·분실·훼손 수량을 확인
+DLV_DAILY_CHECK	PICKUP_STATUS_HIST	회수 요청 또는 접수의 현재 상태와 마지막 이력이 다르거나 이력이 없음	SHIPMENTS	회수 상태와 변경 이력을 확인하고 개발 담당에게 전달
+DLV_DAILY_CHECK	PICKUP_LINK_HIST	현재 회수 접수를 연결한 요청에 해당 접수 연결 이력이 없음	SHIPMENTS	회수 요청과 접수 연결 이력을 확인하고 개발 담당에게 전달
+DLV_DAILY_CHECK	PICKUP_PII	회수 개인정보의 보존 기한 또는 파기 기록과 실제 잔존 정보가 맞지 않음	SHIPMENTS	개인정보 담당에게 보존 기한과 요청·접수의 파기 상태 확인을 요청
+DLV_DAILY_CHECK	COURIER_CALL_STUCK	최근 8일의 택배사 연동 중 호출 상태가 10분 넘게 끝나지 않음	SHIPMENTS	택배사 처리 결과와 연동 로그를 확인한 뒤 재처리 여부를 판단
+DLV_DAILY_CHECK	ACCIDENT_BASE_DATE	진행 중인 운송 사고의 기한 기산일이 사고 유형별 기준과 맞지 않음	SHIPMENTS	사고 유형과 운송장의 도착 예정일·실제 도착일을 확인
+DLV_DAILY_CHECK	ACCIDENT_RECEIVED_LIMIT	박스별 수령 배상금 합계가 신고 가액 또는 미신고 한도를 넘음	SHIPMENTS	운송장 신고 가액과 사고별 수령 배상금 합계를 확인
+DLV_DAILY_CHECK	RETURN_REASON_REFUND	반품 사유 확정 이력의 환불액 또는 사유가 환불 요청·신청 상품과 다름	SHIPMENTS	반품 사유 변경 이력과 환불 요청 금액을 확인
+DLV_DAILY_CHECK	RETURN_FEE_PER_PICKUP	같은 회수의 반품 배송비가 중복 부과되거나 면제의 근거가 맞지 않음	SHIPMENTS	회수별 클레임의 배송비·면제 사유·환불 기록을 확인
+DLV_DAILY_CHECK	LOST_CLAIM_REVIEW	미도착 상품의 분실 심사 요청·결정·수량 또는 담당자 분리가 맞지 않음	SHIPMENTS	분실 심사 요청과 결정 이력 및 확정 수량을 확인
+DLV_DAILY_CHECK	ACCIDENT_NOT_CLAIMED	최근 8일에 종료한 사고에 분실·훼손 상품이 있으나 배상 청구가 없음	SHIPMENTS	중복 등록 여부와 사고의 청구·종료 이력을 확인
+DLV_DAILY_CHECK	ACCIDENT_DECISION_HIST	사고의 현재 결정과 마지막 결정 이력이 다름	SHIPMENTS	사고 결정과 마지막 변경 이력을 확인하고 개발 담당에게 전달
+DLV_DAILY_CHECK	ACCIDENT_REDUCTION_UNAPPROVED	청구액보다 적게 받고 종료한 사고의 감액 승인 근거 또는 승인자 분리가 맞지 않음	SHIPMENTS	청구액·수령액과 감액 승인 이력 및 담당자를 확인
+DLV_DAILY_CHECK	ACCIDENT_REPAYMENT	반환 승인 배상금 합계가 수령액을 넘거나 요청자와 승인자가 같음	SHIPMENTS	수령액과 반환 승인 금액 및 담당자를 확인
+DLV_DAILY_CHECK	ACCIDENT_SELF_APPROVAL	사고 승인 요청자 또는 청구자가 같은 요청을 승인·반려함	SHIPMENTS	사고 청구자와 승인 요청자·결정자를 확인
+DLV_DAILY_CHECK	ACCIDENT_APPROVAL_APPLIED	사고 승인 요청과 적용 이력의 대상·금액 또는 승인 상태가 맞지 않음	SHIPMENTS	승인 요청과 연결된 사고 변경 이력 및 금액을 확인
+DLV_DAILY_CHECK	COURIER_BASIS_OVERLAP	같은 조건의 운임표 또는 도서산간 기준 적용 기간이 겹침	SHIPMENTS	운임의 무게 구간과 적용 기간 및 우편번호별 기준을 확인
+DLV_DAILY_CHECK	TRACKING_EVENT_ORPHAN	추적 이벤트가 존재하지 않는 출고 또는 회수 운송장을 가리킴	SHIPMENTS	추적 이벤트와 운송장 연결을 확인하고 개발 담당에게 전달
+DLV_DAILY_CHECK	TRACKING_NO_BOTH_SIDES	출고 운송장과 회수 운송장에 같은 송장번호가 있음	SHIPMENTS	출고·회수 송장번호와 택배사 기록을 확인
+DLV_DAILY_CHECK	SHIPMENT_TRACKING_STATE	출고 운송장 상태와 마지막으로 반영한 추적 이벤트 상태가 다름	SHIPMENTS	수기 배송 완료와 취소 여부 및 추적 반영 이력을 확인
+DLV_DAILY_CHECK	RETURN_APPROVED_OVER_ARRIVED	반품 승인 또는 확정 분실 수량이 도착·분실·심사 인정 수량의 허용 범위를 넘음	SHIPMENTS	반품 승인 수량과 창고 도착·회수 분실·심사 인정 수량을 확인
