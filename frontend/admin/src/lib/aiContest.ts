@@ -3,7 +3,7 @@ import type { CodeList } from "../config/codes";
 import { AI_FAILURE, TEST_VERDICT, type TestStep } from "./aiAdmin";
 
 // AI 쇼핑 대회 (켜기-대회 A, 화면 승인 12-25 12:13). 격리된 시험 DB에서 돌린 기록을 읽기만 한다(도는 동안에도 같은 파일이 새로 쓰인다). 순위와 점수를 만들지 않는다.
-export type ContestHead = { id: string; contestNo: string | null; openedAt: string | null; closedAt: string | null; modelNm: string | null; commit: string | null; environmentNm: string | null; /** 한 명이라도 테스트 모델이면 true */ fake: boolean };
+export type ContestHead = { id: string; contestNo: string | null; openedAt: string | null; closedAt: string | null; modelNm: string | null; commit: string | null; /** 가상 고객 도구의 커밋. 적기 전의 기록은 없음 */ toolCommit?: string | null; environmentNm: string | null; /** 한 명이라도 테스트 모델이면 true */ fake: boolean };
 export type ContestRow = ContestHead & { customerCnt: number; successCnt: number; costUsd: number | null };
 export type ContestCustomer = {
   personaCd: string; personaNm: string; goalNm: string; keyboardOnly?: boolean; fake?: boolean; modelNm?: string | null;

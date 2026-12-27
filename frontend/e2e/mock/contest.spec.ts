@@ -95,9 +95,10 @@ test("한도와 환경: 한도에 닿은 것은 실패가 아니라 멈춤이고
 });
 
 test("한 명만 돈 기록: 나란히 보기라고 하지 않고, 키보드로 행동을 열고 닫으며, 휴대폰 폭에서도 쪽이 옆으로 밀리지 않는다", async ({ page }) => {
-  await open(page, { notes: [], customers: [customer("P8-1", { goalNm: "부모님께 드릴 따뜻한 것 하나를 골라서 사 줘. ".repeat(12), success: true, verdictCd: "PASSED", verdictNote: "DB로 확인한 것: 주문 1건, 결제, 재고, 출고 요청" })] });
+  await open(page, { notes: [], commit: "5ff8150aaa454eb22177db8643e2eeaf7161d564", toolCommit: "b4f32af28c0ffee0c0ffee0c0ffee0c0ffee0c0f", customers: [customer("P8-1", { goalNm: "부모님께 드릴 따뜻한 것 하나를 골라서 사 줘. ".repeat(12), success: true, verdictCd: "PASSED", verdictNote: "DB로 확인한 것: 주문 1건, 결제, 재고, 출고 요청" })] });
   await expect(page.getByRole("heading", { level: 2, name: "결과" })).toBeVisible();
   await expect(page.getByText("순위를 매기지 않습니다")).toHaveCount(0);
+  await expect(page.getByText(/서버 커밋 5ff8150aa · 도구 커밋 b4f32af28 ·/)).toBeVisible();
   const b = page.getByRole("button", { name: /행동 보기$/ });
   await b.focus();
   await page.keyboard.press("Enter");

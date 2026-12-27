@@ -56,6 +56,16 @@ class AiContestServiceTest {
     }
 
     @Test
+    @DisplayName("도구의 버전도 같아야 나란히 견준다. 버전을 적기 전의 기록은 모두 비어 있으면 그대로 읽는다")
+    void toolVersion() throws IOException {
+        String a = customer("P8-1", false, "m", "abc", true), b = customer("P8-2", false, "m", "abc", true);
+        write("r40_20261227-100000.json", a, b);
+        write("r42_20261227-110000.json", a.replace("\"started\"", "\"toolCommit\":\"t1\",\"started\""), b.replace("\"started\"", "\"toolCommit\":\"t2\",\"started\""));
+        assertThat(service().get("r40_20261227-100000")).containsEntry("comparable", true).containsEntry("toolCommit", null);
+        assertThat(service().get("r42_20261227-110000")).containsEntry("comparable", false).containsEntry("differ", List.of("가상 고객 도구의 버전이 서로 다름"));
+    }
+
+    @Test
     @DisplayName("이름이 맞는 파일만 열고, 폴더 밖의 이름과 없는 회차, 정하지 않은 폴더는 없는 것으로 답한다")
     void names() throws IOException {
         write("r11_20261227-100000.json", customer("P1", false, "m", "abc", true));

@@ -29,7 +29,7 @@ export function ContestPage() {
       {back}
       <div className={styles.head}>
         <h1 className={styles.title}>대회 {r.contestNo ?? r.id} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델 · 실제 AI 결과가 아님" : `실제 모델 · ${r.modelNm ?? "이름 없음"}`}</span></h1>
-        <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {r.closedAt ? shortDateTime(r.closedAt) : ""} · 커밋 {r.commit ?? "-"} · DB {r.environmentNm ?? "이름 없음"} · {when(r)}</p>
+        <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {r.closedAt ? shortDateTime(r.closedAt) : ""} · 서버 커밋 {r.commit?.slice(0, 9) ?? "-"} · 도구 커밋 {r.toolCommit?.replace(/^([0-9a-f]{9})[0-9a-f]*/, "$1") ?? "적지 않음"} · DB {r.environmentNm ?? "이름 없음"} · {when(r)}</p>
       </div>
       {r.fake && <div className={form.notice} role="note">이 기록은 연결을 확인하려고 돌린 테스트 모델의 것입니다. 외부 AI를 호출하지 않는 시험용 응답입니다. 실제 AI의 실력이나 비용으로 읽지 마세요.</div>}
       {(r.notes.length > 0 || !r.comparable) && (

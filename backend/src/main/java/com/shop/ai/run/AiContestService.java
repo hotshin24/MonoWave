@@ -34,7 +34,7 @@ public class AiContestService {
     private static final Pattern NAME = Pattern.compile("(r[0-9]{2}_[0-9]{8}-[0-9]{6})\\.json");
     private static final long MAX_FILE = 5_000_000;
     private static final int MAX_FILES = 100;
-    private static final List<String> HEAD = List.of("contestNo", "openedAt", "closedAt", "modelNm", "commit", "environmentNm");
+    private static final List<String> HEAD = List.of("contestNo", "openedAt", "closedAt", "modelNm", "commit", "toolCommit", "environmentNm");
 
     private final AiProperties props;
 
@@ -75,8 +75,8 @@ public class AiContestService {
      
     static List<String> differ(JsonNode d) {
         Map<String, Set<String>> seen = new LinkedHashMap<>();
-        for (JsonNode c : d.path("customers")) if (c.path("started").asBoolean(false)) for (String k : List.of("fake", "modelNm", "commit")) seen.computeIfAbsent(k, x -> new LinkedHashSet<>()).add(c.path(k).toString());
-        Map<String, String> names = Map.of("fake", "테스트 모델과 실제 모델이 섞임", "modelNm", "모델이 서로 다름", "commit", "코드 버전이 서로 다름");
+        for (JsonNode c : d.path("customers")) if (c.path("started").asBoolean(false)) for (String k : List.of("fake", "modelNm", "commit", "toolCommit")) seen.computeIfAbsent(k, x -> new LinkedHashSet<>()).add(c.path(k).toString());
+        Map<String, String> names = Map.of("fake", "테스트 모델과 실제 모델이 섞임", "modelNm", "모델이 서로 다름", "commit", "코드 버전이 서로 다름", "toolCommit", "가상 고객 도구의 버전이 서로 다름");
         return seen.entrySet().stream().filter(e -> e.getValue().size() > 1).map(e -> names.get(e.getKey())).toList();
     }
 
