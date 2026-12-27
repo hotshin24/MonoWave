@@ -641,6 +641,9 @@ public class AiAnswerReader {
             written.add(x);
             if (x.ref() != null) used.add(x.ref());
         }
+        List<String> both = phrases.together(List.copyOf(picks), evidence);
+        said.addAll(0, both);
+        if (!both.isEmpty()) evidence.forEach((ref, o) -> { if (o.ok()) used.add(ref); });
         if (!missing.isEmpty() && !said.isEmpty()) said.add("답하지 못한 것: " + String.join(", ", missing.stream().distinct().toList()));
         if (unknown > 0) missing.add("자료에서 확인되지 않은 항목 " + unknown + "개");
 
@@ -657,7 +660,7 @@ public class AiAnswerReader {
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         List<String> first = question == null ? List.of() : phrases.onQuestion(question);
         said.addAll(0, first);
-        if (said.isEmpty()) said.add(AiPhrases.CANNOT);
+        if (said.isEmpty()) said.add(phrases.nothing(evidence));
         said.remove(AiPhrases.HUMAN);
         said.add(AiPhrases.HUMAN);
         return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written).withNote(written.isEmpty() || !a.path("note").isString() ? null : com.shop.ai.agent.AdminNote.kept(a.path("note").asString(), evidence.values()));

@@ -195,4 +195,60 @@ class PricePhrasesTest {
         assertThat(a.text()).isEqualTo("요청 PCR-20261209-001: 결재를 기다리고 있습니다.\n" + AiPhrases.HUMAN);
         assertThat(a.checkPoints()).containsExactly("특별 할인 결재 대상 상품 1개");
     }
+
+    private static Outcome sale(String no, String target, String start, String end, String state, Object... more) {
+        Map<String, Object> r = row("styleNo", A, "type", "판매가", "target", target, "state", state, "currentPrice", 25_000L, "newPrice", 22_500L, "startAt", start, "endAt", end, "discountRt", new BigDecimal("55.0"));
+        return out("price_request", List.of(r), summary(more.length == 0 ? new Object[]{"requestNo", no} : new Object[]{"requestNo", no, more[0], more[1]}), row("requestNo", no), 1);
+    }
+
+    private static String read(String picks, Map<String, Outcome> evidence) {
+        return AiAnswerReader.readPicks("{\"picks\":[" + picks + "]}", evidence, new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true), P).text();
+    }
+
+    @Test
+    @DisplayName("무엇을 묻는지 몰라 찾지 않았으면 되묻고, 찾았는데 쓸 것이 없으면 답할 수 없다고 한다")
+    void asksBack() {
+        String ask = "어느 상품이나 요청을 말씀하시는지 알려 주세요.";
+        assertThat(read("", Map.of())).startsWith(ask).doesNotContain(AiPhrases.CANNOT);
+        assertThat(read("{\"item\":\"ASK_TARGET\"}", Map.of())).startsWith(ask).contains("품번", "PCR-");
+        assertThat(read("{\"item\":\"NO_DATA\"}", Map.of())).doesNotContain(ask).contains("답할 수 없는 부분");
+        assertThat(read("", Map.of("r2", out("price_request", List.of(), Map.of(), row("requestNo", "PCR-20261209-999"), 0)))).startsWith(AiPhrases.CANNOT);
+    }
+
+    @Test
+    @DisplayName("요청의 줄을 둘 이상 고르면 최대 할인율을 견준 문장이 맨 앞에 있다. 하나만 고르면 견주지 않고, 값이 없거나 다 읽지 못한 목록은 견주지 않는다")
+    void compares() {
+        java.util.function.Function<Object[], Outcome> list = v -> out("price_requests", IntStream.range(0, v.length).mapToObj(i -> row("requestNo", "PCR-00" + (i + 1), "approvalStatus", "결재 대기", "styleNo", A, "styleCnt", 1, "maxDiscountRt", v[i])).toList(), Map.of(), row("approval", "결재 대기"), v.length);
+        String one = "{\"item\":\"REQUEST_LIST\",\"ref\":\"r2\",\"row\":0}", two = one + "," + one.replace(":0", ":1");
+        assertThat(read(two, Map.of("r2", list.apply(new Object[]{58, 55})))).startsWith("최대 할인율은 PCR-002(55%)가 PCR-001(58%)보다 낮습니다.\n");
+        assertThat(read(two, Map.of("r2", list.apply(new Object[]{new BigDecimal("55.0"), 55})))).startsWith("최대 할인율은 모두 55%로 같습니다.\n");
+        assertThat(read(one, Map.of("r2", list.apply(new Object[]{58, 55})))).doesNotContain("보다 낮습니다", "가장 낮은");
+        assertThat(read(two, Map.of("r2", list.apply(new Object[]{58, null})))).doesNotContain("보다 낮습니다", "같습니다");
+        assertThat(write("REQUEST_LIST", null, list.apply(new Object[]{58, 55, 40, 40}))).endsWith("최대 할인율이 가장 낮은 요청은 PCR-003, PCR-004(40%), 가장 높은 요청은 PCR-001(58%)입니다.");
+        assertThat(write("REQUEST_LIST", null, out("price_requests", list.apply(new Object[]{58, 55}).rows(), Map.of(), row("approval", "전체"), 30))).doesNotContain("보다 낮습니다");
+    }
+
+    @Test
+    @DisplayName("두 요청을 읽으면 겹치는 때를 맨 앞에 쓴다. 끝나는 때에 시작하는 것은 겹치지 않고, 다른 컬러끼리와 반려된 요청은 견주지 않는다")
+    void overlap() {
+        String X = "PCR-20261227-004", Y = "PCR-20261227-005", change = "{\"item\":\"CHANGE\",\"ref\":\"r2\"}";
+        Outcome all = sale(X, "상품 전체", "2027-01-05T00:00", "2027-01-12T00:00", "예약");
+        assertThat(read(change, new java.util.TreeMap<>(Map.of("r2", all, "r3", sale(Y, "컬러 Black", "2027-01-08T00:00", "2027-01-15T00:00", "예약")))))
+                .startsWith(X + "(상품 전체)와 " + Y + "(컬러 Black)는 " + A + "에서 2027-01-08 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.\n");
+        java.util.function.Function<Outcome, List<String>> with = o -> P.together(List.of(), new java.util.TreeMap<>(Map.of("r2", all, "r3", o)));
+        assertThat(with.apply(sale(Y, "상품 전체", "2027-01-12T00:00", null, "예약"))).containsExactly(X + "와 " + Y + "의 판매가 기간은 겹치지 않습니다.");
+        assertThat(with.apply(sale(Y, "상품 전체", "2026-12-01T00:00", null, "적용 중"))).singleElement().asString().contains("2027-01-05 00:00부터 2027-01-12 00:00 전까지").doesNotContain("컬러 가격");
+        assertThat(with.apply(sale(Y, "상품 전체", "2027-01-08T00:00", null, "예약", "approvalStatus", "반려"))).isEmpty();
+        assertThat(with.apply(sale(Y, "상품 전체", "2027-01-08T00:00", null, "철회"))).isEmpty();
+        assertThat(with.apply(sale(X, "상품 전체", "2027-01-08T00:00", null, "예약"))).as("같은 요청을 두 번 읽음").isEmpty();
+        assertThat(P.together(List.of(), new java.util.TreeMap<>(Map.of("r2", sale(X, "컬러 Red", "2027-01-05T00:00", null, "예약"), "r3", sale(Y, "컬러 Black", "2027-01-05T00:00", null, "예약"))))).as("다른 컬러").isEmpty();
+        assertThat(P.together(List.of(), new java.util.TreeMap<>(Map.of("r2", sale(X, "상품 전체", "2027-01-05T00:00", null, "예약"), "r3", sale(Y, "상품 전체", "2027-01-08T00:00", null, "예약"))))).singleElement().asString().contains("2027-01-08 00:00부터 겹치고, 끝나는 때가 없습니다.");
+    }
+
+    @Test
+    @DisplayName("이미 적용된 줄은 바뀐다고 하지 않는다")
+    void applied() {
+        assertThat(write("CHANGE", null, sale("PCR-1", "상품 전체", "2026-12-01T00:00", null, "적용 중"))).isEqualTo(A + " 상품 전체: 판매가 22,500원이 이미 적용되었습니다 (적용 중). 2026-12-01 00:00부터이고 끝나는 때는 없습니다. 정가 대비 55% 할인입니다. 바꾸기 전의 가격은 이 자료에 없습니다.");
+        assertThat(write("CHANGE", null, sale("PCR-1", "상품 전체", "2026-12-01T00:00", "2026-12-05T00:00", "끝남"))).contains("22,500원이 적용되었다가 끝났습니다. 2026-12-01 00:00부터 2026-12-05 00:00까지입니다.").doesNotContain("바뀝니다");
+    }
 }

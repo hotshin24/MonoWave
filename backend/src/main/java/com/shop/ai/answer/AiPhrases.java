@@ -47,6 +47,12 @@ public interface AiPhrases {
     /** 질문의 글만 보고 서버가 늘 먼저 말할 것. 모델이 도구를 부르지 않거나 아무것도 고르지 않아도 나온다 */
     default List<String> onQuestion(String question) { return List.of(); }
 
+    /** 고른 줄이나 읽은 자료 둘 이상을 견준 말. 문장 하나는 자료 하나만 보므로 둘을 늘어놓기만 하고 견주지 않은 일이 있었다 (실제 답). 고른 것의 문장보다 앞에 나온다 */
+    default List<String> together(List<Pick> picks, Map<String, Outcome> evidence) { return List.of(); }
+
+    /** 쓸 문장이 하나도 없을 때의 말. 무엇을 묻는지 몰라 찾지 않은 것과 자료에 없는 것을 나눈다 */
+    default String nothing(Map<String, Outcome> evidence) { return CANNOT; }
+
     /** 고른 것과 상관없이 늘 보이는 확인할 점. 서버의 규칙이 정한 것이다 */
     List<String> checkPoints(Map<String, Outcome> evidence);
 }
