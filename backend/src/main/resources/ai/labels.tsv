@@ -156,6 +156,19 @@ previousSalesAmt	앞 기간 판매 금액	원
 salesAmtDiff	판매 금액 차이	원
 salesAmtDiffRt	판매 금액 변화율	%
 movers	크게 달라진 것	
+segment	나눈 것	
+dayCnt	날 수	일
+netSalesShareRt	순매출 비중	%
+discountShareRt	할인 비중	%
+paidShareRt	결제 금액 비중	%
+perOrderAmt	주문당 결제 금액	원
+previousPerOrderAmt	앞 기간 주문당 결제 금액	원
+perOrderDiff	주문당 결제 금액 차이	원
+previousDiscount	앞 기간 할인	원
+discountDiff	할인 차이	원
+paidDiff	결제 금액 차이	원
+returnedRt	판매 수량 대비 반품	%
+canceledRt	판매 수량 대비 취소	%
 decidedAt	결재 시각	
 withdrawn	철회함	
 state	적용 상태	

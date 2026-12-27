@@ -287,6 +287,26 @@ class AiBusinessToolDbTest {
     }
 
     @Test
+    @DisplayName("매출 나눠 보기: 결제 수단과 시각으로 나눈 금액을 더하면 주문의 PG 결제 금액과 같고, 분류로 좁힌 상품은 그 분류와 아래 분류뿐이다")
+    void splitValues() {
+        for (String by : List.of("PAYMENT_METHOD", "HOUR")) {
+            Outcome o = call(root, "sales_stat", "from", "2026-11-01", "to", "2026-12-05", "groupBy", by);
+            assertThat(o.denial()).isNull();
+            Map<String, Object> db = jdbc.queryForMap("SELECT SUM(o.PAYMENT_AMT) AMT, COUNT(*) CNT FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '2026-11-01' AND o.PAYMENT_COMPLETED_AT < '2026-12-06'"
+                    + " AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')");
+            assertThat(o.rows()).as(by).isNotEmpty();
+            assertThat(o.rows().stream().mapToLong(r -> ((Number) r.get("paidAmt")).longValue()).sum()).as(by).isEqualTo(((Number) db.get("AMT")).longValue());
+            assertThat(o.rows().stream().mapToLong(r -> ((Number) r.get("orderCnt")).longValue()).sum()).as(by).isEqualTo(((Number) db.get("CNT")).longValue());
+            assertThat(o.rows()).as(by).noneMatch(r -> "알 수 없음".equals(r.get("segment")));
+        }
+        Outcome outer = call(root, "product_stat", "from", "2026-11-01", "to", "2026-12-05", "category", "아우터", "limit", 20);
+        List<String> db = jdbc.queryForList("SELECT DISTINCT s.STYLE_NO FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID"
+                + " WHERE d.SALES_DT BETWEEN '2026-11-01' AND '2026-12-05' AND c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER%'", String.class);
+        assertThat(outer.rows()).extracting(r -> r.get("styleNo")).containsExactlyInAnyOrderElementsOf(new ArrayList<Object>(db));
+        assertThat(call(root, "product_stat", "category", "없는분류").rows()).isEmpty();
+    }
+
+    @Test
     @DisplayName("가격: 결재 근거, 할인율, 비교 기준가가 저장된 값과 같다")
     void priceValues() {
         Outcome o = call(md, "price_request", "requestNo", "PCR-20261105-002");

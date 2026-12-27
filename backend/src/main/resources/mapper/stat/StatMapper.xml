@@ -149,6 +149,9 @@
           JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
           JOIN PRD_CATEGORY c ON c.CATEGORY_ID = st.CATEGORY_ID
           JOIN PRD_BRAND b ON b.BRAND_ID = st.BRAND_ID
+        <if test="categoryPaths != null">
+         WHERE <foreach collection="categoryPaths" item="u" open="(" separator=" OR " close=")">c.CATEGORY_PATH_KEY_VAL = #{u} OR LEFT(c.CATEGORY_PATH_KEY_VAL, CHAR_LENGTH(#{u}) + 1) = CONCAT(#{u}, '/')</foreach>
+        </if>
         <choose>
             <when test="groupBy == 'SKU'">GROUP BY x.SKU_ID, sk.SKU_NO, st.STYLE_NM, sc.COLOR_DISPLAY_NM, sk.SIZE_CD</when>
             <when test="groupBy == 'STYLE'">GROUP BY st.STYLE_ID, st.STYLE_NO, st.STYLE_NM</when>
@@ -157,6 +160,26 @@
         </choose>
          ORDER BY ORDER_AMT DESC, ORDER_QTY DESC, KEY_ID
          LIMIT #{limit}
+    </select>
+
+    <!-- 이름이나 경로가 같은 관리 분류의 경로. 같은 이름이 여러 곳에 있으면 모두 -->
+    <select id="categoryPaths" resultType="string">
+        SELECT CATEGORY_PATH_KEY_VAL FROM PRD_CATEGORY WHERE CATEGORY_NM = #{name} OR CATEGORY_PATH_KEY_VAL = #{name} ORDER BY CATEGORY_PATH_KEY_VAL
+    </select>
+
+    <!-- 결제 완료 주문의 PG 결제 금액을 결제 수단이나 시각으로 나눈다. 통계와 같은 주문(결제 완료 일시, 테스트 계정 제외)이라 더하면 통계의 PG 결제 금액과 같다. 환불은 빼지 않는다 -->
+    <select id="paidBy" resultType="java.util.LinkedHashMap">
+        SELECT x.k AS keyVal, SUM(x.amt) AS paidAmt, COUNT(*) AS orderCnt
+          FROM (SELECT <choose>
+                       <when test="kind == 'HOUR'">CAST(HOUR(o.PAYMENT_COMPLETED_AT) AS CHAR)</when>
+                       <otherwise>(SELECT MAX(p.PAYMENT_METHOD_CD) FROM PAY_PAYMENT p WHERE p.ORDER_ID = o.ORDER_ID AND p.PAYMENT_STATUS_CD = 'APPROVED' AND p.ABNORMAL_APPROVAL_YN = 'N' AND p.PAYMENT_PURPOSE_CD = 'ORDER')</otherwise>
+                       </choose> AS k, o.PAYMENT_AMT AS amt
+                  FROM ORD_ORDER o
+                 WHERE o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{until}
+                   <if test="channel != null">AND o.SALES_CHANNEL_CD = #{channel}</if>
+                   AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')) x
+         GROUP BY x.k
+         ORDER BY paidAmt DESC, x.k
     </select>
 
     <!-- 가입 유입 경로. UTM 출처가 없으면 유입 도메인 + " (referral)", 둘 다 없으면 "(direct)" .

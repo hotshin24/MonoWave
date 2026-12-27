@@ -429,6 +429,116 @@ class AiBusinessToolTest {
                 "applyStartAt", time(start), "applyEndAt", time(end), "appliedAt", time(applied));
     }
 
+    @Test
+    @DisplayName("매출 나눠 보기: 채널, 할인, 회원과 비회원, 요일의 줄을 더하면 전체와 같고 앞 기간과의 차이도 더하면 전체의 차이와 같다. 날짜마다의 줄과 가장 높은 날은 주지 않는다")
+    void salesSplit() {
+        when(stats.sales(day("2026-11-29"), day("2026-12-05"), null)).thenReturn(full("2026-11-29", 7, with(sale("2026-12-04", "PC", 100_000, 2, 10_000), "guestNetSalesAmt", 30_000L, "guestPaidOrderCnt", 1L), sale("2026-12-05", "APP", 300_000, 3, 0)));
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-27", "PC", 250_000, 4, 0), sale("2026-11-28", "MOBILE_WEB", 50_000, 1, 0)));
+        for (String by : List.of("CHANNEL", "CUSTOMER", "WEEKDAY", "DISCOUNT")) {
+            Rows r = run(stat(500), "sales_stat", "groupBy", by, "compare", "Y");
+            assertUnits(r);
+            assertThat(r.rows()).as(by).isNotEmpty().allSatisfy(m -> assertThat(m).containsKey("segment").doesNotContainKey("date"));
+            assertThat(r.summary()).containsEntry("netSales", 400_000L).containsEntry("netSalesDiff", 100_000L).doesNotContainKeys("bestDate", "bestNetSales");
+            String value = by.equals("DISCOUNT") ? "discount" : "netSales", diff = value + "Diff";
+            assertThat(total(r, value)).as(by).isEqualTo(r.summary().get(value));
+            assertThat(total(r, diff)).as(by).isEqualTo(r.summary().get(diff));
+        }
+        Rows ch = run(stat(500), "sales_stat", "groupBy", "CHANNEL", "compare", "Y");
+        assertThat(ch.rows()).hasSize(3);   // 앞 기간에만 있던 채널도 빠지지 않는다
+        assertThat(ch.rows().getFirst()).containsEntry("netSales", 300_000L).containsEntry("netSalesShareRt", new BigDecimal("75.0")).containsEntry("previousNetSales", 0L).containsEntry("netSalesDiffRt", null);
+        // 주문당 결제 금액 = (순매출 + 취소·환불) / 주문 수
+        assertThat(ch.summary()).containsEntry("perOrderAmt", 82_000L).containsEntry("previousPerOrderAmt", 60_000L).containsEntry("perOrderDiff", 22_000L);
+        assertThat(run(stat(500), "sales_stat", "groupBy", "CUSTOMER").rows().get(1)).containsEntry("segment", "비회원").containsEntry("netSales", 30_000L).containsEntry("orderCnt", 1L);
+    }
+
+    private static long total(Rows r, String key) { return r.rows().stream().mapToLong(m -> ((Number) m.get(key)).longValue()).sum(); }
+
+    @Test
+    @DisplayName("주와 달: 줄마다 든 날과 날 수를 적는다. 1년까지 볼 수 있고 날짜마다는 92일까지다")
+    void salesByWeekAndMonth() {
+        when(stats.sales(day("2026-11-25"), day("2026-12-05"), null)).thenReturn(full("2026-11-25", 11, sale("2026-11-26", "PC", 70_000, 1, 0), sale("2026-12-02", "PC", 30_000, 1, 0)));
+        Rows w = run(stat(500), "sales_stat", "from", day("2026-11-25"), "groupBy", "WEEK");
+        assertThat(w.rows()).extracting(m -> m.get("segment") + " " + m.get("dayCnt") + " " + m.get("netSales")).containsExactly("2026-11-25 ~ 2026-11-29 5 70000", "2026-11-30 ~ 2026-12-05 6 30000");
+        assertThat(run(stat(500), "sales_stat", "from", day("2026-11-25"), "groupBy", "MONTH").rows()).extracting(m -> m.get("segment")).containsExactly("2026-11-25 ~ 2026-11-30", "2026-12-01 ~ 2026-12-05");
+        when(stats.sales(eq(day("2025-12-06")), any(), any())).thenReturn(List.of());
+        assertThat(run(stat(500), "sales_stat", "from", day("2025-12-06"), "to", day("2026-12-05"), "groupBy", "MONTH").rows()).isEmpty();
+        for (String by : List.of("PAYMENT_METHOD", "HOUR")) assertThatThrownBy(() -> run(stat(500), "sales_stat", "from", day("2025-12-06"), "to", day("2026-12-05"), "groupBy", by)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("비교할 기간을 사용자가 정하면 그 기간과 견준다. 한쪽만 주거나 거꾸로거나 오늘이 들면 거절하고, 날 수가 다르거나 겹치면 밝힌다")
+    void ownComparison() {
+        when(stats.sales(day("2026-12-01"), day("2026-12-05"), null)).thenReturn(full("2026-12-01", 5, sale("2026-12-02", "PC", 100_000, 1, 0)));
+        when(stats.sales(day("2026-10-01"), day("2026-10-03"), null)).thenReturn(full("2026-10-01", 3, sale("2026-10-02", "PC", 40_000, 1, 0)));
+        Rows r = run(stat(500), "sales_stat", "from", day("2026-12-01"), "compareFrom", day("2026-10-01"), "compareTo", day("2026-10-03"));
+        assertThat(cond(r)).containsEntry("previousFrom", "2026-10-01").containsEntry("previousTo", "2026-10-03").hasEntrySatisfying("compareNote", n -> assertThat(n.toString()).contains("날 수가 다르다"));
+        assertThat(r.summary()).containsEntry("netSalesDiff", 60_000L).containsEntry("previousDailyNetSales", 13_333L);
+        for (Object[] a : new Object[][]{{"compareFrom", day("2026-10-01")}, {"compareTo", day("2026-10-01")}, {"compareFrom", day("2026-10-03"), "compareTo", day("2026-10-01")}, {"compareFrom", day("2026-12-01"), "compareTo", day("2026-12-06")}})
+            assertThatThrownBy(() -> run(stat(500), "sales_stat", a)).as(List.of(a).toString()).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("결제 수단: 비중과 앞 기간과의 차이를 서버가 내고 순매출이 아니라고 적는다. 앞 기간에만 쓰인 수단도 나온다")
+    void salesByPaymentMethod() {
+        when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(full("2026-12-05", 1, sale("2026-12-05", "PC", 100_000, 2, 0)));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(full("2026-11-28", 1, sale("2026-11-28", "PC", 50_000, 1, 0)));
+        when(stats.paidBy(day("2026-12-05"), day("2026-12-05"), "METHOD", null)).thenReturn(List.of(row("keyVal", "CARD", "paidAmt", 75_000L, "orderCnt", 1L), row("keyVal", "EASY_PAY", "paidAmt", 25_000L, "orderCnt", 1L)));
+        when(stats.paidBy(day("2026-11-28"), day("2026-11-28"), "METHOD", null)).thenReturn(List.of(row("keyVal", "VIRTUAL_ACCOUNT", "paidAmt", 50_000L, "orderCnt", 1L)));
+        Rows r = run(stat(500), "sales_stat", "from", day("2026-12-05"), "groupBy", "PAYMENT_METHOD", "compare", "Y");
+        assertUnits(r);
+        assertThat(r.rows()).hasSize(3);
+        assertThat(r.rows().getFirst()).containsEntry("paidAmt", 75_000L).containsEntry("paidShareRt", new BigDecimal("75.0")).containsEntry("paidDiff", 75_000L).doesNotContainKey("netSales");
+        assertThat(r.rows().get(2)).containsEntry("paidAmt", 0L).containsEntry("paidDiff", -50_000L);
+        assertThat(cond(r).get("compareNote").toString()).contains("순매출이 아니다");
+    }
+
+    private static Map<String, Object> goods(long id, long qty, long amt, long canceled, long returned) {
+        return row("rank", id, "keyId", id, "keyCd", "MW26FWCT00" + id, "keyNm", "상품" + id, "orderQty", qty, "orderAmt", amt, "canceledQty", canceled, "canceledAmt", 0L, "returnedQty", returned);
+    }
+
+    @Test
+    @DisplayName("상품 순서: 고른 것이 많은 순으로 다시 세우고 판매 금액의 순위는 붙이지 않는다. 줄어든 순에는 이번에 하나도 팔리지 않은 상품도 든다")
+    void productOrder() {
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0), goods(3, 4, 3000, 0, 4)));
+        when(stats.products(eq(day("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 9, 9500, 0, 0), goods(4, 7, 8000, 0, 0)));
+        assertThat(order(run(stat(500), "product_stat", "sortBy", "QTY"))).containsExactly("MW26FWCT002", "MW26FWCT001", "MW26FWCT003");
+        Rows back = run(stat(500), "product_stat", "sortBy", "RETURN");
+        assertThat(order(back)).containsExactly("MW26FWCT003", "MW26FWCT001");
+        assertThat(back.rows().getFirst()).containsEntry("returnedRt", new BigDecimal("100.0")).doesNotContainKey("rank");
+        assertThat(cond(back)).containsEntry("sortBy", "반품 수량이 많은 순");
+        Rows down = run(stat(500), "product_stat", "sortBy", "DOWN");
+        assertUnits(down);
+        assertThat(order(down)).containsExactly("MW26FWCT004", "MW26FWCT001");
+        assertThat(down.rows().getFirst()).containsEntry("salesAmt", 0L).containsEntry("salesAmtDiff", -8000L);
+        assertThat(order(run(stat(500), "product_stat", "sortBy", "UP"))).containsExactly("MW26FWCT002", "MW26FWCT003");
+        // 앞 기간을 확인하지 못했으면 차례를 지어내지 않는다
+        when(stats.unconfirmedProductDays(any(), any())).thenReturn(1);
+        Rows unknown = run(stat(500), "product_stat", "sortBy", "DOWN");
+        assertThat(unknown.rows()).isEmpty();
+        assertThat(cond(unknown)).containsKey("previousNote");
+    }
+
+    private static List<Object> order(Rows r) { return r.rows().stream().map(m -> m.get("styleNo")).toList(); }
+
+    @Test
+    @DisplayName("상품 좁히기: 분류는 그 아래까지만 조회하고, 없는 분류와 팔리지 않은 품번은 0건과 까닭으로 답한다")
+    void productFilters() {
+        when(stats.products(any(), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0)));
+        when(stats.categoryPaths("코트")).thenReturn(List.of("OUTER/COAT"));
+        when(stats.products(any(), any(), eq("STYLE"), anyInt(), eq(List.of("OUTER/COAT")))).thenReturn(List.of(goods(2, 9, 5000, 2, 0)));
+        Rows coat = run(stat(500), "product_stat", "category", "코트");
+        assertThat(order(coat)).containsExactly("MW26FWCT002");
+        assertThat(coat.summary()).containsEntry("salesAmt", 5000L);
+        assertThat(cond(run(stat(500), "product_stat", "category", "우주복")).get("note").toString()).contains("분류가 없다");
+        Rows one = run(stat(500), "product_stat", "styleNo", "MW26FWCT002");
+        assertThat(one.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("rank", 2L).containsEntry("canceledRt", new BigDecimal("22.2")));
+        Rows none = run(stat(500), "product_stat", "styleNo", "MW26FWCT009");
+        assertThat(none.rows()).isEmpty();
+        assertThat(none.totalCnt()).isZero();
+        assertThat(cond(none).get("note").toString()).contains("팔린 적이 없는");
+        assertThatThrownBy(() -> run(stat(500), "product_stat", "styleNo", "MW26FWCT002", "groupBy", "BRAND")).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static LocalDate day(String s) { return LocalDate.parse(s); }
 
     private static LocalDateTime time(String s) { return s == null ? null : LocalDateTime.parse(s); }

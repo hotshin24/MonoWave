@@ -229,7 +229,23 @@ public class StatService {
     }
 
     @Transactional
-    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) {
+    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) { return products(from, to, groupBy, limit, null); }
+
+    /** 이름이나 경로로 찾은 관리 분류의 경로. 없는 분류면 빈 것 */
+    @Transactional(readOnly = true)
+    public List<String> categoryPaths(String name) { return mapper.categoryPaths(name); }
+
+    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD)이나 시각(HOUR)으로 나눈다. 주문을 바로 읽어 상품 순위와 같은 기간까지만. 오늘은 지금까지 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> paidBy(LocalDate from, LocalDate to, String kind, String channel) {
+        Period p = period(from, to, props.maxProductDays());
+        LocalDateTime end = p.to().plusDays(1).atStartOfDay(), now = now();
+        return mapper.paidBy(p.from().atStartOfDay(), end.isAfter(now) ? now : end, kind, channel(channel));
+    }
+
+    /** @param categoryPaths 이 관리 분류와 그 아래의 상품만. null이면 전체 */
+    @Transactional
+    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit, List<String> categoryPaths) {
         Period p = period(from, to, props.maxProductDays());
         String g = groupBy == null ? "STYLE" : groupBy;
         if (!GROUP_BY.contains(g)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "묶음 기준은 SKU, STYLE, CATEGORY, BRAND 중 하나입니다.");
@@ -242,7 +258,7 @@ public class StatService {
         LocalDate storedTo = live ? liveFrom.minusDays(1) : p.to();
         List<Map<String, Object>> rows = new ArrayList<>();
         int rank = 0;
-        for (Map<String, Object> r : mapper.productRank(p.from(), storedTo, live, g, n)) {
+        for (Map<String, Object> r : mapper.productRank(p.from(), storedTo, live, g, n, categoryPaths)) {
             Map<String, Object> m = camel(r);
             m.put("rank", ++rank);
             rows.add(m);

@@ -69,5 +69,12 @@ public interface StatMapper {
 
     /** 상품 판매 순위: 저장 행 [from, storedTo] + (live면) 임시 테이블. 묶음 기준 SKU·STYLE·CATEGORY·BRAND, 판매 금액(할인 전) 큰 순 */
     List<Map<String, Object>> productRank(@Param("from") LocalDate from, @Param("storedTo") LocalDate storedTo, @Param("live") boolean live,
-                                          @Param("groupBy") String groupBy, @Param("limit") int limit);
+                                          @Param("groupBy") String groupBy, @Param("limit") int limit,
+                                          @Param("categoryPaths") List<String> categoryPaths);
+
+    /** 이름이나 경로가 이 글과 같은 관리 분류의 경로. 없으면 빈 것 */
+    List<String> categoryPaths(@Param("name") String name);
+
+    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD)이나 시각(HOUR)으로 나눈 것 [from, until) */
+    List<Map<String, Object>> paidBy(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("kind") String kind, @Param("channel") String channel);
 }
