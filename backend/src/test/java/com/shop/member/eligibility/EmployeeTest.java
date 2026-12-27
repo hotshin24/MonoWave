@@ -392,6 +392,8 @@ class EmployeeTest {
         Termination t = decide(id, true, B);
         assertThat(order(unpaid).get("ORDER_STATUS_CD")).isEqualTo("PAYMENT_EXPIRED");
         assertThat(order(paid)).containsEntry("HOLD_REASON_CD", "EMPLOYEE_ELIGIBILITY_REVIEW");
+        assertThat(row("SELECT * FROM ORD_ORDER_RECORD WHERE ORDER_ID = ? AND ORDER_CHANGE_TYPE_CD = 'HOLD'", paid)).as("처리 기록에도 같은 사유 (V339)")
+                .containsEntry("CHANGE_REASON_CD", "EMPLOYEE_ELIGIBILITY_REVIEW");
         assertThat(order(shipped).get("HOLD_REASON_CD")).isNull();
         assertThat(order(unknown).get("ORDER_STATUS_CD")).isEqualTo("PAYMENT_PENDING");
         assertThat(t.paymentPendingOrderCnt).isEqualTo(1);
