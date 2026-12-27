@@ -269,6 +269,9 @@ class AiAnswerReaderTest {
         assertThat(said.apply("지금 결제 대기인 주문은 0건입니다.")).contains("결제 대기인 주문은 0건입니다");
         assertThat(said.apply("지금 결제를 기다리는 주문은 없습니다.")).contains("없습니다");
         assertThat(said.apply("지금 결제 대기인 주문은 7건입니다.")).doesNotContain("7건");
+        assertThat(said.apply("결제 만료된 주문은 0건입니다.")).as("4건이 있다").doesNotContain("0건");
+        assertThat(said.apply("완료 주문은 1,202건이고 결제 대기는 0건입니다.")).contains("0건");
+        assertThat(said.apply("결제 만료는 4건, 결제 대기는 0건입니다.")).contains("0건");
     }
 
     @Test

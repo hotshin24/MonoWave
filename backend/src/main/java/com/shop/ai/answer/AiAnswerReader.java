@@ -984,12 +984,14 @@ public class AiAnswerReader {
         /** 이번에 조회한 날. 질문에만 있는 날은 들지 않는다 */
         private final Set<String> read = new HashSet<>();
         private final String given;
+        private final Collection<Outcome> seen;
 
         Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
 
         /** @param facts 질문의 수를 근거로 쓰지 않는가. 번호와 날짜는 무엇을 물었는지 가리키는 말이라 그대로 쓸 수 있다 */
         Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
+            this.seen = outcomes;
             this.given = given == null ? "" : given;
             add(given);
             add(ShopTalk.digits(given));
@@ -1164,6 +1166,7 @@ public class AiAnswerReader {
             if (general && (PERSONAL.matcher(s).find() || SOMEONE.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
+            if (typed && ZeroStatus.wrong(s, seen)) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000
             // 기간의 끝날은 이번에 조회한 날이어야 한다. 자료를 읽은 날(27일)이 우연히 맞아 "12월 14일부터 27일까지"가 지나가지 않게
             if (typed && NEXT_DAY.matcher(rest).results().anyMatch(m -> m.group(3).matches(".*(?:부터|에서|[~∼〜–—-]).*") && !read.contains(two(m.group(1)) + "-" + two(m.group(4).replace("일", ""))))) return false;
