@@ -140,6 +140,11 @@ class AiToolDbTest {
         Outcome d = call(root, "supply_deadlines");
         assertThat(d.totalCnt()).isEqualTo(supply.list(null, 1, 20).totalCnt());
         assertThat(d.rows()).isNotEmpty().allSatisfy(r -> assertThat(r.keySet()).contains("orderNo", "dueDt").doesNotContain("shipmentRequestId", "orderItemId"));
+        java.time.LocalDate today = home.today();
+        assertThat(d.rows()).allSatisfy(r -> {   // 지난 날수는 서버가 센다. 지나지 않았으면 비어 있다
+            java.time.LocalDate due = java.time.LocalDate.parse(r.get("dueDt").toString());
+            assertThat(r.get("overdueDays")).isEqualTo(due.isBefore(today) ? due.until(today, java.time.temporal.ChronoUnit.DAYS) : null);
+        });
         assertThat(call(root, "today_todo").rows()).hasSize(home.todo(1).counts().size());
         assertThat(((Number) call(ich, "shipment_stalls").rows().getFirst().get("cutoffMissed")).longValue()).isEqualTo(queries.shipmentStallCounts(List.of(1L)).cutoffMissedCnt());
         assertThat(((Number) call(ich, "shipment_stalls").rows().getFirst().get("stalledCnt")).longValue()).isEqualTo(queries.stalledShipmentCount(List.of(1L)) + queries.shipmentStallCounts(List.of(1L)).cutoffMissedCnt());
@@ -315,6 +320,11 @@ class AiToolDbTest {
         assertThat(call(ich, "warehouse_stock").rows()).singleElement().satisfies(r -> assertThat(((Number) r.get("normalQty")).longValue()).isEqualTo(n("SELECT SUM(NORMAL_QTY) FROM INV_STOCK WHERE WAREHOUSE_ID = 1")));
 
         assertThat(sum(call(root, "open_refunds"), "total")).isEqualTo(n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'"));
+        String oldest = "SELECT DATEDIFF('%s', MIN(REFUND_DUE_DT)) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'".formatted(home.today());
+        if (n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'") > 0) {
+            long days = n(oldest);
+            assertThat(call(root, "open_refunds").summary().get("overdueDays")).isEqualTo(days > 0 ? days : null);
+        }
         assertThat(sum(call(root, "inquiry_status"), "total")).isEqualTo(n("SELECT COUNT(*) FROM CLM_INQUIRY"));
 
         String open = "SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'COURIER_RETURNING')";
