@@ -72,7 +72,7 @@ final class AdPhrases implements AiPhrases {
 
     private static String notice(Outcome o) {
         return o.conditions().get("styleNo") + ": " + (o.rows().isEmpty() ? "비어 있는 고시 항목을 찾지 못했습니다. 적힌 내용이 맞는지는 보지 않았습니다."
-                : "비어 있는 고시 항목은 " + String.join(", ", o.rows().stream().map(r -> r.get("item").toString()).toList()) + "입니다." + (o.truncated() ? " 이 밖에 더 있습니다." : ""));
+                : "고시에서 비어 있는 것은 " + String.join(", ", o.rows().stream().map(r -> r.get("item").toString()).map(m -> m.equals("고시 항목") ? "소재와 세탁 방법 같은 항목 전부" : m).toList()) + "입니다." + (o.truncated() ? " 이 밖에 더 있습니다." : ""));
     }
 
     private static String price(Outcome o) {

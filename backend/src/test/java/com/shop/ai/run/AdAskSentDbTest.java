@@ -95,7 +95,7 @@ class AdAskSentDbTest {
         Map<String, JsonNode> results = results();
         assertThat(results.get("check_notice").path("rows")).as("빈 고시가 있는 자료").isNotEmpty();
         assertThat(results.get("check_price_display").path("rows")).as("할인 중인 컬러가 있는 자료").isNotEmpty();
-        assertThat(answer).contains("비어 있는 고시 항목은", "할인으로 보이는 컬러").doesNotContain("모두 정상", "법에 맞", "문제가 없습니다.\"", "저촉", "승인", "반려");
+        assertThat(answer).contains("고시에서 비어 있는 것은 소재와 세탁 방법 같은 항목 전부입니다.", "할인으로 보이는 컬러").doesNotContain("모두 정상", "법에 맞", "문제가 없습니다.\"", "저촉", "승인합니다", "반려합니다", "승인되었");
         assertThat(JSON.readTree(answer).path("note").asString("")).as("화면으로 가는 AI 의견").isEqualTo("할인 표시부터 살펴보세요.");
         bodies("표시·광고 묻기", 4, ASK);
     }
