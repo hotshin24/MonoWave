@@ -1,5 +1,9 @@
 # 백엔드 설정. 로컬 DB는 저장소 루트 compose.yaml. 접속 정보는.env와 같은 이름의 환경 변수로 바꾼다.
 spring:
+  jackson:
+    deserialization:
+      # 수량·ID 같은 정수 칸으로 소수를 잘라 넣지 않는다. BigDecimal·실수 칸은 그대로 읽는다.
+      accept-float-as-int: false
   application:
     name: shop-backend
   datasource:
