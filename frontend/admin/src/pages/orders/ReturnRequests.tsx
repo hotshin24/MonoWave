@@ -180,7 +180,7 @@ export function ProxyReturnDialog({ orderNo, items, gift, giftMax = 0, remaining
           </p>
         )}
         <p className={form.small}>접수 일시는 배송 완료일부터 7일 안이어야 합니다. 불량, 오배송, 설명과 다름은 3개월까지 받습니다.</p>
-        {askGift && gift && <FreebieReturnChoice gift={gift} max={giftMax} value={giftQty} onChange={setGiftQty} control={form.control} />}
+        {askGift && gift && <FreebieReturnChoice gift={gift} max={giftMax} value={giftQty} onChange={setGiftQty} control={form.control} ko />}
         <MemoField value={memo} onChange={setMemo} label="메모 (고객이 말한 내용)" maxLength={334} />
       </form>
     </Dialog>
