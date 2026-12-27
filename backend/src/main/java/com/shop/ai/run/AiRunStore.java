@@ -285,7 +285,7 @@ class AiRunStore {
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
                 AiAnswerReader.Rules rules = new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent).voiceText(voiceServerText).assuming(def.code().equals("BUSINESS_SIMULATOR"));
-                answer = read(def, given, result, finderServerText && def.code().equals("PRODUCT_FINDER") ? rules.forFinder() : rules);
+                answer = com.shop.ai.answer.Dropped.during(runId, def.code(), def.forAdmin(), () -> read(def, given, result, finderServerText && def.code().equals("PRODUCT_FINDER") ? rules.forFinder() : rules));
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;

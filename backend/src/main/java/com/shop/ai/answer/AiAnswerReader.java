@@ -163,6 +163,7 @@ public class AiAnswerReader {
         for (JsonNode c : a.path("checkPoints")) {
             if (rules.forAdmin() && Foreign.in(c.asString(), evidence.values())) foreign = true;
             else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(rules.forAdmin() ? Periods.honest(c.asString().strip(), evidence.values()) : c.asString().strip());
+            else Dropped.line("확인할 점: " + (ok.text(c.asString()) ? limit(c.asString(), evidence, rules) : "Allowed (자료에 없는 값)"), c.asString());
         }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
@@ -279,6 +280,7 @@ public class AiAnswerReader {
         if (rules.forAdmin() && !text.isEmpty()) {   // 관리자 답은 우리말 문장만
             String kept = Foreign.strip(text, evidence.values());
             foreign |= !kept.equals(text);
+            Dropped.step("Foreign (우리말이 아닌 문장)", text, kept);
             if (kept.isEmpty() && foreign) text = Executions.ONLY_READ;
             else text = kept;
         }
@@ -292,6 +294,7 @@ public class AiAnswerReader {
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 기록의 상태를 말하는 자리는 서버가 쓴다
             Records.Told t = Records.tell(text, evidence, rules);
             told = t.lines();
+            Dropped.step("Records (기록의 상태는 서버가 씀)", text, t.text());
             if (!t.text().equals(String.join(" ", text.split("(?<=[.!?。])\\s+|\\n")))) text = t.text().isEmpty() ? Executions.ONLY_READ : t.text();
         }
         if (rules.general() && !rules.voice() && NO_SIZES.matcher(text).find() && evidence.values().stream().noneMatch(o -> o.ok() && (o.rows() + " " + o.conditions()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:no |not |without )[a-z ]{0,20}measure.*"))) text = "";
@@ -306,11 +309,13 @@ public class AiAnswerReader {
                 else if (rules.assumes()) cut = true;   // 가정으로 준 수를 있었던 일처럼 적은 문장만 뺀다. 가정에 "조회한 자료에 없는 수"라고 적지 않는다
                 else if (echoed == null) echoed = n;
             }
+            Dropped.step("echoed (질문에만 있는 수)", text, String.join("\n", kept));
             if (echoed != null || cut) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
             if (rules.assumes()) ok.assume();   // 위에서 남긴 문장의 가정을 아래의 수 검사가 다시 빼지 않게
         }
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && (!ok.text(text) || SizeFacts.feels(text, info));   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
+        Dropped.step(s -> over(s, evidence, rules) ? limit(s, evidence, rules) : "Completion (끝난 일로 읽힘)", text, shown.text());
         text = shown.text();
         // 버린 글의 자리는 서버가 상품 자료로 쓴다. 검사는 그대로이고, 버린 글과 함께 온 확인할 점과 되묻기도 보이지 않는다
         if (info != null && (advised || text.isEmpty() || !ok.text(text) || !Materials.supported(text, given + " " + sized.rows() + " " + sized.conditions()))) {
@@ -327,6 +332,7 @@ public class AiAnswerReader {
         if (rules.forAdmin() && !noFacts && !text.isEmpty() && !text.equals(Executions.ONLY_READ) && !ok.text(text)) {
             Sentences.Kept k = Sentences.keep(text, s -> ok.text(s) && !over(s, evidence, rules));
             if (!k.text().isEmpty() && ok.text(k.text()) && !over(k.text(), evidence, rules)) {
+                Dropped.step(s -> ok.text(s) ? "Sentences (이어진 문장)" : "Allowed (자료에 없는 값)", text, k.text());
                 text = k.text();
                 partly = k.notice();
             }
@@ -334,7 +340,11 @@ public class AiAnswerReader {
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
-            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) {
+                Dropped.step(s -> ok.text(s) ? "답 전체 (남은 것이 없음)" : "답 전체: Allowed (자료에 없는 값)", text, "");
+                return null;
+            }
+            Dropped.step(s -> ok.text(s) ? "글 전체 (다른 문장 때문에 함께)" : "글 전체: Allowed (자료에 없는 값)", text, "");
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
@@ -378,6 +388,11 @@ public class AiAnswerReader {
     /** 이번에 설계 기록을 읽고 설명하는 답인가 (설계·아키텍처 검토만 그 도구를 가진다). 까닭과 지난 결정이 본업의 말이라 업무 자료의 답과 다르게 본다. 수는 그대로 맞댄다 */
     private static boolean explains(Map<String, Outcome> evidence, Rules rules) {
         return rules.forAdmin() && !rules.meeting() && evidence.values().stream().anyMatch(o -> o.ok() && o.tool().equals("read_doc") && !o.rows().isEmpty());
+    }
+
+    /** over가 막은 까닭의 이름. 기록에만 쓴다 */
+    private static String limit(String text, Map<String, Outcome> evidence, Rules rules) {
+        return Overreach.in(text) ? "Overreach (할 수 없는 말)" : Completion.unsupported(text, evidence.values(), rules.labels()) ? "Completion (끝난 일로 읽힘)" : "over의 나머지 (모두 통과, 이름, 관리자의 말)";
     }
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
@@ -580,6 +595,7 @@ public class AiAnswerReader {
             boolean stray = p.path("row").isIntegralNumber() && (row == null || o == null || row < 0 || row >= o.rows().size() || no != null && !no.equals(o.conditions().get("styleNo")) && !o.rows().get(row).containsValue(no));   // 없는 줄이거나 다른 상품의 줄. 상품 하나를 조회한 도구는 품번이 줄이 아니라 조건에 있다
             if (i == null || i.needsData() && (o == null || !o.ok() || stray || no != null && !holds(o, no))) {
                 unknown++;
+                Dropped.line("고른 항목: " + (i == null ? "없는 항목" : "자료나 줄이 맞지 않음"), p.toString());
                 continue;
             }
             AiPhrases.Pick x = i.needsData() ? new AiPhrases.Pick(i.code(), no, ref, row) : new AiPhrases.Pick(i.code(), null, null);
