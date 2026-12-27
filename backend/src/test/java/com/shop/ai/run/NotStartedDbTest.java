@@ -191,7 +191,7 @@ class NotStartedDbTest {
         assertThat(refusal(me, question("STYLIST", style))).isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         assertThat(BODIES).isEmpty();
         assertThat(refusal(me, question("PRODUCT_FINDER", style))).isEqualTo("받음");
-        AiHostileBase.waitUntil(() -> engine.load().runs() == 0);
+        AiHostileBase.waitUntil(() -> !BODIES.isEmpty());   // 시작하기 전에도 도는 실행은 0이라, 업체에 닿은 것을 기다린다. 닿지 않으면 아래에서 떨어진다
         assertThat(BODIES).as("시작한 것은 업체로 나간다: 앞의 0건은 가짜 업체가 끊겨서가 아니다").isNotEmpty();
     }
 
