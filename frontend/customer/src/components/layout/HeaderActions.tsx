@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useShell } from "./ShellProvider";
-import { useSession } from "./session";
+import { useSession, useWasSignedIn } from "./session";
 import { useBagCount } from "./bag";
 import { useSignOut } from "./useSignOut";
 import styles from "./SiteHeader.module.css";
@@ -40,9 +40,10 @@ export function BagButton() {
   );
 }
 
-/** 로그인했으면 Account · Sign out, 아니면 Sign in. 확인 전에는 자리만 둔다 */
+/** 로그인했으면 Account · Sign out, 아니면 Sign in. 확인 전에는 자리만 둔다: 지난번에 로그인했으면 두 개, 아니면 하나의 너비라 확인이 끝나도 옆의 링크가 밀리지 않는다 */
 export function AccountLink() {
   const { status } = useSession();
+  const wasIn = useWasSignedIn();
   if (status === "signedIn")
     return (
       <>
@@ -51,13 +52,18 @@ export function AccountLink() {
       </>
     );
   if (status === "signedOut") return <SignInLink />;
-  return <span className={styles.accountPending} aria-hidden="true">Sign in</span>;
+  return (wasIn ? ["Account", "Sign out"] : ["Sign in"]).map((t) => (
+    <span key={t} className={styles.accountPending} aria-hidden="true">
+      {t}
+    </span>
+  ));
 }
 
 /** Sign in: 팝업을 연다. 주소는 /login이라 새 탭으로 열면 쪽으로 보인다 */
 function SignInLink() {
   const { openAuth } = useShell();
   return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- 누르면 팝업이 열리고 옮겨 가지 않는다. 주소는 새 탭으로 열 때만 쓴다
     <a
       href="/login"
       onClick={(e) => {
