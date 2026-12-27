@@ -542,6 +542,8 @@ class AiBusinessToolTest {
         Map<String, Object> both = run(stat(500), "product_stat").summary();
         assertThat(((Map<?, ?>) both.get("topByQty")).get("styleNo")).isEqualTo("MW26FWCT002");
         assertThat(((Map<?, ?>) both.get("topBySales")).get("styleNo")).isEqualTo("MW26FWCT001");
+        assertThat(cond(run(stat(500), "product_stat")).get("note").toString()).contains("모든 컬러와 사이즈를 더한");
+        assertThat(cond(run(stat(500), "product_stat", "groupBy", "BRAND")).get("note").toString()).doesNotContain("컬러");
         Rows cut = run(stat(3), "product_stat");
         assertThat(cut.summary()).doesNotContainKeys("topByQty", "topBySales");
         assertThat(cond(cut).get("note").toString()).contains("3개까지만 읽었다");

@@ -49,7 +49,7 @@ class MeetingWordsTest {
     @DisplayName("상품 순위와 재고: 세는 말은 상품의 분류를 따르고, 재고는 모든 옵션의 수와 가장 적은 옵션의 수를 함께 쓴다")
     void unitsAndStock() {
         assertThat(text(out("product_stat", row("soldQty", 30), row("from", "2026-12-25", "to", "2026-12-25", "groupBy", "상품"), 7, List.of(row("rank", 1, "name", "Loafer", "styleNo", "MW26FWSB103", "soldQty", 20, "salesAmt", 2_000_000)))))
-                .isEqualTo("12월 25일 판매 금액이 가장 큰 상품은 Loafer(MW26FWSB103)입니다. 20켤레, 2,000,000원어치가 팔렸습니다. 팔린 상품은 모두 7개입니다.");
+                .isEqualTo("12월 25일 판매 금액이 가장 큰 상품은 Loafer(MW26FWSB103)입니다. 모든 컬러를 더해 20켤레, 2,000,000원어치가 팔렸습니다. 팔린 상품은 모두 7개입니다.");
         List<Map<String, Object>> l = List.of(row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "M", "orderableQty", 1), row("warehouse", "부산", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "M", "orderableQty", 2),
                 row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "L", "orderableQty", 60));
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).isEqualTo("Wool Coat(MW26FWCT001)의 주문 가능 재고는 모든 옵션을 더해 63장입니다. 가장 적은 옵션은 Black / M로 3장 남아 있습니다.");

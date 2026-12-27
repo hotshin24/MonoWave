@@ -494,7 +494,7 @@ public class StatTools {
             List<Map<String, Object>> raw = read.apply(p);
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
-                    "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. 순판매 수량(netQty)만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 " + all + "개까지만 읽었다. 팔린 상품이 모두 몇 개인지와 전체 합계는 알 수 없다.")));
+                    "note", today(p, (g.equals("STYLE") ? "상품마다 모든 컬러와 사이즈를 더한 숫자다. 이름에 든 컬러만의 숫자가 아니므로 \"모든 컬러를 더해\"라고 함께 쓴다. " : "") + "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. 순판매 수량(netQty)만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 " + all + "개까지만 읽었다. 팔린 상품이 모두 몇 개인지와 전체 합계는 알 수 없다.")));
             if (category != null) cond.put("category", category.strip());
             if (sort != null) cond.put("sortBy", SORTS.get(sort) + (moved ? " 순" : "이 많은 순"));
             LocalDate blind = asked(() -> stats.lastWithoutReturns(p.from(), p.to()));

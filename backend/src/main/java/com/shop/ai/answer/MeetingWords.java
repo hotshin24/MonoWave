@@ -196,10 +196,11 @@ public final class MeetingWords {
         Map<String, Object> top = o.rows().stream().min(Comparator.comparingLong(r -> Ko.num(r.get("rank")))).orElseThrow();
         boolean style = top.get("styleNo") != null;
         String who = Objects.toString(top.get("name"), "") + (style ? "(" + top.get("styleNo") + ")" : ""), unit = style ? goods.apply(top.get("styleNo").toString()).unit() : "개";
-        if (o.conditions().get("sortBy") != null) return period(o) + " 판매를 " + o.conditions().get("sortBy") + "으로 세우면 첫째는 " + who + "입니다. " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다." + today(o);   // 판매 금액의 순위가 아니다
-        if (o.conditions().get("styleNo") != null) return period(o) + "에 " + who + "의 판매는 " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "입니다." + today(o);
+        String all = style ? "모든 컬러를 더해 " : "";    
+        if (o.conditions().get("sortBy") != null) return period(o) + " 판매를 " + o.conditions().get("sortBy") + "으로 세우면 첫째는 " + who + "입니다. " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다." + today(o);   // 판매 금액의 순위가 아니다
+        if (o.conditions().get("styleNo") != null) return period(o) + "에 " + who + "의 판매는 " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "입니다." + today(o);
         String of = o.conditions().get("category") == null ? "" : " " + o.conditions().get("category") + "에서";
-        return period(o) + of + " 판매 금액이 가장 큰 " + Ko.topic(by) + " " + who + "입니다. " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다."
+        return period(o) + of + " 판매 금액이 가장 큰 " + Ko.topic(by) + " " + who + "입니다. " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다."
                 + (o.totalCnt() > 1 && !o.summary().isEmpty() ? " 팔린 " + Ko.topic(by) + " 모두 " + Ko.n(o.totalCnt()) + "개입니다." : "") + today(o);
     }
 
