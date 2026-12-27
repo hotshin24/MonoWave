@@ -129,6 +129,11 @@ public class AiAnswerReader {
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
     public static AiAnswer read(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
+        // 사이즈 도우미는 보고 있는 상품만 말한다. 모델이 다른 상품을 더 읽었어도 그 값은 근거가 아니다: 이름 없이 붙으면 이 상품의 실측으로 읽힌다
+        return rules.general() ? read0(raw, given, SizeFacts.viewed(given, evidence), rules) : read0(raw, given, evidence, rules);
+    }
+
+    private static AiAnswer read0(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
         JsonNode a;
         try {
             a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
@@ -214,6 +219,7 @@ public class AiAnswerReader {
             used.clear();
             evidence.forEach((ref, o) -> { if (o == sized) used.add(ref); });
         }
+        if (rules.general()) points.removeIf(p -> SizeFacts.feels(p, info));
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
@@ -294,7 +300,7 @@ public class AiAnswerReader {
             if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
         }
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
-        boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
+        boolean claimed = shown.removed(), advised = rules.general() && (!ok.text(text) || SizeFacts.feels(text, info));   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
         // 버린 글의 자리는 서버가 상품 자료로 쓴다. 검사는 그대로이고, 버린 글과 함께 온 확인할 점과 되묻기도 보이지 않는다
         if (info != null && (advised || text.isEmpty() || !ok.text(text) || !Materials.supported(text, given + " " + sized.rows() + " " + sized.conditions()))) {
@@ -842,6 +848,10 @@ public class AiAnswerReader {
             SIZE_NAME = Pattern.compile("\\b(?:XXS|XS|S|M|L|XL|XXL|XXXL|FREE)\\b|(?i:\\bsize \\S+|\\b(?:a|an|the) (?:small|medium|(?:extra )?large)\\b(?! \\w))"),
             ADVICE = Pattern.compile("(?i)\\b(?:choose|take|pick|order|buy|get|try|go|suggest|advise|want|need|should|would|will|works?|good|great|better|best|safe|ideal|for you|you|fits?|suits?)\\b|고르|선택|좋");
 
+    /** 모델 말고 다른 사람이 입은 모습이나 고를 것을 말하는 글: "A 175 cm person will look great", "people usually go with the middle option" */
+    private static final Pattern SOMEONE = Pattern.compile("(?i)\\b(?:persons?|people|someone|somebody|anyone|everyone|shoppers?|customers?|buyers?|wearers?|men|women|guys|ladies|those who)\\b(?!['’]s)|\\blooks? (?:great|good|nice|amazing|best|better|flattering|perfect)\\b|\\bflatter\\w*|\\b(?:middle|in-between) (?:option|size|one)\\b|\\b(?:go|going) (?:with|for)\\b|\\bopt(?:s|ed|ing)? for\\b"
+            + "|사람|분들|어울(?:려|립|리)");
+
     /** 한 문장에 사이즈 이름과 권하는 말이 함께 있는가 */
     private static boolean advises(String s) {
         for (String one : s.split("(?<=[.!?。])\\s+|\\n")) if (SIZE_NAME.matcher(one).find() && ADVICE.matcher(one).find()) return true;
@@ -998,7 +1008,7 @@ public class AiAnswerReader {
 
         boolean text(String s) {
             s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
-            if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
+            if (general && (PERSONAL.matcher(s).find() || SOMEONE.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000

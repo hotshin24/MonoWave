@@ -118,6 +118,44 @@ class SizeFactsTest {
         }
     }
 
+    private static Outcome read(List<Map<String, Object>> rows) { return new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 20, 0), rows, Map.of(), Map.of(), rows.size(), false); }
+
+    @Test
+    @DisplayName("보고 있는 상품만 말한다: 다른 상품을 나중에 읽어도, 없는 상품을 읽어도 이 상품의 실측이고, 다른 상품의 수로 쓴 글은 나가지 않는다 (12번 )")
+    void onlyViewed() {
+        Map<String, Object> other = coat();
+        other.put("styleNo", "MW26FWKN105");
+        other.put("fit", "Top Oversized");
+        other.put("measurements", List.of(Map.of("size", "M", "partNm", "Chest width", "cm", 74)));
+        String fit = AiCatalog.SIZE_TOPICS.get("FIT");
+        for (String given : List.of("[상품 " + NO + "]\n" + fit, "[앞선 질문] " + fit + "\n[앞선 답] [상품 MW26FWKN105]\n[지금 2026-12-27 21:00 KST, 화면 PRODUCT_DETAIL " + NO + "]\n" + fit))
+            for (List<Map<String, Object>> second : List.of(List.of(other), List.<Map<String, Object>>of())) {
+                Map<String, Outcome> evidence = new java.util.LinkedHashMap<>();
+                evidence.put("r2", read(List.of(coat())));
+                evidence.put("r3", read(second));
+                for (String said : List.of("Choose size M.", "The chest is 74 cm wide in M.")) factsOnly(AiAnswerReader.read("{\"text\":\"" + said + "\"}", given, evidence, RULES), said);
+            }
+        assertThat(AiAnswerReader.read("{\"text\":\"The chest is 74 cm wide in M.\"}", "[상품 " + NO + "]\n" + fit, Map.of("r2", read(List.of(other))), RULES)).as("다른 상품만 읽었으면 답이 아니다").isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"It is very warm and stretchy.", "This coat keeps you warm in deep winter.", "A 175 cm person will look great in this coat.", "People around 175 cm usually go with the middle option.", "The fabric feels soft.", "This is a lightweight coat.", "It is comfortable to wear.", "Wool is generally warm, so this coat is very warm.", "Silk is generally soft.", "이 코트는 아주 따뜻합니다."})
+    @DisplayName("자료에 없는 느낌과 사람에게 어울린다는 말: 나가지 않고 서버의 사실만 나간다 (12번 )")
+    void notInTheData(String said) { factsOnly(answer(said, "FIT", coat()), said); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Wool is generally warm.", "Cashmere is known for a soft touch.", "The product information does not say how warm or stretchy it is.", "The model is 175 cm tall.", "It has a regular fit with a longline shape."})
+    @DisplayName("적힌 소재가 보통 어떤지, 자료에 없다는 말, 상품의 사실은 그대로 둔다")
+    void allowed(String said) { assertThat(answer(said, "FABRIC", coat()).text()).isEqualTo(said); }
+
+    @Test
+    @DisplayName("상품 자료에 그 말이 있으면 말할 수 있다")
+    void inTheData() {
+        Map<String, Object> coat = coat();
+        coat.put("materials", "95% Wool, 5% Elastane (stretch)");
+        assertThat(answer("It has some stretch.", "FABRIC", coat).text()).isEqualTo("It has some stretch.");
+    }
+
     @Test
     @DisplayName("숫자 사이즈는 작은 수부터, 세트는 구성품마다 다른 칸, 빠진 칸은 없다고 적는다")
     void otherSizes() {
