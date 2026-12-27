@@ -20,3 +20,10 @@ export function voiceBagAnswer<T extends { text: string; execution?: { text: str
     ? `${qty}개 담을까요?` : answer.text;
   return { ...answer, text, ...(receipt && answer.execution ? { execution: { ...answer.execution, text: receipt } } : {}) };
 }
+
+/** 서버의 정해진 문장(VoiceWords의 HIGHLIGHT)에는 무엇을 찾았는지가 없다. 화면의 상품으로 몇 개인지와 첫 상품의 이름, 가격을 읽는다. 그 밖의 글은 그대로 읽는다 */
+export function foundText(text: string, cards: { styleNm: string; salePriceAmt?: number | null }[]): string {
+  const first = cards[0];
+  if (text !== "고른 상품을 표시할게요." || !first) return text;
+  return `상품 ${cards.length}개를 보여 드릴게요. 첫 번째는 ${first.styleNm}${first.salePriceAmt == null ? "" : `, ${first.salePriceAmt.toLocaleString("ko-KR")}원`}이에요.`;
+}

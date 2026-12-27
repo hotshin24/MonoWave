@@ -825,3 +825,15 @@ test("서버의 스위치가 꺼져 있으면 음성 탭이 없고, 켜져 있�
   await dock(page).getByRole("button", { name: "Send", exact: true }).click();
   await expect(dock(page).getByText("한 개를 찾았습니다.")).toBeVisible();
 });
+
+test("찾은 상품을 읽을 때 서버의 정해진 문장이면 몇 개인지와 첫 상품의 이름, 가격을 읽고, 더 읽어 달라면 둘째부터 읽는다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  await fakeAi(page, "members", [ok({ text: "고른 상품을 표시할게요.", products: [card, { ...card, styleId: 2, styleNo: "MOCK002", styleNm: "Other Coat", salePriceAmt: 99000 }], actions: [{ type: "HIGHLIGHT", styleNo: "MOCK001" }] })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "코트 보여 줘");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("상품 2개를 보여 드릴게요. 첫 번째는 Mock Wool Coat, 199,000원이에요.");
+  await say(page, "더 읽어 줘");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("2번, Other Coat, 99,000원.");
+});

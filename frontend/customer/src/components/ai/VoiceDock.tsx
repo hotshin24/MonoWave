@@ -16,7 +16,7 @@ import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { hasLongNumber, isStopWord, listen, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
-import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
+import { foundText, voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { MIC_ERRORS } from "@/lib/voiceText";
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
@@ -286,7 +286,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다
         // 바로 담을 때는 담겠다는 말이 아니라 담은 결과를 읽는다
-        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer));
+        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(foundText(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer), cardsOf(last)));
       }
       return perform(actions);
     });
@@ -561,7 +561,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           }}
         >
           {aiServiceModes.voice === "demo" && c.turns.length === 0 && <p>Demo: Test model answers. No external AI is called.</p>}
-          {c.turns.length === 0 && <p>Speak in Korean, or type in Korean or English. Try <span lang="ko">“검은색 코트 보여 줘”</span> or <span lang="ko">“30만 원 이하 가방 찾아 줘”</span>.</p>}
+          {c.turns.length === 0 && <p>Speak in Korean, or type in Korean or English. Try <span lang="ko">“검은색 코트 보여 줘”</span> or <span lang="ko">“30만 원 이하 티셔츠 찾아 줘”</span>.</p>}
           {turns.map((t) => (
             <div key={t.key}>
               <p className={styles.question} lang={/[가-힣]/.test(t.question) ? "ko" : undefined}>
