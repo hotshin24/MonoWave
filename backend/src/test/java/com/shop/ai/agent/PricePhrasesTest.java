@@ -151,12 +151,14 @@ class PricePhrasesTest {
                 row("type", "판매가", "target", "상품 전체", "amount", 1_500_000L, "startAt", "2026-10-01T00:00", "endAt", "2026-10-31T00:00", "state", "끝남")), row("plannedCnt", 0), row("styleNo", A), 4);
         String now = "MW26FWKN103: 지금 판매가는 상품 전체 1,990,000원입니다 (끝나는 때 없음). 따로 정한 판매가: 컬러 Black 1,791,000원 (2027-01-01 00:00까지). 나머지 컬러는 상품 전체 가격으로 팔립니다. 정가: 상품 전체 1,990,000원 (끝나는 때 없음).";
         assertThat(write("NOW_PRICES", A, prices)).isEqualTo(now);
+        Outcome over = out("style_prices", List.of(row("type", "판매가", "target", "컬러 Black", "amount", 1_791_000L, "startAt", "2026-12-01T00:00", "endAt", "2026-12-09T00:00", "state", "적용 중")), Map.of(), row("styleNo", A), 1);
+        assertThat(write("NOW_PRICES", A, over)).as("끝나는 때가 지났는데 가격 배치가 돌지 않음").contains("1,791,000원 (끝나는 때 2026-12-09 00:00이 지났는데 아직 적용 중으로 남아 있음)").doesNotContain("까지)");
         assertThat(write("PAST_PRICES", A, prices)).contains("1,500,000원").doesNotContain("1,990,000원");
         AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
         AiAnswer rows = AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"NOW_PRICES\",\"styleNo\":\"" + A + "\",\"ref\":\"r2\",\"row\":0},{\"item\":\"NOW_PRICES\",\"styleNo\":\"" + A + "\",\"ref\":\"r2\",\"row\":1}]}", Map.of("r2", prices), rules, P);
         assertThat(rows.text()).isEqualTo(now + "\n" + AiPhrases.HUMAN);
         assertThat(rows.missingParts()).isEmpty();
-        assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"OTHER_PLANNED\",\"ref\":\"r2\"}]}", Map.of("r2", prices), rules, P).text()).startsWith(now);
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"OTHER_PLANNED\",\"ref\":\"r2\"}]}", Map.of("r2", prices), rules, P).text()).as("물은 것이 먼저, 지금 가격은 뒤").isEqualTo("MW26FWKN103: 아직 시작하지 않은 가격 예약이 없습니다.\n" + now + "\n" + AiPhrases.HUMAN);
         assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"OTHER_PLANNED\",\"styleNo\":\"MW26FWKN999\",\"ref\":\"r2\",\"row\":0}]}", Map.of("r2", prices), rules, P).missingParts()).as("다른 품번은 그대로 버린다").isNotEmpty();
     }
 

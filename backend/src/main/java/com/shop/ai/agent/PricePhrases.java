@@ -4,6 +4,7 @@ import com.shop.ai.answer.AiPhrases;
 import com.shop.ai.tool.AiToolGate.Outcome;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ final class PricePhrases implements AiPhrases {
             new Item("PAST_PRICES", "지난 가격", "상품의 끝난 가격을 물을 때. style_prices의 결과", true),
             new Item("STOCK", "재고", "재고를 물을 때. 볼 권한이 없어도 고른다. style_facts의 결과", true),
             new Item("SOLD", "판매량", "얼마나 팔렸는지 물을 때. 볼 권한이 없어도 고른다. style_facts의 결과", true),
+            new Item("NOW_ALSO", "지금 가격", "Public demo assistant. Use only the supplied example data. Keep the documented JSON response schema and permitted tools. If evidence is missing, say it is unknown.", true),
             new Item("HUMAN_DECIDES", "결정", "승인이나 반려를 해도 되는지, 어느 쪽이 나은지 물을 때", false),
             new Item("NO_DATA", "답할 수 없음", "이 도구들로 알 수 없는 것을 물을 때. 매출 예측, 할인의 효과, 법에 맞는지 등", false));
 
@@ -47,7 +49,7 @@ final class PricePhrases implements AiPhrases {
             case "RETURN" -> request(o) ? lines(p, o, PricePhrases::back) : null;
             case "REASON" -> request(o) ? reason(p, o) : null;
             case "OTHER_PLANNED" -> request(o) ? others(p, o) : prices(o) ? planned(o) : null;
-            case "NOW_PRICES" -> prices(o) ? now(o) : null;
+            case "NOW_PRICES", "NOW_ALSO" -> prices(o) ? now(o) : null;
             case "PAST_PRICES" -> prices(o) ? past(o) : null;
             case "STOCK" -> facts(o) ? stock(o) : null;
             case "SOLD" -> facts(o) ? sold(o) : null;
@@ -55,10 +57,10 @@ final class PricePhrases implements AiPhrases {
         };
     }
 
-    /** 읽은 요청의 상태는 모델이 고르지 않아도 늘 보인다: 이미 끝난 요청을 아직 결재할 것으로 읽지 않게. 상품의 가격만 읽었으면 지금 가격을 늘 보인다: "예약이 없습니다"만 남아 물은 것에 답하지 않은 일이 있었다 (실제 답) */
+    /** 읽은 요청의 상태는 모델이 고르지 않아도 늘 보인다: 이미 끝난 요청을 아직 결재할 것으로 읽지 않게. 상품의 가격만 읽었으면 지금 가격을 고른 것 뒤에 늘 보인다: "예약이 없습니다"만 남아 물은 것에 답하지 않은 일이 있었다 (실제 답) */
     @Override public List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) {
         boolean asked = evidence.values().stream().anyMatch(o -> request(o) || is(o, "price_requests_review"));   // 요청을 물은 것이면 지금 가격은 곁가지다
-        return evidence.entrySet().stream().filter(e -> request(e.getValue()) || !asked && prices(e.getValue())).map(e -> new Pick(request(e.getValue()) ? "STATUS" : "NOW_PRICES", null, e.getKey())).toList();
+        return evidence.entrySet().stream().filter(e -> request(e.getValue()) || !asked && prices(e.getValue())).map(e -> new Pick(request(e.getValue()) ? "STATUS" : "NOW_ALSO", null, e.getKey())).toList();
     }
 
     /** 요청 하나를 읽었으면 서버의 규칙이 고른 점을 늘 보인다. 걸린 것이 없어도 문제가 없다는 뜻이 아님을 밝힌다 */
@@ -185,11 +187,11 @@ final class PricePhrases implements AiPhrases {
     private static String now(Outcome o) {
         List<Map<String, Object>> on = o.rows().stream().filter(r -> "적용 중".equals(r.get("state"))).toList();
         List<Map<String, Object>> sale = on.stream().filter(r -> "판매가".equals(r.get("type"))).toList();
-        List<String> l = new ArrayList<>(), colors = sale.stream().filter(r -> !whole(r)).map(r -> target(r) + " " + won(r.get("amount")) + until(r)).toList();
-        sale.stream().filter(PricePhrases::whole).forEach(r -> l.add("지금 판매가는 상품 전체 " + won(r.get("amount")) + "입니다" + until(r) + "."));
+        List<String> l = new ArrayList<>(), colors = sale.stream().filter(r -> !whole(r)).map(r -> target(r) + " " + won(r.get("amount")) + until(o, r)).toList();
+        sale.stream().filter(PricePhrases::whole).forEach(r -> l.add("지금 판매가는 상품 전체 " + won(r.get("amount")) + "입니다" + until(o, r) + "."));
         if (!colors.isEmpty()) l.add("따로 정한 판매가: " + String.join(", ", colors) + "." + (sale.stream().anyMatch(PricePhrases::whole) ? " 나머지 컬러는 상품 전체 가격으로 팔립니다." : ""));
         else if (!l.isEmpty() && !o.truncated()) l.add("컬러마다 따로 정한 판매가는 없습니다.");
-        on.stream().filter(r -> !"판매가".equals(r.get("type"))).forEach(r -> l.add(r.get("type") + ": " + target(r) + " " + won(r.get("amount")) + until(r) + "."));
+        on.stream().filter(r -> !"판매가".equals(r.get("type"))).forEach(r -> l.add(r.get("type") + ": " + target(r) + " " + won(r.get("amount")) + until(o, r) + "."));
         if (sale.isEmpty()) l.addFirst(o.truncated() ? "읽은 줄에서는 지금 적용 중인 판매가를 찾지 못했습니다." : "지금 적용 중인 판매가가 없습니다.");
         if (o.truncated()) l.add("가격 줄이 많아 앞의 " + o.rows().size() + "줄만 읽었습니다.");
         return no(o) + String.join(" ", l);
@@ -197,7 +199,12 @@ final class PricePhrases implements AiPhrases {
 
     private static boolean whole(Map<String, Object> r) { return "상품 전체".equals(r.get("target")); }
 
-    private static String until(Map<String, Object> r) { return r.get("endAt") == null ? " (끝나는 때 없음)" : " (" + at(r.get("endAt")) + "까지)"; }
+    /** 끝나는 때가 지나도 가격 배치가 돌기 전에는 그 값으로 팔린다. 지난 것을 앞으로의 약속처럼 말하지 않는다 */
+    private static String until(Outcome o, Map<String, Object> r) {
+        if (r.get("endAt") == null) return " (끝나는 때 없음)";
+        boolean over = o.asOf() != null && !LocalDateTime.parse(r.get("endAt").toString()).isAfter(o.asOf());
+        return over ? " (끝나는 때 " + at(r.get("endAt")) + "이 지났는데 아직 적용 중으로 남아 있음)" : " (" + at(r.get("endAt")) + "까지)";
+    }
 
     private static String past(Outcome o) {
         List<Map<String, Object>> on = o.rows().stream().filter(r -> "끝남".equals(r.get("state"))).toList();
