@@ -1,3 +1,4 @@
+import { DataNote } from "../../components/ui/DataNote";
 import { DailyTrend } from "./DailyTrend";
 import { Link, useSearchParams } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
@@ -62,7 +63,7 @@ export function AnalyticsDashboard() {
 
                 <div className={d.stack}>
                   <DailyTrend title="일별 순매출" rows={trend} today={data.baseAt.slice(0, 10)} fields={[{ key: "netSalesAmt", name: "순매출" }]} format={won} tick={shortWon} />
-
+                  <DataNote from={trend[0] && String(trend[0].dt)} to={trend.length > 0 ? String(trend[trend.length - 1].dt) : null} />
                 </div>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>

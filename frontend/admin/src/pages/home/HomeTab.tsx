@@ -12,6 +12,7 @@ import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
 import { HBarChart } from "../../components/ui/HBarChart";
 import { HistoryTrend } from "../dashboards/HistoryTrend";
+import { DataNote } from "../../components/ui/DataNote";
 import { LineChart } from "../../components/ui/LineChart";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { LoadingPlaceholder } from "../../components/ui/LoadingPlaceholder";
@@ -164,6 +165,7 @@ function FlowPanel({ me }: { me: Me }) {
               { label: "구매 확정 상품 (개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
             ]} />}
             </div>
+            {tab.id !== "members" && <DataNote from={tab.rows.slice(-14)[0]?.[tab.dateKey] as string | undefined} to={tab.rows.at(-1)?.[tab.dateKey] as string | undefined} />}
             <p className={page.muted}>처리량은 서로 다른 것을 센 수라 앞 단계의 몫이 아닙니다.</p>
             <PeriodTable tab={tab} today={today} />
           </div>

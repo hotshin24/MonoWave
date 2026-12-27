@@ -8,6 +8,7 @@ import { SortHead, type SortDir } from "../../components/ui/SortHead";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
+import { DataNote } from "../../components/ui/DataNote";
 import { DailyTrend } from "./DailyTrend";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
 import table from "../../components/ui/Table.module.css";
@@ -56,6 +57,7 @@ export function OrdersDashboard() {
             <Section id="ord-trend" title="최근 14일 결제·환불" note="주문 금액과 건수는 표로 보기에서 확인">
               <div className={d.stack}>
                 <DailyTrend title="주문 일별 추이" rows={trend} today={today} fields={[{ key: "paidAmt", name: "실결제" }, ...(pay ? [{ key: "refundAmt", name: "환불" }] : [])]} format={won} tick={shortWon} />
+                <DataNote from={trend[0] && String(trend[0].dt)} to={trend.length > 0 ? String(trend[trend.length - 1].dt) : null} />
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead>

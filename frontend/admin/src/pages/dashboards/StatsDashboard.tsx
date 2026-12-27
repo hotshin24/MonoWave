@@ -15,6 +15,7 @@ import { CompareChart } from "../../components/ui/CompareChart";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { OpenTables } from "../../components/ui/openTables";
 import { Loading } from "../../components/ui/Loading";
+import { DataNote } from "../../components/ui/DataNote";
 import { Panel, PanelEmpty, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
 import { Treemap, type TreeItem } from "../../components/ui/Treemap";
@@ -106,7 +107,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
       <div className={s.wide}>
         <Panel title="순매출 추이" sub={`${before}의 같은 요일과 견줌`} to={`/stats/sales?from=${p.from}&to=${p.to}`} link="매출 통계" q={sales}>
           {now && prev && ([...now, ...prev].every((x) => !x.row) ? <PanelEmpty>두 기간 모두 집계된 매출이 없습니다.</PanelEmpty> : (
-            <Trend p={p} now={now} prev={prev} before={before} />
+            <><Trend p={p} now={now} prev={prev} before={before} /><DataNote from={p.prevFrom} to={p.to} /></>
           ))}
         </Panel>
         <Panel title="판매 채널 구성" sub="같은 기간 순매출 · 비율" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
