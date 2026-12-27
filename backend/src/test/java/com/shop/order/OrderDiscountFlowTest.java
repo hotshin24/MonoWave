@@ -221,6 +221,7 @@ class OrderDiscountFlowTest {
         jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID > ? ORDER BY MERGED_INTO_DISCOUNT_LIMIT_ID DESC", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", maxMemberId);
@@ -1370,6 +1371,24 @@ class OrderDiscountFlowTest {
         assertThat(row(id).get("PAYMENT_DUE_AT")).isEqualTo(due);
         pay(m, id);
         limits(m, 2026, 0, 32_700, 0, 0);
+    }
+
+    @Test
+    @DisplayName("거짓 인증을 확인하는 중이면 새 주문에는 임직원 할인이 없다. 그 전에 한 주문은 그 값으로 결제되고, 확인이 받아들여지지 않으면 다시 할인된다 ")
+    void employeeUnderReview() {
+        long m = employee(LocalDate.of(2027, 6, 30));
+        long before = order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        jdbc.update("INSERT INTO MBR_EMPLOYEE_ELIGIBILITY_TERMINATION (MEMBER_ID, TERMINATION_REASON_CD, TERMINATION_STATUS_CD, EMPLOYEE_VERIFIED_AT, EMPLOYEE_REVERIFICATION_DUE_DT, TERMINATION_REASON_CN, EVIDENCE_CN, DISCOUNT_BLOCKED_AT,"
+                + " REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'FALSE_VERIFICATION', 'REVIEWING', ?, '2027-06-30', '시험', '시험', ?, 7, ?, 'ADMIN', '7')", m, NOW.minusDays(10), NOW, NOW);
+        assertThat(quote(m, List.of(line(4, 1, null)), null, null)).satisfies(q -> { assertThat(q.employeeDiscountAmt()).isZero(); assertThat(q.paymentAmt()).isEqualTo(109_000); });
+        long during = order(m, List.of(line(4, 1, null)), null, null, 109_000);
+        assertThat(memberDetail(during)).containsEntry("ORDER_EMPLOYEE_YN", "N");
+        limits(m, 2026, 32_700, 0, 0, 0);
+        pay(m, before);
+        limits(m, 2026, 0, 32_700, 0, 0);
+        jdbc.update("UPDATE MBR_EMPLOYEE_ELIGIBILITY_TERMINATION SET TERMINATION_STATUS_CD = 'REJECTED', DECIDED_BY_ADMIN_USER_ID = 9, DECIDED_AT = ?, DECISION_REASON_CN = '시험' WHERE MEMBER_ID = ?", NOW, m);
+        assertThat(quote(m, List.of(line(4, 1, null)), null, null).employeeDiscountAmt()).isEqualTo(32_700);
+        employeeChecks();
     }
 
     @Test
