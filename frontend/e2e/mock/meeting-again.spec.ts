@@ -6,7 +6,7 @@ import { ADMIN, adminSession, fakeAi, json } from "./lib";
 // meeting-again.json은 12-27 21:58의 실제 회의(실행 4b31793d)의 답 그대로다. 매출 분석이 두 번: 12.8초(2.4초에 시작)와 17.6초(20.3초에 시작)
 type Kid = { agentCd: string; status: string; startedMs: number | null; elapsedMs: number | null } & Record<string, unknown>;
 type Run = { status: string; startedAt: string; finishedAt: string | null; elapsedMs: number | null; answer: unknown; children: Kid[] } & Record<string, unknown>;
-const REAL = JSON.parse(readFileSync(new URL("./meeting-again.json", import.meta.url), "utf8")) as Run;
+const REAL = JSON.parse(readFileSync("mock/meeting-again.json", "utf8")) as Run;
 const DIR = process.env.SHOTS;
 
 /** 관제의 기록: 답에 든 시각을 그대로 옮긴 것 */
