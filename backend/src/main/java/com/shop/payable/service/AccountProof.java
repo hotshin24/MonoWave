@@ -168,6 +168,14 @@ public class AccountProof {
         return of.isEmpty() || checkPayment(p, new Account(a.supplierBankAccountId, a.accountVer, of.getFirst().mac()), "PAYMENT_" + p.supplierPaymentStatusCd) != null;
     }
 
+    /** 송금을 시작한 뒤 이 지급의 금액, 계좌, 번호가 바뀌었나. 통장과 맞춰 완료로 넘기기 전에 본다. 확인할 수 없으면 바뀐 것으로 본다 */
+    boolean changedSinceStart(SupplierPaymentRow p) {
+        if (!signer.ready() || p.supplierBankAccountId == null) return true;
+        SupplierBankAccountRow a = mapper.find(p.supplierBankAccountId);
+        Result r = checkApproval(a);
+        return r.why() != null || checkPayment(p, new Account(a.supplierBankAccountId, a.accountVer, r.mac()), "PAYMENT_STARTED") != null;
+    }
+
     String checkPayment(SupplierPaymentRow p, Account a, String last) {
         List<Entry> es = entries(PAYMENT, p.supplierPaymentId);
         String why = chain(es, PAYMENT, p.supplierPaymentId);

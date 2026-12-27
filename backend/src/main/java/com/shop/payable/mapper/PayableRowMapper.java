@@ -33,6 +33,12 @@ public interface PayableRowMapper {
 
     com.shop.payable.domain.SupplierPaymentRow findSupplierPayment(@org.apache.ibatis.annotations.Param("id") long id);
 
+    /** 이 이체 번호를 지금 쓰는 지급. 다시 보내 번호가 바뀐 앞 시도는 나오지 않는다 */
+    Long findPaymentIdByTransfer(@org.apache.ibatis.annotations.Param("no") String transferReferenceNo);
+
+    /** 완료로 적힌 지 오래됐는데 아직 통장과 맞지 않은 지급. 번호, 원화 금액, 완료로 적은 관리자만 채운다 */
+    List<com.shop.payable.domain.SupplierPaymentRow> findPaidBefore(@org.apache.ibatis.annotations.Param("before") java.time.LocalDateTime before);
+
     List<com.shop.payable.domain.SupplierPaymentRow> lockSupplierPayments(@org.apache.ibatis.annotations.Param("ids") Collection<Long> ids);
 
     int insertPurchaseLedger(com.shop.payable.domain.PurchaseLedgerRow row);

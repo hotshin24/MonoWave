@@ -13,6 +13,7 @@ import com.shop.payable.mapper.PayableMapper;
 import com.shop.payable.mapper.PayableRowMapper;
 import com.shop.sourcing.domain.SupplierRow;
 import com.shop.sourcing.mapper.SourcingMapper;
+import com.shop.settlement.BankService;
 import com.shop.sourcing.service.SourcingFiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,10 +76,11 @@ public class SupplierPaymentService {
     private final SourcingFiles files;
     private final SupplierBankAccountService accounts;
     private final AccountProof proof;
+    private final BankService bank;
     private final Clock clock;
 
     public SupplierPaymentService(PayableMapper mapper, PayableRowMapper rows, PurchaseLedgerService ledger, SourcingMapper suppliers, StatusHistory statusHistory, NamedLock names,
-                                  PolicyValues policy, SourcingFiles files, SupplierBankAccountService accounts, AccountProof proof, Clock clock) {
+                                  PolicyValues policy, SourcingFiles files, SupplierBankAccountService accounts, AccountProof proof, BankService bank, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
         this.ledger = ledger;
@@ -89,6 +91,7 @@ public class SupplierPaymentService {
         this.files = files;
         this.accounts = accounts;
         this.proof = proof;
+        this.bank = bank;
         this.clock = clock;
     }
 
@@ -339,7 +342,7 @@ public class SupplierPaymentService {
             p.paymentKrwAmt = paidKrwAmt;
         }
         SourcingFiles.Stored f = files.putPdf("payment-evidence", bankProof);
-        ended(p, "PAID", null, f, adminUserId, now);
+        ended(statusHistory, p, "PAID", null, f, adminUserId, now);
         p.paidAt = now;
         p.paidByAdminUserId = adminUserId;
         move(p, "PAID", "은행에서 나간 것을 확인함. 증거 파일 SHA-256 " + HexFormat.of().formatHex(f.sha256()), now);
@@ -352,7 +355,10 @@ public class SupplierPaymentService {
         move(p, "RESULT_UNKNOWN", text(reason, "결과를 모르는 까닭", 167), now());
     }
 
-    /** 나가지 않았거나 은행이 돌려보냈다. 끝난 시도를 기록 끝에 더하고, 앞의 기록은 고치지 않는다 */
+    /**
+     * 나가지 않았거나 은행이 돌려보냈다. 끝난 시도를 기록 끝에 더하고, 앞의 기록은 고치지 않는다.
+     * 통장 자료에 이 번호의 출금이 있으면 실패가 아니다. 실패로 적고 다시 보내면 같은 돈이 두 번 나간다.
+     */
     @Transactional
     public void fail(long adminUserId, String paymentNo, long rowVer, String reason, boolean checkedAtBank) {
         requireChecked(checkedAtBank);
@@ -360,8 +366,9 @@ public class SupplierPaymentService {
         SupplierPaymentRow p = lock(id(paymentNo), rowVer, "SENDING", "RESULT_UNKNOWN", "PAID");
         if ("NETTING".equals(p.supplierPaymentTypeCd)) throw conflict("서로 지움은 보낸 돈이 없어 돌아올 수 없습니다.");
         requireOther(p, adminUserId);
+        if (bank.isOut(p.transferReferenceNo)) throw conflict("통장 자료에 이 이체 번호로 나간 돈이 있어 실패로 적을 수 없습니다. 되돌아온 돈이면 통장 화면에서 나간 것과 들어온 것을 먼저 묶어 주세요.", p.supplierPaymentStatusCd);
         LocalDateTime now = now();
-        ended(p, "PAID".equals(p.supplierPaymentStatusCd) ? "RETURNED" : "FAILED", why, null, adminUserId, now);
+        ended(statusHistory, p, "PAID".equals(p.supplierPaymentStatusCd) ? "RETURNED" : "FAILED", why, null, adminUserId, now);
         p.paidAt = null;
         p.paidByAdminUserId = null;
         if (!"KRW".equals(p.currencyCd)) p.paymentKrwAmt = null;
@@ -439,7 +446,7 @@ public class SupplierPaymentService {
     }
 
     /** 끝난 송금 시도를 기록 끝에 더한다. 앞의 기록은 고치지 않는다. result: PAID, FAILED, RETURNED */
-    private void ended(SupplierPaymentRow p, String result, String reason, SourcingFiles.Stored evidence, long adminUserId, LocalDateTime now) {
+    static void ended(StatusHistory statusHistory, SupplierPaymentRow p, String result, String reason, SourcingFiles.Stored evidence, long adminUserId, LocalDateTime now) {
         StatusHistRow started = statusHistory.last(TABLE, p.supplierPaymentId, STATUS, "SENDING");
         ArrayNode all = attempts(p);
         ObjectNode a = all.addObject();
