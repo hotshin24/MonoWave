@@ -33,7 +33,7 @@
 
 .how {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: var(--sp05) var(--sp20);
   margin: 0;
   padding: var(--sp15) var(--sp20);
@@ -251,4 +251,10 @@
 
 .card footer a {
   color: var(--c-ink-1);
+}
+
+.how > div,
+.name h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

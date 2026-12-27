@@ -25,7 +25,7 @@ const SORTS: [string, string, (s: StorageSize) => number][] = [["", "전체", (s
 const isDisk = (a: StorageAlarm) => a.kind.startsWith("DISK_");
 const worst = (l: StorageAlarm[]) => RANK.find((r) => l.some((a) => a.level === r));
 /** 절대 기준은 새 빌드를 멈추던 기준(GiB)과 같은 단위로 적고, 화면의 다른 크기(1,000배)와 헷갈리지 않게 함께 보인다 */
-const gib = (n: number) => `${num(Math.round((n / 2 ** 30) * 10) / 10)}GiB(${bytes(n)})`;
+const gib = (n: number | null | undefined) => n == null || !Number.isFinite(n) ? "확인 불가" : `${num(Math.round((n / 2 ** 30) * 10) / 10)}GiB(${bytes(n)})`;
 
 function Badge({ level }: { level: StorageAlarm["level"] }) {
   return <span className={level === "DANGER" ? table.badgeStrong : table.badge}><span aria-hidden="true">{LEVEL[level][0]} </span>{LEVEL[level][1]}</span>;
@@ -35,18 +35,21 @@ function Badge({ level }: { level: StorageAlarm["level"] }) {
 function reason(a: StorageAlarm, d: OpsStorage): string {
   const l = d.limits, bad = a.level === "DANGER";
   switch (a.kind) {
-    case "DISK_FREE": return `남은 비율 ${a.value}% (${bad ? `위험 기준 ${l.dangerFreePct}` : `주의 기준 ${l.warnFreePct}`}% 이하)`;
-    case "DISK_FREE_BYTES": return `남은 양 ${gib(a.value ?? 0)} (절대 기준 ${gib((bad ? l.dangerFreeBytes : l.warnFreeBytes)[a.target ?? ""] ?? 0)} 이하)`;
-    case "DISK_DAYS": return `지금처럼 늘면 ${num(a.value)}일 뒤 가득 참 (${bad ? `위험 기준 ${l.dangerDays}` : `주의 기준 ${l.warnDays}`}일 안)`;
+    case "DISK_FREE": return a.value == null ? "남은 비율 확인 불가" : `남은 비율 ${a.value}% (${bad ? `위험 기준 ${l.dangerFreePct}` : `주의 기준 ${l.warnFreePct}`}% 이하)`;
+    case "DISK_FREE_BYTES": {
+      const limit = (bad ? l.dangerFreeBytes : l.warnFreeBytes)[a.target ?? ""];
+      return `남은 양 ${gib(a.value)} (${limit == null ? "절대 기준 확인 불가" : `절대 기준 ${gib(limit)} 이하`})`;
+    }
+    case "DISK_DAYS": return a.value == null ? "가득 찰 시점 확인 불가" : `지금처럼 늘면 ${num(a.value)}일 뒤 가득 참 (${bad ? `위험 기준 ${l.dangerDays}` : `주의 기준 ${l.warnDays}`}일 안)`;
     case "DISK_UNREADABLE": return "확인할 수 없습니다. 모자라다는 뜻도 넉넉하다는 뜻도 아닙니다";
     case "COLLECT_STOPPED": return a.target === "HOME" ? `홈서버의 값을 알 수 없습니다${d.home.collectedAt ? `. 마지막으로 잰 때 ${shortDateTime(d.home.collectedAt)}` : ""}` : `바깥 수집이 멈춰 디스크와 백업을 알 수 없습니다${d.outside.collectedAt ? `. 마지막 수집 ${shortDateTime(d.outside.collectedAt)}` : ""}`;
     case "BACKUP_NONE": return `${a.target ?? "어느 DB도"} 백업이 하나도 없습니다`;
-    case "BACKUP_OLD": return `${a.target}의 마지막 백업이 ${num(a.value)}일 지났습니다 (기준 ${l.backupDays}일)`;
-    case "BACKUP_UNFINISHED": return `${a.target} 폴더에 복사하다 멈춘 파일이 ${num(a.value)}개 있습니다`;
+    case "BACKUP_OLD": return a.value == null ? `${a.target}의 마지막 백업 시각 확인 불가` : `${a.target}의 마지막 백업이 ${num(a.value)}일 지났습니다 (기준 ${l.backupDays}일)`;
+    case "BACKUP_UNFINISHED": return a.value == null ? `${a.target} 폴더의 미완료 복사본 수 확인 불가` : `${a.target} 폴더에 복사하다 멈춘 파일이 ${num(a.value)}개 있습니다`;
     case "BACKUP_PLACE_UNREADABLE": return `${a.target ?? "백업"} 폴더를 확인할 수 없습니다. 백업이 없다는 뜻이 아닙니다`;
     case "RESTORE_FAILED": return `${a.target} 복사본의 복원 시험이 실패했습니다`;
     case "RESTORE_NOT_VERIFIED": return `${a.target} 복사본은 복원해 본 적이 없습니다`;
-    default: return a.kind;
+    default: return `알림 상세를 해석할 수 없습니다 (${a.kind})`;
   }
 }
 
@@ -91,7 +94,7 @@ function Alarms({ d }: { d: OpsStorage }) {
     <section className={page.block} aria-labelledby="st-alarm">
       <h2 id="st-alarm">지금 볼 것</h2>
       {d.outside.state === "OUTDATED" && <p className={form.alert} role="note">맥북의 바깥 수집이 멈췄습니다. 디스크, 파일, 백업의 지금 값을 모릅니다. 마지막으로 잰 때 {shortDateTime(d.outside.collectedAt)}.</p>}
-      {stops.length > 0 && <p className={form.alert} role="note"><span aria-hidden="true">⛔ </span>신규 시험 제한: {stops.map((c) => `${label(DISK, c)} (남은 양 ${gib(d.limits.testStopBytes[c] ?? 0)} 아래)`).join(", ")}. 이 화면은 알리기만 하고 시험을 멈추지는 않습니다.</p>}
+      {stops.length > 0 && <p className={form.alert} role="note"><span aria-hidden="true">⛔ </span>신규 시험 제한: {stops.map((c) => d.limits.testStopBytes[c] == null ? `${label(DISK, c)} (제한 기준 확인 불가)` : `${label(DISK, c)} (남은 양 ${gib(d.limits.testStopBytes[c])} 아래)`).join(", ")}. 이 화면은 알리기만 하고 시험을 멈추지는 않습니다.</p>}
       {rows.length > 0 ? <ul className={styles.alarms} aria-label="알릴 것">{rows.map((r) => <li key={r.key}><Badge level={r.level} /><span>{r.text}</span></li>)}</ul>
         : <p>{d.outside.state === "OFF" ? "바깥 수집을 켜지 않아 디스크와 백업을 판정하지 않았습니다. 정상이라는 뜻이 아닙니다." : "지금 알릴 것이 없습니다."}</p>}
       <p className={form.small}>
@@ -200,8 +203,8 @@ function Sizes({ d }: { d: OpsStorage }) {
     <>
       <section className={page.block} aria-labelledby="st-domain">
         <h2 id="st-domain">도메인별 크기</h2>
-        <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, color: (key === "data" ? "blue" : key === "index" ? "orange" : key === "free" ? "gray" : "purple") as Kpi["color"], value: v as number, format: bytes }))
-          .concat([{ key: "cnt", label: "표", color: "green" as Kpi["color"], value: total.tableCnt ?? 0, format: (n) => `${num(n)}개` }])} />
+        <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, color: (key === "data" ? "blue" : key === "index" ? "orange" : key === "free" ? "gray" : "purple") as Kpi["color"], value: typeof v === "number" && Number.isFinite(v) ? v : null, format: bytes }))
+          .concat([{ key: "cnt", label: "표", color: "green" as Kpi["color"], value: total.tableCnt ?? null, format: (n) => `${num(n)}개` }])} />
         <DonutChart title="DB 데이터·인덱스 구성비" totalLabel="논리 크기" format={bytes} parts={[{ label: "데이터", color: "var(--c-ink-1)", value: total.dataBytes }, { label: "인덱스", color: "var(--c-ink-2)", value: total.indexBytes }]} />
         <p className={form.small}>파일 안의 빈 곳은 별도 수치이며 데이터·인덱스 합에 더하지 않습니다.</p>
         <HBarChart title="도메인마다 전체 크기" bars={domains.map((x) => ({ label: label(STORAGE_DOMAIN, x.domain), value: x.totalBytes }))} format={bytes} />
@@ -236,10 +239,11 @@ function Files({ d }: { d: OpsStorage }) {
       {!f ? <p className={form.notice} role="note">DB 폴더의 파일 크기를 재지 못했습니다. 위의 크기는 MySQL이 계산한 논리 크기이고, 디스크의 파일은 이보다 큽니다.</p> : (
         <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="파일 크기" tabIndex={0}>
           <table className={table.table}>
-            <thead><tr><th scope="col">DB</th>{["표 파일", "변경 기록 (binlog)", "redo", "undo", "임시 파일", "시스템 파일", "합"].map((n) => <th key={n} scope="col" className={table.num}>{n}</th>)}</tr></thead>
+            <thead><tr><th scope="col">DB</th>{["표 파일", "변경 기록 (binlog)", "재실행 기록 (redo)", "되돌리기 기록 (undo)", "임시 파일", "시스템 파일", "합"].map((n) => <th key={n} scope="col" className={table.num}>{n}</th>)}</tr></thead>
             <tbody>{f.map((x) => {
               const v = [x.tables, x.binlog, x.redo, x.undo, x.temp, x.system];
-              return <tr key={x.db}><th scope="row">{x.db}</th>{x.available ? [...v, v.reduce<number>((a, n) => a + (n ?? 0), 0)].map((n, i) => <td key={i} className={table.num}>{bytes(n)}</td>) : <td colSpan={7}>확인할 수 없음 (꺼져 있거나 읽지 못함)</td>}</tr>;
+              const total = v.every(n => n != null && Number.isFinite(n)) ? v.reduce<number>((a, n) => a + n!, 0) : null;
+              return <tr key={x.db}><th scope="row">{x.db}</th>{x.available ? [...v, total].map((n, i) => <td key={i} className={table.num}>{bytes(n)}</td>) : <td colSpan={7}>확인할 수 없음 (꺼져 있거나 읽지 못함)</td>}</tr>;
             })}</tbody>
           </table>
         </div></details>
