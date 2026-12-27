@@ -9,13 +9,13 @@ const claim = (o: object = {}) => ({
   items: [{ orderItemId: 1, orderItemNo: "001", styleNm: "니트", colorNm: "네이비", sizeNm: "M", requestedQty: 1, approvedQty: 0, itemResultCd: "PENDING", reasonCd: "SIMPLE_CHANGE_OF_MIND", reasonDetail: null }], ...o,
 });
 const NO = "20261130-ABCDEF";
-async function open(page: Page, claims: unknown[], perms = ["ORD_ORDER:READ", "ORD_ORDER:WRITE"]) {
+async function open(page: Page, claims: unknown[], perms = ["ORD_ORDER:READ", "ORD_ORDER:WRITE"], freebie?: object) {
   await adminSession(page, perms);
   await seedAccessReason(page, 1, "CUSTOMER_INQUIRY");
   await page.route(`**/api/admin/orders/${NO}`, (r) => json(r, {
     order: { ORDER_NO: NO, ORDER_STATUS_CD: "COMPLETED", ORDERED_AT: "2026-11-30T10:00:00", GUEST_ORDER_YN: "N", HOLD_YN: "N", SALES_CHANNEL_CD: "PC" },
     items: [{ ORDER_ITEM_ID: 1, ORDER_ITEM_NO: "001", ORDER_ITEM_STATUS_CD: "DELIVERED", STYLE_NM: "니트", COLOR_DISPLAY_NM: "네이비", SIZE_NM: "M", ORDER_QTY: 1, ROW_VER: 1 }],
-    payments: [], refunds: [], shipmentRequests: [], shipments: [], waybills: [], itemStatusHists: [],
+    payments: [], refunds: [], shipmentRequests: [], shipments: [], waybills: [], itemStatusHists: [], ...(freebie && { freebie }),
   }));
   await page.route(`**/api/admin/orders/${NO}/return-requests`, (r) => json(r, claims));
   await page.goto(`${ADMIN}/orders/${NO}`);
@@ -96,4 +96,15 @@ test("일부 받은 뒤 미도착 종료: 완료 대신 일부 접수와 거절 
   const s = page.getByRole("region", { name: "반품 신청" });
   await expect(s).toContainText("일부 접수 · 나머지 미도착 거절");
   await expect(s).toContainText("미도착 거절 2개 · 해당 수량 환불 없음");
+});
+
+// 이 칸은 두 앱이 함께 쓴다. 원본에 관리자의 모양이 빠져, 빌드하면 브라우저의 기본 칸으로 돌아갔다
+test("반품 대리 신청: 사은품을 고르는 칸이 옆의 입력 칸과 같은 모양이다", async ({ page }) => {
+  await open(page, [], undefined, { name: "Policy gift", qty: 2, unitValueAmt: 8900, statusCd: "SHIPPED", waybills: [] });
+  await page.getByRole("button", { name: /대리 신청/ }).click();
+  const d = page.getByRole("dialog", { name: "반품 대리 신청" }), gift = d.getByLabel("Gifts you will send with this return"), at = d.getByLabel("고객센터 접수 일시");
+  const look = (l: typeof gift) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.height, c.fontSize, c.backgroundColor, c.borderTopColor, c.borderRadius]; });
+  expect(await look(gift)).toEqual(await look(at));
+  await gift.selectOption("1");
+  await expect(gift).toHaveValue("1");
 });
