@@ -79,7 +79,7 @@ class DashboardReadPlanTest {
         args.put("by", "CATEGORY");
         args.put("from", LocalDateTime.of(2026, 11, 7, 0, 0));
         args.put("to", LocalDateTime.of(2026, 12, 7, 0, 0));
-        assertThat(explain("com.shop.stat.mapper.SeasonStatMapper.sumStored", args)).contains("IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID");
+        assertThat(explain("com.shop.stat.mapper.SeasonStatMapper.sumStored", args)).containsPattern("IX_PRD_SKU_SALES_DAILY_STAT_(?:STYLE_ID|SEASON_SUM)").doesNotContain("Table scan on x");   // 둘 다 (상품, 날짜)로 시작한다. SEASON_SUM은 더할 칸까지 담은 것 (V366)
         for (String id : List.of("stockShare", "shortage", "countAwaitingDispatch", "logisticsTrend")) explain("com.shop.admin.dashboard.AdminDashboardMapper." + id, args);
         long t = System.nanoTime();
         seasons.seasons(1, 12);
