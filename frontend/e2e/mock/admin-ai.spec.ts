@@ -112,6 +112,9 @@ test("취소: 서버가 취소로 바꾼 뒤에 취소로 보인다", async ({ p
   expect(log.cancels).toBe(1);
 });
 
+// 홈의 다른 칸도 자료를 못 읽으면 알림을 띄우므로, 대화 안의 알림만 본다
+const refused = (page: import("@playwright/test").Page) => page.getByRole("log", { name: "질문과 답" }).getByRole("alert");
+
 test("접수 응답이 끊기면 같은 요청 키, 409와 실패한 실행은 새 키", async ({ page }) => {
   await adminSession(page, []);
   const log = await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "x" } }], async (n, route) => {
@@ -121,9 +124,9 @@ test("접수 응답이 끊기면 같은 요청 키, 409와 실패한 실행은 �
   });
   await open(page);
   await ask(page);
-  await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
+  await refused(page).getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("오래된 요청입니다.")).toBeVisible();
-  await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
+  await refused(page).getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("시간이 오래 걸려 멈췄습니다.")).toBeVisible();
   await page.getByRole("button", { name: "다시 묻기" }).click();
   await expect.poll(() => log.starts.length).toBe(4);
@@ -138,8 +141,8 @@ for (const [status, text, retry] of [[403, "이 도우미를 쓸 권한이 없�
     await fakeAi(page, "admin", [running], async (_n, route) => json(route, {}, status).then(() => true));
     await open(page);
     await ask(page);
-    await expect(page.getByRole("alert")).toContainText(text);
-    await expect(page.getByRole("alert").getByRole("button")).toHaveCount(retry ? 1 : 0);
+    await expect(refused(page)).toContainText(text);
+    await expect(refused(page).getByRole("button")).toHaveCount(retry ? 1 : 0);
   });
 
 test("잘못된 형식의 답은 성공으로 보이지 않고, 일부 성공은 빠진 부분을 알린다", async ({ page }) => {
