@@ -362,7 +362,10 @@ public class AiAnswerReader {
             // 글이 다 빠져 "아래 자료를"만 남았으면 볼 것이 있어야 한다: 조회한 줄을 표로 붙인다 (12-27 시험대 매출-3)
             boolean bare = text.startsWith(SEE_BELOW);
             Table rest = owed(text + "\n" + a.path("text").asString(""), missing.contains("설명") || partly != null, evidence, rules, ok);
-            if (rest == null && bare && looked(evidence) != null) rest = adminTable(JSON.createObjectNode(), looked(evidence), true, evidence, rules, ok);
+            if (rest == null && bare) for (Outcome o : evidence.values()) {   // 나중에 읽은 것이 남는다. 이름표가 없어 표가 되지 않는 조회는 건너뛴다
+                Table t = adminTable(JSON.createObjectNode(), o, true, evidence, rules, ok);
+                if (t != null) rest = t;
+            }
             if (bare && !rules.meeting()) text = (rest != null ? "AI가 쓴 설명은 조회한 자료와 맞지 않는 곳이 있어 뺐습니다. 조회한 것은 아래 표에 있습니다." : "AI가 쓴 설명은 조회한 자료와 맞지 않는 곳이 있어 뺐습니다. 다시 물어봐 주세요.") + text.substring(SEE_BELOW.length());
             if (rest != null) {
                 tables.add(rest);
@@ -895,13 +898,6 @@ public class AiAnswerReader {
     }
 
     private static final String SEE_BELOW = "아래 자료를 확인해 주세요.";
-
-    /** 가장 나중에 줄을 읽은 조회. 없으면 null */
-    private static Outcome looked(Map<String, Outcome> evidence) {
-        Outcome last = null;
-        for (Outcome o : evidence.values()) if (o.ok() && !o.rows().isEmpty()) last = o;
-        return last;
-    }
 
     /**
      * 표를 말했는데 없거나, 차례를 말하고 뺀 문장 때문에 일부만 남았으면 조회한 줄을 표로 붙인다.
