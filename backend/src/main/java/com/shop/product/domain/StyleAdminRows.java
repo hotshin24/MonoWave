@@ -233,5 +233,6 @@ public final class StyleAdminRows {
         public String saleStatus;
         public Long mdAdminId;
         public String keyword;
+        public String emptyField;
     }
 }

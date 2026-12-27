@@ -254,6 +254,44 @@ class AiBusinessToolDbTest {
     }
 
     @Test
+    @DisplayName("빈 칸으로 상품 찾기: 여섯 칸 모두 자료를 직접 센 것과 같고, 빈 글자와 항목 없는 고시도 빈 것이다. 담당 밖의 상품은 나오지 않고, 모르는 칸은 인자 거절")
+    void emptyField() {
+        Map<String, String> filled = Map.of("SUMMARY_DESC", "TRIM(COALESCE(c.SUMMARY_DESC, '')) <> ''", "DESIGNER_NOTE", "TRIM(COALESCE(c.DESIGNER_NOTE_CN, '')) <> ''", "STYLING_TIP", "TRIM(COALESCE(c.STYLING_TIP_CN, '')) <> ''",
+                "META_TITLE", "TRIM(COALESCE(c.META_TITLE_NM, '')) <> ''", "META_DESCRIPTION", "TRIM(COALESCE(c.META_DESC, '')) <> ''", "NOTICE", "COALESCE(JSON_LENGTH(c.ITEM_NOTICE_JSON), 0) > 0");
+        assertThat(filled.keySet()).isEqualTo(StyleAdminService.EMPTY_FIELDS);
+        long all = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE", Long.class);
+        filled.forEach((f, sql) -> assertThat(call(root, "styles", "emptyField", f).totalCnt()).as(f)
+                .isEqualTo(all - jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE " + sql, Long.class)));
+        Map<String, Object> was = jdbc.queryForMap("SELECT SUMMARY_DESC, ITEM_NOTICE_JSON FROM PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", COAT);
+        assertThat(found(md, "SUMMARY_DESC")).doesNotContain(COAT);
+        assertThat(found(md, "NOTICE")).doesNotContain(COAT);
+        try {
+            for (String blank : new String[]{null, "", "   "}) {
+                content("SUMMARY_DESC = ?", blank);
+                assertThat(found(md, "SUMMARY_DESC")).as("요약 설명 [" + blank + "]").contains(COAT);
+            }
+            for (String blank : new String[]{null, "{}"}) {
+                content("ITEM_NOTICE_JSON = ?", blank);
+                assertThat(found(md, "NOTICE")).as("고시 " + blank).contains(COAT);
+            }
+            assertThat(found(otherMd, "SUMMARY_DESC")).doesNotContain(COAT);
+            assertThat(found(otherMd, "NOTICE")).doesNotContain(COAT);
+            Outcome both = call(md, "styles", "emptyField", "SUMMARY_DESC", "keyword", COAT);
+            assertThat(both.rows()).extracting(r -> r.get("styleNo")).containsExactly(COAT);
+            assertThat(both.conditions()).containsEntry("emptyField", "요약 설명");
+        } finally {
+            content("SUMMARY_DESC = ?", was.get("SUMMARY_DESC"));
+            content("ITEM_NOTICE_JSON = ?", was.get("ITEM_NOTICE_JSON"));
+        }
+        for (String bad : List.of("summaryDesc", "STORY", "SUMMARY_DESC' OR '1'='1")) assertThat(call(root, "styles", "emptyField", bad).denial()).as(bad).isEqualTo(Denial.ARGUMENT);
+        assertThat(call(root, "styles").conditions()).doesNotContainKey("emptyField");
+    }
+
+    private List<Object> found(AiSubject who, String field) { return call(who, "styles", "emptyField", field).rows().stream().map(r -> r.get("styleNo")).toList(); }
+
+    private void content(String set, Object value) { jdbc.update("UPDATE PRD_STYLE_CONTENT SET " + set + " WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = ?)", value, COAT); }
+
+    @Test
     @DisplayName("사람 정보: 원래 응답에는 있는 관리자 이름, 결재 의견이 도구 결과에는 없다. 글 인자는 길이만 남는다")
     void noPeople() {
         List<String> names = jdbc.queryForList("SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_NM IS NOT NULL", String.class);

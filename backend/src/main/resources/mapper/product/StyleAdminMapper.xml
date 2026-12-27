@@ -102,6 +102,15 @@
             <if test="f.saleStatus != null">AND s.SALE_STATUS_CD = #{f.saleStatus}</if>
             <if test="f.mdAdminId != null">AND s.RESPONSIBLE_MD_ADMIN_USER_ID = #{f.mdAdminId}</if>
             <if test="f.keyword != null">AND (s.STYLE_NO LIKE CONCAT(#{f.keyword}, '%') OR s.STYLE_NM LIKE CONCAT('%', #{f.keyword}, '%'))</if>
+            <if test="f.emptyField != null">AND NOT EXISTS (SELECT 1 FROM PRD_STYLE_CONTENT e WHERE e.STYLE_ID = s.STYLE_ID AND
+                <choose>
+                    <when test="f.emptyField == 'SUMMARY_DESC'">TRIM(e.SUMMARY_DESC) &lt;&gt; ''</when>
+                    <when test="f.emptyField == 'DESIGNER_NOTE'">TRIM(e.DESIGNER_NOTE_CN) &lt;&gt; ''</when>
+                    <when test="f.emptyField == 'STYLING_TIP'">TRIM(e.STYLING_TIP_CN) &lt;&gt; ''</when>
+                    <when test="f.emptyField == 'META_TITLE'">TRIM(e.META_TITLE_NM) &lt;&gt; ''</when>
+                    <when test="f.emptyField == 'META_DESCRIPTION'">TRIM(e.META_DESC) &lt;&gt; ''</when>
+                    <otherwise>JSON_TYPE(e.ITEM_NOTICE_JSON) = 'OBJECT' AND JSON_LENGTH(e.ITEM_NOTICE_JSON) &gt; 0</otherwise>
+                </choose>)</if>
         </where>
     </sql>
 

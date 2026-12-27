@@ -574,7 +574,13 @@ public class StyleAdminService {
     // ================================================================ 조회
 
     /** 목록 조건  */
-    public record Search(Long brandId, Long seasonId, String stage, String status, String saleStatus, Long mdAdminId, String keyword) {}
+    /** @param emptyField 비어 있는 상품만 찾을 칸 (EMPTY_FIELDS 가운데 하나). null이면 거르지 않는다 */
+    public record Search(Long brandId, Long seasonId, String stage, String status, String saleStatus, Long mdAdminId, String keyword, String emptyField) {
+        public Search(Long brandId, Long seasonId, String stage, String status, String saleStatus, Long mdAdminId, String keyword) { this(brandId, seasonId, stage, status, saleStatus, mdAdminId, keyword, null); }
+    }
+
+    /** 비어 있는지로 찾을 수 있는 칸. 고시는 검수 요청의 "고시 항목"과 같은 기준(없거나 항목이 하나도 없음) */
+    public static final Set<String> EMPTY_FIELDS = Set.of("SUMMARY_DESC", "DESIGNER_NOTE", "STYLING_TIP", "META_TITLE", "META_DESCRIPTION", "NOTICE");
 
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
 
@@ -619,6 +625,8 @@ public class StyleAdminService {
         f.saleStatus = blank(s.saleStatus());
         f.mdAdminId = s.mdAdminId();
         f.keyword = blank(s.keyword());
+        f.emptyField = blank(s.emptyField());
+        if (f.emptyField != null && !EMPTY_FIELDS.contains(f.emptyField)) throw new IllegalArgumentException("모르는 칸: " + f.emptyField);
         return f;
     }
 

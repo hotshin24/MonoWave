@@ -34,6 +34,8 @@ public class StyleTools {
     /** 답 검사가 쓸 이름표와 글자 수 (편집 창과 컬럼 길이 가운데 작은 쪽). 에이전트 정의에 넣는다 */
     public static final Map<String, DraftField> DRAFTS = Map.of("summaryDesc", new DraftField("요약 설명", 333), "designerNote", new DraftField("디자이너 노트", 667),
             "stylingTip", new DraftField("스타일링 팁", 667), "metaTitle", new DraftField("검색 노출 제목", 66), "metaDescription", new DraftField("검색 노출 설명", 166));
+    /** 비어 있는 상품을 찾을 칸과 이름 */
+    static final Map<String, String> EMPTY = Map.of("SUMMARY_DESC", "요약 설명", "DESIGNER_NOTE", "디자이너 노트", "STYLING_TIP", "스타일링 팁", "META_TITLE", "검색 노출 제목", "META_DESCRIPTION", "검색 노출 설명", "NOTICE", "상품 고시");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final StyleAdminService styles;
@@ -52,13 +54,16 @@ public class StyleTools {
         return ToolKit.tool("styles", "담당 브랜드의 상품 목록. 최근 등록한 것부터", List.of(
                         Param.code("stage", "단계", false, Set.of("PLANNING", "PRODUCTION", "SALES_REGISTRATION", "PRE_LAUNCH_CANCELED")),
                         Param.code("status", "등록 검수 상태", false, Set.of("DRAFT", "REVIEW_REQUESTED", "REJECTED", "APPROVED", "MODIFICATION_REQUESTED")),
+                        Param.code("emptyField", "이 칸이 비어 있는 상품만. SUMMARY_DESC 요약 설명, DESIGNER_NOTE 디자이너 노트, STYLING_TIP 스타일링 팁, META_TITLE 검색 노출 제목, META_DESCRIPTION 검색 노출 설명, NOTICE 상품 고시(소재·제조국 같은 표시 항목)", false, EMPTY.keySet()),
                         Param.text("keyword", "상품명 일부 또는 품번 앞부분", false, 1, 20), ToolKit.limit()),
                 MENU, Scope.BRAND, true, Set.of("styleNo", "styleNm", "stage", "status", "saleStatus"), ToolKit.MAX_ROWS, c -> {
-            var p = styles.list(ToolKit.admin(c), new StyleAdminService.Search(null, null, c.code("stage"), c.code("status"), null, null, c.text("keyword")), 1, c.number("limit", ToolKit.MAX_ROWS));
+            var p = styles.list(ToolKit.admin(c), new StyleAdminService.Search(null, null, c.code("stage"), c.code("status"), null, null, c.text("keyword"), c.code("emptyField")), 1, c.number("limit", ToolKit.MAX_ROWS));
+            Map<String, Object> cond = row("stage", c.code("stage") == null ? "전체" : name(codes, "STYLE_STAGE", c.code("stage")),
+                    "status", c.code("status") == null ? "전체" : name(codes, "STYLE_REGISTRATION_REVIEW_STATUS", c.code("status")));
+            if (c.code("emptyField") != null) cond.put("emptyField", EMPTY.get(c.code("emptyField")));
             return new Found(p.items().stream().map(m -> row("styleNo", m.get("STYLE_NO"), "styleNm", m.get("STYLE_NM"), "stage", name(codes, "STYLE_STAGE", m.get("STYLE_STAGE_CD")),
                     "status", name(codes, "STYLE_REGISTRATION_REVIEW_STATUS", m.get("REGISTRATION_STATUS_CD")), "saleStatus", name(codes, "PRODUCT_SALE_STATUS", m.get("SALE_STATUS_CD")))).toList(),
-                    p.totalCnt(), Map.of(), row("stage", c.code("stage") == null ? "전체" : name(codes, "STYLE_STAGE", c.code("stage")),
-                    "status", c.code("status") == null ? "전체" : name(codes, "STYLE_REGISTRATION_REVIEW_STATUS", c.code("status"))));
+                    p.totalCnt(), Map.of(), cond);
         });
     }
 
