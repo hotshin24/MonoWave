@@ -1173,7 +1173,7 @@ class AiRunDbTest {
     @Test
     @DisplayName("#15 회의실: 저장된 보고서는 부분마다 읽은 메뉴와 창고를 지금도 모두 맡고 있을 때만 보인다. 가리면 그 부분만이 아니라 보고서 전체이고, 이어 묻는 모델에도 가지 않는다. 다시 맡으면 보인다 ")
     void meetingAccess() {
-        assertThat(engine.definitions().get(MEETING).childLimit()).as("건너뛴 부분이 자리를 차지해 볼 수 있는 부분이 빠지지 않는다").isGreaterThanOrEqualTo(AiMeeting.MEMBERS.size());
+        assertThat(engine.definitions().get(MEETING).childLimit()).as("한 회의의 도우미는 넷까지. 후보가 더 많아도 볼 수 없는 부분이 볼 수 있는 부분의 자리를 차지하지 않는다 (meetingFive)").isEqualTo(4);
         long id = newAdmin(9602);
         duty(id, "SUPER_ADMIN", -1, -1);
         AiSubject me = login(id);
@@ -1402,6 +1402,18 @@ class AiRunDbTest {
         } finally {
             org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", was);
         }
+    }
+
+    @Test
+    @DisplayName("회의실: 후보 다섯을 모두 골라도 자식 행은 넷을 넘지 않고, 볼 수 없는 도우미 때문에 볼 수 있는 도우미가 빠지지 않는다")
+    void meetingFive() {
+        AiSubject md = login(3);
+        List<String> can = AiMeeting.MEMBERS.stream().filter(c -> engine.definitions().get(c).startPermissions().stream().anyMatch(p -> engine.store().permitted((AiSubject.Admin) md, p))).toList();
+        assertThat(can).as("전제: 매일 검증은 볼 수 없다").doesNotContain(DAILY).contains(SALES);
+        model.thenText(MEETING, plan(DAILY, SALES, OPS, PRICE, "BUSINESS_SIMULATOR"));
+        done(md, no(as(md, () -> runs.accept(md, null, "key-five", new AiRunService.Start(MEETING, null, "모두 봐줘", null)))));
+        List<String> rows = jdbc.queryForList("SELECT v.AI_AGENT_CD FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE r.PARENT_AI_RUN_ID IS NOT NULL", String.class);
+        assertThat(rows).hasSize(4).containsAll(can.stream().limit(4).toList());
     }
 
     @Test

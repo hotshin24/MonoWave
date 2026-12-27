@@ -230,16 +230,24 @@ class AiMeeting {
         Boolean alive = store.openChildren(() -> {
             if (!store.alive(me)) return false;
             int sn = 0;
+            Map<Task, Long> version = new LinkedHashMap<>();
+            Map<Task, Skip> skipped = new LinkedHashMap<>();
             for (Task t : chosen) {
-                Long version = versions.usable(t.def());
-                Skip skip = t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p)) ? Skip.NOT_PERMITTED
-                        : version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null;
+                Long v = versions.usable(t.def());
+                version.put(t, v);
+                skipped.put(t, t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p)) ? Skip.NOT_PERMITTED
+                        : v == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null);
+            }
+            // 자식 행은 시작하지 못한 것까지 most를 넘지 않는다. 넘으면 까닭은 답에만 적는다
+            long rows = most - Math.min(most, chosen.stream().filter(t -> skipped.get(t) == null).count());
+            for (Task t : chosen) {
+                Skip skip = skipped.get(t);
                 // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
                 if (skip == null && parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
-                else if (skip == null) parts.add(new Part(t, later.contains(t.def().code()) ? store.insertWaiting(runId, ++sn, version, ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn, version, ASSIGNED.get(t.def().code()), null), null, null, false));
+                else if (skip == null) parts.add(new Part(t, later.contains(t.def().code()) ? store.insertWaiting(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code()), null), null, null, false));
                 else {
                     missing.add(t.def().name() + skip.told);
-                    store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
+                    if (rows-- > 0) store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
                 }
             }
             return true;
