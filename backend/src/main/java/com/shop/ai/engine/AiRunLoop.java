@@ -184,6 +184,7 @@ public class AiRunLoop {
         boolean tooled = !specs.isEmpty() && agent.resultSchema() != null;
         Reply skipped = null;   // 도구를 하나도 부르지 않은 첫 답. 다시 묻기에 쓴다
         AiTool due = agent.tools().stream().filter(t -> t.due() != null && t.due().test(talk)).findFirst().orElse(null);
+        Sent known = null;   // 업체가 토큰 수를 알려 준 마지막 요청
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
@@ -197,7 +198,7 @@ public class AiRunLoop {
                     List<Message> soFar = List.copyOf(messages);
                     AiRunAllowance.Hold hold;
                     try {
-                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs), canceled);
+                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs, known), canceled);
                     } catch (AiRunAllowance.ExhaustedException e) {
                         if (skipped != null && attempt == 1) {   // 다시 물을 몫이 없으면 앞의 답으로 끝낸다
                             reply = skipped;
@@ -265,6 +266,7 @@ public class AiRunLoop {
                     }
                     // try 밖에서 적는다: 끝 기록을 저장하지 못한 것을 "부르지 않음"으로 읽고 과금된 호출의 행을 지우지 않게. 저장에 실패하면 상한 비용의 행이 남는다
                     recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
+                    if (AiRunAllowance.inputOf(reply.usage()) > 0) known = new Sent(soFar.size(), AiRunAllowance.inputOf(reply.usage()));
                 }
                 if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
@@ -360,12 +362,24 @@ public class AiRunLoop {
         return List.copyOf(out.values());
     }
 
+    /** 이미 보낸 요청의 메시지 수와, 업체가 알려 준 그 요청의 입력 토큰 */
+    private record Sent(int messages, long tokens) {}
+
     /**
      * 이번 요청의 입력 토큰 상한: 보낼 글의 바이트 수(토큰 하나는 적어도 1바이트) + 그대로 돌려줄 지난 답의 몫 + 업체가 도구와 답 형식 때문에 붙이는 지시문.
+     * 앞에서 보낸 글은 업체가 센 실제 토큰을 알므로 그 값으로 세고, 새로 붙은 글만 바이트로 센다. 다시 바이트로 세면 지시문과 도구가 실제의 3배로 잡혀,
+     * 한 번 조회한 뒤 답을 부르지 못하고 TOKEN_LIMIT로 끝난다 (12-28 시험대 찾8). 첫 요청에는 답 형식이 없었을 수 있어 형식은 언제나 새로 센다
      */
-    private static long inputUpper(Agent agent, List<Message> messages, List<AiModelClient.ToolSpec> specs) {
-        long bytes = JSON.writeValueAsBytes(List.of(agent.system(), messages, specs, agent.resultSchema() == null ? Map.of() : agent.resultSchema())).length;
-        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum()
+    private static long inputUpper(Agent agent, List<Message> messages, List<AiModelClient.ToolSpec> specs, Sent known) {
+        Object form = agent.resultSchema() == null ? Map.of() : agent.resultSchema();
+        long all = upper(List.of(agent.system(), messages, specs, form), messages);
+        if (known == null) return all;
+        List<Message> added = messages.subList(known.messages(), messages.size());
+        return Math.min(all, known.tokens() + upper(List.of(added, form), added));
+    }
+
+    private static long upper(List<?> sent, List<Message> messages) {
+        return JSON.writeValueAsBytes(sent).length + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum()
                 + messages.stream().filter(m -> m.image() != null).mapToLong(m -> m.image().tokensUpper()).sum();
     }
 

@@ -208,6 +208,23 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("조회한 뒤 다시 부를 때, 이미 보낸 글은 업체가 센 토큰으로 센다: 바이트로 두 번 세어 TOKEN_LIMIT로 끝나지 않는다. 처음 한 번에 넘는 요청은 그대로 막는다")
+    void sentTextIsCountedOnce() {
+        allow(List.of(1L));
+        String guide = "가".repeat(6_000);   // 18,000바이트. 실제 토큰은 가짜 모델이 100으로 알려 준다
+        java.util.function.LongFunction<Result> run = cap -> {
+            used = new AiRunAllowance(new Caps(5, 5, cap, 8_000, cap, 500, BigDecimal.ONE, PRICES));
+            return ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", guide, List.of(stock), timing(0, 5000), com.shop.ai.model.AiModelClient.Options.DEFAULT, FORM, Map.of()), used, ME, "재고 보여줘", () -> false, recorder));
+        };
+        model.thenTools(A, call("c1", "stock", Map.of("days", 7))).thenText(A, "{\"text\":\"3개\"}");
+        assertThat(run.apply(20_500).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(model.everyRequest()).hasSize(2);
+        assertThat(used.inputTokens()).isEqualTo(200);   // 정산은 업체가 알려 준 값 그대로
+        assertThat(run.apply(15_000).failure()).isEqualTo(Failure.TOKEN_LIMIT);
+        assertThat(model.everyRequest()).hasSize(2);
+    }
+
+    @Test
     @DisplayName("다시 물어도 부르지 않았는데 도구 없이 답할 수 없는 말이면 서버가 한 번 찾고, 모델이 찾은 것이 아니라고 남긴다")
     void serverLooksLast() {
         allow(List.of(1L));
