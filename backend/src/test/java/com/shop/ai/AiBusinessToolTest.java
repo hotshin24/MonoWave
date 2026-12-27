@@ -410,10 +410,12 @@ class AiBusinessToolTest {
         List<Map<String, Object>> lines = IntStream.range(0, 200).mapToObj(i -> with(price(i, "SALE_PRICE", null, 80_000, "2026-12-10T00:00", null, "MARKDOWN", null, no), "styleId", 1000L + i)).toList();
         when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
         when(prices.detail(no)).thenReturn(row("title", "큰 요청", "rows", lines, "endChanges", List.of(row("styleNo", "MW26FWKN103", "styleId", 1L))));
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 0, List.of()));
         Rows r = run(new PriceTools(prices, styles, codes, CLOCK).all(), "price_request", "requestNo", no);
         assertThat(r.rows()).hasSize(50);
         assertThat(r.totalCnt()).isEqualTo(201);
         org.mockito.Mockito.verify(prices, org.mockito.Mockito.times(50)).stylePrices(anyLong());
+        org.mockito.Mockito.verify(styles, org.mockito.Mockito.atMost(10)).list(anyLong(), any(), any(), any());   // 판매 상태는 앞의 열 상품까지만
     }
 
     @Test

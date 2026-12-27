@@ -28,7 +28,7 @@ class AiAgentTextTest {
     @DisplayName("에이전트 15개의 지시문이 있고, 부를 때마다 같고, 날짜가 들어 있지 않다")
     void systemTexts() {
         for (String a : AGENTS) assertThat(AgentTexts.system(a)).hasSizeGreaterThan(300).isEqualTo(AgentTexts.system(a)).doesNotContainPattern("20[0-9]{2}-[0-9]{2}");
-        assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("글은 쓰지 않는다");
+        assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("항목의 문장은 서버가 쓴다", "네 생각은 거기에만");
         assertThat(AgentTexts.system("SIZE_HELPER")).contains("MONOWAVE").doesNotContain("관리자");
         assertThat(AgentTexts.system("VIRTUAL_CUSTOMER")).startsWith("You are testing");
     }
