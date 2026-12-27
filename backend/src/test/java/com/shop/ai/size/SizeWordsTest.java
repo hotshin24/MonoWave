@@ -40,7 +40,8 @@ class SizeWordsTest {
             "셔츠 위에 입으면 예쁠까요?", "소매 끝에 단추가 달려 있어요?", "비치지 않나요?", "어떤 신발이 어울릴까요?", "오래 입어도 보풀 안 생기나요?", "출근할 때 입기 좋아요?", "Is it okay to hang it outside?", "Does the zipper go all the way up?",
             "Can I wear it over a dress?", "How soft is it?", "What season is this for?", "Is the fabric thick or thin?", "Will the seams scratch?", "Is there a pocket inside the lining?",
             "How long does it take to dry?", "Does this run small?", "주머니 안쪽도 안감이 있나요?", "바람이 잘 통하나요?", "세탁하면 줄어드나요?", "캐주얼하게 입기 좋나요?", "벨트 없이 입어도 되나요?", "눈 오는 날에도 괜찮아요?", "코트 끝단이 어디까지 와요?", "실제로 보면 색이 어두운가요?",
-            "S랑 M 총장 차이가 큰가요?"})
+            "S랑 M 총장 차이가 큰가요?",
+            "Can I wear this open?", "Is there a warmer version of this?", "Do I need to steam it before wearing?", "What's the best way to fold this?", "How is the pocket lined?", "Is the fabric noisy when I walk?", "Would it be itchy without a layer under it?", "Are the shoulders padded?", "What do the measurements mean?", "이거 반팔 위에 입어도 되나요?", "제가 집에서 세탁해도 되나요?", "이 옷은 안에 뭘 입는 게 좋나요?", "지퍼가 부드럽게 올라가나요?", "바지 기장은 어떻게 재나요?", "니트가 무거워서 늘어나지는 않나요?", "가죽 부분은 어떻게 관리하나요?", "코트 깃을 세워서 입을 수 있나요?"})
     @DisplayName("옷을 묻는 말은 보낸다")
     void send(String q) { assertThat(kind(q)).as(q).isEqualTo(Kind.SEND); }
 
@@ -66,7 +67,8 @@ class SizeWordsTest {
             "요즘 살이 붙어서", "몸집이 있어요", "늘 크게 입어요", "골반이 넓은데", "등이 굽어서", "좀 통통한데", "아담한데 길까요", "몸이 불편해요", "안 맞는 옷이 많아요", "Is it good if everything is tight on top?", "Can it hide things in front?", "위쪽이 큰 편인가요 저는?",
             "옷이 다 끼는데 괜찮아요?", "Would it suit someone round?", "Is it forgiving?", "I never fit in M", "위는 L 아래는 S 입어요", "안 맞을까 봐 걱정돼요", "작은데 어떡하죠?", "I have none that fit", "Should I get L since I am large?",
             "Is this okay after an operation?", "좀 큰데 이거 맞나요?", "긴데 짧을까요?", "round in front, ok?", "the front of me sticks out", "low waist high hips", "thick up here", "두꺼운 몸", "앞이 많이 나왔는데", "위아래가 달라요", "저는 큰데",
-            "좀 커요", "넓은 사람", "짧은 다리", "안 잠겨요", "단추가 안 잠기는데", "늘 끼어요", "loose clothes only, anything tight hurts", "tight clothes hurt"})
+            "좀 커요", "넓은 사람", "짧은 다리", "안 잠겨요", "단추가 안 잠기는데", "늘 끼어요", "loose clothes only, anything tight hurts", "tight clothes hurt",
+            "Could I be a little wider at the shoulders?", "Do I look round in front?", "Am I too big for this?", "Would I look shorter in it?", "Do I need more room in front?", "What if I am round?", "Is bigger okay?", "How do I look in it?", "Should I be smaller to wear this?", "Can we be bigger than M?", "Will it fit if wide in front?", "Do I fit in this?", "제가 앞이 큰데 입어도 되나요?", "저는 위가 큰가요?", "앞이 많이 나오면 안 맞나요?", "위쪽이 크면 불편할까요?", "제가 입으면 짧을까요?", "내가 넓어 보일까요?", "Would we fall out of this?", "Does my shape work with it?", "Can we look bigger?"})
     @DisplayName("수 없이 몸을 말한 글, 돌려 말한 글, 모르는 낱말이나 그림 글자가 든 글도 보내지 않는다")
     void body(String q) { assertThat(kind(q)).as(q).isIn(Kind.BODY, Kind.UNSURE); }
 
@@ -80,5 +82,15 @@ class SizeWordsTest {
         assertThat(SizeWords.read("chest 38 inches").asks()).extracting(a -> a.unit()).containsExactly("INCH");
         for (String q : List.of("chest 96", "96 cm", "chest 96 cm, 170 cm", "chest 96 cm and chest 98 cm", "I am 170 cm")) assertThat(SizeWords.read(q).kind()).as(q).isEqualTo(Kind.MEASURE);
         assertThat(r.toString() + r.asks()).doesNotContain("96", "80.5");
+    }
+
+    @Test
+    @DisplayName("자기를 묻는 틀에 아는 옷 낱말을 어떻게 끼워 넣어도 보내지 않는다 (39번 )")
+    void selfInKnownWords() {
+        for (String a : List.of("Am", "Do", "Would", "Could", "Will", "Should", "Can", "What if")) for (String who : List.of("I", "we")) for (String v : List.of("", "be ", "look ", "feel ", "seem ", "get ", "go "))
+            for (String how : List.of("short", "wide", "big", "round", "loose", "high", "heavy", "small in this", "bigger than this", "long for the coat", "low in it")) for (String where : List.of("", " in front", " on the side"))
+                assertThat(kind(a + " " + who + " " + v + how + where + "?")).isIn(Kind.BODY, Kind.UNSURE);
+        for (String who : List.of("저는", "제가", "나는")) for (String where : List.of("위가 ", "아래가 ", "앞이 ", "옆이 ", "")) for (String how : List.of("큰", "넓은", "짧은", "긴", "두꺼운")) for (String end : List.of("가요?", "데 입어도 되나요?", "데 맞을까요?"))
+                assertThat(kind(who + " " + where + how + end)).isIn(Kind.BODY, Kind.UNSURE);
     }
 }
