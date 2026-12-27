@@ -61,6 +61,8 @@ public class SizeQuestionService {
         this.open = open;
     }
 
+    public boolean open() { return open; }
+
     public Answer ask(AiSubject.Member member, SalesChannel channel, String key, String styleNo, Question q, String address) {
         if (!open) throw new BusinessException(ErrorCode.AI_UNAVAILABLE, "Typed size questions aren't available right now.");
         String text = q == null || q.question() == null ? "" : q.question().strip();

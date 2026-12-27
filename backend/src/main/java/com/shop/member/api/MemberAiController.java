@@ -57,7 +57,12 @@ public class MemberAiController {
 
     /** 지금 쓸 수 있는 도우미 */
     @GetMapping("/agents")
-    public List<AiRunService.Agent> agents(@AuthenticationPrincipal Jwt jwt) { return runs.agents(subject(jwt)); }
+    public List<Agent> agents(@AuthenticationPrincipal Jwt jwt) {
+        return runs.agents(subject(jwt)).stream().map(a -> new Agent(a.agentCd(), a.agentNm(), a.examples(), !"SIZE_HELPER".equals(a.agentCd()) || sizes.open())).toList();
+    }
+
+    /** @param typed 글로 물을 수 있는가. 화면은 이것을 읽어 글 칸을 보인다: 서버의 스위치만 바꾸면 되고 화면을 다시 만들지 않는다 */
+    public record Agent(String agentCd, String agentNm, List<String> examples, boolean typed) {}
 
     /** 질문 접수: 새로 받으면 202, 같은 요청 키면 200 */
     @PostMapping("/runs")

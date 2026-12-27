@@ -221,6 +221,13 @@ class SizeBoundaryDbTest {
     void typedQuestions(CapturedOutput log) throws Exception {
         String token = member(1);
         int from = model.requests().size(), n = 0;
+        // 화면은 이 값을 읽어 글 칸을 보인다
+        for (JsonNode x : json(send(get("/api/members/ai/agents").header("Authorization", token)), 200)) if (x.path("agentCd").asString().equals("SIZE_HELPER")) n++;
+        assertThat(n).isEqualTo(1);
+        assertThat(json(send(get("/api/members/ai/agents").header("Authorization", token)), 200).findValues("typed")).isNotEmpty().allMatch(JsonNode::asBoolean);
+        var off = new com.shop.ai.size.SizeQuestionService(null, null, null, null, false);
+        assertThat(off.open()).isFalse();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> off.ask(null, null, null, COAT, new com.shop.ai.size.SizeQuestionService.Question("Is it warm?", null), "")).isInstanceOf(com.shop.common.web.BusinessException.class);
         JsonNode one = typed(token, "typed-" + n++, "My chest is 97.3 cm. Is M roomy, and is it warm?", null, 200);
         assertThat(one.path("kind").asString()).isEqualTo("COMPARED");
         assertThat(one.at("/results/0/rows/0/roomCm").decimalValue()).isEqualByComparingTo("18.7");
