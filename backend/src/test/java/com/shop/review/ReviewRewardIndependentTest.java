@@ -474,7 +474,7 @@ class ReviewRewardIndependentTest {
                     () -> { submits.edit(a.memberId, id, v, input(5, GOOD), List.of(), List.of(photo(210, 210))); return "사진"; },
                     () -> { confirms.confirmByCustomer(a.memberId, a.orderNo, a.orderItemNo); return "확정"; },
                     () -> { confirms.confirmByCustomer(a.memberId, a.orderNo, a.orderItemNo); return "확정"; },
-                    () -> { inTx(() -> links.onOrderItemsChanged(List.of(a.orderItemId), NOW)); return "알림"; }));
+                    () -> { again(a); return "알림"; }));
             if (del) jobs.add(() -> { submits.delete(a.memberId, id); return "지움"; });
             List<Object> r = together(jobs);
             assertThat(r).as("거절은 업무 거절이나 행 버전뿐").allMatch(o -> o instanceof String || o instanceof BusinessException || o instanceof RowVersionConflictException);
@@ -745,6 +745,18 @@ class ReviewRewardIndependentTest {
             pause(pause);
         });
         return "ok";
+    }
+
+    /**
+     * 바뀐 것이 없는데 한 번 더 알림. 부르는 쪽이 하는 대로 주문과 주문 상품 상세를 먼저 잠근다 (OrderItemChangeListener의 약속).
+     * 잠그지 않으면 확정할 적립이 없다고 읽은 뒤에 확정이 끝나, 상품평을 쥔 채 회원을 기다리고 사진 고치기는 회원을 쥔 채 상품평을 기다려 교착이 된다
+     */
+    private void again(Item i) {
+        inTx(() -> {
+            jdbc.queryForList("SELECT 1 FROM ORD_ORDER WHERE ORDER_ID = (SELECT ORDER_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?) FOR UPDATE", i.orderItemId);
+            jdbc.queryForList("SELECT 1 FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ? FOR UPDATE", i.orderItemId);
+            links.onOrderItemsChanged(List.of(i.orderItemId), NOW);
+        });
     }
 
     private static void pause(long ms) {
