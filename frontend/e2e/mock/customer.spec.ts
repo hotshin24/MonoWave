@@ -128,7 +128,7 @@ test("잠금 충돌로 PG를 부르지 못했으면 같은 결제 키로 다시 
   const n = await checkout(page, () => "READY", (i, r) => (i === 1 ? json(r, { code: "LOCK_CONFLICT_RETRY" }, 409) : json(r, { paymentNo: "P1", paymentStatusCd: "FAILED" })));
   await expect(page.getByText("Your payment hasn't gone through yet. You can try again.", { exact: true })).toBeVisible();
   await page.getByRole("dialog", { name: "Payment" }).getByRole("button", { name: /^Pay/ }).click();
-  await expect(page.getByText("Your payment was declined. Please try another payment method.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Your payment was declined. Please try another payment method." })).toBeVisible();
   expect(n.confirm).toBe(2);
   expect(n.keys[1]).toBe(n.keys[0]);
 });
