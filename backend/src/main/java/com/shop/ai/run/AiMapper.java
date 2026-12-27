@@ -154,6 +154,10 @@ public interface AiMapper {
 
     int unlinkRuns(@Param("memberId") long memberId, @Param("day") LocalDateTime day);
 
+    List<Long> findKeysLeft(@Param("after") long after, @Param("size") int size);
+
+    int purgeKey(@Param("runId") long runId);
+
     int unlinkConversations(@Param("memberId") long memberId, @Param("day") LocalDateTime day);
 
     int closeOpenModelCalls(ModelCall c);

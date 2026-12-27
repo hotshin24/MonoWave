@@ -88,8 +88,12 @@ class AiWithdrawalDbTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
 
+    private final java.util.concurrent.atomic.AtomicBoolean expired = new java.util.concurrent.atomic.AtomicBoolean();
+
     @BeforeEach
     void setUp() {
+        model.clear();   // 접수가 거절된 회차의 답이 남으면 다음 시험이 이미 열린 그 답을 먼저 받는다
+        expired.set(false);
         clock.now = clock.now.plusSeconds(86_400);
         as(Actor.admin(1), () -> {
             for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions());
@@ -143,7 +147,10 @@ class AiWithdrawalDbTest {
     private CountDownLatch blockModel() {
         CountDownLatch go = new CountDownLatch(1);
         model.then(AGENT, r -> {
-            go.await(20, TimeUnit.SECONDS);
+            if (!go.await(60, TimeUnit.SECONDS)) {
+                expired.set(true);
+                throw new IllegalStateException("열어 주지 않은 답이 시간이 지나 풀림");
+            }
             return new Reply("{\"text\":\"Late answer\"}", List.of(), Stop.END, FakeAiModelClient.USAGE, "fake", "fake");
         });
         return go;
@@ -157,6 +164,12 @@ class AiWithdrawalDbTest {
             if (System.nanoTime() > end) throw new AssertionError("10초 안에 끝나지 않음");
             Thread.sleep(20);
         }
+    }
+
+    /** 그 실행이 닫히고 스레드도 자리를 돌려줄 때까지. 도는 실행 수만 보면 접수하고 아직 시작하지 않은 실행도 0이라, 다음 질문이 이 실행의 답을 가져간다 */
+    private void finished(String runNo) throws InterruptedException {
+        waitUntil(() -> count("SYS_AI_RUN WHERE RUN_NO=? AND ENDED_AT IS NOT NULL", runNo) == 1 && engine.load().runs() == 0);
+        assertThat(expired).as("시험이 막아 둔 답이 저절로 풀리지 않음").isFalse();
     }
 
     private void confirmed(BatchRunRow run, AiSubject.Member me) {
@@ -173,6 +186,7 @@ class AiWithdrawalDbTest {
                 .containsEntry("AI_RUN_STATUS_CD", "FAILED").containsEntry("FAILURE_REASON_CD", "SUBJECT_REVOKED")
                 .containsEntry("QUESTION_ENC", null).containsEntry("ANSWER_ENC", null).containsEntry("REQUEST_CONTENT_HASH", null);
         assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND ACTUAL_COST_AMT>0 AND PII_PURGED_AT IS NOT NULL", runNo)).isEqualTo(1);
+        assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND REQUEST_KEY_VAL=CONCAT('PURGED-', AI_RUN_ID)", runNo)).as("요청 키의 원문이 없음").isEqualTo(1);
         assertThat(count("SYS_AI_MODEL_CALL c JOIN SYS_AI_RUN r ON r.AI_RUN_ID=c.AI_RUN_ID WHERE r.RUN_NO=? AND c.MODEL_CALL_STATUS_CD='REQUESTED'", runNo)).isZero();
     }
 
@@ -194,7 +208,7 @@ class AiWithdrawalDbTest {
                 go.countDown();
                 confirmed(confirm.get(30, TimeUnit.SECONDS), me);
             }
-            waitUntil(() -> engine.load().runs() == 0);
+            finished(no);
             forgotten(no);
             clock.now = clock.now.plusSeconds(86_400);
         }
@@ -221,16 +235,18 @@ class AiWithdrawalDbTest {
                     }
                 });
                 line.await();
+                if (i == 5) asked.get(20, TimeUnit.SECONDS);   // 한 번은 반드시 접수가 먼저
                 withdraw(me);
                 no = asked.get(20, TimeUnit.SECONDS);
             }
             assertThat(count("SYS_AI_RUN WHERE MEMBER_ID=?", me.memberId())).isEqualTo(no == null ? 0 : 1);
+            if (i == 5) assertThat(no).isNotNull();
             go.countDown();
-            waitUntil(() -> engine.load().runs() == 0);
+            if (no != null) finished(no);
             if (no != null) assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND ANSWER_ENC IS NOT NULL", no)).as("신청 뒤에 온 답은 저장하지 않음").isZero();
             graceOver(me);
             confirmed(batch.confirmWithdrawals(), me);
-            if (no != null) assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND QUESTION_ENC IS NULL AND REQUEST_CONTENT_HASH IS NULL", no)).isEqualTo(1);
+            if (no != null) assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND QUESTION_ENC IS NULL AND REQUEST_CONTENT_HASH IS NULL AND REQUEST_KEY_VAL=CONCAT('PURGED-', AI_RUN_ID)", no)).isEqualTo(1);
             clock.now = clock.now.plusSeconds(86_400);
         }
     }
@@ -242,8 +258,7 @@ class AiWithdrawalDbTest {
         model.clear();
         for (AiSubject.Member m : List.of(me, other)) {
             model.thenTools(AGENT, new com.shop.ai.model.AiModelClient.ToolCall("c1", "find_products", java.util.Map.of("maxPrice", 100_000_000))).thenText(AGENT, "{\"text\":\"Here\"}");
-            ask(m, "key-un-" + m.memberId() + "-1");
-            waitUntil(() -> engine.load().runs() == 0);
+            finished(ask(m, "key-un-" + m.memberId() + "-1"));
         }
         CountDownLatch go = blockModel();   // 서버가 멈춘 채 7일이 지난 것처럼, 도는 실행 하나
         String stuck = ask(me, "key-un-stuck");
@@ -266,9 +281,13 @@ class AiWithdrawalDbTest {
 
         confirmed(batch.confirmWithdrawals(), me);
         go.countDown();
-        waitUntil(() -> engine.load().runs() == 0);
+        finished(stuck);
 
         forgotten(stuck);
+        for (String t : tables) {
+            String all = jdbc.queryForList("SELECT * FROM " + t).toString();
+            assertThat(all).as(t + "의 모든 칸").doesNotContain("key-un-" + me.memberId() + "-", "key-un-stuck");
+        }
         for (String t : tables) {
             assertThat(count(t + " WHERE CREATED_BY=? OR UPDATED_BY=?", "" + me.memberId(), "" + me.memberId())).as(t).isZero();
             assertThat(count(t + " WHERE CREATED_BY='WITHDRAWN' AND CREATED_BY_TYPE_CD='MEMBER'")).as(t).isPositive();
@@ -287,6 +306,40 @@ class AiWithdrawalDbTest {
         jdbc.update("UPDATE SYS_AI_TOOL_CALL SET CREATED_BY=? WHERE AI_RUN_ID=?", "" + me.memberId(), done);
         assertThat(checks.count("AI_WITHDRAWN_MEMBER")).as("회원 번호가 남은 도구 호출을 매일 검증이 찾음").isPositive();
         jdbc.update("UPDATE SYS_AI_TOOL_CALL SET CREATED_BY='WITHDRAWN' WHERE AI_RUN_ID=?", done);
+    }
+
+    @Test
+    @DisplayName("요청 키를 바꾸기 전에 탈퇴한 회원의 실행에 원문이 남아 있으면 매일 검증이 찾고, 다음 탈퇴 확정 배치가 바꾼다. 수정 일시, 다른 회원과 관리자의 키는 그대로다")
+    void keysLeftFromBefore() throws Exception {
+        AiSubject.Member me = member(), other = member();
+        model.thenText(AGENT, "{\"text\":\"Here\"}").thenText(AGENT, "{\"text\":\"Here\"}").thenText(AGENT, "{\"text\":\"Here\"}");
+        String first = ask(me, "key-old-1"), kept = "key-old-other-" + other.memberId();
+        finished(first);
+        String second = ask(me, "key-old-2");
+        finished(second);
+        String others = ask(other, kept);
+        finished(others);
+        withdraw(me);
+        graceOver(me);
+        confirmed(batch.confirmWithdrawals(), me);
+        assertThat(checks.count("AI_WITHDRAWN_MEMBER")).isZero();
+
+        // 고치기 전에 확정된 것처럼. 하나는 정리한 값과 앞부분이 같은 키
+        jdbc.update("UPDATE SYS_AI_RUN SET REQUEST_KEY_VAL=? WHERE RUN_NO=?", "member-" + me.memberId() + "-key", first);
+        jdbc.update("UPDATE SYS_AI_RUN SET REQUEST_KEY_VAL=? WHERE RUN_NO=?", "PURGED-member-" + me.memberId(), second);
+        String admins = "SELECT AI_RUN_ID, REQUEST_KEY_VAL FROM SYS_AI_RUN WHERE AI_USER_TYPE_CD='ADMIN' ORDER BY 1", touched = "SELECT AI_RUN_ID, UPDATED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY FROM SYS_AI_RUN ORDER BY 1";
+        var adminKeys = jdbc.queryForList(admins);
+        var before = jdbc.queryForList(touched);
+        assertThat(checks.count("AI_WITHDRAWN_MEMBER")).as("매일 검증이 둘을 찾음").isEqualTo(2);
+
+        clock.now = clock.now.plusSeconds(86_400);
+        BatchRunRow run = batch.confirmWithdrawals();
+        assertThat(run.batchRunStatusCd).as(run.errorSummaryCn).isEqualTo("SUCCEEDED");
+        assertThat(count("SYS_AI_RUN WHERE RUN_NO IN (?, ?) AND REQUEST_KEY_VAL=CONCAT('PURGED-', AI_RUN_ID)", first, second)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT REQUEST_KEY_VAL FROM SYS_AI_RUN WHERE RUN_NO=?", String.class, others)).isEqualTo(kept);
+        assertThat(jdbc.queryForList(admins)).isEqualTo(adminKeys);
+        assertThat(jdbc.queryForList(touched)).as("수정 일시와 행위자").isEqualTo(before);
+        assertThat(checks.count("AI_WITHDRAWN_MEMBER")).isZero();
     }
 
     private String rowsOf(String table, AiSubject.Member m) {

@@ -137,6 +137,19 @@ public class MemberWithdrawalBatchService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            // 요청 키를 바꾸기 전에 확정된 회원의 AI 실행 정리. 다 바꾸고 나면 대상이 없다
+            after = 0;
+            while (true) {
+                List<Long> ids = ai.keysLeft(after, ctx.pageSize());
+                if (ids.isEmpty()) break;
+                ctx.each(ids, id -> "AI_RUN:" + id, id -> {
+                    if (!ai.purgeKey(id)) return Outcome.SKIPPED;
+                    ctx.count("purgedAiRequestKeys");
+                    return Outcome.SUCCESS;
+                });
+                after = ids.getLast();
+                if (ids.size() < ctx.pageSize()) break;
+            }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음
             // 2차 제재 규칙도 함께 돈다. 알림이 한 번에 나가게 한 묶음으로 부른다
             List<String> rules = java.util.stream.Stream.concat(CHECK_RULES.stream(), com.shop.member.sanction.SanctionChecks.RULES.stream()).toList();
