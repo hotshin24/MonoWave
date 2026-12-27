@@ -44,6 +44,9 @@ public interface AiPhrases {
 
     default List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) { return List.of(); }
 
+    /** 질문의 글만 보고 서버가 늘 먼저 말할 것. 모델이 도구를 부르지 않거나 아무것도 고르지 않아도 나온다 */
+    default List<String> onQuestion(String question) { return List.of(); }
+
     /** 고른 것과 상관없이 늘 보이는 확인할 점. 서버의 규칙이 정한 것이다 */
     List<String> checkPoints(Map<String, Outcome> evidence);
 }
