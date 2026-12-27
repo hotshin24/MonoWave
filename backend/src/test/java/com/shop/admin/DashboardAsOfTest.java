@@ -131,10 +131,10 @@ class DashboardAsOfTest {
             assertThat(service.dashboard(7,name,null).baseAt()).isEqualTo(NOW);
         Map<String,Integer> ends=Map.ofEntries(
             Map.entry("orderSales",1),Map.entry("orderDone",1),Map.entry("histToday",1),Map.entry("orderTrend",1),
-            Map.entry("memberCounts",1),Map.entry("sendByChannel",1),Map.entry("consents",1),Map.entry("sendTrend",1),
-            Map.entry("templateTypes",2),Map.entry("paidHourly",1),Map.entry("todayItemCounts",1),
+            Map.entry("memberLoginCount",1),Map.entry("sendSummary",1),Map.entry("consents",1),
+            Map.entry("templateVersions",0),Map.entry("paidHourly",1),Map.entry("todayItemCounts",1),
             Map.entry("paidByMethod",1),Map.entry("todayTopSkus",1),Map.entry("sourceBuyers",1),
-            Map.entry("funnel",1),Map.entry("payMinutes",1),Map.entry("buyers",2),Map.entry("logisticsTrend",1));
+            Map.entry("funnelWithMedian",1),Map.entry("buyers",2),Map.entry("logisticsTrend",1));
         for(var end:ends.entrySet()) {
             var calls=mockingDetails(mapper).getInvocations().stream()
                 .filter(i->i.getMethod().getName().equals(end.getKey())).toList();
