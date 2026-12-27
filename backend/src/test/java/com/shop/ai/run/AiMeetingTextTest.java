@@ -44,6 +44,18 @@ class AiMeetingTextTest {
     private static List<List<String>> waves(AiMeeting.Task... t) { return AiMeeting.waves(List.of(t)).stream().map(w -> w.stream().map(x -> x.def().code()).toList()).toList(); }
 
     @Test
+    @DisplayName("물은 기간의 날짜는 서버가 정한다. 앞 회차의 기간을 가리키면 그 기간을 잇고, 새 기간을 적었거나 기간을 말하지 않았으면 잇지 않는다")
+    void period() {
+        String at = "[지금 2026-12-27 일요일 18:32]\n";
+        tools.jackson.databind.JsonNode before = AiRunStore.JSON.readTree("{\"asked\":{\"label\":\"지난주\",\"from\":\"2026-12-14\",\"to\":\"2026-12-20\"}}");
+        assertThat(AiMeeting.period(at + "지난주 매출은?", null)).hasToString(AiMeeting.period(at + "그럼 그 기간에 재고가 모자랄 만한 건?", before).toString());
+        for (String q : List.of("그때 많이 팔린 것은?", "같은 기간의 할인은?", "그 주의 취소는 얼마야?")) assertThat(AiMeeting.period(at + q, before)).as(q).extracting(a -> a.from().toString()).isEqualTo("2026-12-14");
+        assertThat(AiMeeting.period(at + "그 기간 말고 이번 주는?", before).from()).hasToString("2026-12-21");
+        for (String q : List.of("오늘 급한 일부터 알려 줘", "그 상품의 재고는?", "그날그날 할 일은?")) assertThat(AiMeeting.period(at + q, before)).as(q).isNull();
+        assertThat(AiMeeting.period(at + "그 기간의 매출은?", null)).isNull();
+    }
+
+    @Test
     @DisplayName("차례: 기다리는 것은 모두 앞 묶음에 있고, 고른 차례가 달라도 같다. 서로 기다리거나 부르지 않은 도우미를 기다리는 것과 그 뒤의 것은 부르지 않는다")
     void waves() {
         assertThat(waves(task("A"), task("B"))).containsExactly(List.of("A", "B"));

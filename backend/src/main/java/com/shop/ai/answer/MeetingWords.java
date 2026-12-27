@@ -84,8 +84,43 @@ public final class MeetingWords {
                     : "팔린 수량보다 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods);
             case "open_refunds" -> "끝나지 않은 환불 요청은 " + Ko.n(s.get("total")) + "건, 아직 돌려주지 않은 금액은 " + Ko.won(s.get("leftAmt")) + "이고, 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "inquiry_status" -> "고객 문의는 " + Ko.n(s.get("total")) + "건이고, 답변 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
+            case "data_checks" -> checks(o);
+            case "batch_runs" -> batches(o);
+            case "stock_exceptions" -> exceptions(o);
+            case "recon_runs" -> o.rows().isEmpty() ? period(o) + " 재고 대사를 돌린 기록이 없습니다."
+                    : period(o) + " 재고 대사는 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "번 돌았고, " + (o.totalCnt() > o.rows().size() ? "그 가운데 최근 " + Ko.n(o.rows().size()) + "번에서 " : "") + "찾은 차이는 " + Ko.n(o.rows().stream().mapToLong(r -> Ko.num(r.get("differenceCnt"))).sum()) + "건입니다.";
             default -> Ko.object(name(o)) + " " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건 조회했습니다.";
         };
+    }
+
+    /** 자료의 정합성: 위반이 나온 영역과 판정을 그 결과의 날짜와 함께. 위반이 없어도 모르는 영역이 있으면 문제가 없다고 하지 않는다 */
+    private static String checks(Outcome o) {
+        List<Map<String, Object>> bad = o.rows().stream().filter(r -> Ko.num(r.get("violatedCnt")) > 0 || Ko.num(r.get("openExceptionCnt")) > 0).toList();
+        long normal = o.rows().stream().filter(r -> "정상".equals(r.get("verdict"))).count(), unknown = o.rows().size() - normal - bad.size();
+        String more = unknown > 0 ? " 지금 상태를 모르는 영역이 " + Ko.n(unknown) + "곳 있습니다." : "";
+        if (bad.isEmpty()) return o.rows().isEmpty() ? "자료 검증의 결과가 없습니다." : unknown == 0 ? "자료 검증에서 본 영역 " + Ko.n(normal) + "곳은 정해 둔 규칙을 모두 통과했습니다." : "자료 검증에서 위반이 나온 영역은 없습니다." + more;
+        return "자료 검증에서 살펴볼 영역은 " + Ko.n(bad.size()) + "곳입니다. " + String.join(" ", bad.stream().limit(3).map(r -> r.get("area") + ": " + r.get("verdict") + day(r.get("resultAt")) + ".").toList()) + more;
+    }
+
+    /** 그 결과가 나온 날. 오래된 결과를 오늘의 일로 읽지 않게 */
+    private static String day(Object at) {
+        String s = Objects.toString(at, "");
+        return s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}.*") ? " (" + Integer.parseInt(s.substring(5, 7)) + "월 " + Integer.parseInt(s.substring(8, 10)) + "일 결과)" : "";
+    }
+
+    /** 배치 작업: 무엇으로 좁혀 보았는지와 가장 최근 것 하나 */
+    private static String batches(Outcome o) {
+        String status = Objects.toString(o.conditions().get("status"), "전체"), what = ("전체".equals(Objects.toString(o.conditions().get("checksOnly"), "전체")) ? "배치 작업" : "매일 검증과 재고 대사") + ("전체".equals(status) ? "" : " 가운데 '" + status + "'인 것");
+        if (o.rows().isEmpty()) return period(o) + " " + what + "의 실행 기록이 없습니다.";
+        Map<String, Object> last = o.rows().getFirst();
+        return period(o) + " " + what + "의 실행은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건입니다. 가장 최근은 '" + last.get("jobNm") + "'(" + last.get("status") + ")입니다.";
+    }
+
+    private static String exceptions(Outcome o) {
+        String status = Objects.toString(o.conditions().get("status"), "전체"), what = "전체".equals(status) ? "재고 예외" : "'" + status + "' 상태의 재고 예외";
+        if (o.rows().isEmpty()) return Ko.subject(what) + " 없습니다.";
+        Map<String, Object> first = o.rows().getFirst();
+        return Ko.topic(what) + " " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건입니다." + (first.get("styleNm") == null || first.get("type") == null ? "" : " 그 가운데 하나는 " + first.get("styleNm") + "의 " + first.get("type") + "입니다.");
     }
 
     /** 가장 많은 상태 하나. 상태마다의 건수는 표에 있다 */

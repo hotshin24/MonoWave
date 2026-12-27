@@ -54,6 +54,15 @@ class MeetingSynthesisTest {
     }
 
     @Test
+    @DisplayName("검증 결과로 쓴 문장도 조회한 값이면 남는다")
+    void checkResults() {
+        Map<String, Outcome> read = Map.of("r1", read("data_checks", Map.of("violatedCnt", 1L), List.of(Map.of("area", "주문", "verdict", "위반 확인", "resultAt", "2026-12-20T04:38:16", "violatedCnt", 1L, "detail", "주문한 때 적용되던 가격과 다름 (1건)"), Map.of("area", "재고", "verdict", "확인 중인 재고 예외가 남아 있음", "openExceptionCnt", 5L, "detail", "확인 중인 재고 예외 (5건)"))),
+                "r2", read("batch_runs", Map.of(), List.of(Map.of("jobNm", "알림 결과 조회", "status", "중단", "failedCnt", 0L))));
+        for (String t : List.of("주문 자료 검증에서 위반 1건이 확인됐습니다.", "확인 중인 재고 예외 5건이 남아 있습니다.", "12월 20일 검증에서 주문 위반이 1건 나왔습니다.", "알림 결과 조회 작업의 상태는 중단입니다."))
+            assertThat(MeetingSynthesis.kept(t, "오늘 급한 일부터 알려 줘", read, RULES)).as(t).isEqualTo(t);
+    }
+
+    @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {
         for (String t : List.of("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", "이익은 원가 자료가 없어 판단하기 어렵습니다.")) assertThat(check(f(t, S), "").synthesis()).as(t).isNotNull();

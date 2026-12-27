@@ -225,7 +225,9 @@ class AiMeeting {
             focus = new MeetingConflicts.Focus(about.requestNos(), styles);
         }
         MeetingConflicts.Focus focused = focus;
-        String prompt = about == null || whole || !about.scope().equals(REQUEST) ? asking : asking + "\n[대상] " + String.join(", ", java.util.stream.Stream.concat(about.requestNos().stream(), about.styleNos().stream()).toList());
+        com.shop.ai.answer.Periods.Asked period = period(asking, previous);
+        String prompt = (about == null || whole || !about.scope().equals(REQUEST) ? asking : asking + "\n[대상] " + String.join(", ", java.util.stream.Stream.concat(about.requestNos().stream(), about.styleNos().stream()).toList()))
+                + (period == null ? "" : "\n[물은 기간] " + period.label() + "의 날짜는 " + period.from() + " ~ " + period.to() + "이다. 날짜를 새로 계산하지 않는다.");
 
         // 2. 자식: 볼 수 없거나 쓸 수 없는 부분은 까닭만 자식 행으로 남기고 모델을 부르지 않는다
         List<String> missing = new ArrayList<>();
@@ -326,7 +328,7 @@ class AiMeeting {
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
         // 할인 요청의 상품은 갈린 판단이 없어도 싣는다: 다음 회차가 그것을 이어받는다
-        AiAnswer.AskedPeriod asked = asked(asking, good, missing);
+        AiAnswer.AskedPeriod asked = asked(asking, period, good, missing);
         Map<String, Goods> goods = store.goods(toCheck);
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo())).toList();
@@ -503,7 +505,11 @@ class AiMeeting {
     private static final java.util.regex.Pattern ASKED_AT = java.util.regex.Pattern.compile("\\[지금 ([0-9]{4}-[0-9]{2}-[0-9]{2}) [^\\]]*]\\n");
 
     /** 질문의 기간과 집계한 기간을 견준다. 다르면 확인하지 못한 부분에 적어, 물은 것을 다 답한 것처럼 보이지 않게 한다 (HX-18) */
-    private static AiAnswer.AskedPeriod asked(String prompt, List<Part> good, List<String> missing) {
+    /** 앞 회차에서 말한 기간을 가리키는 말 */
+    private static final java.util.regex.Pattern SAME_PERIOD = java.util.regex.Pattern.compile("(?:그|이|해당|같은|앞의?|위의?) ?기간|(?:^|[ ,])(?:그때|그 ?(?:주|달|날))(?=[ ,.?의에은는도]|$)");
+
+    /** 이번 질문의 기간. 날짜는 모델이 아니라 서버가 정한다: "지난주"를 어제까지 7일로 조회한 답이 있었다 (12-27 실제 회의). 적지 않고 앞의 기간을 가리키기만 했으면 앞 회차의 것 */
+    static com.shop.ai.answer.Periods.Asked period(String prompt, JsonNode previous) {
         java.util.regex.Matcher m = ASKED_AT.matcher(prompt);
         int from = -1;
         String day = null;
@@ -512,9 +518,18 @@ class AiMeeting {
             from = m.end();
         }
         if (day == null) return null;
-        java.time.LocalDate today = java.time.LocalDate.parse(day);
-        com.shop.ai.answer.Periods.Asked a = com.shop.ai.answer.Periods.asked(prompt.substring(from), today);
+        String now = prompt.substring(from);
+        com.shop.ai.answer.Periods.Asked a = com.shop.ai.answer.Periods.asked(now, java.time.LocalDate.parse(day));
+        JsonNode was = previous == null ? null : previous.path("asked");
+        if (a != null || was == null || !was.path("from").isString() || !was.path("to").isString() || !SAME_PERIOD.matcher(now).find()) return a;
+        return new com.shop.ai.answer.Periods.Asked(was.path("label").asString(""), java.time.LocalDate.parse(was.path("from").asString()), java.time.LocalDate.parse(was.path("to").asString()), false);
+    }
+
+    private static AiAnswer.AskedPeriod asked(String prompt, com.shop.ai.answer.Periods.Asked a, List<Part> good, List<String> missing) {
         if (a == null) return null;
+        java.util.regex.Matcher m = ASKED_AT.matcher(prompt);
+        java.time.LocalDate today = a.to();
+        while (m.find()) today = java.time.LocalDate.parse(m.group(1));
         Boolean matched = null;
         for (Part p : good) {
             Map<String, Boolean> tools = new LinkedHashMap<>();
@@ -797,7 +812,7 @@ class AiMeeting {
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
         AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis());
         String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
-                + (!Boolean.TRUE.equals(meeting.compared()) ? missing.isEmpty() ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "함께 살펴볼 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
+                + (!Boolean.TRUE.equals(meeting.compared()) ? parts.size() < 2 ? "" : missing.stream().allMatch(x -> x.equals(NOT_ORDERED) || x.equals(MeetingSynthesis.DROPPED)) ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "함께 살펴볼 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths(), t.note()))).toList();
         return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
