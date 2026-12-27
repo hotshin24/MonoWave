@@ -305,7 +305,7 @@ class ProductFinderSentDbTest {
     private static final String EMPTY = "{\"text\":\"\",\"tables\":[],\"links\":[],\"checkPoints\":[],\"drafts\":[],\"products\":[],\"sources\":[],\"choices\":null}";
 
     @Test
-    @DisplayName("조건을 말한 질문: 첫 호출에는 JSON 답 형식이 없고 도구 결과를 준 뒤에만 있다. 조건이 없는 말에는 처음부터 있다")
+    @DisplayName("조건을 말한 질문: 첫 호출에는 JSON 답 형식이 없고 도구 결과를 준 뒤에만 있다. 도구가 필요 없는 말은 한 번 다시 물은 요청에 있다")
     void formatOnlyAfterTheTool() {
         ask(SalesChannel.PC, null, "니트 보여줘", vendor.tools("find_products", Map.of("categories", "TOP/KNIT")), vendor.text("{\"text\":\"골랐어요.\"}"));
         assertThat(vendor.bodies).hasSize(2);
@@ -313,26 +313,45 @@ class ProductFinderSentDbTest {
         assertThat(JSON.readTree(vendor.bodies.get(0)).at("/tools").size()).isPositive();
         assertThat(JSON.readTree(vendor.bodies.get(1)).at("/output_config/format/type").asString("")).isEqualTo("json_schema");
         vendor.bodies.clear();
-        ask(SalesChannel.PC, null, "안녕하세요", vendor.text(EMPTY));
-        assertThat(JSON.readTree(vendor.bodies.getFirst()).at("/output_config/format/type").asString("")).isEqualTo("json_schema");
+        ask(SalesChannel.PC, null, "안녕하세요", vendor.text(EMPTY), vendor.text(EMPTY));
+        assertThat(vendor.bodies).hasSize(2);
+        assertThat(JSON.readTree(vendor.bodies.getLast()).at("/output_config/format/type").asString("")).isEqualTo("json_schema");
     }
 
     @Test
-    @DisplayName("모델이 도구를 부르지 않고 끝내면(빈 JSON이든 보통 글이든) 서버가 고객이 말한 조건으로 찾아 상품을 보인다. 모델은 한 번만 부른다")
+    @DisplayName("모델이 다시 물어도 도구를 부르지 않으면(빈 JSON이든 보통 글이든) 서버가 고객이 말한 조건으로 찾아 상품을 보이고, 서버가 찾았다고 적는다")
     void searchesWhenTheModelDoesNot() {
         for (String reply : List.of(EMPTY, "어떤 니트를 찾으세요?")) {
             vendor.bodies.clear();
             jdbc.update("DELETE FROM SYS_AI_TOOL_CALL");
-            JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "니트 보여줘", vendor.text(reply)).get("answer"));
-            assertThat(vendor.bodies).as(reply).hasSize(1);
+            JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "니트 보여줘", vendor.text(reply), vendor.text(reply)).get("answer"));
+            assertThat(vendor.bodies).as(reply).hasSize(2);
+            assertThat(a.at("/origin/lookup").asString("")).isEqualTo("SERVER");
             assertThat(calls()).containsExactly("find_products/SUCCEEDED/null");
             assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT");
             assertThat(a.path("products").size()).as(a.toString()).isPositive();
             assertThat(a.path("text").asString()).isNotBlank().doesNotContain("어떤 상품을 찾으세요", "어떤 니트를");
         }
-        JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "10만원 넘지 않는 검은색 니트 보여줘", vendor.text(EMPTY)).get("answer"));
+        JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "10만원 넘지 않는 검은색 니트 보여줘", vendor.text(EMPTY), vendor.text(EMPTY)).get("answer"));
         assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT", "BLACK", "100000");
         assertThat(a.path("text").asString()).doesNotContain("어떤 상품을 찾으세요");
+    }
+
+    @Test
+    @DisplayName("맞는 상품이 없으면: 서버가 대신 찾아도, 모델이 찾아도 상품을 보이지 않고 조건을 그대로 둔 채 없다고 하며, 예산을 얼마로 올리면 있는지 단추로 알린다")
+    void nothingMatches() {
+        for (boolean model : List.of(false, true)) {
+            Map<String, Object> run = model ? ask(SalesChannel.PC, null, "만원 넘지 않는 니트 보여줘", vendor.tools("find_products", Map.of("categories", "TOP/KNIT", "maxPrice", 10_000)), vendor.text(EMPTY))
+                    : ask(SalesChannel.PC, null, "만원 넘지 않는 니트 보여줘", vendor.text(EMPTY), vendor.text(EMPTY));
+            JsonNode a = JSON.valueToTree(run.get("answer"));
+            assertThat(a.path("products")).as(a.toString()).isEmpty();
+            assertThat(a.at("/search/totalCount").asInt(-1)).isZero();
+            assertThat(a.at("/search/relaxed")).isEmpty();
+            assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT", "10000");
+            assertThat(a.path("text").asString()).contains("없").doesNotContain("어떤 상품을 찾으세요");
+            long cheapest = jdbc.queryForObject("SELECT MIN(s.CURRENT_SALE_PRICE_AMT) FROM PRD_STYLE s JOIN PRD_CATEGORY c USING (CATEGORY_ID) WHERE c.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND s.PC_EXPOSURE_YN='Y' AND s.SALE_STATUS_CD='ON_SALE'", java.math.BigDecimal.class).longValue();
+            assertThat(a.at("/choices/options").valueStream().filter(o -> o.path("kind").asString("").equals("MAX_PRICE")).map(o -> o.path("value").asString())).as(a.path("choices").toString()).containsExactly(String.valueOf(cheapest));
+        }
     }
 
     @Test
@@ -340,7 +359,7 @@ class ProductFinderSentDbTest {
     void doesNotSearchForOtherWords() {
         for (String q : List.of("안녕하세요", "제가 주문한 검은색 니트 언제 와요?", "Is it wool?", "두 번째 니트 소재가 울이에요?")) {
             jdbc.update("DELETE FROM SYS_AI_TOOL_CALL");
-            ask(SalesChannel.PC, null, q, vendor.text(EMPTY));
+            ask(SalesChannel.PC, null, q, vendor.text(EMPTY), vendor.text(EMPTY));
             assertThat(calls()).as(q).isEmpty();
         }
     }

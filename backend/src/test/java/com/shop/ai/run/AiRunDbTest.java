@@ -453,7 +453,7 @@ class AiRunDbTest {
             assertThat(AiRunSaveFailureHook.awaitFailure()).isTrue();
             waitUntil(() -> engine.load().runs() == 0);
             assertThat(runs.get(root, no(accepted))).containsEntry("status", "RUNNING").doesNotContainKey("answer");
-            assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='SUCCEEDED' AND USAGE_VERIFIED_YN='Y'")).isEqualTo(1);
+            assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='SUCCEEDED' AND USAGE_VERIFIED_YN='Y'")).as("도구 없는 답이라 엔진이 한 번 다시 물은 것까지 둘 다 남는다").isEqualTo(2);
             assertThat(model.requests().size() - modelRequestsBefore).isEqualTo(1);
             BigDecimal used = money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL");
             assertThat(used).isPositive();

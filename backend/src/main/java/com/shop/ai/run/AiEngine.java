@@ -83,7 +83,7 @@ public class AiEngine implements DisposableBean {
         this.permits = new AiCallPermits(limits, tx);
         this.catalog = catalog;
         this.executor = new AiRunExecutor(limits);
-        boolean note = env.getProperty("shop.ai.model-note", Boolean.class, false);
+        java.util.Set<String> note = com.shop.ai.agent.NoteServices.of(env.getProperty("shop.ai.model-note"));
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText(), props.voiceServerText(), note);
         this.gate = new AiToolGate(permits, authz, subjects, clock, (s, o) -> {

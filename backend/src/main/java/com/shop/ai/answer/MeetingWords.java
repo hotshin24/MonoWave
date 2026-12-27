@@ -37,7 +37,10 @@ public final class MeetingWords {
 
     public static String text(Collection<Outcome> evidence, Function<String, Goods> goods) {
         LinkedHashSet<String> l = new LinkedHashSet<>();
-        for (Outcome o : evidence) if (com.shop.ai.tool.AiSeen.read(o)) l.add(line(o, goods));
+        for (Outcome o : evidence) if (com.shop.ai.tool.AiSeen.read(o)) {
+            String line = line(o, goods);
+            if (line == null || l.stream().noneMatch(x -> x != null && x.startsWith(line))) l.add(line);   // 같은 매출을 날짜와 할인으로 두 번 물으면 같은 글이 된다
+        }
         return String.join("\n", l);
     }
 
@@ -182,6 +185,8 @@ public final class MeetingWords {
                 boolean crossed = n > 0 && sold < 0 || n < 0 && sold > 0;
                 if (sold != 0 && refund != 0) b.append(crossed ? " 다만 결제 금액은 " : " 결제 금액은 ").append(Ko.won(Math.abs(sold))).append(sold > 0 ? " 많고" : " 적고").append(", 취소·환불은 ").append(Ko.won(Math.abs(refund))).append(refund > 0 ? " 많습니다." : " 적습니다.");
                 if (crossed) b.append(n > 0 ? " 더 팔아서가 아니라 취소·환불이 줄어서 순매출이 많습니다." : " 덜 팔아서가 아니라 취소·환불이 늘어서 순매출이 적습니다.");
+                String parts = SalesParts.line(o);
+                if (parts != null) b.append(" ").append(parts);
             } else b.append(otherWay(s, n));   // 몫이 없는 조회
         }
         if (s.get("bestDate") != null && o.rows().size() > 1) {

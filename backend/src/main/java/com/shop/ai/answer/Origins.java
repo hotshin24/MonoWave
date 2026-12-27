@@ -28,6 +28,14 @@ public final class Origins {
         }));
     }
 
+    /** 회의 전체: 도우미들이 스스로 찾았는가와, 결론에 총괄(AI)이 쓴 종합이 남았는가 */
+    public static AiAnswer.Origin meeting(java.util.List<AiAnswer.Origin> parts, boolean synthesis) {
+        java.util.List<AiAnswer.Origin> known = parts.stream().filter(java.util.Objects::nonNull).toList();
+        long model = known.stream().filter(o -> o.lookup().startsWith("MODEL")).count(), server = known.stream().filter(o -> o.lookup().equals("SERVER")).count();
+        return new AiAnswer.Origin(model > 0 ? "MODEL" : server > 0 ? "SERVER" : "NONE", synthesis ? "MODEL" : "SERVER",
+                "도우미의 답 " + parts.size() + "개 가운데 " + model + "개는 AI가 도구를 골라 찾았고 " + server + "개는 서버가 대신 찾았습니다. " + (synthesis ? "종합은 AI가 쓰고 서버가 자료와 맞대어 걸렀습니다." : "보이는 글은 모두 서버가 썼습니다."));
+    }
+
     private static String said(String answer) {
         if (answer == null) return "";
         try {

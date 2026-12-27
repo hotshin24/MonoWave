@@ -25,6 +25,8 @@ public class DemoAiModelClient implements AiModelClient {
     @Override
     public Reply call(Request r) throws InterruptedException {
         Thread.sleep(400);
+        // 엔진이 한 번 다시 물은 것이면 처음 질문에 한 답을 그대로 한다: 다시 묻는 글을 사람의 말로 읽지 않게
+        if (com.shop.ai.engine.AiRunLoop.askedAgain(r.messages())) r = new Request(r.agent(), r.model(), r.system(), List.of(r.messages().getFirst()), r.tools(), r.maxOutputTokens(), r.timeout(), r.options(), r.resultSchema(), r.runTag(), false);
         Usage usage = new Usage(900, 120, 0, 0);
         if (r.agent().equals("VOICE_SHOPPING")) return DemoVoiceShopping.call(r, usage);
         JsonNode line = line(r);

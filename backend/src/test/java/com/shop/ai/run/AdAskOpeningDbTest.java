@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 표시·광고 묻기와 상품 등록을 실제 모델에 열기 전에 보는 것 : 업체로 나가는 글의 칸, 담당 브랜드 밖의 상품, 일부만 읽고 전체가 괜찮다거나 법을 말하는 것.
  * 가짜 모델이 받은 요청을 그대로 본다. 실제 업체로 보내는 바이트와 실제 모델의 답은 이 시험으로 알 수 없다. 관리자 = MD(브랜드 1·2)
  */
-@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE", "shop.ai.model-note=true"})
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE", "shop.ai.model-note=AD_LABEL_REVIEW,PRICE_REVIEW"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AdAskOpeningDbTest {

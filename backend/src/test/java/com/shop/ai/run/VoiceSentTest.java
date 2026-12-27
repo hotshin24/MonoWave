@@ -187,11 +187,12 @@ class VoiceSentTest {
     private static JsonNode answer(Map<String, Object> run) { return AiRunStore.JSON.valueToTree(run.get("answer")); }
 
     @Test
-    @DisplayName("음성: 조건을 말했는데 모델이 도구를 부르지 않으면 서버가 찾아 보인다. 다시 묻지 않는다 (AI_RUN 491)")
+    @DisplayName("음성: 조건을 말했는데 모델이 다시 물어도 도구를 부르지 않으면 서버가 찾아 보인다 (AI_RUN 491)")
     void searchesWhenTheModelDoesNot() {
-        vendor.text("{\"text\":\"\",\"products\":[],\"actions\":[]}");
+        for (int i = 0; i < 2; i++) vendor.text("{\"text\":\"\",\"products\":[],\"actions\":[]}");
         JsonNode a = answer(say(SalesChannel.PC, null, "니트 찾아줘", null, null));
-        assertThat(vendor.bodies).hasSize(1);
+        assertThat(vendor.bodies).hasSize(2);
+        assertThat(a.at("/origin/lookup").asString("")).isEqualTo("SERVER");
         assertThat(vendor.bodies.getFirst().at("/output_config/format").isMissingNode()).isTrue();
         assertThat(a.path("products").size()).as(a.toString()).isPositive();
         assertThat(a.path("text").asString()).contains("조회한 상품을 보여 드릴게요");
@@ -371,9 +372,9 @@ class VoiceSentTest {
             assertRefused(ErrorCode.AI_NOT_FOUND, () -> accept(me, channel, start(list, "하나 담아 줘", sku.styleNo, sku.skuId)));
         }
         assertThat(vendor.bodies).hasSize(sent);
-        vendor.text("{\"text\":\"보여 드릴게요.\",\"actions\":[]}");
+        for (int i = 0; i < 2; i++) vendor.text("{\"text\":\"보여 드릴게요.\",\"actions\":[]}");
         say(SalesChannel.PC, list, "첫 번째 거 보여 줘", null, null);
-        assertThat(vendor.bodies).hasSize(sent + 1);
+        assertThat(vendor.bodies).as("도구도 화면 동작도 없는 답이라 한 번 다시 묻는다").hasSize(sent + 2);
     }
 
     @Test

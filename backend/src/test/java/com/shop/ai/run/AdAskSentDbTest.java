@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 표시·광고 묻기와 상품 등록이 AI 업체로 보내는 글 전부. 실제와 같은 연결부(AnthropicModelClient)로 이 컴퓨터 안의 가짜 업체에 보내고 받은 HTTP 본문을 그대로 본다 (비용 0).
  * 받은 본문은 시험 결과에 [보낸 본문]으로 남는다. 업체의 답은 정해 둔 것이라 실제 모델이 잘 고르고 쓰는지는 알 수 없다
  */
-@SpringBootTest(properties = {"shop.ai.hidden-chats=VIRTUAL_CUSTOMER", "shop.ai.model-note=true"})
+@SpringBootTest(properties = {"shop.ai.hidden-chats=VIRTUAL_CUSTOMER", "shop.ai.model-note=AD_LABEL_REVIEW,PRICE_REVIEW"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AdAskSentDbTest.Config.class})
 class AdAskSentDbTest {
