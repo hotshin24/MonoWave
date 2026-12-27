@@ -126,7 +126,7 @@ class AiBusinessToolDbTest {
         String before = footprint();
         Map<String, Object[]> args = Map.of("price_request", new Object[]{"requestNo", "PCR-20261105-002"}, "style_prices", new Object[]{"styleNo", KNIT}, "style_info", new Object[]{"styleNo", COAT},
                 "scan_copy", new Object[]{"styleNo", COAT}, "check_notice", new Object[]{"styleNo", COAT}, "check_price_display", new Object[]{"styleNo", KNIT}, "product_info", new Object[]{"styleNo", COAT},
-                "compare_products", new Object[]{"styleNos", COAT + "," + KNIT});
+                "compare_products", new Object[]{"styleNos", COAT + "," + KNIT}, "assumed_profit", new Object[]{"costRt", 35});
         for (String t : tools.keySet()) {
             Outcome o = call(root, t, args.getOrDefault(t, new Object[0]));
             assertThat(o.denial()).as(t).isNull();
@@ -367,6 +367,10 @@ class AiBusinessToolDbTest {
         // 통계 화면이 쓰는 계산과 견준다. 저장된 집계는 시험 자료를 넣기 전 것일 수 있어 같은 계산을 다시 한다
         long refunded = statMapper.calcSales(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5), LocalDateTime.of(2026, 12, 6, 0, 0)).stream().mapToLong(r -> ((Number) r.get("REFUND_TOTAL_AMT")).longValue()).sum();
         assertThat(back.rows().stream().mapToLong(r -> ((Number) r.get("canceled")).longValue()).sum()).isEqualTo(refunded);
+        // 수익성은 말한 원가율로만: 말하지 않으면 계산하지 않는다
+        assertThat(call(root, "assumed_profit", "from", "2026-11-01", "to", "2026-11-30").denial()).isEqualTo(Denial.ARGUMENT);
+        Outcome profit = call(root, "assumed_profit", "from", "2026-11-01", "to", "2026-11-30", "costRt", 35);
+        assertThat(((Number) profit.rows().getFirst().get("netSales")).longValue()).isEqualTo(stats.sales(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), null).stream().mapToLong(r -> (Long) r.get("netSalesAmt")).sum());
         Outcome outer = call(root, "product_stat", "from", "2026-11-01", "to", "2026-12-05", "category", "아우터", "limit", 20);
         List<String> db = jdbc.queryForList("SELECT DISTINCT s.STYLE_NO FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID"
                 + " WHERE d.SALES_DT BETWEEN '2026-11-01' AND '2026-12-05' AND c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER%'", String.class);
