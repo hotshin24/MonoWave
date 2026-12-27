@@ -172,10 +172,10 @@ public class OperationsTools {
     // ---- 현황 도구: "지금 몇 건인가"에 답하는 건수와 합계. 합계(summary)는 줄을 더한 값이라 모델이 더하지 않는다
 
     private AiTool orderStatus() {
-        return new AiTool("order_status", "주문을 지금 상태로 나눈 건수. 날짜를 주지 않으면 지금까지의 모든 주문, 주면 그 기간에 들어온 주문", List.of(Param.date("from", "주문일 시작", false), Param.date("to", "주문일 끝", false)),
+        return new AiTool("order_status", "주문을 지금 상태로 나눈 건수. 기간을 주지 않으면 지금까지의 모든 주문, 주면 그 기간에 들어온 주문", List.of(StatTools.period().getFirst(), Param.date("from", "주문일 시작", false), Param.date("to", "주문일 끝", false)),
                 "ORD_ORDER", Scope.NONE, true, Set.of("status", "count", "total"), MAX_ROWS, c -> {
-            boolean all = c.date("from") == null && c.date("to") == null;
-            ToolKit.Period p = all ? null : ToolKit.period(c, home.today(), 366);
+            boolean all = c.code("period") == null && c.date("from") == null && c.date("to") == null;
+            ToolKit.Period p = all ? null : c.code("period") != null ? StatTools.asked(c, home.today(), 366) : ToolKit.period(c, home.today(), 366);
             List<Map<String, Object>> rows = home.orderStatuses(all ? null : p.from(), all ? null : p.to()).stream()
                     .map(m -> row("status", ToolKit.name(codes, "ORDER_STATUS", m.get("ORDER_STATUS_CD")), "count", ToolKit.num(m.get("CNT")))).toList();
             Map<String, Object> cond = all ? row("period", "전체") : row("from", p.from(), "to", p.to());
@@ -207,14 +207,17 @@ public class OperationsTools {
 
     private AiTool sellingShort() {
         return new AiTool("selling_short", "잘 팔리는데 재고가 모자란 상품: 기간에 팔린 수량(soldQty)보다 지금 주문 가능 수량(orderableQty, 볼 수 있는 창고의 합)이 적은 사이즈를 많이 팔린 순으로",
-                List.of(Param.number("days", "어제까지 며칠의 판매 (없으면 7)", false, 1, 31), limit()), "INV_STOCK", Scope.WAREHOUSE, true,
-                Set.of("styleNo", "styleNm", "color", "size", "soldQty", "orderableQty"), MAX_ROWS, c -> {
-            java.time.LocalDate to = home.today().minusDays(1), from = to.minusDays(c.number("days", 7) - 1L);
+                StatTools.period(limit()), "INV_STOCK", Scope.WAREHOUSE, true,
+                Set.of("styleNo", "styleNm", "color", "size", "soldQty", "soldPeriod", "orderableQty"), MAX_ROWS, c -> {
+            java.time.LocalDate today = home.today();
+            ToolKit.Period p = StatTools.asked(c, today, 92);
+            java.time.LocalDate from = p.from(), to = p.to().equals(today) ? today.minusDays(1) : p.to();   // 판매 수량은 하루가 끝난 뒤에 집계한다
+            if (from.isAfter(to)) throw new ToolKit.BadArgument("오늘 판매 수량은 아직 집계 전");
             List<Map<String, Object>> found = home.sellingShort(((AiSubject.Admin) c.subject()).adminUserId(), from, to, c.warehouses().forService(), c.number("limit", MAX_ROWS));
             if (found == null) throw new AiTool.NotPermitted();
             return new Rows(found.stream().map(m -> row("styleNo", m.get("STYLE_NO"), "styleNm", m.get("STYLE_NM"), "color", m.get("COLOR_DISPLAY_NM"), "size", m.get("SIZE_CD"),
-                    "soldQty", ToolKit.num(m.get("SOLD_QTY")), "orderableQty", ToolKit.num(m.get("ORDERABLE_QTY")))).toList(), found.isEmpty() ? 0 : ToolKit.num(found.getFirst().get("TOTAL_CNT")), Map.of(),
-                    row("from", from, "to", to, "note", "판매 수량은 결제된 수량이고 취소와 반품을 빼지 않았다. 앞으로 팔릴 수량이나 입고 예정은 이 자료에 없다."));
+                    "soldQty", ToolKit.num(m.get("SOLD_QTY")), "soldPeriod", from.equals(to) ? from.toString() : from + " ~ " + to, "orderableQty", ToolKit.num(m.get("ORDERABLE_QTY")))).toList(), found.isEmpty() ? 0 : ToolKit.num(found.getFirst().get("TOTAL_CNT")), Map.of(),
+                    row("from", from, "to", to, "note", "soldQty는 from부터 to까지의 판매다. 물은 기간과 다르면 다시 조회하고, 답에 이 기간을 적는다. 판매 수량은 결제된 수량이고 취소와 반품을 빼지 않았다. 앞으로 팔릴 수량이나 입고 예정은 이 자료에 없다."));
         }).withOwnMenus(Set.of("SYS_STAT_PRODUCT"));
     }
 

@@ -80,8 +80,8 @@ public final class MeetingWords {
             case "order_status" -> "주문은 모두 " + Ko.n(s.get("total")) + "건입니다." + most(o);
             case "open_shipments" -> "끝나지 않은 출고는 " + Ko.n(s.get("total")) + "건이고, 도착 예정일이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "warehouse_stock" -> warehouses(o, goods);
-            case "selling_short" -> o.rows().isEmpty() ? "이 기간에 팔린 수량보다 재고가 적은 옵션은 없습니다."
-                    : "팔린 수량보다 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods);
+            case "selling_short" -> o.rows().isEmpty() ? period(o) + "에 팔린 수량보다 재고가 적은 옵션은 없습니다."
+                    : period(o) + "에 팔린 수량보다 지금 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods);
             case "open_refunds" -> "끝나지 않은 환불 요청은 " + Ko.n(s.get("total")) + "건, 아직 돌려주지 않은 금액은 " + Ko.won(s.get("leftAmt")) + "이고, 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "inquiry_status" -> "고객 문의는 " + Ko.n(s.get("total")) + "건이고, 답변 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "data_checks" -> checks(o);

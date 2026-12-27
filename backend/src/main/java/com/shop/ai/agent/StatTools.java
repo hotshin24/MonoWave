@@ -75,7 +75,7 @@ public class StatTools {
 
     private static List<Param> sameAgainst() { return List.of(ToolKit.yes("compare", "비교하려면 Y"), Param.date("compareFrom", "사용자가 말한 비교 기간의 시작일", false), Param.date("compareTo", "그 끝나는 날", false)); }
 
-    private static List<Param> period(Param... more) {
+    static List<Param> period(Param... more) {
         List<Param> l = new ArrayList<>(List.of(Param.code("period", "말로 부르는 기간. 지난주 LAST_WEEK(월~일), 이번 주 THIS_WEEK, 지난달 LAST_MONTH, 이번 달 THIS_MONTH, 최근 7일 LAST_7_DAYS. from, to와 함께 쓰지 않는다", false, NAMED),
                 Param.date("from", "시작일. 없으면 끝나는 날까지 7일", false), Param.date("to", "끝나는 날. 오늘까지. 없으면 어제", false)));
         l.addAll(List.of(more));
@@ -89,8 +89,9 @@ public class StatTools {
     }
 
     /** 조회할 기간. 끝나는 날을 말하지 않으면 어제까지다: 끝나지 않은 오늘이 저절로 끼지 않게. 시작일이 오늘이면 오늘 하루 */
-    private Period asked(AiTool.Call c, int maxDays) {
-        LocalDate today = LocalDate.now(clock);
+    private Period asked(AiTool.Call c, int maxDays) { return asked(c, LocalDate.now(clock), maxDays); }
+
+    static Period asked(AiTool.Call c, LocalDate today, int maxDays) {
         if (c.code("period") != null) {
             if (c.date("from") != null || c.date("to") != null) throw new BadArgument("기간");
             return named(c.code("period"), today);

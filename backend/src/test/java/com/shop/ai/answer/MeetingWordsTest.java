@@ -59,7 +59,7 @@ class MeetingWordsTest {
         assertThat(text(out("open_shipments", row("total", 9, "lateCnt", 2), row(), 1, List.of(row("status", "배송 중", "count", 9, "lateCnt", 2))))).isEqualTo("끝나지 않은 출고는 9건이고, 도착 예정일이 지난 것은 2건입니다.");
         String w = text(out("warehouse_stock", row("orderableQty", 60), row("styleNo", "MW26FWCT001"), 2, List.of(row("warehouse", "이천", "orderableQty", 0), row("warehouse", "부산", "orderableQty", 60))));
         assertThat(w).isEqualTo("MW26FWCT001의 주문 가능 재고는 창고를 모두 더해 60장입니다. 이천 0장, 부산 60장.").doesNotContain("품절");
-        assertThat(text(out("selling_short", row("totalCnt", 3), row(), 3, List.of(row("styleNo", "MW26FWCT001", "color", "Black", "size", "M", "soldQty", 20, "orderableQty", 3))))).isEqualTo("팔린 수량보다 주문 가능 재고가 적은 옵션은 3개입니다. 가장 많이 팔린 것은 MW26FWCT001 Black / M로, 20장 팔렸고 3장 남아 있습니다.");
+        assertThat(text(out("selling_short", row("totalCnt", 3), row("from", "2026-12-14", "to", "2026-12-20"), 3, List.of(row("styleNo", "MW26FWCT001", "color", "Black", "size", "M", "soldQty", 20, "orderableQty", 3))))).isEqualTo("12월 14일~20일에 팔린 수량보다 지금 주문 가능 재고가 적은 옵션은 3개입니다. 가장 많이 팔린 것은 MW26FWCT001 Black / M로, 20장 팔렸고 3장 남아 있습니다.");
         assertThat(text(out("selling_short", row("totalCnt", 0), row(), 0, List.of()))).contains("없습니다");
         assertThat(text(out("open_refunds", row("total", 4, "leftAmt", 320_000, "lateCnt", 1), row(), 1, List.of(row("status", "처리 중", "count", 4))))).isEqualTo("끝나지 않은 환불 요청은 4건, 아직 돌려주지 않은 금액은 320,000원이고, 기한이 지난 것은 1건입니다.");
         assertThat(text(out("inquiry_status", row("total", 7, "lateCnt", 0), row(), 1, List.of(row("status", "접수", "count", 7))))).isEqualTo("고객 문의는 7건이고, 답변 기한이 지난 것은 0건입니다.");

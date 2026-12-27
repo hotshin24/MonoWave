@@ -341,12 +341,28 @@ class AiToolDbTest {
         try {
             jdbc.update(add, "2026-12-05", left + 1, NOW, sku);
             assertThat(call(root, "selling_short").rows()).anySatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("soldQty", left + 1).containsEntry("orderableQty", left));
+            // 오늘은 12-06(일). 지난주는 11-23~29라 12-05의 판매가 들지 않는다 (첫 실제 회의에서 "지난주"를 어제까지 7일로 조회해 3장을 25장이라 했다)
+            Outcome last = call(root, tools, "selling_short", Map.of("period", "LAST_WEEK"));
+            assertThat(last.conditions()).containsEntry("from", "2026-11-23").containsEntry("to", "2026-11-29");
+            assertThat(last.rows()).noneSatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("soldQty", left + 1));
+            jdbc.update(add, "2026-11-25", left + 2, NOW, sku);
+            assertThat(call(root, tools, "selling_short", Map.of("period", "LAST_WEEK")).rows()).anySatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("soldQty", left + 2).containsEntry("soldPeriod", "2026-11-23 ~ 2026-11-29"));
+            assertThat(call(root, tools, "selling_short", Map.of("from", "2026-12-06", "to", "2026-12-06")).denial()).as("오늘은 집계 전이라 0이라고 하지 않는다").isEqualTo(Denial.ARGUMENT);
             jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_QTY = ? WHERE CREATED_BY = 'TEST'", Math.max(left, 1));
             if (left > 0) assertThat(call(root, "selling_short").rows()).noneSatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("orderableQty", left));
             assertThat(call(ich, "selling_short").denial()).as("물류는 상품 통계를 볼 수 없다").isEqualTo(Denial.PERMISSION);
         } finally {
             jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE CREATED_BY = 'TEST'");
         }
+    }
+
+    @Test
+    @DisplayName("주문 상태도 말로 부른 기간을 서버가 정한다")
+    void orderStatusPeriod() {
+        Outcome o = call(root, tools, "order_status", Map.of("period", "LAST_WEEK"));
+        assertThat(o.conditions()).containsEntry("from", "2026-11-23").containsEntry("to", "2026-11-29");
+        assertThat(((Number) o.summary().get("total")).longValue()).isEqualTo(n("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT >= '2026-11-23' AND ORDERED_AT < '2026-11-30'"));
+        assertThat(call(root, tools, "order_status", Map.of("period", "LAST_WEEK", "from", "2026-11-01")).denial()).isEqualTo(Denial.ARGUMENT);
     }
 
     @Test
