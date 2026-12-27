@@ -506,6 +506,42 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("앞에서 카드보다 많이 찾았으면 '그중에서'는 찾은 전체다: 카드 두 개만 보고 하나뿐이라고 하지 않는다. 화면의 것이라고 짚었거나 새로 좁히지 않는 물음은 카드만 본다 (12-28 실제 모델, 찾2)")
+    void amongAllThatWereFound() {
+        SearchState s = SearchState.EMPTY.set(Kind.CATEGORY, List.of("OUTER/COAT"), true).show(List.of("MW26FWCT104", "MW26FWCT105"));
+        for (String q : List.of("그중에서 25만 원 이하만 보여줘", "그중에서 25만 원 이하만 보여주세요", "among them, up to 250,000 won")) {
+            Rows r = run(s, q, "among", "Y", "maxPrice", 250_000);
+            assertThat(found(r)).as(q).containsExactlyInAnyOrder("MW26FWCT104", "MW26FWCT105", "MW26FWCT106");
+            assertThat(r.summary()).as(q).containsEntry("totalCount", 3);
+        }
+        for (String q : List.of("이 두 개 중에 20만 원 이하는?", "방금 보여준 것 중에서 20만 원 이하만", "of these two, up to 200,000 won"))
+            assertThat(found(run(s, q, "among", "Y", "maxPrice", 200_000))).as(q).containsExactly("MW26FWCT105");
+        assertThat(found(run(s, "이 가운데 뭐가 나아?", "among", "Y"))).containsExactlyInAnyOrder("MW26FWCT104", "MW26FWCT105");
+        SearchState all = SearchState.EMPTY.set(Kind.COLOR, List.of("NAVY"), true).show(List.of("MW26FWCT102"));
+        assertThat(found(run(all, "그중에서 100만 원 이하만", "among", "Y", "maxPrice", 1_000_000))).as("다 보였으면 카드가 전체다").containsExactly("MW26FWCT102");
+    }
+
+    @Test
+    @DisplayName("줄이 많고 설명이 길어도 도구 결과가 정한 크기를 넘지 않아 다음 호출을 할 수 있다. 건수는 그대로 말한다 (12-28 실제 모델, 찾8: TOKEN_LIMIT)")
+    void rowsFitTheNextCall() {
+        for (int[] x : new int[][]{{3, 200}, {40, 150}, {40, 900}}) {
+            List<ProductCard> many = java.util.stream.IntStream.range(0, x[0]).mapToObj(i -> card(i + 1, "MW26FWCT%03d".formatted(i + 100), "BK", 300_000 + i)).toList();
+            ProductQueryService big = new ProductQueryService(null, null, null, null) {
+                @Override public Page list(SalesChannel ch, String category, Gender g, Sort s, String cursor, int size) { return new Page(many, null, null); }
+                @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK"); }
+                @Override public List<SearchText> searchTexts(List<Long> ids) { return ids.stream().map(i -> new SearchText(i, "Outer: 100% Wool; " + "L".repeat(x[1]), "설명 \"긴\" 글 ".repeat(60))).toList(); }
+                @Override public List<CategoryNode> categories(SalesChannel ch) { return List.of(); }
+            };
+            Rows r = new FindTools(big, new ProductSearch(big)).find().query().run(new AiTool.Call(null, Map.of("noFilter", "UNCLEAR"), null, null, new AiTool.Talk("어제 주문한 거 언제 도착해?", SearchState.EMPTY)));
+            assertThat(JSON.writeValueAsBytes(JSON.writeValueAsString(r.rows())).length).isLessThanOrEqualTo(FindTools.ROWS_BYTES);
+            assertThat(r.summary()).containsEntry("totalCount", x[0]).containsEntry("candidateCount", r.rows().size());
+            assertThat(r.rows()).isNotEmpty().allSatisfy(m -> assertThat(m).containsKeys("styleNo", "price", "colors", "sizesInStock", "materials"));
+            if (x[0] == 3) assertThat(r.rows()).hasSize(3).allSatisfy(m -> assertThat(m.get("summary").toString()).hasSize(200));   // 몇 개뿐이면 줄이지 않는다
+            if (x[1] == 150) assertThat(r.rows()).hasSize(ProductSearch.CANDIDATES);   // 보통 길이면 설명만 줄고 후보는 다 간다
+        }
+    }
+
+    @Test
     @DisplayName("다른 색을 달라고 하면 그 색을 뺀다. 고객이 그렇게 말하지 않았으면 모델의 인자로는 빼지 않고, 꼭 그 색이라고 한 것도 지킨다")
     void avoidColors() {
         Rows r = run(SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), false, SearchState.Source.PHOTO), "이거랑 비슷한데 색은 다른 걸로", "avoidColors", "BLACK");
