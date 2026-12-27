@@ -50,6 +50,12 @@
 
     <select id="findSupplierContact" resultType="map">SELECT CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id}</select>
 
+    <select id="findContactPurgeIds" resultType="long">
+        SELECT EXTERNAL_VENDOR_ID FROM SCM_SUPPLIER
+         WHERE TRADE_STATUS_CD = 'TERMINATED' AND CONTACT_JSON_ENC IS NOT NULL AND DATE_ADD(TRADE_END_DT, INTERVAL #{months} MONTH) &lt; #{today}
+         ORDER BY EXTERNAL_VENDOR_ID LIMIT #{limit}
+    </select>
+
     <select id="findVendorCandidates" resultType="map">
         SELECT v.EXTERNAL_VENDOR_ID, v.VENDOR_CD, v.VENDOR_NM FROM SYS_EXTERNAL_VENDOR v
          WHERE v.VENDOR_TYPE_CD = 'PRODUCTION_SUPPLIER' AND v.USE_YN = 'Y' AND v.DELETED_AT IS NULL

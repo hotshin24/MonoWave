@@ -1,5 +1,7 @@
 package com.shop.sourcing.service;
 
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.history.DataChangeLog;
 import com.shop.common.history.StatusHistory;
@@ -65,9 +67,10 @@ public class SupplierService {
     private final FieldCipher cipher;
     private final Clock clock;
     private final List<SupplierOpenWork> openWorks;
+    private final PolicyValues policy;
 
     public SupplierService(SourcingMapper mapper, SourcingRowMapper rows, SystemMasterService vendors, StatusHistory statusHistory, DataChangeLog changeLog,
-                           FieldCipher cipher, Clock clock, List<SupplierOpenWork> openWorks) {
+                           FieldCipher cipher, Clock clock, List<SupplierOpenWork> openWorks, PolicyValues policy) {
         this.mapper = mapper;
         this.rows = rows;
         this.vendors = vendors;
@@ -76,6 +79,7 @@ public class SupplierService {
         this.cipher = cipher;
         this.clock = clock;
         this.openWorks = openWorks;
+        this.policy = policy;
     }
 
     @Transactional
@@ -148,9 +152,7 @@ public class SupplierService {
             }
             r.tradeEndDt = tradeEndDt;
             if (r.contactJsonEnc != null) {   // 담당자 연락처의 보유 기산. 비우는 배치가 이 날짜를 본다
-                r.piiRetentionReasonCd = "SUPPLIER_CONTACT";
-                r.piiRetentionBaseDt = tradeEndDt;
-                r.piiRetentionEndDt = tradeEndDt.plusMonths(12);
+                retain(r);
             }
         }
         String before = r.tradeStatusCd;
@@ -158,6 +160,34 @@ public class SupplierService {
         r.tradeStatusChangedAt = now;
         rows.updateSupplier(r);
         statusHistory.record("SCM_SUPPLIER", id, "TRADE_STATUS_CD", before, statusCd, why, now);
+    }
+
+    private void retain(SupplierRow r) {
+        r.piiRetentionReasonCd = "SUPPLIER_CONTACT";
+        r.piiRetentionBaseDt = r.tradeEndDt;
+        r.piiRetentionEndDt = r.tradeEndDt.plusMonths(contactMonths());
+    }
+
+    private int contactMonths() { return policy.number(PolicyKey.SOURCING_SUPPLIER_CONTACT_RETENTION); }
+
+    // ---------------------------------------------------------------- 담당자 연락처 파기
+
+    /** 거래 종료 일자 + 지금 정책값이 지난 협력사. 마지막 날까지 두고 다음 날부터 비운다 */
+    @Transactional(readOnly = true)
+    public List<Long> contactPurgeTargets(int limit) { return mapper.findContactPurgeIds(now().toLocalDate(), contactMonths(), limit); }
+
+    /** 비우기만 한다. 거래를 끝낸 협력사는 고칠 수 없어 다시 채워지지 않는다 */
+    @Transactional
+    public boolean purgeContact(long id) {
+        List<SupplierRow> l = rows.lockSuppliers(List.of(id));
+        if (l.isEmpty()) return false;
+        SupplierRow r = l.getFirst();
+        if (r.contactJsonEnc == null || !"TERMINATED".equals(r.tradeStatusCd) || !r.tradeEndDt.plusMonths(contactMonths()).isBefore(now().toLocalDate())) return false;   // 잠근 뒤 다시 본다
+        retain(r);
+        r.contactJsonEnc = null;
+        r.piiPurgedAt = now();
+        rows.updateSupplier(r);
+        return true;
     }
 
     // ---------------------------------------------------------------- 조회

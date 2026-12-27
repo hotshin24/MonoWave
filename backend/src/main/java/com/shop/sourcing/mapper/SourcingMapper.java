@@ -30,6 +30,9 @@ public interface SourcingMapper {
 
     Map<String, Object> findSupplierContact(@Param("id") long id);
 
+    /** 거래가 끝나고 보관 기간이 지났는데 담당자 연락처가 남은 협력사 */
+    List<Long> findContactPurgeIds(@Param("today") java.time.LocalDate today, @Param("months") int months, @Param("limit") int limit);
+
     List<Map<String, Object>> findVendorCandidates();
 
     /** 거래를 끝내기 전에 남은 것 : 종류, 번호 */

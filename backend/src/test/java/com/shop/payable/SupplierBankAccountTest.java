@@ -195,6 +195,35 @@ class SupplierBankAccountTest extends PayableTestSupport {
         assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = ?", String.class, a)).contains("(파기함)").doesNotContain("거래 은행이 바뀜");
     }
 
+    @Test
+    @DisplayName("담당자 연락처 : 거래를 끝낸 지 12개월의 마지막 날까지는 두고 다음 날의 작업이 비운다. 거래 중인 협력사와 거래 조건은 그대로이고, 다시 하면 아무 일도 없다")
+    void purgeContact() {
+        java.time.LocalDate today = NOW.toLocalDate();
+        long due = supplier("SME"), last = supplier("SME"), active = supplier("SME");
+        as(BUYER, () -> { suppliers.changeTradeStatus(due, sver(due), "TERMINATED", "거래 종료", today.minusMonths(12).minusDays(1)); return null; });
+        as(BUYER, () -> { suppliers.changeTradeStatus(last, sver(last), "TERMINATED", "거래 종료", today.minusMonths(12)); return null; });
+        assertThat(suppliers.contactPurgeTargets(5_000)).contains(due).doesNotContain(last, active);
+        assertThat(as(BOSS, () -> suppliers.purgeContact(last))).as("보관하는 마지막 날").isFalse();
+        assertThat(as(BOSS, () -> suppliers.purgeContact(active))).as("거래 중").isFalse();
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        try {
+            purgeBatch.purge();
+            assertThat(jdbc.queryForList("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", String.class, run)).containsExactly("SUCCEEDED");
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
+        var s = jdbc.queryForMap("SELECT CONTACT_JSON_ENC, PII_PURGED_AT, PII_RETENTION_REASON_CD, PII_RETENTION_END_DT, REPRESENTATIVE_NM, TRADE_STATUS_CD, UPDATED_BY_TYPE_CD FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = ?", due);
+        assertThat(s.get("CONTACT_JSON_ENC")).isNull();
+        assertThat(s.get("PII_PURGED_AT")).isNotNull();
+        assertThat(s.get("PII_RETENTION_END_DT").toString()).isEqualTo(today.minusDays(1).toString());
+        assertThat(s).containsEntry("PII_RETENTION_REASON_CD", "SUPPLIER_CONTACT").containsEntry("REPRESENTATIVE_NM", "한빛나").containsEntry("TRADE_STATUS_CD", "TERMINATED").containsEntry("UPDATED_BY_TYPE_CD", "BATCH");
+        assertThat(suppliers.contacts(due)).isEmpty();
+        assertThat(suppliers.contacts(last)).hasSize(1);
+        assertThat(suppliers.contacts(active)).hasSize(1);
+        assertThat(as(BOSS, () -> suppliers.purgeContact(due))).isFalse();
+        code(BUYER, () -> { suppliers.edit(due, sver(due), terms("SME"), null, null, List.of()); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);   // 다시 채울 수 없음
+    }
+
     /** 협력사가 금액을 확인한 지급. 요청하기 바로 전 */
     private String agreed(long sp) {
         String p = ready(sp);
