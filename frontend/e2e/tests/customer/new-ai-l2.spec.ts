@@ -138,8 +138,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await page.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { configurable: true, value: undefined }); });
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await openStudio(page);
-    await drawer(page).getByRole("tab", { name: "Shop by voice" }).click();
+    await openStudio(page, "Start talking");   // 상품 찾기 도우미를 켜지 않은 판에서도 혼자 돈다
     await drawer(page).getByRole("button", { name: "Type instead" }).click();
     const before = sql("SELECT COUNT(*) FROM ORD_ORDER")[0][0];
     const dock = page.getByRole("dialog", { name: "Voice shopping" });
