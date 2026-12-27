@@ -73,24 +73,12 @@ export function CenterPage() {
 
       <div className={styles.grid}>
         {ops && <Together q={now} runs={now.data?.runs.value} meeting={meeting} />}
-        <Panel title="실행 결과" sub="최근 7일" to="/ai/runs" link="실행 이력" q={usage} className={ops ? undefined : styles.wide}>
-          {r && (total === 0 ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : (
-            <>
-              <StatusDonut total={total} parts={[{ key: "ok", label: "성공", value: r.succeededCnt }, { key: "part", label: "부분 성공", value: r.partialCnt }, { key: "fail", label: "실패", value: r.failedCnt }, { key: "cancel", label: "취소", value: r.canceledCnt }, { key: "active", label: "진행 중", value: r.activeCnt }]} />
-              <dl className={styles.legend}>
-                {([["ok", "성공", r.succeededCnt], ["part", "부분 성공", r.partialCnt], ["fail", "실패", r.failedCnt], ["cancel", "취소", r.canceledCnt], ["active", "진행 중", r.activeCnt]] as const).map(([k, n, v]) => <div key={k}><dt><i className={styles[`k-${k}`]} />{n}</dt><dd>{num(v)}건</dd></div>)}
-              </dl>
-              <PanelNote>성공은 실행이 정상 종료되었음을 뜻하며, 답변의 정확도를 보증하지 않습니다.</PanelNote>
-            </>
-          ))}
-        </Panel>
-
         <Panel title="일별 모델 호출 추이" sub={<><i className={styles.real} />실제 모델 <i className={styles.fake} />테스트 모델</>} to="/ai/usage" link="모델·비용" q={daily}>
           {daily.data === null ? <PanelEmpty>일별 집계를 제공하지 않는 서버입니다. 기간 합계는 모델·비용에서 확인하세요.</PanelEmpty>
             : daily.data && (daily.data.days.every((d) => d.real.modelCallCnt + d.fake.modelCallCnt === 0) ? <PanelEmpty>최근 7일간 모델 호출이 없습니다.</PanelEmpty> : (
               <>
                 <CallTrend days={daily.data.days} openDt={daily.data.openDt} />
-                <PanelNote>점선 테두리는 오늘 또는 진행 중인 실행이 남은 날로, 수치가 변경될 수 있습니다.</PanelNote>
+                <PanelNote>점선 테두리는 아직 집계 중인 날입니다.</PanelNote>
                 <details className={styles.table}>
                   <summary>표로 보기</summary>
                   <div className={table.wrap}><table className={table.table}>
@@ -102,7 +90,17 @@ export function CenterPage() {
             ))}
         </Panel>
 
-        <Costs q={today} />
+        <Panel title="실행 결과" sub="최근 7일" to="/ai/runs" link="실행 이력" q={usage} className={ops ? undefined : styles.wide}>
+          {r && (total === 0 ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : (
+            <>
+              <StatusDonut total={total} parts={[{ key: "ok", label: "성공", value: r.succeededCnt }, { key: "part", label: "부분 성공", value: r.partialCnt }, { key: "fail", label: "실패", value: r.failedCnt }, { key: "cancel", label: "취소", value: r.canceledCnt }, { key: "active", label: "진행 중", value: r.activeCnt }]} />
+              <dl className={styles.legend}>
+                {([["ok", "성공", r.succeededCnt], ["part", "부분 성공", r.partialCnt], ["fail", "실패", r.failedCnt], ["cancel", "취소", r.canceledCnt], ["active", "진행 중", r.activeCnt]] as const).map(([k, n, v]) => <div key={k}><dt><i className={styles[`k-${k}`]} />{n}</dt><dd>{num(v)}건</dd></div>)}
+              </dl>
+              <PanelNote>성공은 실행이 끝났다는 뜻이며 답변의 정확도가 아닙니다.</PanelNote>
+            </>
+          ))}
+        </Panel>
 
         <Panel title="최근 실행" to="/ai/runs" link="실행 이력" q={recent}>
           {recent.data && (recent.data.items.length === 0 ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : (
@@ -124,6 +122,8 @@ export function CenterPage() {
           ))}
           {!!recent.data?.items.length && <PanelNote>소요 시간은 접수부터 종료까지이며 대기 시간을 포함합니다.</PanelNote>}
         </Panel>
+
+        <Costs q={today} />
 
         <Panel title="서비스별 실행 비중" sub="최근 7일" to="/ai/services" link="AI 서비스" q={usage} className={ops ? styles.wide : undefined}>
           {u && (u.agents.every((a) => a.runCnt === 0) ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : <Share agents={u.agents} total={total} />)}
@@ -183,7 +183,7 @@ function Costs({ q }: { q: Q & { data?: Awaited<ReturnType<typeof fetchAiUsage>>
               return <li key={b.code}><span>{label(AI_BUDGET, b.code)}{b.remainingUsd <= 0 && <b> 신규 실행 중단</b>}</span><Meter value={spent} max={b.limitUsd} label={`${label(AI_BUDGET, b.code)} 예산 ${usd(b.limitUsd)} 가운데 ${usd(spent)} 사용`} /><small>{usd(spent)} / {usd(b.limitUsd)}</small></li>;
             })}
           </ul>
-          <PanelNote>테스트 모델 비용은 단가로 계산한 값이며 청구되지 않습니다. 하루 한도와 예산에는 테스트 모델 사용분도 포함됩니다.</PanelNote>
+          <PanelNote>테스트 모델 비용은 계산한 값이며 청구되지 않습니다. 한도에는 포함됩니다.</PanelNote>
         </>
       )}
     </Panel>
@@ -197,7 +197,7 @@ function Share({ agents, total }: { agents: { agentCd: string; runCnt: number }[
   return (
     <>
       <HBarChart title="실행 건수와 비중" bars={more > 0 ? [...bars, { label: `기타 ${rest.length}개`, value: more, note: pct(more), other: true }] : bars} format={(n) => `${num(n)}건`} />
-      <PanelNote>운영 회의 1회는 참여 에이전트 수와 관계없이 1건으로 집계합니다.</PanelNote>
+      <PanelNote>운영 회의는 참여한 에이전트가 여럿이어도 1건입니다.</PanelNote>
     </>
   );
 }

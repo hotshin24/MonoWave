@@ -10,7 +10,7 @@ import { fetchStallCounts } from "../../lib/shipments";
 import { fetchJobs, fetchRuns } from "../../lib/batches";
 import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_TYPE } from "../../config/codes";
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
-import { BarChart } from "../../components/ui/BarChart";
+import { HBarChart } from "../../components/ui/HBarChart";
 import { HistoryTrend } from "../dashboards/HistoryTrend";
 import { LineChart } from "../../components/ui/LineChart";
 import { SectionCard } from "../../components/ui/SectionCard";
@@ -57,7 +57,6 @@ function TodoPanel() {
       {data && groups.length > 0 && <UrgentAi />}
       {isLoading && <LoadingPlaceholder />}
       {error && <PanelFailed retry={refetch} />}
-      {data && groups.length > 0 && <p className={page.muted}>각 묶음에서 공급 기한 지남·오늘 환불 기한을 먼저, 나머지는 미처리 건수가 많은 순서입니다.</p>}
       {data && groups.length === 0 && <p className={page.muted}>볼 수 있는 할 일이 없습니다.</p>}
       {groups.map((g) => (
         <div key={g.name} className={h.todoGroup}>
@@ -155,17 +154,17 @@ function FlowPanel({ me }: { me: Me }) {
         {tab.rows && (
           <div className={h.flow}>
             <div className={h.charts}>
-            {tab.id === "sales" ? <HistoryTrend height={160} title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
+            {tab.id === "sales" ? <HistoryTrend height={240} title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
               series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />}
-            {flow.data && flow.data.length > 0 && <BarChart showValues wrapLabels title="최근 집계일 처리량 · 독립 단위" format={num} bars={[
-              { label: "결제 주문\n(건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
-              { label: "출고\n(건)", value: n0(flow.data.at(-1)?.shippedCnt) },
-              { label: "배송 상품\n(개)", value: n0(flow.data.at(-1)?.deliveredItemCnt) },
-              { label: "확정 상품\n(개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
+            {flow.data && flow.data.length > 0 && <HBarChart title={flow.data.at(-1)?.flowDt === today ? "오늘 처리량" : `${flow.data.at(-1)?.flowDt} 처리량`} format={num} bars={[
+              { label: "결제 주문 (건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
+              { label: "출고 (건)", value: n0(flow.data.at(-1)?.shippedCnt) },
+              { label: "배송 완료 상품 (개)", value: n0(flow.data.at(-1)?.deliveredItemCnt) },
+              { label: "구매 확정 상품 (개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
             ]} />}
             </div>
-            <p className={page.muted}>오늘은 진행 중입니다. 처리량은 주문·출고·상품의 개별 집계로 단계 전환율이 아닙니다. {flow.data?.at(-1)?.flowDt as string}</p>
+            <p className={page.muted}>처리량은 서로 다른 것을 센 수라 앞 단계의 몫이 아닙니다.</p>
             <PeriodTable tab={tab} today={today} />
           </div>
         )}

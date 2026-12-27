@@ -51,7 +51,7 @@ export function BriefLanes({ tree, readAt, dense, large }: { tree: RunTree; /** 
         <p>실제 시작 {clock(from)} · {run.endedAt ? `종료 ${clock(run.endedAt)}` : readAt ? `조회 ${clock(readAt)} 기준` : "종료 시각 미수신"}</p>
         <ul className={styles.legend}>
           <li><i className={styles.model} />AI 모델</li><li><i className={styles.tool} />▼ DB 조회</li>
-          {calls.some((c) => c.kind === "MODEL" && c.waitMs > 0) && <li>대기 시간은 합계만 제공되어 구간 위치를 표시하지 않습니다.</li>}
+          {calls.some((c) => c.kind === "MODEL" && c.waitMs > 0) && <li>기다린 시간은 그리지 않았습니다.</li>}
           {calls.some(failedText) && <li><i className={`${styles.model} ${styles.failed}`} />✕ 실패</li>}
           {most > 1 && <li><i className={styles.both} />동시 실행 구간 · 최대 {most}개</li>}
           {!readAt && all.some((r) => r.startedAt && !r.endedAt) && <li>기준 시각을 받지 못해 진행 중인 구간은 시작 지점만 표시</li>}

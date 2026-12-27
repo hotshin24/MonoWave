@@ -45,6 +45,8 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, hei
     setHover(Math.max(0, Math.min(last, to)));
   };
   const p = at !== null && at <= n ? points[at] : null;
+  // 아무것도 고르지 않았을 때는 쓰는 법 대신 마지막 날의 값을 보인다 (쓰는 법은 그림의 이름에 있음)
+  const shown = p ?? points[n];
   return (
     <figure className={styles.figure}>
       <figcaption className={styles.srOnly}>{title}</figcaption>
@@ -83,9 +85,8 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, hei
       </div>
       {/* 읽어 주는 자리는 늘 두고 안만 바꾼다 */}
       <p className={styles.readout} aria-live="polite">
-        {at === null ? <span>그래프에 마우스를 올리거나 ←/→를 누르면 그날의 값이 보입니다.</span>
-          : p === null ? <><b>{open!.label}</b> {format(open!.value)} <span>{open!.note}. 앞 기간과 견주지 않습니다.</span></>
-            : <><b>{p.name ?? p.label}</b> {p.value === null ? empty : format(p.value)}{prevName && <span>{p.prevName} {p.prev == null ? empty : format(p.prev)}</span>}</>}
+        {at !== null && p === null ? <><b>{open!.label}</b> {format(open!.value)} <span>{open!.note}. 앞 기간과 견주지 않습니다.</span></>
+            : shown && <><b>{shown.name ?? shown.label}</b> {shown.value === null ? empty : format(shown.value)}{prevName && <span>{shown.prevName} {shown.prev == null ? empty : format(shown.prev)}</span>}</>}
       </p>
     </figure>
   );
