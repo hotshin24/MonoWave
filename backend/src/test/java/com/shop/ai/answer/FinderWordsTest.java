@@ -75,17 +75,6 @@ class FinderWordsTest {
     }
 
     @Test
-    @DisplayName("찾은 것이 네 개 안이면 고른 것을 앞에 두고 모두 카드로 보인다. 더 많으면 고른 것만 (12-28 실제 모델, 찾5)")
-    void everyCardWhenFew() {
-        List<AiAnswer.Product> one = List.of(new AiAnswer.Product("MW26FWKN102", "", null));
-        for (int total : List.of(2, 12))
-            assertThat(FinderWords.cards(one, result(List.of(said(Kind.CATEGORY, "OUTER/COAT")), List.of(), total, COAT, KNIT), "coat")).extracting(AiAnswer.Product::styleNo)
-                    .containsExactly(total == 2 ? new String[]{"MW26FWKN102", "MW26FWCT101"} : new String[]{"MW26FWKN102"});
-        List<AiAnswer.Product> other = List.of(new AiAnswer.Product("MW26FWZZ999", "", null));
-        assertThat(FinderWords.cards(other, result(List.of(said(Kind.CATEGORY, "OUTER/COAT")), List.of(), 2, COAT, KNIT), "coat")).as("견준 상품을 고른 답은 그대로").hasSize(1);
-    }
-
-    @Test
     @DisplayName("찾은 답: 글은 건수의 문장, 까닭은 말한 조건 가운데 자료로 맞은 것만. 모델의 글, 확인할 점, 표 제목, 질문은 하나도 나오지 않는다")
     void found() {
         Result r = result(List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.COLOR, "NAVY"), said(Kind.MATERIAL, "WOOL"), said(Kind.SIZE, "M"), said(Kind.PRICE_BELOW, "200000"), said(Kind.ON_SALE, "Y")), List.of(), 12, COAT, KNIT);

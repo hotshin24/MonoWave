@@ -119,9 +119,6 @@ final class FinderWords {
     static List<Product> cards(List<Product> picked, Result found, String asked) {
         boolean ko = ShopKo.korean(asked);
         List<Product> l = !picked.isEmpty() || found == null ? picked : found.hits().stream().limit(ProductSearch.SHOWN).map(h -> new Product(h.styleNo(), "", h.colorCd())).toList();
-        // 찾은 것이 카드에 다 들어가는 수면 모두 보인다: "2개를 찾았습니다"라고 하고 하나만 보이지 않게 (12-28 실제 모델, 찾5). 고른 것이 앞에 온다
-        if (!picked.isEmpty() && found != null && found.total() <= ProductSearch.SHOWN && picked.stream().allMatch(p -> found.hits().stream().anyMatch(h -> h.styleNo().equals(p.styleNo()))))
-            l = java.util.stream.Stream.concat(picked.stream(), found.hits().stream().filter(h -> picked.stream().noneMatch(p -> p.styleNo().equals(h.styleNo()))).map(h -> new Product(h.styleNo(), "", h.colorCd()))).toList();
         return l.stream().map(p -> new Product(p.styleNo(), why(found == null ? null : SearchAnswer.hit(found, p.styleNo()), found, ko), p.colorCd())).toList();
     }
 
