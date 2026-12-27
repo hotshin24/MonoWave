@@ -136,6 +136,10 @@ class PiiLogFailureSweepTest {
                 cipher.encrypt(PHONE), hasher.hmac(v, PHONE), cipher.encrypt(DETAIL));
         jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, EMAIL_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ? WHERE MEMBER_ID = 1",
                 cipher.encrypt(EMAIL), hasher.hmac(v, EMAIL), cipher.encrypt(PHONE), hasher.hmac(v, PHONE));
+        // 나머지 회원의 테스트 데이터 암호문은 표시용이라 풀리지 않는다. 목록과 내려받기는 여러 회원을 함께 읽으므로 모두 진짜 암호문으로
+        jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE MEMBER_ID <> 1", cipher.encrypt("other@example.com"), cipher.encrypt("01055500000"));
+        for (String t : List.of("DLV_PICKUP_REQUEST", "DLV_PICKUP"))
+            jdbc.update("UPDATE " + t + " SET SENDER_MOBILE_PHONE_NUMBER_ENC = ?, DETAIL_ADDRESS_ENC = ?, PICKUP_REQUEST_ENC = NULL WHERE SENDER_MOBILE_PHONE_NUMBER_ENC IS NOT NULL", cipher.encrypt(PHONE), cipher.encrypt(DETAIL));
         jdbc.update("UPDATE DLV_SHIPMENT SET RECIPIENT_MOBILE_PHONE_NUMBER_ENC = ?, DETAIL_ADDRESS_ENC = ?, DELIVERY_REQUEST_ENC = NULL", cipher.encrypt(PHONE), cipher.encrypt(DETAIL));
         jdbc.update("UPDATE SYS_ADMIN_USER SET MOBILE_PHONE_NUMBER_ENC = ? WHERE MOBILE_PHONE_NUMBER_ENC IS NOT NULL", cipher.encrypt("01090000099"));
         jdbc.update("UPDATE SYS_ADMIN_USER SET EMAIL_ENC = ? WHERE EMAIL_ENC IS NOT NULL", cipher.encrypt("admin@example.com"));

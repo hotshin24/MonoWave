@@ -101,7 +101,9 @@ class WithdrawalResidueTest {
 
         TreeSet<String> after = residue(ci);
         System.out.println("[P3] 탈퇴 뒤 " + after);
-        assertThat(after).as("탈퇴를 마친 뒤 남은 것").containsExactly("MBR_MEMBER.REJOIN_CHECK_CI_HASH = CI 해시");
+        assertThat(after).as("탈퇴를 마친 뒤 남은 것").containsExactly(
+                "MBR_EXTERNAL_IDENTITY_LOG.CI_HASH = CI 해시",    // 본인인증 기록은 기록한 달의 말일부터 1년 보관한다 (컬럼 검토)
+                "MBR_MEMBER.REJOIN_CHECK_CI_HASH = CI 해시");    // 재가입 혜택 제한을 보는 6개월
     }
 
     /** 표.칸 = 무엇. 파티션이나 이력도 가리지 않는다 */

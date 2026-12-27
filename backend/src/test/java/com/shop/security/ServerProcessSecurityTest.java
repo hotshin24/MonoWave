@@ -53,7 +53,7 @@ class ServerProcessSecurityTest {
 
     @BeforeAll
     void database() throws Exception {
-        mysql = new MySQLContainer("mysql:8.4").withDatabaseName("shop").withCommand("mysqld", "--event-scheduler=OFF").withConfigurationOverride("mysql-conf").withEnv("TZ", "Asia/Seoul");
+        mysql = new MySQLContainer("mysql:8.4").withDatabaseName("shop").withPassword("s23-root-" + UUID.randomUUID()).withCommand("mysqld", "--event-scheduler=OFF").withConfigurationOverride("mysql-conf").withEnv("TZ", "Asia/Seoul");
         mysql.start();
         var ds = new DriverManagerDataSource(mysql.getJdbcUrl() + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false", "root", mysql.getPassword());
         jdbc = new JdbcTemplate(ds);
@@ -206,6 +206,7 @@ class ServerProcessSecurityTest {
         assertThat(reserved).isPositive();
 
         stop();   // SIGKILL
+        good.put("SPRING_FLYWAY_LOCATIONS", "classpath:db/migration,classpath:db/callback");   // 테스트 데이터는 처음 한 번만
         server("second", "--shop.security.webhook-rate-limit.requests=3");
         Thread.sleep(3000);
         assertThat(count("SYS_AI_MODEL_CALL")).as("다시 켠 서버가 저절로 부른 것").isEqualTo(1);
