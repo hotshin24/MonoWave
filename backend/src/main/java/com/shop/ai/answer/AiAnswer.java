@@ -29,6 +29,8 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** @param state AWAITING_APPROVAL 또는 COMPLETED @param what 번호 @param status 자료에 적힌 상태 @param path 그 기록의 화면, 볼 수 없으면 null */
     public record Done(String state, String what, String status, @JsonInclude(JsonInclude.Include.NON_NULL) String path) {}
 
+    public AiAnswer withText(String t) { return new AiAnswer(t, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, note); }
+
     public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e, note); }
 
 

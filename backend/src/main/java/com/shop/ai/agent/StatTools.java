@@ -82,6 +82,14 @@ public class StatTools {
         return l;
     }
 
+    /** 조회한 기간과 견준 기간 사이에 자료의 경계가 있으면 알린다 */
+    private Map<String, Object> marked(Map<String, Object> cond) {
+        List<LocalDate> d = java.util.stream.Stream.of("from", "to", "previousFrom", "previousTo").map(cond::get).filter(Objects::nonNull).map(x -> LocalDate.parse(x.toString())).sorted().toList();
+        String note = stats.dataNote(d.getFirst(), d.getLast());
+        if (note != null) cond.put(com.shop.stat.DataBreaks.CONDITION, note);
+        return cond;
+    }
+
     private Map<String, Object> conditions(Period p, Object... more) {
         Map<String, Object> m = row("from", p.from(), "to", p.to());
         m.putAll(row(more));
@@ -263,13 +271,13 @@ public class StatTools {
                     return m;
                 }).toList());
             }
-            if (split == null) return new Found(rows, rows.size(), sum, cond);
+            if (split == null) return new Found(rows, rows.size(), sum, marked(cond));
             sum.remove("channels");   // 나눠 본 줄이 따로 있다. 결과가 길면 회의실에서 다시 부를 몫이 모자란다
             cond.put("groupBy", SPLITS.get(split));
             sum.remove("bestDate");
             sum.remove("bestNetSales");
             List<Map<String, Object>> parts = split.equals("REFUND_REASON") ? refundParts(p, pNow, pBefore, ch, cond) : raws ? paidParts(split, p, pNow, pBefore, ch, cond) : split.equals("DISCOUNT") ? discountParts(raw, rawNow, rawBefore) : split.equals("CUSTOMER") ? customerParts(raw, rawNow, rawBefore) : parts(split, raw, rawNow, rawBefore, cond);
-            return new Found(parts, parts.size(), sum, cond);
+            return new Found(parts, parts.size(), sum, marked(cond));
         });
     }
 
@@ -302,7 +310,7 @@ public class StatTools {
             SalesCompare.Assumed a = profitRow(rows, cond, now, rt), b = before == null ? null : profitRow(rows, cond, before, rt);
             Map<String, Object> sum = row("assumedCostRt", rt);
             if (a != null && b != null) sum.putAll(row("assumedProfitDiffAmt", a.profit() - b.profit(), "assumedProfitRtDiff", a.profitRt().subtract(b.profitRt())));
-            return new Found(rows, rows.size(), sum, cond);
+            return new Found(rows, rows.size(), sum, marked(cond));
         });
     }
 
@@ -566,7 +574,7 @@ public class StatTools {
                 raw.stream().filter(r -> num(r.get("orderQty")) > 0).max(Comparator.comparingLong(r -> num(r.get("orderQty")))).ifPresent(r -> sum.put("topByQty", one.apply(r)));
                 raw.stream().filter(r -> num(r.get("orderAmt")) > 0).max(Comparator.comparingLong(r -> num(r.get("orderAmt")))).ifPresent(r -> sum.put("topBySales", one.apply(r)));
             }
-            return new Found(rows, found, sum, cond);
+            return new Found(rows, found, sum, marked(cond));
         });
     }
 

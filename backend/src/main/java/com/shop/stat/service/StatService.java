@@ -57,6 +57,14 @@ public class StatService {
         this.clock = clock;
     }
 
+    private com.shop.stat.DataBreaks breaks = com.shop.stat.DataBreaks.parse("");
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void dataBreaks(@org.springframework.beans.factory.annotation.Value("${shop.stat.data-breaks:}") String s) { breaks = com.shop.stat.DataBreaks.parse(s); }
+
+    /** 검수용 자료의 경계가 이 기간 안에 있으면 그 안내, 없으면 null */
+    public String dataNote(LocalDate from, LocalDate to) { return breaks.note(from, to); }
+
     // ------------------------------------------------------------------ 조회
 
     /** 첫 화면 요약 카드: 오늘·어제 매출(매출 조회 권한), 오늘·어제 가입(회원 조회 권한) (반영 해석) */

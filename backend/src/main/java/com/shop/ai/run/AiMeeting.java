@@ -346,7 +346,8 @@ class AiMeeting {
         boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
-        AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts()), canceled, own);
+        List<String> dataNotes = com.shop.ai.answer.DataNotes.of(good.stream().flatMap(p -> p.evidence().stream()).toList());
+        AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts()) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다."), canceled, own);
         if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
         order = r.end() != End.SUCCEEDED ? null : order(r.answer());
         if (order == null) {
@@ -362,6 +363,7 @@ class AiMeeting {
             found = found.withSynthesis(c.synthesis());
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
+        dataNotes.forEach(n -> notices.add("자료 안내: " + n));   // 결론보다 먼저 읽힌다
         return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found, notices));
     }
 

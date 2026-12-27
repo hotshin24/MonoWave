@@ -345,6 +345,11 @@ class AiBusinessToolTest {
         assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 늘었지만 결제 금액은 줄었다");
         when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 8_500_000, 20, 0)));
         assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 줄었지만 결제 금액은 늘었다");
+        // 만든 자료의 경계가 두 기간 사이에 있으면 견준 기간까지 넣어 묻고, 받은 안내를 그대로 준다. 없으면 붙이지 않는다
+        assertThat(cond(r)).doesNotContainKey("dataNote");
+        when(stats.dataNote(day("2026-11-22"), day("2026-12-05"))).thenReturn("경계 안내");
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y"))).containsEntry("dataNote", "경계 안내");
+        assertThat(cond(run(stat(500), "sales_stat"))).doesNotContainKey("dataNote");
         // 앞 기간에 주문이 없으면 몫을 만들지 않는다
         when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7));
         Rows zero = run(stat(500), "sales_stat", "compare", "Y");

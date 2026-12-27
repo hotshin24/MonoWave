@@ -293,6 +293,8 @@ shop:
     max-member-days: 366
     max-product-days: 92
     product-limit-max: 500
+    # 검수용으로 만든 자료의 경계 "날짜=안내 글"을 ;로 잇는다. 그 날을 사이에 둔 매출과 상품 판매의 AI 답에 안내를 붙인다. 숫자는 바꾸지 않는다. 운영에서는 비운다. 잘못 적으면 켜지지 않는다
+    data-breaks: ${SHOP_STAT_DATA_BREAKS:}
   # 상품 검색 (3차). 적는 동안의 상품 보이기는 성능 시험을 통과한 뒤에 켠다. 끄면 엔터를 눌러 찾는 방식만 남는다 (조건부 B)
   search:
     preview-enabled: ${SHOP_SEARCH_PREVIEW_ENABLED:false}
