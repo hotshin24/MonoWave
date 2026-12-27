@@ -405,7 +405,10 @@ class AiAnswerReaderTest {
         AiAnswer wrong = AiAnswerReader.read("{\"text\":\"마지막 재고 대사에서 찾은 차이는 4건입니다. 비교한 것은 987건입니다.\"" + draft, "재고 대사는?", Map.of("r1", recon), check);
         assertThat(wrong.text()).as("버린 초안의 수는 근거가 아니다").contains("4건").doesNotContain("987", "등록 내용");
         assertThat(AiAnswerReader.read("{\"text\":\"요약 설명 초안입니다.\"" + draft, "써 줘", Map.of("r1", recon), writes).text()).as("상품 등록 도우미").contains("상품의 등록 내용을 읽지 않아");
-        assertThat(AiAnswerReader.read("{\"text\":\"Here is a wool coat.\"" + draft, "coat", Map.of(), shop).text()).as("고객 도우미").doesNotContain("등록 내용");
+        for (Map.Entry<String, Rules> who : Map.of("Which size would you like?", shop, "마지막 재고 대사에서 찾은 차이는 4건입니다.", check).entrySet()) {
+            AiAnswer with = AiAnswerReader.read("{\"text\":\"" + who.getKey() + "\"" + draft, "?", Map.of("r1", recon), who.getValue());
+            assertThat(with).as("초안 칸이 빈 답과 똑같다: " + who.getKey()).isNotNull().isEqualTo(AiAnswerReader.read("{\"text\":\"" + who.getKey() + "\",\"drafts\":[]}", "?", Map.of("r1", recon), who.getValue()));
+        }
     }
 
     @Test
