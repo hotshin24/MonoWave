@@ -3,6 +3,26 @@
 <!-- 관리자 홈 숫자. 건수와 코드만, 이름·연락처·회원번호는 고르지 않는다 -->
 <mapper namespace="com.shop.admin.home.AdminHomeMapper">
 
+    <!-- 예외 상세의 대사·원장 상관 조회를 하지 않고, 기존 LIMIT 500의 숫자를 그대로 유지한다. -->
+    <select id="countCheckingExceptionsCapped" resultType="long">
+        SELECT COUNT(*) FROM (
+            SELECT e.STOCK_EXCEPTION_ID FROM INV_STOCK_EXCEPTION e
+            <if test="warehouseIds != null and !warehouseIds.isEmpty()">
+                LEFT JOIN INV_STOCK s ON s.STOCK_ID=e.STOCK_ID
+                LEFT JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID=e.INBOUND_PLAN_ID
+                LEFT JOIN INV_STOCK ps ON ps.STOCK_ID=p.STOCK_ID
+            </if>
+            WHERE e.STOCK_EXCEPTION_STATUS_CD='CHECKING'
+            <if test="warehouseIds != null">
+                <choose><when test="warehouseIds.isEmpty()">AND 1=0</when>
+                <otherwise>AND COALESCE(s.WAREHOUSE_ID,ps.WAREHOUSE_ID) IN
+                    <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </otherwise></choose>
+            </if>
+            LIMIT 500
+        ) capped
+    </select>
+
     <!-- 기한이 오늘보다 앞이면 목록의 추가 조건(오늘까지 또는 입고 대기)은 항상 참이다.
          사유·최신 출고 요청·상품 표시값은 건수에 필요 없다. 출고 합계는 목록과 동일하게 재발송 제외. -->
     <select id="countSupplyOverdue" resultType="long">

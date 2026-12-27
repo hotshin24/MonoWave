@@ -30,7 +30,7 @@ public interface StatMapper {
 
     List<Map<String, Object>> calcMemberJoins(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
 
-    /** CALL SYS_STAT_MEMBER_CALC(from, to, until, 1) */
+    /** SYS_STAT_MEMBER_CALC와 같은 값. 현재 상태·등급 집합을 한 번 읽는 조회 전용 문장 */
     List<Map<String, Object>> calcMembers(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
 
     /** CALL PRD_SALES_CALC(from, to, until, 0): 세션 임시 테이블 tmp_prd_sales만 만든다. 같은 트랜잭션(연결)에서 productRank가 읽는다 */

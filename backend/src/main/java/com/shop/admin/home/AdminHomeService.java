@@ -77,11 +77,10 @@ public class AdminHomeService {
         Set<String> perms = Set.copyOf(authz.permissions(adminUserId));
         LocalDate today = LocalDate.now(clock);
         Map<String, Long> c = new LinkedHashMap<>();
-        Paging one = new Paging(1, 1);
         if (perms.contains("ORD_ORDER:READ")) {
-            c.put("PAYMENT_PENDING", queries.orders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null), one).totalCnt());
+            c.put("PAYMENT_PENDING", queries.countOrders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null)));
             c.put("SUPPLY_OVERDUE", mapper.countSupplyOverdue(today));
-            c.put("ORDER_SHIPPED", queries.orders(new OrderSearch(null, null, "SHIPPED", null, null, null, null), one).totalCnt());
+            c.put("ORDER_SHIPPED", queries.countOrders(new OrderSearch(null, null, "SHIPPED", null, null, null, null)));
         }
         // 반품 도착 대기 : 주문 조회면 전부, 출고 조회만이면 담당 창고에서 나간 상품만 (반품 목록과 같은 범위)
         if (perms.contains("ORD_ORDER:READ")) c.put("RETURN_WAITING", returns.waitingCount(null));
@@ -105,7 +104,7 @@ public class AdminHomeService {
         }
         if (perms.contains("INV_STOCK:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
-            c.put("STOCK_EXCEPTION", (long) stockExceptions.list(null, "CHECKING", scopes.contains(-1L) ? null : scopes, null, null).size());
+            c.put("STOCK_EXCEPTION", mapper.countCheckingExceptionsCapped(scopes.contains(-1L) ? null : scopes));
         }
         if (perms.contains("PRD_STYLE:READ")) {
             c.put("STYLE_INSPECTION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null), 1, 1).totalCnt());
@@ -118,7 +117,7 @@ public class AdminHomeService {
 
     private long shipments(ShipmentSearch s, List<Long> scopes) {
         if (scopes != null && scopes.isEmpty()) return 0;
-        return queries.shipments(s, new Paging(1, 1), scopes).totalCnt();
+        return queries.countShipments(s, scopes);
     }
 
     /** 날짜별 주문 처리 건수, 오늘까지 days일 (오래된 날짜부터, 건이 없는 날도 0으로) */

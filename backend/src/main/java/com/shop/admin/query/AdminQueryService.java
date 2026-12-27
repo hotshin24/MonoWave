@@ -153,6 +153,16 @@ public class AdminQueryService {
 
     // ================================================================ 주문
 
+    /** 목록과 같은 조건의 건수만 읽는다. 홈에서는 첫 페이지와 상세 부가 조회가 필요 없다. */
+    public long countOrders(OrderSearch s) {
+        return mapper.countOrders(orderFilter(s, new StringBuilder("주문 건수")));
+    }
+
+    public long countShipments(ShipmentSearch s, List<Long> warehouseScopes) {
+        var f = shipmentFilter(s, warehouseScopes, new StringBuilder("출고 요청 건수"));
+        return warehouseScopes != null && warehouseScopes.isEmpty() ? 0L : mapper.countShipments(f);
+    }
+
     public Page orders(OrderSearch s, Paging p) {
         StringBuilder c = new StringBuilder("주문 목록");
         AdminQueryMapper.Filter f = orderFilter(s, c);

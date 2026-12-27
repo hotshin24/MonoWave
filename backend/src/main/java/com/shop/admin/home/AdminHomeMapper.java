@@ -12,6 +12,9 @@ import java.util.Map;
 @Mapper
 public interface AdminHomeMapper {
 
+    /** 기존 목록 size와 같은 최대 500건. 담당 창고 범위도 유지한다. */
+    long countCheckingExceptionsCapped(@Param("warehouseIds") List<Long> warehouseIds);
+
     /** 공급 기한이 오늘보다 앞인 미출고 상품 수. 공급 기한 목록의 overdueCnt와 같다. */
     long countSupplyOverdue(@Param("today") LocalDate today);
 

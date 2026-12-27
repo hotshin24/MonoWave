@@ -46,8 +46,50 @@
          GROUP BY DATE(m.JOINED_AT) ORDER BY STAT_DT
     </select>
 
-    <select id="calcMembers" statementType="CALLABLE" resultType="map">
-        {CALL SYS_STAT_MEMBER_CALC(#{from}, #{to}, #{until}, 1)}
+    <!-- V15와 같은 사건·현재 상태·등급 값. 현재 회원 집합은 한 번 묶어 상태와 등급에 재사용한다.
+         현재 상태에는 JOINED_AT/p_until 조건을 새로 붙이지 않는다(원래 프로시저와 동일). -->
+    <select id="calcMembers" resultType="map">
+        WITH dates AS (
+            SELECT DATE_ADD(CAST(#{from} AS DATE),INTERVAL (n.ord - 1) DAY) dt
+              FROM JSON_TABLE(IF(#{from} &lt;= #{to},CONCAT('[0',REPEAT(',0',DATEDIFF(#{to},#{from})),']'),'[]'),
+                              '$[*]' COLUMNS(ord FOR ORDINALITY)) n
+        ), channels AS (
+            SELECT 'PC' AS ch UNION ALL SELECT 'MOBILE_WEB' UNION ALL SELECT 'APP'
+        ), events AS (
+            SELECT DATE(m.JOINED_AT) dt,a.JOIN_CHANNEL_CD ch,'J' k FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.JOINED_AT &gt;= #{from} AND m.JOINED_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+            UNION ALL
+            SELECT DATE(m.WITHDRAWN_AT),a.JOIN_CHANNEL_CD,'W' FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.WITHDRAWN_AT &gt;= #{from} AND m.WITHDRAWN_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+            UNION ALL
+            SELECT DATE(m.DORMANT_CONVERTED_AT),a.JOIN_CHANNEL_CD,'D' FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.DORMANT_CONVERTED_AT &gt;= #{from} AND m.DORMANT_CONVERTED_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+            UNION ALL
+            SELECT DATE(m.DORMANT_RELEASED_AT),a.JOIN_CHANNEL_CD,'R' FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.DORMANT_RELEASED_AT &gt;= #{from} AND m.DORMANT_RELEASED_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+        ), event_counts AS (
+            SELECT dt,ch,SUM(k='J') j,SUM(k='W') w,SUM(k='D') dc,SUM(k='R') dr FROM events GROUP BY dt,ch
+        ), current_groups AS (
+            SELECT a.JOIN_CHANNEL_CD ch,m.MEMBER_STATUS_CD status,gr.GRADE_CD grade,COUNT(*) cnt
+              FROM MBR_MEMBER m FORCE INDEX (IX_MBR_MEMBER_STAT_SNAPSHOT)
+              STRAIGHT_JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+              LEFT JOIN MBR_GRADE gr ON gr.GRADE_ID=m.GRADE_ID
+             WHERE m.TEST_ACCOUNT_YN='N' GROUP BY a.JOIN_CHANNEL_CD,m.MEMBER_STATUS_CD,gr.GRADE_CD
+        ), states AS (
+            SELECT ch,SUM(IF(status='ACTIVE',cnt,0)) act,SUM(IF(status='DORMANT',cnt,0)) dor,
+                   SUM(IF(status='WITHDRAWAL_PENDING',cnt,0)) pen,SUM(IF(status='SUSPENDED',cnt,0)) sus
+              FROM current_groups GROUP BY ch
+        ), grades AS (
+            SELECT ch,JSON_OBJECTAGG(grade,cnt) js FROM current_groups WHERE status='ACTIVE' AND grade IS NOT NULL GROUP BY ch
+        )
+        SELECT d.dt AS STAT_DT,c.ch AS JOIN_CHANNEL_CD,COALESCE(e.j,0) JOIN_CNT,COALESCE(e.w,0) WITHDRAWAL_CONFIRMED_CNT,
+               COALESCE(e.dc,0) DORMANT_CONVERTED_CNT,COALESCE(e.dr,0) DORMANT_RELEASED_CNT,
+               COALESCE(s.act,0) ACTIVE_MEMBER_CNT,COALESCE(s.dor,0) DORMANT_MEMBER_CNT,
+               COALESCE(s.pen,0) WITHDRAWAL_PENDING_MEMBER_CNT,COALESCE(s.sus,0) SUSPENDED_MEMBER_CNT,
+               COALESCE(g.js,JSON_OBJECT()) GRADE_ACTIVE_MEMBER_CNT_JSON
+          FROM dates d CROSS JOIN channels c LEFT JOIN event_counts e ON e.dt=d.dt AND e.ch=c.ch
+          LEFT JOIN states s ON s.ch=c.ch LEFT JOIN grades g ON g.ch=c.ch
+         ORDER BY d.dt,FIELD(c.ch,'PC','MOBILE_WEB','APP')
     </select>
 
     <update id="prepareProductCalc" statementType="CALLABLE">
