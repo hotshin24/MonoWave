@@ -22,6 +22,9 @@ java/com/shop/ai/outfit/Outfits.java	STYLIST
 java/com/shop/ai/outfit/OutfitBuilder.java	STYLIST
 java/com/shop/ai/outfit/OutfitTools.java	STYLIST
 java/com/shop/ai/outfit/OutfitSaid.java	STYLIST
+java/com/shop/ai/answer/OutfitWords.java	STYLIST
+java/com/shop/ai/size/SizeWords.java	SIZE_HELPER
+java/com/shop/ai/size/SizeQuestionService.java	SIZE_HELPER
 java/com/shop/ai/run/AiMeeting.java	OPERATIONS_MEETING
 java/com/shop/ai/run/MeetingFacts.java	OPERATIONS_MEETING
 java/com/shop/ai/run/MeetingConflicts.java	OPERATIONS_MEETING
@@ -93,6 +96,8 @@ resources/mapper/product/StyleAdminMapper.xml	OPERATIONS_ASSISTANT,PRICE_REVIEW,
 java/com/shop/product/service/PriceBatchService.java	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST,PRICE_REVIEW,AD_LABEL_REVIEW,OPERATIONS_MEETING
 resources/mapper/product/PriceBatchMapper.xml	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST,PRICE_REVIEW,AD_LABEL_REVIEW,OPERATIONS_MEETING
 java/com/shop/product/service/ProductQueryService.java	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST,AD_LABEL_REVIEW
+java/com/shop/product/service/SizeCheckService.java	SIZE_HELPER
+java/com/shop/product/service/SizeMeasurements.java	SIZE_HELPER
 java/com/shop/product/domain/ProductCard.java	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST
 java/com/shop/product/domain/ProductDetail.java	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST,AD_LABEL_REVIEW
 resources/mapper/product/ProductMapper.xml	PRODUCT_FINDER,SIZE_HELPER,VOICE_SHOPPING,IMAGE_PRODUCT_FINDER,STYLIST,AD_LABEL_REVIEW
