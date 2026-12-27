@@ -97,12 +97,41 @@ final class MeetingSynthesis {
         return false;
     }
 
+    /** 남은 것이 없다는 말. 수로 쓰지 않아 숫자 검사를 지나간다 */
+    private static final Pattern NONE = Pattern.compile("재고(?:가|는|도|량이)? ?(?:모두 |전혀 |하나도 )?(?:0(?![0-9.,])|없|바닥|소진)|품절|(?<![0-9.,])0 ?(?:장|개|켤레|벌)|(?:하나|한 ?(?:장|개|켤레|벌))도 ?(?:남지|안 ?남|없)|남은 ?(?:것|재고|수량)(?:이|가|은|는)? ?(?:없|0(?![0-9.,]))|남지 않");
+
+    
+
+
+
+    private static boolean saysNone(String text, java.util.Collection<Outcome> evidence) {
+        for (String t : text.split("(?<=[.!?]) +")) {
+            if (!NONE.matcher(t).find()) continue;
+            java.util.regex.Matcher no = STYLE.matcher(t);
+            Set<String> styles = new java.util.HashSet<>();
+            while (no.find()) styles.add(no.group());
+            for (Outcome o : evidence) for (Map<String, Object> r : o.rows()) {
+                if (!(r.get("orderableQty") instanceof Number n) || n.longValue() <= 0 || r.get("size") == null || r.get("color") == null) continue;
+                if (!styles.isEmpty() && r.get("styleNo") != null && !styles.contains(r.get("styleNo").toString())) continue;
+                // 품번 없이 이름만 적었으면 그 이름의 상품만. 이름도 없으면 어느 상품의 옵션인지 몰라 모두 견준다
+                Object name = r.get("styleNm");
+                if (styles.isEmpty() && name != null && !t.contains(name.toString()) && evidence.stream().flatMap(x -> x.rows().stream()).anyMatch(x -> x.get("styleNm") != null && t.contains(x.get("styleNm").toString()))) continue;
+                if (r.get("warehouse") != null && !t.contains(r.get("warehouse").toString()) && evidence.stream().flatMap(x -> x.rows().stream()).anyMatch(x -> x.get("warehouse") != null && t.contains(x.get("warehouse").toString()))) continue;
+                java.util.regex.Matcher m = Pattern.compile("(?<![A-Za-z])" + Pattern.quote(r.get("color").toString()) + "(?:[ /·,(]|컬러|색|사이즈|와|과|및)*(?:[A-Z]{0,2}[0-9]{0,3}[ /·,와과및]+)*?(?<![A-Za-z0-9])" + Pattern.quote(r.get("size").toString()) + "(?![A-Za-z0-9])").matcher(t);
+                while (m.find()) if (!Pattern.compile("^[^0-9]{0,8}" + n.longValue() + "(?![0-9,])").matcher(t.substring(m.end()).replace(",", "")).find()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static final Pattern STYLE = Pattern.compile("MW[0-9]{2}[A-Z]{4}[0-9]{3}");
+
     private static final Pattern JOBS = Pattern.compile("작업(?:은|이)? ?([0-9][0-9,]{0,6}) ?(?:건|개|가지)");
 
     /** 문장 그대로 통과했으면 그 글, 하나라도 걸리면 null. 고쳐 쓰지 않는다: 일부만 남은 문장은 뜻이 달라질 수 있다 */
     static String kept(String text, String given, Map<String, Outcome> evidence, AiAnswerReader.Rules rules) {
         String t = NO_SCREEN.matcher(counted(text.strip().replaceAll("\\s+", " "))).replaceAll("");
-        if (runsAsJobs(t, evidence.values())) return null;
+        if (runsAsJobs(t, evidence.values()) || saysNone(t, evidence.values())) return null;
         if (t.isEmpty() || t.length() > LENGTH || DECIDES.matcher(t).find() || CALMS.matcher(t).find()) return null;
         if (PLENTY.matcher(t).find() && !t.matches(".*[0-9].*")) return null;
         // 회사의 원가 자료가 없어 이익을 조회하는 도구가 없다. 이익을 말한 마디마다 알 수 없다고 했을 때만 둔다. 시뮬레이터가 받은 가정의 원가도 회사의 원가가 아니다
