@@ -83,31 +83,34 @@ public class AdReviewChecks {
         return l;
     }
 
-    private static final int PAGE_STYLES = 6, ALL_STYLES = 3_000, SENTENCES = 60;
+    private static final int PAGE_STYLES = 6, ALL_STYLES = 3_000, SENTENCES = 60, PLAIN_PAGES = 2;
 
     /**
      * 상품의 글을 문장으로. 어느 문장이 문제가 될 수 있는지는 모델이 고르고, 여기서는 읽은 그대로와 정해 둔 낱말이 있는지만 준다.
      * 몇 개를 읽었는지를 늘 함께 준다: 읽지 않은 상품을 괜찮다고 말하지 않게
      */
     private AiTool sentences() {
-        return ToolKit.tool("copy_sentences", "담당 브랜드 상품의 글을 문장으로. flagged가 Y면 담당 상품 전체에서 확인할 낱말이 든 문장만, words를 주면 그 말이 든 상품의 글을, 둘 다 없으면 최근 등록한 상품 " + PAGE_STYLES + "개의 글을 읽는다. word와 group은 서버의 낱말표가 찾은 것이고, 낱말표에 없는 문제는 문장을 읽고 골라야 한다", List.of(
+        return ToolKit.tool("copy_sentences", "담당 브랜드 상품의 글을 문장으로. flagged가 Y면 담당 상품 전체에서 확인할 낱말이 든 문장만, words를 주면 그 말이 든 문장만, 둘 다 없으면 최근 등록한 상품 " + PAGE_STYLES + "개의 글을 읽는다. word와 group은 서버의 낱말표가 찾은 것이고, 낱말표에 없는 문제는 문장을 읽고 골라야 한다", List.of(
                         ToolKit.yes("flagged", "담당 상품 전체를 확인할 낱말로 훑으려면 Y"),
-                        AiTool.Param.text("words", "글에서 찾을 말. 상품의 글은 대부분 영어다. 여러 개면 쉼표로, 다섯 개까지", false, 2, 80),
+                        AiTool.Param.text("words", "글에서 찾을 말. 상품의 글은 대부분 영어다. 같은 뜻의 영어와 우리말을 함께, 여러 개면 쉼표로, 다섯 개까지", false, 2, 80),
                         AiTool.Param.text("keyword", "상품명 일부 또는 품번 앞부분", false, 1, 20),
                         AiTool.Param.code("saleStatus", "판매 상태", false, Set.of("READY", "ON_SALE", "SUSPENDED", "DISCONTINUED")),
-                        AiTool.Param.number("page", "다음 상품들을 이어 읽을 때 2부터", false, 1, 100)),
+                        AiTool.Param.number("page", "다음 상품들을 이어 읽을 때. flagged와 words가 없으면 " + PLAIN_PAGES + "까지", false, 1, 100)),
                 StyleTools.MENU, Scope.BRAND, true, Set.of("styleNo", "styleNm", "field", "sentence", "word", "group", "readStyleCnt", "allStyleCnt", "sentenceCnt"), SENTENCES, c -> {
             boolean flagged = "Y".equals(c.code("flagged"));
             String asked = c.text("words");
             List<String> words = asked == null ? List.of() : java.util.Arrays.stream(asked.split(",")).map(w -> w.replaceAll("[%_\\\\]", " ").strip()).filter(w -> w.length() >= 2).limit(5).toList();
             if (asked != null && words.isEmpty()) throw new ToolKit.BadArgument("찾을 말");
+            // 찾는 말 없이 쪽을 넘기면 한 번에 만 자씩 쌓여 답하기 전에 글자 한도에 닿는다 (실제 광고-1)
+            if (!flagged && words.isEmpty() && c.number("page", 1) > PLAIN_PAGES) throw new ToolKit.BadArgument("찾는 말 없이 넘길 수 있는 쪽");
             int size = flagged ? ALL_STYLES : PAGE_STYLES;
             var p = styles.copies(ToolKit.admin(c), new StyleAdminService.Search(null, null, null, null, c.code("saleStatus"), null, c.text("keyword")), words, c.number("page", 1), size);
             record Line(int at, Map<String, Object> row) {}
             List<Line> found = new ArrayList<>();
             for (Map<String, Object> s : p.items()) {
                 int i = 0;
-                for (Map<String, Object> m : CopyCheck.sentences(fields(s.get("STYLE_NM"), s))) {
+                List<Map<String, Object>> all = CopyCheck.sentences(fields(s.get("STYLE_NM"), s)), hit = words.isEmpty() ? all : all.stream().filter(m -> has(m, words)).toList();
+                for (Map<String, Object> m : hit.isEmpty() ? all : hit) {   // 문장으로 나누며 끊긴 말이면 그 상품의 글을 모두 준다
                     if (flagged && m.get("word") == null) continue;
                     Map<String, Object> r = row("styleNo", s.get("STYLE_NO"), "styleNm", s.get("STYLE_NM"));
                     r.putAll(m);
@@ -115,10 +118,15 @@ public class AdReviewChecks {
                 }
             }
             if (flagged) found.sort(java.util.Comparator.comparingInt(Line::at));   // 한 상품의 문장이 앞을 다 차지하지 않게 상품마다 하나씩 돌아가며
-            Map<String, Object> cond = row("flagged", flagged ? "확인할 낱말이 든 문장만" : "모든 문장", "page", c.number("page", 1), "saleStatus", c.code("saleStatus") == null ? "전체" : c.code("saleStatus"),
-                    "note", "저장된 글만 읽었다. 사진 속 글자는 보지 않았다. 읽지 않은 상품은 알 수 없다.");
+            Map<String, Object> cond = row("flagged", flagged ? "확인할 낱말이 든 문장만" : words.isEmpty() ? "모든 문장" : "찾는 말이 든 문장", "page", c.number("page", 1), "saleStatus", c.code("saleStatus") == null ? "전체" : c.code("saleStatus"),
+                    "note", "저장된 글만 읽었다. 사진 속 글자는 보지 않았다. 읽지 않은 상품은 알 수 없다." + (flagged || !words.isEmpty() ? "" : " 어떤 말이나 뜻이 적힌 상품을 찾는 질문이면 쪽을 넘기지 말고 그 말을 words에 넣어 다시 읽는다."));
             return new Found(found.stream().map(Line::row).limit(SENTENCES).toList(), found.size(), row("readStyleCnt", p.items().size(), "allStyleCnt", p.totalCnt(), "sentenceCnt", found.size()), cond);
         });
+    }
+
+    private static boolean has(Map<String, Object> m, List<String> words) {
+        String t = String.valueOf(m.get("sentence")).toLowerCase(java.util.Locale.ROOT);
+        return words.stream().anyMatch(w -> t.contains(w.toLowerCase(java.util.Locale.ROOT)));
     }
 
     /** 가격 점검만 가격 조회 권한이 필요하다 (구현 명세 4장 #16) */
