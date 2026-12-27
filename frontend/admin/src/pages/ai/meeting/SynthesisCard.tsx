@@ -6,8 +6,8 @@ import table from "../../../components/ui/Table.module.css";
 import styles from "./SynthesisCard.module.css";
 
 /** 여러 에이전트의 결과를 AI가 이어 쓴 결론과 개선안. 결론의 맨 위에 둔다. 글은 AI가 쓴 것이고, 드는 품은 조회한 값이 아니라 AI의 어림이라고 적는다 */
-export function SynthesisCard({ s, lead, fake, left }: { s: Synthesis; /** 결론보다 먼저 볼 말 */ lead?: ReactNode; fake: boolean; /** 끝까지 마치지 못한 에이전트와 그 상태 */ left: string[] }) {
-  const names = (l: (string | null)[]) => [...new Set(l.filter((x) => x !== null).map((cd) => faceOf(cd, cd).name))].join(", ");
+export function SynthesisCard({ s, lead, fake, left, nameOf }: { s: Synthesis; /** 화면이 모르는 도우미는 서버가 준 이름으로 */ nameOf: (agentCd: string) => string; /** 결론보다 먼저 볼 말 */ lead?: ReactNode; fake: boolean; /** 끝까지 마치지 못한 에이전트와 그 상태 */ left: string[] }) {
+  const names = (l: (string | null)[]) => [...new Set(l.filter((x) => x !== null).map((cd) => faceOf(cd, nameOf(cd)).name))].join(", ");
   return (
     <section className={styles.card} aria-labelledby="syn-h">
       <p className={styles.top}><span className={table.badge}>{TEXT.aiWritten}</span>{fake && <span className={table.badge}>{FAKE}</span>}</p>

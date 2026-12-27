@@ -929,7 +929,7 @@ test("회의실: AI의 종합과 개선안을 결론 맨 위에 보인다. 드�
   await expect(card).toContainText("근거: 매출 분석 에이전트, 재고·운영 에이전트");
   await expect(card.getByRole("listitem").filter({ hasText: "밀린 출고부터" })).toContainText("AI의 어림 · 드는 품 적음");
   await expect(card.getByRole("listitem").filter({ hasText: "할인 폭을" })).toContainText("근거: 경영 시뮬레이션 에이전트 · AI의 어림 · 드는 품 큼");
-  await expect(card.getByRole("listitem").filter({ hasText: "새 일을" })).not.toContainText("어림");   // 모르는 값은 적지 않는다
+  await expect(card.getByRole("listitem").filter({ hasText: "새 일을" })).toContainText(/근거: 새 도우미$/);   // 모르는 어림은 적지 않고, 모르는 코드는 서버의 이름으로
   await expect(card).toContainText("AI 작성");
   await expect(page.getByText("교차 분석에서 확인된 상품이 없습니다.").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "새 도우미" })).toBeVisible();   // 모르는 코드도 자리가 있다
