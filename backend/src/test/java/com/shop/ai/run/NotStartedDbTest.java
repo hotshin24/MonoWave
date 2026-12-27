@@ -67,7 +67,7 @@ class NotStartedDbTest {
     static void everySwitchOn(DynamicPropertyRegistry r) {
         Map.ofEntries(Map.entry("shop.ai.model.mode", "ANTHROPIC"), Map.entry("shop.ai.model.paid-enabled", "true"), Map.entry("shop.ai.model.api-key", "not-a-key"), Map.entry("shop.ai.model.base-url", "http://127.0.0.1:" + VENDOR.getAddress().getPort()),
                 Map.entry("shop.ai.customer-open", "true"), Map.entry("shop.ai.photo-open", "true"), Map.entry("shop.ai.photo-external-enabled", "true"), Map.entry("shop.ai.product-photos", PHOTOS.toString()),
-                Map.entry("shop.ai.security-open", "true"), Map.entry("shop.ai.size-typed", "true"), Map.entry("shop.ai.model-note", "true"), Map.entry("shop.ai.hidden-chats", "VIRTUAL_CUSTOMER")).forEach((k, v) -> r.add(k, () -> v));
+                Map.entry("shop.ai.security-open", "true"), Map.entry("shop.ai.size-typed", "true"), Map.entry("shop.ai.model-note", String.join(",", com.shop.ai.agent.NoteServices.KNOWN)), Map.entry("shop.ai.hidden-chats", "VIRTUAL_CUSTOMER")).forEach((k, v) -> r.add(k, () -> v));
     }
 
     private static HttpServer vendor() {

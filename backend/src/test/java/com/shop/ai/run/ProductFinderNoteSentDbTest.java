@@ -12,7 +12,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
  
-@TestPropertySource(properties = "shop.ai.model-note=true")
+@TestPropertySource(properties = "shop.ai.model-note=PRODUCT_FINDER")
 class ProductFinderNoteSentDbTest extends ProductFinderSentDbTest {
 
     private static final String GOOD = "출근할 때 입기 좋은 단정한 코트예요.";

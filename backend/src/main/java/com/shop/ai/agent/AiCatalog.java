@@ -161,12 +161,12 @@ public class AiCatalog {
     public AdReviewChecks review() { return review; }
 
     /** @param vendor ANTHROPIC 또는 FAKE */
-    public Map<String, AiDefinition> definitions(String vendor) { return definitions(vendor, false); }
+    public Map<String, AiDefinition> definitions(String vendor) { return definitions(vendor, java.util.Set.of()); }
 
-    /** @param note 고르기만 하는 도우미에게 의견 한두 문장을 쓰게 한다. 서버가 문장마다 거른 것만 "AI 의견"으로 따로 보인다 */
-    public Map<String, AiDefinition> definitions(String vendor, boolean note) {
+    /** @param note 의견 칸을 켠 서비스({@link NoteServices}). 고르기만 하는 도우미에게 의견 한두 문장을 쓰게 한다. 서버가 문장마다 거른 것만 "AI 의견"으로 따로 보인다 */
+    public Map<String, AiDefinition> definitions(String vendor, java.util.Set<String> note) {
         Map<String, AiDefinition> all = base(vendor);
-        if (note) all.replaceAll((code, d) -> d.question() != null ? d.withQuestion(more(d.question(), NOTE_FORMAT, "note", MAYBE)) : phrases(code) != null ? more(d, NOTE_FORMAT, "note", MAYBE) : d);
+        if (!note.isEmpty()) all.replaceAll((code, d) -> !note.contains(code) ? d : d.question() != null ? d.withQuestion(more(d.question(), NOTE_FORMAT, "note", MAYBE)) : phrases(code) != null ? more(d, NOTE_FORMAT, "note", MAYBE) : d);
         return all;
     }
 

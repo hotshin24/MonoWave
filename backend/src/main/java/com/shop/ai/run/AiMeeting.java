@@ -483,7 +483,8 @@ class AiMeeting {
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
         dataNotes.forEach(n -> notices.add("자료 안내: " + n));   // 결론보다 먼저 읽힌다
-        return new Gathered(new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found, notices)), more, ordered);
+        AiAnswer whole = report(good, order, missing, found, notices);
+        return new Gathered(new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole.withOrigin(com.shop.ai.answer.Origins.meeting(good.stream().map(p -> p.answer().origin()).toList(), whole.meeting() != null && whole.meeting().synthesis() != null))), more, ordered);
     }
 
     private static final String SERVER = "교차 분석";

@@ -58,9 +58,9 @@ class AiRunStore {
     private final boolean finderServerText;
     private final boolean voiceServerText;
     /** 모델의 의견을 따로 보이는가. 끄면 거른 글도 저장하지 않는다 */
-    private final boolean note;
+    private final java.util.Set<String> note;
 
-    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText, boolean voiceServerText, boolean note) {
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText, boolean voiceServerText, java.util.Set<String> note) {
         this.note = note;
         this.voiceServerText = voiceServerText;
         this.finderServerText = finderServerText;
@@ -229,7 +229,7 @@ class AiRunStore {
     private AiAnswer read0(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
         AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), given, result.evidence(), rules, p);
-        if (a != null && !note) a = a.withNote(null);
+        if (a != null && !note.contains(def.code())) a = a.withNote(null);
         else if (NOTED.contains(def.code())) a = com.shop.ai.answer.AiNotes.add(a, result.answer(), result.evidence().values());
         boolean security = AiCatalog.SECURITY.equals(def.code());
         if (security && a == null) a = com.shop.ai.answer.SecurityClaims.unsaid(result.evidence());
