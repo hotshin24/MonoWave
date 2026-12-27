@@ -60,8 +60,22 @@ final class MeetingConflicts {
     static Seen seen(String agent, Outcome o) {
         // 품절만 조회했으면 다른 창고에 남은 재고가 빠져 있다
         boolean whole = !o.truncated() && (!o.tool().equals("stock_search") || o.warehouses() != null && o.warehouses().all() && !"Y".equals(o.args() == null ? null : o.args().get("soldOut")));
+        if (o.tool().equals("selling_short")) whole = o.warehouses() != null && o.warehouses().all();   // 줄 하나하나가 그 옵션의 값이라 목록을 다 읽지 않아도 된다
         Object from = o.conditions().get("from"), to = o.conditions().get("to");
-        return new Seen(agent, o.tool(), o.rows(), whole, from == null || to == null ? null : from + " ~ " + to, o.asOf(), o.tool().equals("price_request") ? o.summary() : Map.of());
+        return new Seen(agent, o.tool(), o.tool().equals("product_stat") && BY_QTY.equals(o.conditions().get("sortBy")) ? numbered(o.rows()) : o.rows(), whole, from == null || to == null ? null : from + " ~ " + to, o.asOf(), o.tool().equals("price_request") ? o.summary() : Map.of());
+    }
+
+    /** 판매 수량이 많은 순으로 준 상품 통계에는 순위 칸이 없다(rank는 판매 금액의 순위다). 줄의 차례가 수량의 순위다. 이것을 읽지 않아 "견줄 것이 없다"고 했다 (12-27 회의10) */
+    private static final String BY_QTY = "판매 수량이 많은 순";
+
+    private static List<Map<String, Object>> numbered(List<Map<String, Object>> rows) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>(r);
+            m.put("qtyRank", (long) out.size() + 1);
+            out.add(m);
+        }
+        return out;
     }
 
     /** @param used 답의 표가 고른 줄. 견주는 데 쓰지 않는다 */
@@ -127,11 +141,22 @@ final class MeetingConflicts {
         return new Stock(qty.entrySet().stream().sorted(Map.Entry.comparingByValue()).limit(3).map(e -> new Option(e.getKey().color(), e.getKey().size(), e.getValue())).toList(), qty.values().stream().mapToLong(Long::longValue).sum(), qty.size(), at(last));
     }
 
-    /** 조회한 기간마다의 상품 순위, 앞의 다섯 줄 */
+    /** 조회한 기간마다의 상품 순위, 앞의 다섯 줄. 무엇의 순위인지 함께 준다 */
     static List<AiAnswer.Ranking> rankings(List<Seen> seen) {
-        return of(seen, "product_stat").stream().filter(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null && r.get("rank") != null)).map(s -> new AiAnswer.Ranking(from(s), to(s), at(s), s.rows().stream().filter(r -> r.get("styleNo") != null && r.get("rank") != null)
-                .sorted(Comparator.comparingLong(r -> num(r.get("rank")))).limit(5).map(r -> new AiAnswer.Ranked(num(r.get("rank")), r.get("styleNo").toString(), Objects.toString(r.get("name"), null), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")))).toList())).distinct().toList();
+        List<AiAnswer.Ranking> out = new ArrayList<>();
+        for (Seen s : of(seen, "product_stat")) {
+            List<AiAnswer.Ranked> l = s.rows().stream().filter(r -> r.get("styleNo") != null && at(r) != null).sorted(Comparator.comparingLong(r -> num(at(r)))).limit(5)
+                    .map(r -> new AiAnswer.Ranked(num(at(r)), r.get("styleNo").toString(), Objects.toString(r.get("name"), null), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")))).toList();
+            AiAnswer.Ranking x = l.isEmpty() ? null : new AiAnswer.Ranking(from(s), to(s), at(s), l, s.rows().stream().anyMatch(MeetingConflicts::byQty) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES);
+            if (x != null && !out.contains(x)) out.add(x);
+        }
+        return out;
     }
+
+    private static boolean byQty(Map<String, Object> r) { return r.get("rank") == null && r.get("qtyRank") != null; }
+
+    /** 그 줄의 순위. 금액의 순위가 있으면 그것이고, 없으면 수량의 순위. 다른 차례로 준 줄(반품, 취소, 증감)에는 없다 */
+    private static Object at(Map<String, Object> r) { return r.get("rank") != null ? r.get("rank") : r.get("qtyRank"); }
 
     private static String from(Seen s) { return s.period() == null ? null : s.period().split(" ~ ")[0]; }
 
@@ -150,8 +175,9 @@ final class MeetingConflicts {
         }
         if (rank.isEmpty()) l.add("상품 판매 순위가 답에 없어 잘 팔리는 상품과는 견주지 못했습니다.");
         else if (rank.stream().noneMatch(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null))) l.add(rank.stream().allMatch(s -> s.rows().isEmpty()) ? "조회한 기간에 팔린 상품이 없어 판매 순위와는 견주지 못했습니다." : "상품마다의 판매 순위가 아니라 분류나 브랜드의 순위만 읽어 잘 팔리는 상품과는 견주지 못했습니다.");
-        else if (rank.stream().allMatch(s -> !s.complete() && s.rows().stream().mapToLong(r -> num(r.get("rank"))).max().orElse(0) < TOP)) l.add("판매 순위를 일부만 읽어 " + TOP + "위까지 견주지 못했습니다.");
-        if (stock.isEmpty()) l.add("재고가 답에 없어 재고가 적은 상품과는 견주지 못했습니다.");
+        else if (rank.stream().allMatch(s -> !s.complete() && s.rows().stream().mapToLong(r -> num(at(r))).max().orElse(0) < TOP)) l.add("판매 순위를 " + rank.stream().flatMap(s -> s.rows().stream()).mapToLong(r -> num(at(r))).max().orElse(0) + "위까지만 읽어, 그 아래의 상품은 견주지 못했습니다.");
+        if (stock.isEmpty() && of(seen, "selling_short").stream().anyMatch(s -> s.complete() && !s.rows().isEmpty())) l.add("재고는 팔린 수량보다 적은 옵션만 읽어, 거기에 없는 상품의 재고와는 견주지 못했습니다.");
+        else if (stock.isEmpty()) l.add("재고가 답에 없어 재고가 적은 상품과는 견주지 못했습니다.");
         else {
             Set<String> known = stock.stream().filter(Seen::complete).flatMap(s -> s.rows().stream()).filter(r -> r.get("orderableQty") != null).map(r -> Objects.toString(r.get("styleNo"), "")).collect(Collectors.toSet());
             List<String> not = toCheck(seen).stream().filter(no -> !known.contains(no)).toList();
@@ -167,6 +193,7 @@ final class MeetingConflicts {
     /** @param goods 품번 → 상품 이름과 세는 말. 사실의 글은 화면이 읽는 모양이라 세는 말을 "장"으로 두고, 바른 말은 unit으로 준다 */
     static List<Conflict> find(List<Seen> seen, int lowStock, Function<String, Goods> goods) {
         Map<String, Side> discount = new TreeMap<>(), sells = new TreeMap<>(), low = lowStock(seen, lowStock);
+        shorts(seen).forEach(low::putIfAbsent);
         requests(seen).forEach((no, l) -> discount.put(no, new Side(l.getFirst().agent(), l.stream().map(Request::fact).distinct().collect(Collectors.joining(" / ")), null, l.stream().map(Request::value).toList(), null)));
         ranks(seen).forEach((no, l) -> {
             if (l.stream().noneMatch(r -> r.rank() <= TOP)) return;
@@ -198,7 +225,7 @@ final class MeetingConflicts {
         int n = 0;
         if (!of(seen, "price_requests").isEmpty() || !of(seen, "price_request").isEmpty()) n++;
         if (of(seen, "product_stat").stream().anyMatch(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null))) n++;
-        if (of(seen, "stock_search").stream().anyMatch(Seen::complete)) n++;
+        if (of(seen, "stock_search").stream().anyMatch(Seen::complete) || of(seen, "selling_short").stream().anyMatch(s -> s.complete() && !s.rows().isEmpty())) n++;
         return n > 1;
     }
 
@@ -240,10 +267,13 @@ final class MeetingConflicts {
     /** 품번 → 조회마다의 순위. 순위는 기간이 다르면 다른 값이라 늘 기간을 함께 적는다 (HX-15, 18) */
     private static Map<String, List<Rank>> ranks(List<Seen> seen) {
         Map<String, List<Rank>> out = new TreeMap<>();
-        for (Seen s : of(seen, "product_stat")) for (Map<String, Object> r : s.rows()) if (r.get("styleNo") != null && r.get("rank") != null)
-            out.computeIfAbsent(r.get("styleNo").toString(), k -> new ArrayList<>()).add(new Rank(s.agent(), num(r.get("rank")),
-                    "판매 순위 " + r.get("rank") + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")") + ", 판매 금액 기준",
-                    new AiAnswer.Rank(num(r.get("rank")), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")), from(s), to(s), at(s))));
+        for (Seen s : of(seen, "product_stat")) for (Map<String, Object> r : s.rows()) {
+            Object n = at(r);
+            if (r.get("styleNo") == null || n == null) continue;
+            out.computeIfAbsent(r.get("styleNo").toString(), k -> new ArrayList<>()).add(new Rank(s.agent(), num(n),
+                    "판매 순위 " + n + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")") + (byQty(r) ? ", 판매 수량 기준" : ", 판매 금액 기준"),
+                    new AiAnswer.Rank(num(n), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")), from(s), to(s), at(s), byQty(r) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES)));
+        }
         return out;
     }
 
@@ -291,6 +321,20 @@ final class MeetingConflicts {
             Stock stock = !known ? null : new Stock(options.get(no).stream().sorted(Comparator.comparingLong(Option::qty)).toList(), all, (int) mine.stream().map(r -> r.get("color") + "/" + r.get("size")).distinct().count(), last.at() == null ? null : last.at().toString());
             out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + " (주문 가능)" + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock, null, null));
         });
+        return out;
+    }
+
+    /** 팔린 수량보다 지금 주문 가능 재고가 적은 옵션. 한 상품에 셋까지. 창고를 모두 보는 사람의 조회만 쓴다 */
+    private static Map<String, Side> shorts(List<Seen> seen) {
+        Map<String, List<String>> by = new LinkedHashMap<>();
+        Map<String, Seen> from = new LinkedHashMap<>();
+        for (Seen s : of(seen, "selling_short")) if (s.complete()) for (Map<String, Object> r : s.rows()) if (r.get("styleNo") != null && r.get("orderableQty") != null && r.get("soldQty") != null) {
+            String no = r.get("styleNo").toString();
+            if (from.putIfAbsent(no, s) != null && from.get(no) != s) continue;   // 다른 기간의 조회를 섞지 않는다
+            by.computeIfAbsent(no, k -> new ArrayList<>()).add(new Sku(no, Objects.toString(r.get("color"), ""), Objects.toString(r.get("size"), "")).name() + " " + r.get("soldQty") + "장 팔림, " + r.get("orderableQty") + "장 남음");
+        }
+        Map<String, Side> out = new LinkedHashMap<>();
+        by.forEach((no, l) -> out.put(no, new Side(from.get(no).agent(), "팔린 수량보다 재고가 적은 옵션: " + String.join(" / ", l.subList(0, Math.min(3, l.size()))) + " (주문 가능)" + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : "") + (from.get(no).period() == null ? "" : ", 판매 기간 " + from.get(no).period()), null, null, null)));
         return out;
     }
 

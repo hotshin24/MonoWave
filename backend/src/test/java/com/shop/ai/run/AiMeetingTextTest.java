@@ -12,6 +12,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AiMeetingTextTest {
 
     @Test
+    @DisplayName("표가 사이즈만 고르면 색도 넣는다. 자료에 색이 없거나 이미 골랐거나 읽을 수 없는 답이면 그대로 둔다")
+    void colored() {
+        java.util.function.Function<List<java.util.Map<String, Object>>, java.util.Map<String, com.shop.ai.tool.AiToolGate.Outcome>> of = rows -> java.util.Map.of("r1", new com.shop.ai.tool.AiToolGate.Outcome("selling_short", null, java.util.Map.of(), null, null, null, null, rows, java.util.Map.of(), java.util.Map.of(), rows.size(), false));
+        java.util.function.BiFunction<String, java.util.Map<String, com.shop.ai.tool.AiToolGate.Outcome>, String> run = (a, e) -> AiMeeting.colored(new com.shop.ai.engine.AiRunLoop.Result(com.shop.ai.engine.AiRunLoop.End.SUCCEEDED, null, a, e)).answer();
+        String only = "{\"text\":\"\",\"tables\":[{\"ref\":\"r1\",\"title\":\"\",\"columns\":[\"styleNm\",\"size\"],\"rows\":[0]}]}";
+        assertThat(run.apply(only, of.apply(List.of(java.util.Map.of("styleNm", "Mules In Black", "color", "Yellow and Multi", "size", "S240"))))).contains("[\"styleNm\",\"color\",\"size\"]");
+        assertThat(run.apply(only, of.apply(List.of(java.util.Map.of("styleNm", "Mules", "size", "S240"))))).isEqualTo(only);
+        String both = only.replace("\"size\"]", "\"size\",\"color\"]");
+        assertThat(run.apply(both, of.apply(List.of(java.util.Map.of("styleNm", "Mules", "color", "Black", "size", "S240"))))).isEqualTo(both);
+        assertThat(run.apply("{잘린 글", of.apply(List.of()))).isEqualTo("{잘린 글");
+    }
+
+    @Test
     @DisplayName("차례와 번호만 읽는다. 글이 든 칸이 있거나 모양이 다르면 답 전체를 쓰지 않는다")
     void order() {
         assertThat(AiMeeting.order("```json\n{\"order\":[\"PRICE_REVIEW\",\"HR\"],\"conflicts\":[1,0]}\n```")).isEqualTo(new AiMeeting.Order(List.of("PRICE_REVIEW", "HR"), List.of(1, 0)));

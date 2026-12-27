@@ -588,7 +588,7 @@ public class AiRunService {
         String requests = meeting.path("products").valueStream().map(p -> p.path("styleNo").asString("") + p.path("discounts").valueStream().map(d -> d.path("requestNo").asString("")).filter(n -> !n.isEmpty()).distinct().collect(java.util.stream.Collectors.joining(", ", " (할인 요청 ", ")")).replace(" (할인 요청 )", "")).collect(java.util.stream.Collectors.joining(", "));
         if (!requests.isEmpty()) more.add("다룬 상품: " + requests);
         for (JsonNode k : meeting.path("rankings"))
-            more.add("판매 순위" + (k.path("from").isString() ? " (" + k.path("from").asString("") + "~" + k.path("to").asString("") + ")" : "") + ": " + k.path("rows").valueStream().map(r -> r.path("rank").asLong() + "위 " + r.path("styleNo").asString("") + (r.path("soldQty").isNumber() ? " " + r.path("soldQty").asLong() + "개" : "")).collect(java.util.stream.Collectors.joining(", ")));
+            more.add((AiAnswer.BY_QTY.equals(k.path("rankBy").asString("")) ? "판매 수량 순위" : "판매 순위") + (k.path("from").isString() ? " (" + k.path("from").asString("") + "~" + k.path("to").asString("") + ")" : "") + ": " + k.path("rows").valueStream().map(r -> r.path("rank").asLong() + "위 " + r.path("styleNo").asString("") + (r.path("soldQty").isNumber() ? " " + r.path("soldQty").asLong() + "개" : "")).collect(java.util.stream.Collectors.joining(", ")));
         String readers = meeting.path("basis").valueStream().map(b -> b.path("agent").asString("")).filter(x -> !x.isEmpty()).distinct().collect(java.util.stream.Collectors.joining(", "));
         if (!readers.isEmpty()) more.add("조회한 도우미: " + readers);
         // 이 글은 총괄의 두 호출과 도우미 모두에게 가므로 회차마다의 상한은 그대로 둔다. 잘리는 것은 뒤쪽이다

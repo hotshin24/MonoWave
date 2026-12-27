@@ -71,7 +71,7 @@ final class MeetingFacts {
         Discount d = discounts.isEmpty() ? null : discounts.getFirst();
         Rank r = ranks.isEmpty() ? null : ranks.getFirst();
         if (was == null) {
-            String rank = r == null ? null : period(r, label) + " " + sold(r, unit) + "판매 금액 " + r.rank() + "위인 상품";
+            String rank = r == null ? null : period(r, label) + " " + sold(r, unit) + (r.byQty() ? "판매 수량 " : "판매 금액 ") + r.rank() + "위인 상품";
             if (d != null && d.maxDiscountRt() != null) l.add((rank == null ? "이 상품" : rank) + "에 " + rate(d.maxDiscountRt()) + " 할인 요청이 접수되었습니다." + limit(d));
             else if (rank != null) l.add(rank + "입니다.");
             if (stock != null) l.add(stockNow(stock, unit, lowStock) + "입니다.");
@@ -79,8 +79,8 @@ final class MeetingFacts {
         }
         // 앞 회차에 읽은 것은 같은지 달라졌는지로 말한다
         if (r != null) {
-            Rank b = was.ranks() == null ? null : was.ranks().stream().filter(x -> java.util.Objects.equals(x.from(), r.from()) && java.util.Objects.equals(x.to(), r.to())).findFirst().orElse(null);
-            String head = period(r, label) + " 판매 금액 순위는 ";
+            Rank b = was.ranks() == null ? null : was.ranks().stream().filter(x -> java.util.Objects.equals(x.from(), r.from()) && java.util.Objects.equals(x.to(), r.to()) && x.byQty() == r.byQty()).findFirst().orElse(null);
+            String head = period(r, label) + (r.byQty() ? " 판매 수량 순위는 " : " 판매 금액 순위는 ");
             l.add(b == null ? head + r.rank() + "위" + (r.soldQty() == null ? "" : "(" + Ko.n(r.soldQty()) + unit + " 판매)") + "입니다."
                     : b.rank() == r.rank() ? head + "앞 회차와 같은 " + r.rank() + "위" + (r.soldQty() == null ? "" : "(" + Ko.n(r.soldQty()) + unit + " 판매)") + "입니다." : head + b.rank() + "위에서 " + r.rank() + "위로 바뀌었습니다.");
         }

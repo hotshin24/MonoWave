@@ -34,6 +34,38 @@ class MeetingConflictsTest {
 
     private static List<String> pairs(Seen... s) { return MeetingConflicts.find(List.of(s), 5).stream().map(Conflict::pair).toList(); }
 
+    private static com.shop.ai.tool.AiToolGate.Outcome read(String tool, Map<String, Object> cond, boolean everyWarehouse, long total, List<Map<String, Object>> rows) {
+        return new com.shop.ai.tool.AiToolGate.Outcome(tool, null, Map.of(), null, new com.shop.ai.tool.AiTool.Warehouses(everyWarehouse, List.of(1L)), null, java.time.LocalDateTime.of(2026, 12, 27, 19, 54), rows, Map.of(), cond, total, total > rows.size());
+    }
+
+    @Test
+    @DisplayName("회의10: 수량이 많은 순의 판매와 팔린 수량보다 적은 재고도 품번으로 맞댄다. 수량의 순위를 금액의 순위라고 하지 않고, 일부 창고만 보면 견주지 않는다")
+    void byQuantityAndShort() {
+        Map<String, Object> week = Map.of("from", "2026-12-14", "to", "2026-12-20");
+        Map<String, Object> byQty = new java.util.HashMap<>(week);
+        byQty.put("sortBy", "판매 수량이 많은 순");
+        Seen sells = MeetingConflicts.seen("매출 분석", read("product_stat", byQty, true, 2095, List.of(row("styleNo", B, "name", "Mules", "soldQty", 135L, "salesAmt", 52_650_000L), row("styleNo", A, "name", "Jeans", "soldQty", 94L, "salesAmt", 42_300_000L))));
+        List<Map<String, Object>> few = List.of(row("styleNo", A, "color", "Indigo", "size", "W30", "soldQty", 15L, "orderableQty", 11L));
+        Seen low = MeetingConflicts.seen("운영 도우미", read("selling_short", week, true, 903, few));
+        assertThat(MeetingConflicts.find(List.of(sells, low), 5)).singleElement().satisfies(c -> {
+            assertThat(c.styleNo() + c.pair()).isEqualTo(A + BOTH);
+            assertThat(c.sides().getFirst().fact()).contains("판매 순위 2위, 94장", "판매 수량 기준");
+            assertThat(c.sides().getFirst().ranks()).singleElement().satisfies(k -> assertThat(k.rank() + " " + k.rankBy()).isEqualTo("2 SOLD_QTY"));
+            assertThat(c.sides().getLast().fact()).contains("Indigo / W30 15장 팔림, 11장 남음", "2026-12-14 ~ 2026-12-20");
+        });
+        assertThat(MeetingConflicts.compared(List.of(sells, low))).isTrue();
+        assertThat(MeetingConflicts.toCheck(List.of(sells))).contains(A, B);
+        assertThat(MeetingConflicts.rankings(List.of(sells))).singleElement().satisfies(k -> assertThat(k.rankBy() + k.rows().getFirst().styleNo() + k.rows().getFirst().soldQty()).isEqualTo("SOLD_QTY" + B + 135));
+        assertThat(MeetingConflicts.notCompared(List.of(sells, low)).toString()).contains("판매 순위를 2위까지만 읽어");
+        byQty.put("sortBy", "반품 수량이 많은 순");
+        Seen returned = MeetingConflicts.seen("매출 분석", read("product_stat", byQty, true, 9, List.of(row("styleNo", A, "name", "Jeans", "soldQty", 94L))));
+        assertThat(MeetingConflicts.find(List.of(returned, low), 5)).as("반품이 많은 것은 잘 팔린 것이 아니다").isEmpty();
+        assertThat(MeetingConflicts.notCompared(List.of(sells, low)).toString()).doesNotContain("재고가 답에 없어").contains("적은 옵션만 읽어");
+        Seen part = MeetingConflicts.seen("운영 도우미", read("selling_short", week, false, 1, few));
+        assertThat(MeetingConflicts.find(List.of(sells, part), 5)).isEmpty();
+        assertThat(MeetingConflicts.compared(List.of(sells, part))).isFalse();
+    }
+
     @Test
     @DisplayName("찾은 수의 문장: 판단이 갈렸다고 하지 않고 무엇이 함께 있는지 적는다. 한 상품이 두 가지에 걸리면 가지마다 센다")
     void told() {
