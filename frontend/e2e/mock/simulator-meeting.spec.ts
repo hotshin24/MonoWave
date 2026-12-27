@@ -1082,7 +1082,8 @@ const LINEUP = { text: "판매 수량이 많은 상품 가운데 셋의 재고�
   lines: [{ styleNo: "MW26FWCT109", name: "Quilted Coat", rank: 1, soldQty: 41, salesAmt: 9_100_000, stockQty: 1_810, low: { color: "Black", size: "M", qty: 3 } }, { styleNo: "MW26FWSB103", name: "Messenger Loafer Bag", rank: 2, soldQty: 23, salesAmt: 8_200_000, stockQty: 0, low: { color: "Navy", size: "FREE", qty: 0 } }, { styleNo: "MW26FWKN101" }] };
 const lineupMeeting = async (page: Page, lineup: object, o: { text?: string; children?: object[] } = {}) => {
   await adminSession(page, ["INV_STOCK:READ"], ROOM);
-  await fakeAi(page, "admin", [ok({ ...REPORT, links: [], checkPoints: [], text: o.text ?? "앞 회차에서 조회한 값으로 답했습니다.", meeting: { ...PLAIN, basis: [], lineup } }, { children: o.children ?? [], missingParts: [] })]);
+  await fakeAi(page, "admin", [ok({ ...REPORT, links: [], checkPoints: [], text: o.text ?? "앞 회차에서 조회한 값으로 답했습니다.", // 에이전트마다 읽은 자료가 있어야 화면이 "확인하지 못함"이라고 하지 않는다
+    meeting: { ...PLAIN, basis: (o.children ?? []).map((c) => ({ agent: (c as { name: string }).name, what: "자료", period: null, scope: null, readAt: "2026-12-25T10:00:00", whole: true })), lineup } }, { children: o.children ?? [], missingParts: [] })]);
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
