@@ -23,7 +23,7 @@ class MigrationTest {
     @DisplayName("후보판 마이그레이션이 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
          
-        assertThat(flyway.info().applied()).hasSize(260);
+        assertThat(flyway.info().applied()).hasSize(261);   // V356 보안 분석 AI의 코드
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
         assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
@@ -41,7 +41,7 @@ class MigrationTest {
          
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(679);   // 상품평 +17 (V91·V92). 할인 정책값 그룹 +1 (V67). 할인·쿠폰·제재 +41 (V66). 배송 2차 +33 (V51).   // 배송 제한 지역 우편번호 +1 (V32).  AI 그룹 +17 (V29).  클레임 그룹 +19 (V27, 2026-12-20).  분리 보관 사유, 저장 결제수단 상태, 현금영수증·결제대금예치·FDS·추가 결제 사유 그룹 +10 (2026-12-19 1차 테이블 4개), 등급 변경 사유 그룹, 공통코드 시드 V18~V25
          
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(3987);   // 상품평 +92 (V91·V92). 배송 사고 +17 (V57). 할인 정책값 +4, 이력·변경 기록 대상 +9 (V67). 할인·쿠폰·제재 +210 (V66). 배송 2차 정책값 +4 (V52). 배송 2차 +161 (V51).   // 배송 제한 지역 우편번호 +2 (V32).  AI 에이전트 이름 +5 (V29).  AI 값 +89 (V29).  명명 표준화  시드 누락 값 +3 (직권 탈퇴 사유 101041·101042·101052). 클레임 값 +93 (V27, 2026-12-20).  회원당 배송지 최대 개수 정책값 1차,  IP별 결제 실패 허용 횟수 정책값 +1, 결제대금예치 배송 등록 재시도 횟수·간격 정책값 +2 (결제), 위 그룹의 값, 업무 참조 유형 출고 요청, 재판매 의심 보류 알림, 출고 취소 안내, UTM 조회 최대 기간 정책값 1차, 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(3988);   // 보안 분석 AI의 코드 +1 (V356). 상품평 +92 (V91·V92). 배송 사고 +17 (V57). 할인 정책값 +4, 이력·변경 기록 대상 +9 (V67). 할인·쿠폰·제재 +210 (V66). 배송 2차 정책값 +4 (V52). 배송 2차 +161 (V51).   // 배송 제한 지역 우편번호 +2 (V32).  AI 에이전트 이름 +5 (V29).  AI 값 +89 (V29).  명명 표준화  시드 누락 값 +3 (직권 탈퇴 사유 101041·101042·101052). 클레임 값 +93 (V27, 2026-12-20).  회원당 배송지 최대 개수 정책값 1차,  IP별 결제 실패 허용 횟수 정책값 +1, 결제대금예치 배송 등록 재시도 횟수·간격 정책값 +2 (결제), 위 그룹의 값, 업무 참조 유형 출고 요청, 재판매 의심 보류 알림, 출고 취소 안내, UTM 조회 최대 기간 정책값 1차, 등급 변경 사유 5, 알림 종류 ORD_SUPPLY_DEADLINE_ALERT
          
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(1467);   // 상품평 +35 (V91). 할인·쿠폰·제재 +83 (V66). 배송 2차 +93 (V51).   // AI 컬럼 +31 (V29).  클레임 코드 컬럼 +34 (V27, 2026-12-20).  배송지 주소록 코드 컬럼 5,  새 1차 테이블 4개의 코드 컬럼, 다운로드 대상 상세의 정보주체 유형 +1, 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2, 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027
