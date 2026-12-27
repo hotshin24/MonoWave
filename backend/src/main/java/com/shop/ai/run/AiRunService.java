@@ -182,10 +182,10 @@ public class AiRunService {
 
     static boolean closed(boolean forAdmin, String vendor, boolean open) { return !forAdmin && !"FAKE".equals(vendor) && !open; }
 
-    private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
+    private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.body(text) || com.shop.ai.engine.AiBodyText.named(text); }
 
     /** 몸 이야기가 든 질문 대신 저장하고 화면에 되돌려 주는 글. 원문은 어디에도 남기지 않는다 */
-    static final String BODY_KO = "몸 정보가 있어 원문은 남기지 않은 질문", BODY_EN = "Question not kept because it mentioned body details";
+    static final String BODY_KO = "몸이나 건강 이야기가 있어 원문은 남기지 않은 질문", BODY_EN = "Question not kept because it mentioned body or health details";
 
     static boolean bodyRun(String saved) { return saved.equals(BODY_KO) || saved.equals(BODY_EN); }
 
@@ -291,12 +291,13 @@ public class AiRunService {
          
         String body = null;
         if (subject instanceof AiSubject.Member && !def.noFreeText()) {
-            boolean measured = com.shop.ai.engine.AiBodyText.measured(question);
+            boolean measured = com.shop.ai.engine.AiBodyText.body(question);
             if (measured && serverCan(channel, req, question, def)) {
                 body = question;
                 question = question.codePoints().anyMatch(x -> Character.UnicodeScript.of(x) == Character.UnicodeScript.HANGUL) ? BODY_KO : BODY_EN;   // 여기부터 원문은 도구에 넘기는 메모리에만 있다
                 req = new Start(req.agentCd(), null, question, req.context());   // 앞의 대화와 잇지 않는다
-            } else if (measured) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
+            } else if (measured && !com.shop.ai.engine.AiBodyText.measured(question)) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "건강이나 몸 이야기는 빼고 찾는 상품의 조건만 적어 주세요. Please leave out health or body details and tell me only what product you want.");
+            else if (measured) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body or health details here. Open a product and use Find my size to compare your measurements.");
             if (com.shop.ai.engine.AiBodyText.named(question)) throw new BusinessException(ErrorCode.AI_NAME_NOT_SENT, "Please don't share names here. Tell me what you're looking for instead.");
         }
         AiImage image = null;

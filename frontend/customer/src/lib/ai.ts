@@ -87,7 +87,7 @@ export const NAME_BLOCKED = "AI_NAME_NOT_SENT";
 
 export function sendErrorText(e: AiError): string {
   if (e.code === NAME_BLOCKED) return "Please leave names out. We didn't send your message to AI. Tell us what you're looking for instead.";
-  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement, so we didn't send it to AI." + (SIZE_ENABLED ? " Compare sizes with Find my size on the product page." : " Please leave measurements out and check Size & Fit on the product page.");
+  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement or a health detail, so we didn't send it to AI. Tell us only what product you want." + (SIZE_ENABLED ? " Compare sizes with Find my size on the product page." : " Please leave measurements out and check Size & Fit on the product page.");
   if (e.status === 401) return "Your session has ended. Please sign in again.";
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
   if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";

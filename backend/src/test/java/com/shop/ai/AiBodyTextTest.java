@@ -31,6 +31,21 @@ class AiBodyTextTest {
         assertThat(AiBodyText.measured("가슴 95")).isTrue();
     }
 
+    static final List<String> SENSITIVE = List.of("무릎이 아파서 편한 바지", "임신 중인데 원피스", "와이프가 임신 7개월이라 편한 원피스", "울 알레르기가 있어서 면 니트", "허리 디스크가 있는데 신발 추천", "발볼이 넓은 편인데 스니커즈", "어깨가 넓어서 큰 코트", "휠체어 타는데 편한 바지", "임산부용 바지", "아토피 있는 피부에 순한 니트", "체형이 통통한데 원피스", "마른 편인데 코트", "키가 작아서 짧은 코트", "수술 후라 앞이 열리는 셔츠", "키 큰 남자 바지",
+            "I'm pregnant and need a dress", "my knees hurt, comfortable pants", "I have arthritis, easy shoes", "a dress for a pregnant friend", "I'm petite, a short coat", "I'm very tall, long pants", "boots for wide feet", "I have a wool allergy, cotton knit", "a coat that hides my belly", "maternity dress");
+
+    @Test
+    @DisplayName("수 없이 말한 건강, 임신, 장애, 체형도 알아본다. 옷의 길이와 모양을 말한 것과 보통 질문은 걸리지 않는다. 낱말로만 보므로 돌려 말한 것은 놓친다")
+    void sensitive() throws Exception {
+        for (String s : SENSITIVE) assertThat(AiBodyText.sensitive(s)).as(s).isTrue();
+        for (String s : List.of("무릎 길이 스커트", "무릎까지 오는 코트", "skinny jeans under 200,000", "a slim fit shirt", "허리 밴딩 바지", "하이웨이스트 진", "다리가 길어 보이는 바지", "어깨가 넓은 재킷", "큰 사이즈 있어요?", "통풍이 잘 되는 셔츠", "물이 빠지지 않는 청바지", "긴 팔 니트", "목이 올라오는 니트", "high-waisted pants", "a knee-length skirt",
+                "something light for summer", "I'm looking for a big bag", "I'm a big fan of navy", "a short coat", "a coat for my wife", "comfortable shoes for walking", "발이 편한 신발", "가슴 주머니 셔츠", "허리가 고무줄인 바지", "키즈 아니고 어른 거"))
+            assertThat(AiBodyText.sensitive(s)).as(s).isFalse();
+        assertThat(new String(getClass().getResourceAsStream("/ai/plain_questions.txt").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().filter(AiBodyText::sensitive).toList()).isEmpty();
+        // 알려진 한계: 낱말이 없는 말은 알아보지 못한다
+        for (String s : List.of("곧 아기가 태어나서 넉넉한 원피스", "오래 서 있으면 힘들어서 편한 신발")) assertThat(AiBodyText.sensitive(s)).as("놓치는 것: " + s).isFalse();
+    }
+
     @Test
     @DisplayName("소개하는 말과 함께 적은 이름은 거절한다")
     void named() {

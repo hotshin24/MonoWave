@@ -378,6 +378,22 @@ class ProductFinderSentDbTest {
     }
 
     @Test
+    @DisplayName("건강, 임신, 장애, 체형을 말한 질문도 같다: 업체로 0건, 원문은 남지 않고, 상품의 분류를 말했으면 서버가 찾는다")
+    void healthStaysOnThisServer(org.springframework.boot.test.system.CapturedOutput out) {
+        for (String q : List.of("무릎이 아파서 편한 바지", "임신 중인데 니트 보여줘", "I'm pregnant, show me knitwear", "임산부용 바지")) {
+            JsonNode r = JSON.valueToTree(ask(SalesChannel.PC, null, q));
+            assertThat(r.at("/answer/origin/lookup").asString("")).as(q).isEqualTo("SERVER_ONLY");
+            assertThat(r.at("/answer/search/conditions").size()).as(q).isPositive();
+            assertThat(r.toString()).as(q).doesNotContain("아파", "임신", "pregnan", "임산부");
+        }
+        assertThat(refused(me, null, "임신해서 힘들어요")).isEqualTo(ErrorCode.AI_MEASUREMENT_NOT_SENT);
+        for (Map<String, Object> row : jdbc.queryForList("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN")) row.values().forEach(v -> assertThat(cipher.decryptToString((byte[]) v)).doesNotContain("아파", "임신", "pregnan", "임산부"));
+        assertThat(vendor.bodies).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL", Integer.class)).isZero();
+        assertThat(out.getAll()).doesNotContain("무릎이 아파서", "임신 중인데", "I'm pregnant", "임산부용");
+    }
+
+    @Test
     @DisplayName("몸 이야기만 있거나 이름이 함께 있거나 담기, 주문 이야기면 전처럼 거절하고 아무것도 남기지 않는다")
     void bodyWithoutProductIsRefused() {
         for (String q : List.of("키 163에 57kg이에요", "제 이름은 김하늘이고 키 163인데 니트 보여줘", "키 163인데 제가 주문한 니트 언제 와요?"))
