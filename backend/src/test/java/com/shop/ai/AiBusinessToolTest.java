@@ -529,7 +529,9 @@ class AiBusinessToolTest {
         when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0), goods(3, 4, 3000, 0, 4)));
         when(stats.products(eq(day("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 9, 9500, 0, 0), goods(4, 7, 8000, 0, 0)));
         // 많이 팔린 것: 수량과 금액의 1위가 다르면 둘 다 준다. 다 읽지 못했으면 1위도 전체 수도 말하지 않는다
-        assertThat(run(stat(500), "product_stat").summary()).extractingByKeys("topByQty", "topBySales").extracting(m -> ((Map<?, ?>) m).get("styleNo")).containsExactly("MW26FWCT002", "MW26FWCT001");
+        Map<String, Object> both = run(stat(500), "product_stat").summary();
+        assertThat(((Map<?, ?>) both.get("topByQty")).get("styleNo")).isEqualTo("MW26FWCT002");
+        assertThat(((Map<?, ?>) both.get("topBySales")).get("styleNo")).isEqualTo("MW26FWCT001");
         Rows cut = run(stat(3), "product_stat");
         assertThat(cut.summary()).doesNotContainKeys("topByQty", "topBySales");
         assertThat(cond(cut).get("note").toString()).contains("3개까지만 읽었다");
