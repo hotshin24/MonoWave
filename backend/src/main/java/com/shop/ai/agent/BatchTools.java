@@ -316,7 +316,8 @@ public class BatchTools {
             LocalDateTime now = LocalDateTime.now(clock);
             String asked = c.code("area");
             @SuppressWarnings("unchecked") List<Map<String, Object>> domains = (List<Map<String, Object>>) read.value().get("domains");
-            List<Map<String, Object>> rows = domains.stream().filter(d -> asked == null || asked.equals(d.get("domain"))).map(d -> area(d, now)).toList();
+            @SuppressWarnings("unchecked") List<Map<String, Object>> exceptions = (List<Map<String, Object>>) read.value().getOrDefault("stockExceptions", List.of());
+            List<Map<String, Object>> rows = domains.stream().filter(d -> asked == null || asked.equals(d.get("domain"))).map(d -> area(d, exceptions, now)).toList();
             boolean normal = !rows.isEmpty() && rows.stream().allMatch(r -> "정상".equals(r.get("verdict")));
             return new Rows(rows, rows.size(), row("verdict", normal ? "정상" : "정상이라고 할 수 없음"), row("area", asked == null ? "전체" : AREAS.get(asked), "note",
                     "지금은 " + ToolKit.at(now) + "이다. 정상은 정해 둔 규칙을 모두 통과했다는 뜻이다. violatedCnt는 위반이 나온 규칙, unverifiedCnt는 지금 상태를 모르는 규칙의 수다. pastPassedCnt는 오래된 결과에서만 통과한 규칙이라 지금도 맞는지는 모른다. "
@@ -324,8 +325,15 @@ public class BatchTools {
         });
     }
 
+    /** 확인 중인 예외를 찾은 때. 가장 이른 것과 늦은 것 */
+    private static String found(List<Map<String, Object>> exceptions) {
+        List<String> at = exceptions.stream().filter(e -> "CHECKING".equals(e.get("statusCd"))).flatMap(e -> java.util.stream.Stream.of("firstDetectedAt", "lastDetectedAt").map(k -> ToolKit.at(e.get(k)))).filter(java.util.Objects::nonNull)
+                .map(s -> s.replace(' ', 'T')).sorted().toList();
+        return at.isEmpty() ? ", 찾은 때 모름" : at.getFirst().equals(at.getLast()) ? ", " + at.getFirst() + "에 찾음" : ", 처음 찾은 때 " + at.getFirst() + ", 마지막으로 찾은 때 " + at.getLast();
+    }
+
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> area(Map<String, Object> d, LocalDateTime now) {
+    private static Map<String, Object> area(Map<String, Object> d, List<Map<String, Object>> exceptions, LocalDateTime now) {
         List<IntegrityService.Rule> rules = (List<IntegrityService.Rule>) d.get("rules");
         List<IntegrityService.Rule> bad = rules.stream().filter(r -> r.status() == IntegrityService.Status.DEFECT).toList();
         List<LocalDateTime> at = rules.stream().map(IntegrityService.Rule::checkedAt).filter(java.util.Objects::nonNull).sorted().toList();
@@ -334,12 +342,12 @@ public class BatchTools {
         String verdict = switch ((IntegrityService.Status) d.get("status")) {
             case NORMAL -> "정상";
             case KNOWN_EXCEPTION -> "확인해 둔 예외만 있음";
-            case DEFECT -> open == 0 && bad.stream().allMatch(r -> r.why() == IntegrityService.Why.OUTDATED) ? "위반 확인. 오래된 결과라 지금도 남아 있는지는 모름" : "위반 확인";
+            case DEFECT -> bad.isEmpty() ? "확인 중인 재고 예외가 남아 있음" + (past > 0 ? ". 규칙은 오래된 결과라 지금은 모름" : "") : open == 0 && bad.stream().allMatch(r -> r.why() == IntegrityService.Why.OUTDATED) ? "위반 확인. 오래된 결과라 지금도 남아 있는지는 모름" : "위반 확인";
             case UNVERIFIED -> at.isEmpty() ? "검증한 기록이 없어 모름" : past > 0 ? "마지막 결과에 위반은 없었으나 오래되어 지금은 모름" : "위반은 찾지 못했으나 미검증 있음";
         };
         List<String> detail = new ArrayList<>(bad.stream().limit(DETAIL_MAX).map(r -> (r.meaning() == null ? r.ruleCd() : r.meaning()) + " (" + (r.extent() != null && r.extent().violationsAtLeast() ? "적어도 " : "") + r.violations() + "건)").toList());
         if (bad.size() > DETAIL_MAX) detail.add("그 밖에 규칙 " + (bad.size() - DETAIL_MAX) + "개");
-        if (open > 0) detail.add("확인 중인 재고 예외 (" + open + "건)");
+        if (open > 0) detail.add("확인 중인 재고 예외 (" + open + "건" + found(exceptions) + ")");   // 언제 찾은 것인지 없으면 오늘 생긴 문제처럼 들린다
         return row("area", AREAS.get((String) d.get("domain")), "verdict", verdict, "resultAt", at.isEmpty() ? null : ToolKit.at(at.getLast()),
                 "oldestResultAt", at.isEmpty() || at.getFirst().toLocalDate().equals(at.getLast().toLocalDate()) ? null : ToolKit.at(at.getFirst()),
                 "ageDays", at.isEmpty() ? null : java.time.temporal.ChronoUnit.DAYS.between(at.getLast().toLocalDate(), now.toLocalDate()),

@@ -305,11 +305,15 @@ class BatchToolsTest {
     @SafeVarargs
     private static Rows dataChecks(Map<String, Object> args, boolean stale, Map<String, Object>... domains) {
         var integrity = mock(com.shop.ops.IntegrityService.class);
-        when(integrity.view()).thenReturn(new com.shop.ops.OpsReader.Reading<>(domains.length == 0 ? null : Map.of("domains", List.of(domains)), READ_AT, stale));
+        when(integrity.view()).thenReturn(new com.shop.ops.OpsReader.Reading<>(domains.length == 0 ? null : Map.of("domains", List.of(domains), "stockExceptions", List.of(
+                Map.of("statusCd", "CHECKING", "firstDetectedAt", LocalDateTime.of(2026, 12, 6, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 7, 1, 0, 1)),
+                Map.of("statusCd", "CHECKING", "firstDetectedAt", LocalDateTime.of(2026, 12, 9, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 9, 9, 0, 1)),
+                Map.of("statusCd", "ADJUSTED", "firstDetectedAt", LocalDateTime.of(2026, 12, 1, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 20, 9, 0, 1)))), READ_AT, stale));
         var tool = new BatchTools(mock(BatchAdminService.class), mock(StockExceptionService.class), Map.of(), mock(CodeCache.class),
                 Clock.fixed(READ_AT.atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault()), integrity).all().getLast();
         assertThat(tool.name()).isEqualTo("data_checks");
         assertThat(tool.menu()).isEqualTo("SYS_BATCH");
+        assertThat(AgentTexts.labels().keySet()).containsAll(tool.fields());
         Rows r = tool.query().run(new Call(new AiSubject.Admin(1, 1), args, null, null));
         assertThat(r.rows()).allSatisfy(x -> assertThat(tool.fields()).containsAll(x.keySet()));
         assertThat(tool.fields()).containsAll(r.summary().keySet());
@@ -338,8 +342,8 @@ class BatchToolsTest {
         var D = com.shop.ops.IntegrityService.Status.DEFECT;
         Rows r = dataChecks(Map.of(), false, domain("ORDER", D, 0, 0, null, rule("ORDER", "A", D, com.shop.ops.IntegrityService.Why.OUTDATED, 3L, READ_AT.minusDays(8))),
                 domain("PAYMENT", D, 0, 0, null, rule("PAYMENT", "B", D, null, 2L, READ_AT.minusHours(9))), domain("STOCK", D, 0, 0, 5L, rule("STOCK", "C", com.shop.ops.IntegrityService.Status.NORMAL, null, 0L, READ_AT.minusHours(15))));
-        assertThat(r.rows()).extracting(x -> x.get("verdict")).containsExactly("위반 확인. 오래된 결과라 지금도 남아 있는지는 모름", "위반 확인", "위반 확인");
-        assertThat(r.rows()).extracting(x -> x.get("detail")).containsExactly("A의 뜻 (3건)", "B의 뜻 (2건)", "확인 중인 재고 예외 (5건)");
+        assertThat(r.rows()).extracting(x -> x.get("verdict")).containsExactly("위반 확인. 오래된 결과라 지금도 남아 있는지는 모름", "위반 확인", "확인 중인 재고 예외가 남아 있음");
+        assertThat(r.rows()).extracting(x -> x.get("detail")).containsExactly("A의 뜻 (3건)", "B의 뜻 (2건)", "확인 중인 재고 예외 (5건, 처음 찾은 때 2026-12-06T09:00:01, 마지막으로 찾은 때 2026-12-09T09:00:01)");
         assertThat(r.rows()).extracting(x -> x.get("violatedCnt")).containsExactly(1, 1, 0);
     }
 
