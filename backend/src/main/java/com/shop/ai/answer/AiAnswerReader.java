@@ -844,12 +844,14 @@ public class AiAnswerReader {
         /** 질문에만 있는 수. 조회한 사실의 근거가 아니다 (HX-34) */
         private final Set<BigDecimal> asked = new HashSet<>();
         private final Set<String> longNos = new HashSet<>();
+        private final String given;
 
         Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
 
         /** @param facts 질문의 수를 근거로 쓰지 않는가. 번호와 날짜는 무엇을 물었는지 가리키는 말이라 그대로 쓸 수 있다 */
         Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
+            this.given = given == null ? "" : given;
             add(given);
             add(ShopTalk.digits(given));
             if (facts) {
@@ -912,7 +914,11 @@ public class AiAnswerReader {
             rest = knownNo(rest);
             if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
             Matcher m = NUMBER.matcher(rest);
-            while (m.find()) if (asked.contains(number(m.group()))) return m.group() + rest.substring(m.end()).replaceAll("(?s)^ ?((?:장|개|건|벌|명|원|%|위|일|배)?).*", "$1");
+            while (m.find()) if (asked.contains(number(m.group()))) {
+                String unit = rest.substring(m.end()).replaceAll("(?s)^ ?((?:장|개|건|벌|명|원|%|위|일|배)?).*", "$1");
+                if (unit.equals("위") && !given.replace(" ", "").contains(m.group() + unit)) continue;   // 답이 차례를 매긴 "2위"를, 질문의 다른 2 때문에 사람이 적은 수라고 하지 않는다
+                return m.group() + unit;
+            }
             return null;
         }
 

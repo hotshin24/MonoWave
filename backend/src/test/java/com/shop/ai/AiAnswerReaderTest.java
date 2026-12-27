@@ -108,6 +108,13 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("답이 매긴 순위를 사람이 질문에 적은 수라고 하지 않는다. 질문에 적힌 순위는 그대로 본다")
+    void rankIsNotEchoed() {
+        AiAnswer a = AiAnswerReader.read("{\"text\":\"2위는 환불 기한 오늘까지로 7건입니다.\"}", "12월 2일에 급한 일은?", Map.of("r1", new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("code", "공급 기한 지남", "count", 15), Map.of("code", "환불 기한 오늘까지", "count", 7)), Map.of(), Map.of(), 9, false)), OPS);
+        assertThat(a.text()).doesNotContain("질문에 적힌");
+    }
+
+    @Test
     @DisplayName("사이즈를 고른 표에 색이 빠지면 서버가 넣는다")
     void colorBesideSize() {
         Outcome s = new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("name", "Slipper Mules In Black", "color", "Yellow and Multi", "size", "S240", "soldQty", 9)), Map.of(), Map.of(), 1, false);

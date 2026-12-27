@@ -279,6 +279,9 @@ public final class MeetingWords {
         if (o.rows().isEmpty()) return scope + (soldOut ? "품절된 옵션이 없습니다." : "조회한 조건의 재고 자료가 없습니다.");
         List<Object> styles = o.rows().stream().map(r -> r.get("styleNo")).filter(Objects::nonNull).distinct().toList();
         if (soldOut) return scope + "창고마다 따로 세면 팔다가 재고가 떨어진 옵션은 " + Ko.n(o.totalCnt()) + "건입니다.";
+         
+        if (o.truncated() && styles.size() == 1 && styles.getFirst().equals(o.conditions().get("styleNo"))) return scope + Objects.toString(o.rows().getFirst().get("styleNm"), "이 상품") + "(" + styles.getFirst() + ") 한 상품의 주문 가능 재고는 모든 옵션을 더해 "
+                + Ko.n(o.summary().get("orderableQty")) + goods.apply(styles.getFirst().toString()).unit() + "입니다. 창고별 옵션 " + Ko.n(o.totalCnt()) + "건을 더한 값입니다.";
         if (styles.size() != 1 || o.truncated()) return scope + "재고를 창고별 옵션으로 " + Ko.n(o.totalCnt()) + "건 조회했습니다. 주문 가능 재고를 모두 더하면 " + Ko.n(o.summary().get("orderableQty")) + "개입니다.";
         Map<String, Long> options = new LinkedHashMap<>();
         for (Map<String, Object> r : o.rows()) options.merge((Objects.toString(r.get("color"), "") + " / " + Objects.toString(r.get("size"), "")).replaceAll("^ / | / $", ""), Ko.num(r.get("orderableQty")), Long::sum);

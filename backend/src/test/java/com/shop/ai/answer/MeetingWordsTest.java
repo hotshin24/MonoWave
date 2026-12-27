@@ -54,6 +54,8 @@ class MeetingWordsTest {
                 row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "L", "orderableQty", 60));
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).isEqualTo("Wool Coat(MW26FWCT001)의 주문 가능 재고는 모든 옵션을 더해 63장입니다. 가장 적은 옵션은 Black / M로 3장 남아 있습니다.");
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).doesNotContain("부족");
+        assertThat(text(new Outcome("stock_search", null, Map.of("styleNo", "MW26FWCT001"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), l, row("orderableQty", 481), row("styleNo", "MW26FWCT001"), 72, true)))
+                .as("한 상품의 합계를 전체 재고로 읽지 않게, 일부만 읽었어도 품번을 붙인다").contains("(MW26FWCT001) 한 상품의", "481장");
         // 한 번이라도 팔 수 있던 것만 센 수라 "재고가 없는 옵션 전체"가 아니다
         assertThat(text(new Outcome("stock_search", null, Map.of("soldOut", "Y"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), l, row("orderableQty", 0), row(), 1275, true)))
                 .contains("팔다가 재고가 떨어진 옵션은 1,275건").doesNotContain("재고가 없는", "품절");
