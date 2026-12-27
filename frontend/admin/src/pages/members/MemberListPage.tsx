@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -86,6 +87,7 @@ export function MemberListPage() {
         </div>
         <p className={form.small}>이메일·휴대폰은 전체를 넣어야 찾습니다(해시 검색). 회원번호·이메일·휴대폰으로 찾으면 기간을 보지 않습니다.</p>
       </form>
+      {isFetching && <Loading />}
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!ready && <p className={form.small}>오른쪽 위 열람 사유를 고르면 목록을 불러옵니다.</p>}
       {dlDone && (

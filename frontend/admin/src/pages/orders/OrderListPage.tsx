@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -128,6 +129,7 @@ export function OrderListPage() {
         </div>
       </form>
 
+      {isFetching && <Loading />}
       {error && (
         <p className={form.alert} role="alert">
           {isApiError(error) ? (error.detail ?? "조회하지 못했습니다.") : "서버에 연결할 수 없습니다."}

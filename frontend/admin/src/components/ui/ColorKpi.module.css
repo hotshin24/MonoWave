@@ -41,7 +41,10 @@
 
 .kpi b {
   font-size: clamp(1rem, 12cqi, 2rem);
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
 

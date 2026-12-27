@@ -345,7 +345,7 @@ function More({ data }: { data: Dashboard }) {
           </div>
           <div className={d.two}>
             <Panel title="이번 달 결제 수단" sub="결제 금액, 오늘 포함">
-              {methods.length === 0 ? <PanelEmpty>이번 달 결제가 없습니다.</PanelEmpty> : methods.length === 1 ? <p className={s.big}><b>{won(n(methods[0].amt))}</b><small>{label(PAYMENT_METHOD, methods[0].methodCd)} {num(n(methods[0].cnt))}건. 이번 달 결제는 모두 이 수단입니다.</small></p> : <DonutChart title="이번 달 결제 수단별 결제 금액" format={won} centerFormat={shortWon} parts={methods.map((r) => ({ label: label(PAYMENT_METHOD, r.methodCd), value: n(r.amt) }))} />}
+              {methods.length === 0 ? <PanelEmpty>이번 달 결제가 없습니다.</PanelEmpty> : methods.length === 1 ? <p className={s.big}><b title={won(n(methods[0].amt))}>{shortWon(n(methods[0].amt))}원</b><small>{label(PAYMENT_METHOD, methods[0].methodCd)} {num(n(methods[0].cnt))}건. 이번 달 결제는 모두 이 수단입니다.</small></p> : <DonutChart title="이번 달 결제 수단별 결제 금액" format={won} centerFormat={(value) => `${shortWon(value)}원`} parts={methods.map((r) => ({ label: label(PAYMENT_METHOD, r.methodCd), value: n(r.amt) }))} />}
             </Panel>
             {ranks && (
               <Panel title="취소·반품 수량이 많은 상품" sub={`${String(ranks.weekFrom)} ~ ${String(ranks.weekTo)}`}>
