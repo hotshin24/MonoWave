@@ -1062,8 +1062,8 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     const title = page.getByRole("heading", { name: "종합 결론" }), first = page.getByText(SYNTHESIS.findings[0].text).first();
     await expect(title).toBeInViewport({ ratio: 1 });
     await expect(first).toBeInViewport({ ratio: 1 });
-    // 화면에 붙은 묻는 칸이 위에 덮이지 않았는지는 그 자리의 맨 위 요소로 본다
-    for (const x of [title, first]) await expect.poll(() => x.evaluate((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return !!t && (e === t || e.contains(t)); })).toBe(true);
+    // 화면에 붙은 묻는 칸이 위에 덮이지 않았는지는 줄마다 그 자리의 맨 위 요소로 본다 (좁은 화면에서는 글이 두 줄이라 상자의 가운데는 줄 사이다)
+    for (const x of [title, first]) await expect.poll(() => x.evaluate((e) => [...e.getClientRects()].every((r) => { const t = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return !!t && (e === t || e.contains(t)); }))).toBe(true);
     await noOverflow(page);
   });
 }
