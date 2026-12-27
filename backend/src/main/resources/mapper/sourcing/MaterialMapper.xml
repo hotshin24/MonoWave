@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 부자재 마스터 (4차). 지운 행의 코드도 다시 쓰지 않으므로 maxCd는 DELETED_AT을 보지 않는다 -->
+<mapper namespace="com.shop.sourcing.mapper.MaterialMapper">
+    <select id="maxCd" resultType="string">SELECT MAX(MATERIAL_CD) FROM SCM_MATERIAL</select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="materialId">
+        INSERT INTO SCM_MATERIAL (MATERIAL_CD, MATERIAL_KIND_CD, MATERIAL_NM, SPEC_DESC, COLOR_DESC, STOCK_UNIT_CD, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{materialCd}, #{materialKindCd}, #{materialNm}, #{specDesc}, #{colorDesc}, #{stockUnitCd}, #{useYn}, #{useStatusChangedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lock" resultType="com.shop.sourcing.domain.MaterialRow">
+        SELECT MATERIAL_ID, MATERIAL_CD, MATERIAL_KIND_CD, MATERIAL_NM, SPEC_DESC, COLOR_DESC, STOCK_UNIT_CD, USE_YN, USE_STATUS_CHANGED_AT, MATERIAL_STOP_REASON_CD, MATERIAL_STOP_REASON_CN,
+               SUBSTITUTE_MATERIAL_ID, ROW_VER
+          FROM SCM_MATERIAL WHERE MATERIAL_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE
+    </select>
+    <select id="exists" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM SCM_MATERIAL WHERE MATERIAL_ID = #{id} AND DELETED_AT IS NULL</select>
+
+    <update id="update">
+        UPDATE SCM_MATERIAL
+           SET MATERIAL_NM = #{materialNm}, SPEC_DESC = #{specDesc}, COLOR_DESC = #{colorDesc}, USE_YN = #{useYn}, USE_STATUS_CHANGED_AT = #{useStatusChangedAt},
+               MATERIAL_STOP_REASON_CD = #{materialStopReasonCd}, MATERIAL_STOP_REASON_CN = #{materialStopReasonCn}, SUBSTITUTE_MATERIAL_ID = #{substituteMaterialId},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MATERIAL_ID = #{materialId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <sql id="filter">
+         WHERE m.DELETED_AT IS NULL
+        <if test="kindCd != null">AND m.MATERIAL_KIND_CD = #{kindCd}</if>
+        <if test="useYn != null">AND m.USE_YN = #{useYn}</if>
+        <if test="q != null">AND (m.MATERIAL_CD = #{q} OR INSTR(m.MATERIAL_NM, #{q}) &gt; 0 OR INSTR(m.SPEC_DESC, #{q}) &gt; 0)</if>
+    </sql>
+    <sql id="view">
+        SELECT m.MATERIAL_ID, m.MATERIAL_CD, m.MATERIAL_KIND_CD, m.MATERIAL_NM, m.SPEC_DESC, m.COLOR_DESC, m.STOCK_UNIT_CD, m.USE_YN, m.USE_STATUS_CHANGED_AT,
+               m.MATERIAL_STOP_REASON_CD, m.MATERIAL_STOP_REASON_CN, m.SUBSTITUTE_MATERIAL_ID, s.MATERIAL_CD AS SUBSTITUTE_MATERIAL_CD, s.MATERIAL_NM AS SUBSTITUTE_MATERIAL_NM,
+               s.USE_YN AS SUBSTITUTE_USE_YN, m.ROW_VER
+          FROM SCM_MATERIAL m LEFT JOIN SCM_MATERIAL s ON s.MATERIAL_ID = m.SUBSTITUTE_MATERIAL_ID
+    </sql>
+    <select id="count" resultType="long">SELECT COUNT(*) FROM SCM_MATERIAL m <include refid="filter"/></select>
+    <select id="list" resultType="java.util.LinkedHashMap"><include refid="view"/><include refid="filter"/> ORDER BY m.MATERIAL_CD LIMIT #{size} OFFSET #{offset}</select>
+    <select id="find" resultType="java.util.LinkedHashMap"><include refid="view"/> WHERE m.MATERIAL_ID = #{id} AND m.DELETED_AT IS NULL</select>
+</mapper>
