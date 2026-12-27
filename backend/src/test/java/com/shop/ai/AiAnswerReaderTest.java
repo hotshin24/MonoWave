@@ -274,8 +274,9 @@ class AiAnswerReaderTest {
         for (String no : List.of("배송 중인 주문은 0건입니다.", "결제 만료된 주문은 0건입니다.", "만료된 주문은 0건입니다.", "주문은 모두 12건입니다.", "주문 1건의 배송이 완료되었습니다.", "처리할 주문이 없습니다.", "남은 주문이 없습니다.", "결제 대기인 주문은 7건입니다.",
                 "배송 중과 결제 대기는 0건입니다.", "배송 중, 결제 대기는 0건입니다.", "결제 대기가 아닌 주문은 0건입니다.", "결제 대기를 뺀 주문은 0건입니다.", "결제 대기 말고 남은 주문은 0건입니다.", "결제 대기 주문 때문에 늦은 출고는 0건입니다."))
             assertThat(said.apply(no)).as(no).doesNotContain(no.replaceAll("[.]$", ""));
-        assertThat(refund.apply("보류인 환불은 0건입니다.")).contains("0건");
-        assertThat(refund.apply("기한이 지난 환불은 0건입니다.")).doesNotContain("0건");
+        for (String ok : List.of("요청 상태의 환불은 0건입니다.")) assertThat(refund.apply(ok)).as(ok).contains("0건");
+        for (String no : List.of("기한이 지난 환불은 0건입니다.", "환불 요청은 0건입니다.", "기한이 지난 환불 요청은 0건입니다.", "가격 변경 요청은 0건입니다.", "보류 주문은 0건입니다.", "보류는 0건입니다.", "처리 중에 기한이 지난 환불은 0건입니다.", "보류하지 못한 환불은 0건입니다."))
+            assertThat(refund.apply(no)).as(no).doesNotContain("0건");
     }
 
     @Test
