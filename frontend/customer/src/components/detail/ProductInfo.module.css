@@ -68,6 +68,8 @@
 }
 
 .list dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
 }
 

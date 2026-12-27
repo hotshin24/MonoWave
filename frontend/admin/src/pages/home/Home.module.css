@@ -68,6 +68,8 @@
 /* 현황: 그래프 위 · 기간별 표 아래 (오른쪽 칸이 있어 가운데 칸 폭이 좁음) */
 .flow {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--sp20);
 }
 
@@ -100,7 +102,7 @@
 .main > section, .side > section { border-radius: 16px; box-shadow: 0 10px 28px rgb(20 35 65 / 7%); min-width: 0; }
 
 .fit { display: grid; gap: var(--sp20); }
-.charts { display: grid; gap: var(--sp20); min-width: 0; align-items: start; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp20); min-width: 0; align-items: start; }
 .charts > * { min-width: 0; }
 @container (min-width: 900px) { .charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .fit > section > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }

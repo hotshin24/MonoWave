@@ -105,7 +105,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
   const missed = seen ? notFiltered(seen, search.conditions) : [];
   const off = !active || !!busy || ended;
   return (
-    <article ref={box} className={ai.answer} aria-label="AI answer" aria-busy={!!busy || undefined}>
+    <article ref={box} data-ai-products={products.length > 0 ? "" : undefined} className={ai.answer} aria-label="AI answer" aria-busy={!!busy || undefined}>
       <span className={ai.badge}>{answer.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {side && <p>Similar items by type and color. They may not be the item in your photo.</p>}
       <div className={`${styles.search} ${side ? styles.searchWide : ""}`}>
@@ -230,7 +230,7 @@ function Results({ found, fresh, tile }: { found: Found; fresh: string | null; t
                 product={p}
                 colorCd={p.colorCd}
                 focus={fresh === p.styleNo}
-                tall={!!tile}
+                tall
                 checks={tile ? (price, same) => checksOf(search, price, same) : undefined}
                 why={[p.why, p.liningOnly && lining ? `${lining} is in the lining only.` : ""].filter(Boolean).join(" ")}
                 pick={picking ? { on, off: !on && chosen.length >= MAX_COMPARE, toggle: (colorCd) => toggle({ styleNo: p.styleNo!, name: p.styleNm ?? "", colorCd }) } : undefined}

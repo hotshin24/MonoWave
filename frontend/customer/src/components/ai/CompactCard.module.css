@@ -18,6 +18,8 @@
 }
 
 .text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--sp05);
   justify-items: start;
@@ -152,7 +154,7 @@
   color: var(--c-text-muted);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .tall {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;

@@ -143,3 +143,26 @@
 .results {
   margin-top: var(--sp15);
 }
+
+/* 켜진 경우의 코디 결과만 배치한다. 서비스 개방 조건은 바꾸지 않는다. */
+.pieces.pieces {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.pieces > li,
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .pieces .piece {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .piece > .media {
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+}

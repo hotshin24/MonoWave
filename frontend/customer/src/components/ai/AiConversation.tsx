@@ -180,7 +180,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
-    <article className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label={numbered ? "AI의 답" : "AI answer"}>
+    <article data-ai-products={!numbered && a.products.length > 0 ? "" : undefined} className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label={numbered ? "AI의 답" : "AI answer"}>
       <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {a.text && (numbered && a.products.length ? <details className={voice.reply}><summary>{a.text}</summary><p>{a.text}</p></details> : <p>{a.text}</p>)}
       <AnswerTables answer={a} />

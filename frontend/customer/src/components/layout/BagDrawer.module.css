@@ -183,3 +183,10 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+
+/* 상품 결과가 있을 때만 넓힌다. 열 수는 실제 남은 폭으로 정한다. */
+@media (min-width: 768px) {
+  .drawer:has([data-ai-products]) {
+    width: min(1000px, 92vw);
+  }
+}
