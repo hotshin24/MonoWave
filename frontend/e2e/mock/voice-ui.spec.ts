@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok, running } from "./lib";
 import { openStudio } from "../lib/ui";
 
+// 찜 단추 배치까지 확인할 때 MOCK_WISHLIST=on으로 빌드한 화면을 사용한다.
 // 음성 쇼핑 화면 (#9). 음성 인식, AI, 주문 API가 모두 가짜다: 화면의 규칙만 본다. 실제 마이크와 실제 모델은 보지 않았다
 const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePriceAmt: 199000, soldOut: false, colors: [{ colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, soldOut: false, purchasable: true }] }] };
 const sku = { skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true, perOrderLimitQty: 2 };
@@ -518,11 +519,7 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     const media = (await first.locator("article > a").boundingBox())!;
     const cardBox = (await first.locator("article").boundingBox())!;
     expect(media.width).toBeCloseTo(cardBox.width, 0);
-    if (width === 390) expect(media.width / media.height).toBeCloseTo(1, 2);
-    if (width === 1440) {
-      expect(media.height).toBeGreaterThanOrEqual(270);
-      expect(media.height).toBeLessThanOrEqual(290);
-    }
+    expect(media.width / media.height).toBeCloseTo(1, 2);
     await first.locator("article").evaluate((el) => el.setAttribute("data-ai-focus", "true"));
     expect(await first.locator("article").evaluate((el) => {
       const badge = getComputedStyle(el, "::after");
@@ -550,6 +547,82 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     await expect(dock(page).getByRole("textbox")).toBeVisible();
     await dock(page).getByRole("button", { name: "크게", exact: true }).click();
   }
+});
+
+test("선택 표지와 실제 찜 단추는 2열·4열에서 겹치지 않고 찜을 누를 수 있다", async ({ page }) => {
+  // 이 시험은 MOCK_WISHLIST=on이 필요하다. 단추가 없는 판은 배치 통과로 취급하지 않는다.
+  await memberSession(page);
+  await voice(page);
+  const saved = new Set<number>();
+  let saves = 0;
+  await page.route("**/api/members/me/wishlist/keys", (r) => json(r, { styleColorIds: [...saved] }));
+  await page.route(/\/api\/members\/me\/wishlist\/\d+$/, async (r) => {
+    const id = Number(new URL(r.request().url()).pathname.split("/").at(-1));
+    if (r.request().method() === "PUT") { saved.add(id); saves++; await json(r, { wishlistItemId: id }); }
+    else if (r.request().method() === "DELETE") { saved.delete(id); await r.fulfill({ status: 204 }); }
+    else throw new Error("예상하지 않은 찜 요청");
+  });
+  const thumbnailUrl = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="120" height="180" fill="tan"/></svg>');
+  const products = Array.from({ length: 8 }, (_, i) => ({ ...card, styleId: i + 1, styleNo: `MOCK00${i + 1}`,
+    thumbnailUrl, colors: card.colors.map((color) => ({ ...color, styleColorId: 101 + i })) }));
+  await fakeAi(page, "members", [ok({ text: "코트를 찾았습니다.", products, actions: [{ type: "HIGHLIGHT", styleNo: "MOCK001" }] })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "코트 보여 줘");
+  const results = dock(page).getByRole("list", { name: "음성 상품 결과" });
+  const selected = results.locator("article[data-ai-focus]");
+  await expect(selected).toHaveCount(1);
+  const wish = selected.getByRole("button", { name: "Save Mock Wool Coat, Black to wishlist", exact: true });
+  for (const [width, height, columns] of [[390, 844, 2], [1440, 900, 4]]) {
+    await page.setViewportSize({ width, height });
+    await selected.scrollIntoViewIfNeeded();
+    await expect.poll(() => results.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
+    await expect(wish).toBeVisible();
+    // ::after는 DOM 요소가 아니므로 실제 계산된 폭·높이·위치로 사각형을 구한다.
+    await expect.poll(() => selected.evaluate((el) => {
+      const style = getComputedStyle(el, "::after"), box = el.getBoundingClientRect();
+      const button = el.querySelector<HTMLButtonElement>('button[aria-label$="to wishlist"]');
+      if (!button || style.content === "none" || style.display === "none") return false;
+      const n = (v: string) => parseFloat(v);
+      const width = n(style.width) + (style.boxSizing === "border-box" ? 0 : n(style.paddingLeft) + n(style.paddingRight) + n(style.borderLeftWidth) + n(style.borderRightWidth));
+      const height = n(style.height) + (style.boxSizing === "border-box" ? 0 : n(style.paddingTop) + n(style.paddingBottom) + n(style.borderTopWidth) + n(style.borderBottomWidth));
+      const right = box.right - n(style.right), top = box.top + n(style.top), left = right - width, bottom = top + height;
+      const b = button.getBoundingClientRect();
+      return [left, right, top, bottom].every(Number.isFinite) && width > 0 && height > 0
+        && left >= box.left && right <= box.right && top >= box.top && bottom <= box.bottom
+        && (right <= b.left || left >= b.right || bottom <= b.top || top >= b.bottom);
+    })).toBe(true);
+    await expect(wish).toHaveAttribute("aria-pressed", "false");
+    await wish.click();
+    await expect(wish).toHaveAttribute("aria-pressed", "true");
+    await wish.click();
+    await expect(wish).toHaveAttribute("aria-pressed", "false");
+  }
+  expect(saves).toBe(2);
+});
+
+test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 자동 축소하며 다음 상품 답에서 다시 펼친다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "코트를 찾았습니다.", products: [card] })];
+  const log = await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "코트 보여 줘");
+  const resize = dock(page).getByRole("button", { name: "작게", exact: true });
+  await expect(resize).toHaveAttribute("aria-expanded", "true");
+  const before = (await dock(page).boundingBox())!.height;
+  steps[0] = ok({ text: "상품을 열었습니다.", products: [card], actions: [{ type: "OPEN_PRODUCT", styleNo: "MOCK001" }] });
+  await say(page, "첫 번째 상품 열어 줘");
+  await expect(page).toHaveURL(/\/products\/MOCK001$/);
+  await expect(dock(page).getByRole("button", { name: "크게", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await dock(page).boundingBox())!.height).toBeLessThan(before);
+  expect(await micOn(page)).toBe(0);
+  steps[0] = ok({ text: "다른 코트를 찾았습니다.", products: [card] });
+  await say(page, "다른 코트 보여 줘");
+  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("다른 코트를 찾았습니다.");
+  await expect(resize).toHaveAttribute("aria-expanded", "true");
+  expect(log.starts).toHaveLength(3);
 });
 
 test("도우미가 상품 쪽을 열면 결과 창이 저절로 줄어 연 쪽을 가리지 않고, 다음 답은 다시 크게 보인다", async ({ page }) => {
