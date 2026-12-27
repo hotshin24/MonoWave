@@ -100,7 +100,8 @@ public class AiEngine implements DisposableBean {
         if (client != null && design.ready()) defs.put("DESIGN_DOC", catalog.designDoc(design.all(), vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
-        this.meeting = new AiMeeting(store, loop, gate, reads = catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
+        this.meeting = new AiMeeting(store, loop, gate, reads = catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY),
+                () -> env.getProperty("shop.ai.meeting-again", Boolean.class, false));
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }

@@ -1170,7 +1170,7 @@ class AiRunDbTest {
                 new com.shop.ai.engine.AiRunAllowance.Caps(12, 12, 120_000, 8_000, 60_000, 1_200, new BigDecimal("0.02"), c.prices()), 4, o.vendor(), o.model(), o.options(), o.resultSchema(),
                 new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofSeconds(seconds)), o.priceVerified());
         assertThat(def.meeting()).isTrue();
-        as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.gate(), engine.reads(), engine.executor(), engine.definitions(), versions, () -> 5).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
+        as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.gate(), engine.reads(), engine.executor(), engine.definitions(), versions, () -> 5, () -> false).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
         assertThat(count("SYS_AI_RUN WHERE ENDED_AT IS NULL")).as("남는 실행이 없다").isZero();
         return runs.get(me, no);
     }
@@ -1580,6 +1580,103 @@ class AiRunDbTest {
         Map<String, Object> asked = askMeeting("key-nl-3", "그건 어때?", null);
         assertThat(asked).containsEntry("status", "SUCCEEDED");
         assertThat(((Map<?, ?>) asked.get("answer")).get("text")).isEqualTo("매출과 재고 가운데 어느 쪽을 볼까요?");
+    }
+
+    /** 모으기의 답에 더 볼 것을 붙인다. agent가 null이면 고르지 않음 */
+    private static String gathered(String finding, String by, String agent, String question) {
+        return "{\"findings\":[{\"text\":\"" + finding + "\",\"agents\":[\"" + by + "\"]}],\"actions\":[],\"order\":[\"" + SALES + "\"],\"conflicts\":[]"
+                + (agent == null ? ",\"more\":{\"agent\":\"NONE\",\"why\":\"NONE\",\"question\":\"\"}" : ",\"more\":{\"agent\":\"" + agent + "\",\"why\":\"MISSING\",\"question\":\"" + question + "\"}") + "}";
+    }
+
+    private List<com.shop.ai.model.AiModelClient.Request> sent(int from, String agent) { return model.requests().stream().skip(from).filter(q -> q.agent().equals(agent)).toList(); }
+
+    private <T> T meetingAgain(java.util.function.Supplier<T> work) {
+        System.setProperty("shop.ai.meeting-again", "true");
+        try {
+            return work.get();
+        } finally {
+            System.clearProperty("shop.ai.meeting-again");
+        }
+    }
+
+    @Test
+    @DisplayName("회의실 다시 부르기: 총괄이 첫 답을 보고 빠졌다고 하면 도우미 하나를 앞 결과와 함께 한 번만 더 부르고 다시 모은다. 까닭과 물은 것이 답에 남고, 두 번째 모으기에서는 더 고를 수 없다")
+    void meetingAsksAgain() {
+        int from = model.requests().size();
+        model.thenText(MEETING, plan(SALES));
+        reads(SALES, "매출 정리");
+        model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, OPS, "잘 팔린 상품의 재고를 확인한다"));
+        model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of())).thenText(OPS, said("재고 정리"));
+        model.thenText(MEETING, "{\"findings\":[{\"text\":\"매출과 재고를 함께 조회했습니다.\",\"agents\":[\"" + SALES + "\",\"" + OPS + "\"]}],\"actions\":[],\"order\":[\"" + SALES + "\"],\"conflicts\":[]}");
+        Map<String, Object> r = meetingAgain(() -> askMeeting("key-again-1", "지난주 매출이 왜 늘었어?", null));
+        assertThat(children()).isEqualTo("1:" + SALES + ":SUCCEEDED 2:" + OPS + ":SUCCEEDED");
+        assertThat(sent(from, MEETING)).hasSize(3);
+        assertThat(sent(from, MEETING).get(1).messages().toString()).contains("[더 볼 것]");
+        assertThat(sent(from, MEETING).get(2).messages().toString()).as("한 회의에 한 번").doesNotContain("[더 볼 것]").contains("재고");
+        assertThat(sent(from, MEETING).get(2).resultSchema()).isEqualTo(AiMeeting.ORDER_SCHEMA);
+        String asked = sent(from, OPS).getFirst().messages().toString();
+        assertThat(asked).as("앞 결과와 기간을 물려받는다").contains("[먼저 끝난 도우미의 결과", "잘 팔린 상품의 재고를 확인한다", "[물은 기간]");
+        Map<?, ?> f = (Map<?, ?>) meetingOf(r).get("followUp");
+        assertThat(f.toString()).contains("agent=" + OPS, "why=MISSING", "question=잘 팔린 상품의 재고를 확인한다", "result=DONE");
+        assertThat(meetingOf(r).get("handed").toString()).as("두 번째로 넘긴 것도 남는다").contains("from=" + SALES, "to=" + OPS);
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출과 재고를 함께 조회했습니다.", "다시 불러 확인했습니다.").endsWith(HUMAN);
+    }
+
+    @Test
+    @DisplayName("회의실 다시 부르기: 총괄이 고르지 않으면 부르지 않는다. 꺼져 있으면 모델에 가는 글과 답 모양이 이 기능이 없을 때와 같다")
+    void meetingDoesNotAskAgain() {
+        int from = model.requests().size();
+        model.thenText(MEETING, plan(SALES));
+        reads(SALES, "매출 정리");
+        model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, null, null));
+        Map<String, Object> on = meetingAgain(() -> askMeeting("key-again-2", "지난주 매출이 왜 늘었어?", null));
+        assertThat(children()).isEqualTo("1:" + SALES + ":SUCCEEDED");
+        assertThat(sent(from, MEETING)).hasSize(2);
+        assertThat(meetingOf(on).get("followUp")).isNull();
+        assertThat(((Map<?, ?>) on.get("answer")).get("text").toString()).contains("매출을 조회했습니다.");
+
+        int off = model.requests().size();
+        model.thenText(MEETING, plan(SALES));
+        reads(SALES, "매출 정리");
+        model.thenText(MEETING, "{\"findings\":[{\"text\":\"매출을 조회했습니다.\",\"agents\":[\"" + SALES + "\"]}],\"actions\":[],\"order\":[\"" + SALES + "\"],\"conflicts\":[]}");
+        Map<String, Object> r = askMeeting("key-again-3", "지난주 매출이 왜 늘었어?", null);
+        assertThat(sent(off, MEETING)).hasSize(2);
+        assertThat(sent(off, MEETING).getLast().resultSchema()).isEqualTo(AiMeeting.ORDER_SCHEMA);
+        assertThat(sent(off, MEETING).toString()).doesNotContain("[더 볼 것]");
+        assertThat(sent(off, MEETING).getLast().system()).as("지시문은 켜도 꺼도 같다").isEqualTo(sent(from, MEETING).getLast().system());
+        assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo(((Map<?, ?>) on.get("answer")).get("text"));
+        assertThat(r.get("answer").toString()).doesNotContain("followUp");
+    }
+
+    @Test
+    @DisplayName("회의실 다시 부르기: 남은 몫이 모자라거나, 볼 수 없는 도우미거나, 두 번째가 잘못되면 첫 결론을 그대로 보이고 까닭을 적는다")
+    void meetingAskAgainFallsBack() {
+        int from = model.requests().size();
+        model.thenText(MEETING, plan(SALES));
+        model.then(SALES, q -> new com.shop.ai.model.AiModelClient.Reply("", List.of(new ToolCall("c1", "sales_stat", Map.of())), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, new com.shop.ai.model.AiModelClient.Usage(50_000, 20, 0, 0), "f", "f")).thenText(SALES, said("매출 정리"));
+        model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, OPS, "잘 팔린 상품의 재고를 확인한다"));
+        Map<String, Object> r = meetingAgain(() -> askMeeting("key-again-4", "지난주 매출이 왜 늘었어?", null));
+        assertThat(sent(from, OPS)).as("몫이 모자라면 부르지 않는다").isEmpty();
+        assertThat(children()).isEqualTo("1:" + SALES + ":SUCCEEDED");
+        assertThat(meetingOf(r).get("followUp").toString()).contains("result=NO_BUDGET");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출을 조회했습니다.", "남은 사용량이 모자라");
+
+        AiSubject md = login(3);   // 매일 검증을 볼 수 없다
+        int second = model.requests().size();
+        model.thenText(MEETING, plan(SALES));
+        reads(SALES, "매출 정리");
+        model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, DAILY, "검증 결과를 확인한다"));
+        r = meetingAgain(() -> done(md, no(as(md, () -> runs.accept(md, null, "key-again-5", new AiRunService.Start(MEETING, null, "지난주 매출이 왜 늘었어?", null))))));
+        assertThat(sent(second, DAILY)).isEmpty();
+        assertThat(meetingOf(r).get("followUp").toString()).contains("result=NOT_AVAILABLE");
+
+        model.thenText(MEETING, plan(SALES));
+        reads(SALES, "매출 정리");
+        model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, OPS, "잘 팔린 상품의 재고를 확인한다"));
+        model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of())).thenText(OPS, said("재고 정리")).thenText(MEETING, "승인하세요");
+        r = meetingAgain(() -> askMeeting("key-again-6", "지난주 매출이 왜 늘었어?", null));
+        assertThat(meetingOf(r).get("followUp").toString()).contains("result=FAILED");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("두 번째 모으기가 실패하면 첫 결론").contains("매출을 조회했습니다.").doesNotContain("승인하세요");
     }
 
     @Test

@@ -100,16 +100,19 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      */
     public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Ranking> rankings,
                           @JsonInclude(JsonInclude.Include.NON_NULL) Subject subject, @JsonInclude(JsonInclude.Include.NON_NULL) Ask ask, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ProductFacts> products, @JsonInclude(JsonInclude.Include.NON_NULL) String compareText,
-                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Handed> handed) {
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Handed> handed,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) FollowUp followUp) {
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, AskedPeriod asked, SystemCheck systemCheck, Boolean compared, List<Ranking> rankings, Subject subject, Ask ask, List<ProductFacts> products, String compareText) {
-            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null, List.of());
+            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null, List.of(), null);
         }
 
-        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis, handed); }
+        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis, handed, followUp); }
 
-        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s, handed); }
+        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s, handed, followUp); }
 
-        public Meeting withHanded(List<Handed> h) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, h); }
+        public Meeting withHanded(List<Handed> h) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, h, followUp); }
+
+        public Meeting withFollowUp(FollowUp f) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, handed, f); }
 
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null, List.of(), null, null, List.of(), null); }
     }
@@ -126,6 +129,12 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
 
     /** @param leftOut 길이를 맞추느라 넘기지 않은 줄 수 */
     public record HandedTable(String title, int rows, int leftOut) {}
+
+    /**
+     * 첫 답들을 본 총괄이 도우미 하나를 한 번 더 부르려 한 것. 하지 않았으면 없다
+     * @param why MISSING, MISMATCH @param reason 그 까닭의 글 (서버가 씀) @param question 더 물은 것. 조회한 값으로 확인되지 않아 보이지 않으면 null @param result DONE, FAILED, NO_BUDGET, NO_TIME, NOT_AVAILABLE @param told 그 결과의 글
+     */
+    public record FollowUp(String agent, String why, String reason, @JsonInclude(JsonInclude.Include.NON_NULL) String question, String result, String told) {}
 
     /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
     public record Synthesis(List<Finding> findings, List<Proposal> actions) {}

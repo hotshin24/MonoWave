@@ -136,6 +136,8 @@ shop:
     product-photos: ${SHOP_AI_PRODUCT_PHOTOS:}
      
     size-typed: ${SHOP_AI_SIZE_TYPED:false}
+    # 회의실의 총괄이 첫 답들을 본 뒤 도우미 하나를 한 번만 더 부른다. 지시문의 지문에는 들지 않으므로, 실제 모델로 확인하기 전에는 끈다
+    meeting-again: ${SHOP_AI_MEETING_AGAIN:false}
     # 고객의 사진 검색을 여는 스위치. false면 가짜 모델이어도 보이지 않는다
     photo-open: ${SHOP_AI_PHOTO_OPEN:true}
     # 아래 둘은 발표 전 임시 안정화 정책이다 (사용자 2026-12-26 08:42). 발표 뒤의 개선 과제:
