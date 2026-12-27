@@ -158,7 +158,7 @@ public final class SizeWords {
     }
 
     /** 문지기가 옷 이야기라고 확신하지 못한 글(UNSURE) 가운데 사람을 말하는 것. 글은 어차피 나가지 않지만 주제도 고르지 않고 몸 이야기로 답한다 */
-    private static final Pattern PERSON = Pattern.compile("\\b(?:persons?|people|someone|somebody|guys?|mom|mum|mother|dad|father|sons?|daughters?|husband|wife|brother|sister|friends?|boyfriend|girlfriend|grand(?:ma|pa|mother|father)|baby|build|belly|tummy|hurts?|pain\\w*|hospital|cast|injur\\w*|post-?op|operation|recover\\w*|older|ages?|hide|always|never|forgiving|flattering|around the middle|hard now)\\b|사람|남편|아내|엄마|아빠|어머니|아버지|아들|딸(?!기)|친구|남친|여친|할머니|할아버지|아이가|(?:많은|있는|드신) 분|아기|동생|언니|오빠|누나|(?<![가-힣])(?:배|몸|나이|키)(?:가|이|는|만| ?부분)|거동|재활|병원|예민|굽어|굽은|(?<![가-힣])(?:항상|늘|언제나) |생활하는데|어려운데|불편한데|불편해요$|껴요$", CI);
+    private static final Pattern PERSON = Pattern.compile("\\b(?:persons?|people|someone|somebody|guys?|mom|mum|mother|dad|father|sons?|daughters?|husband|wife|brother|sister|friends?|boyfriend|girlfriend|grand(?:ma|pa|mother|father)|baby|build|belly|tummy|hurts?|pain\\w*|hospital|cast|injur\\w*|post-?op|operation|recover\\w*|older|ages?|hide|always|never|forgiving|flattering|around the middle|(?:bigger|smaller|larger) (?:ok|okay)|hard now)\\b|사람|남편|아내|엄마|아빠|어머니|아버지|아들|딸(?!기)|친구|남친|여친|할머니|할아버지|아이가|아담|(?:많은|있는|드신) 분|아기|동생|언니|오빠|누나|(?<![가-힣])(?:배|몸|나이|키)(?:가|이|는|만| ?부분)|거동|재활|병원|예민|굽어|굽은|(?<![가-힣])(?:항상|늘|언제나) |생활하는데|어려운데|불편한데|불편해요$|껴요$", CI);
     private static final Pattern MAY = Pattern.compile("\\b(?:can|could|should|may|do|will) (?:i|we) (?!(?:be|look|fit|fall|feel|seem|have|weigh|need|always|usually)\\b)[a-z]+", CI);
 
     static boolean personal(String question) {
@@ -167,7 +167,7 @@ public final class SizeWords {
             String o = one.group();
             if (SELF.matcher(o).find() && !DOES.matcher(o).find() && !MAY.matcher(o).find() || KOREAN_MINE.matcher(o).find() && !(KOREAN_DOES.matcher(o).find() && !SHAPED.matcher(o).find())) return true;
         }
-        return PERSON.matcher(s).find() || !isQuestion(question);
+        return !PLAIN.matcher(s.replaceAll("\\p{N}", "")).matches() || PERSON.matcher(s).find() || !isQuestion(question);
     }
 
     /** 묻는 글인가 */

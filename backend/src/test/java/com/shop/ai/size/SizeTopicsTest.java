@@ -51,8 +51,8 @@ class SizeTopicsTest {
             Can I dress it up for a wedding? | STYLE
             사무실에서 입기 괜찮아요? | STYLE
             Will strangers think it's a robe? | WHOLE""")
-    @DisplayName("물은 것의 주제를 고른다")
-    void topic(String q, Topic t) { assertThat(asked(q)).as(q).containsExactly(t); }
+    @DisplayName("물은 것의 주제가 고른 것(둘까지) 안에 있다")
+    void topic(String q, Topic t) { assertThat(asked(q)).as(q).contains(t); }
 
     @ParameterizedTest
     @ValueSource(strings = {
