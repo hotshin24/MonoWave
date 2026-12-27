@@ -1004,7 +1004,7 @@ class AiMeeting {
                     changed = true;
                 }
             }
-            return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed()) : r;
+            return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed(), r.lookup()) : r;
         } catch (tools.jackson.core.JacksonException e) {
             return r;
         }

@@ -224,7 +224,9 @@ class AiRunStore {
     private static final java.util.Set<String> NOTED = java.util.Set.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING");
 
     /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다  */
-    private AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
+    private AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) { return com.shop.ai.answer.Origins.add(read0(def, given, result, rules), result.answer(), result.lookup()); }
+
+    private AiAnswer read0(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
         AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
         if (a != null && !note) a = a.withNote(null);
@@ -247,7 +249,7 @@ class AiRunStore {
         }
         AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
         AiAnswer done = com.shop.ai.answer.DataNotes.add(com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true), result.evidence().values());
-        return done == null ? null : done.withMeeting(own);
+        return done == null ? null : com.shop.ai.answer.Origins.add(done.withMeeting(own), result.answer(), result.lookup());
     }
 
     /** 이 도우미가 읽은 상품의 값. 종합을 기다리지 않고 도우미가 끝난 때에 화면이 읽는다 */

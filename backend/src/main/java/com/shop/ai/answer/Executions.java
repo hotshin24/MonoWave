@@ -105,7 +105,7 @@ public final class Executions {
         List<Table> tables = picks ? a.tables() : a.tables().stream().map(t -> Completion.negative(t.title()) ? new Table("", t.columns(), t.rows(), t.rowPaths()) : t).toList();
         List<String> points = picks ? a.checkPoints() : a.checkPoints().stream().filter(p -> !Completion.negative(p)).toList();
         List<String> missing = Stream.concat(a.missingParts().stream(), names.stream()).distinct().toList();
-        return new AiAnswer(kept.isBlank() ? said : kept + "\n" + said, tables, a.links(), points, a.drafts(), a.products(), a.sources(), missing, a.search(), a.choices(), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks(), null, a.note());
+        return new AiAnswer(kept.isBlank() ? said : kept + "\n" + said, tables, a.links(), points, a.drafts(), a.products(), a.sources(), missing, a.search(), a.choices(), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks(), null, a.note(), a.origin());
     }
 
     /** 자료를 바꾸는 도구: 도구 이름 → 화면에 적을 일의 이름. 지금은 하나도 없다. 생기면 여기에 더하고, 실제로 성공한 호출만 끝난 일로 적힌다 */

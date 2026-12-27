@@ -94,7 +94,7 @@ class AnthropicModelClientTest {
         var caps = new com.shop.ai.engine.AiRunAllowance.Caps(3, 0, 1_000, 100, 1_000, 50, java.math.BigDecimal.ONE, new com.shop.ai.engine.AiRunAllowance.Prices(java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE));
         var whole = new com.shop.ai.engine.AiRunAllowance(caps);
         assertThat(whole.share(1, new com.shop.ai.engine.AiRunAllowance.Keep(0, 0, 0)).tag()).isEqualTo(whole.tag()).isNotEqualTo(new com.shop.ai.engine.AiRunAllowance(caps).tag());
-        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag()));
+        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag(), false));
         call();
         assertThat(marks).containsExactly("OPS " + whole.tag(), "null null");
         assertThat(bodies.toString()).doesNotContain(whole.tag());
