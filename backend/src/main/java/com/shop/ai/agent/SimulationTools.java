@@ -109,6 +109,7 @@ public class SimulationTools {
         }
         java.math.BigDecimal target = target(c, v);
         if (target != null) notes.add("neededQtyChangeRt와 neededQty는 목표에 닿으려면 필요한 주문이고, 그만큼 팔린다는 예상이 아니다. 목표는 실적과 같은 " + v.days() + "일 동안의 상품 판매가 합계로 보았다.");
+        if (cost(c) != null) notes.add("원가율은 지금 판매가 대비이고, 원가를 뺀 금액은 부가세를 포함하고 취소와 환불을 빼기 전이다. 순매출에서 구한 매출총이익과는 기준이 달라 금액이 다르다.");
         String unsaid = unsaid(c);
         if (unsaid != null) notes.add(unsaid);
         Map<String, Object> cond = row("styleNo", v.styleNo() == null ? "전체" : v.styleNo(), "from", v.from(), "to", v.to(), "note", String.join(" ", notes));

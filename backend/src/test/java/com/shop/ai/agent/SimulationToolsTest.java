@@ -63,7 +63,11 @@ class SimulationToolsTest {
                 .containsEntry("firstSoldOut", "Black / L").containsEntry("firstSoldOutDt", "2028-03-20").containsEntry("afterCostAmt", null));
         assertThat(r.summary()).containsEntry("soldQty", 2L).containsEntry("salesAmt", 2_580_000L).containsEntry("baseAmt", 2_580_000L).containsEntry("limitRt", 40);
         assertThat(r.conditions()).containsEntry("from", "2026-11-26").containsEntry("to", "2026-12-23");
-        assertThat(r.conditions().get("note").toString()).contains("예측이 아니다", "들어올 재고").doesNotContain("찾지 못한");
+        assertThat(r.conditions().get("note").toString()).contains("예측이 아니다", "들어올 재고").doesNotContain("찾지 못한", "부가세를 포함");
+
+        when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 30)), 35)).thenReturn(view(new Base(2_580_000, 0, 0, 1_677_000L), List.of(s)));
+        Rows cost = run("simulate_product", call("MW26FWJK102를 원가율 35%로 보고 20% 할인하고 주문이 30% 늘면?", "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35));
+        assertThat(cost.conditions().get("note").toString()).contains("지금 판매가 대비", "부가세를 포함", "취소와 환불을 빼기 전");
     }
 
     @Test
