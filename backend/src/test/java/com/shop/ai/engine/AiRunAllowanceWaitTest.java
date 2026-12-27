@@ -113,13 +113,13 @@ class AiRunAllowanceWaitTest {
     void fourAtOnce() throws Exception {
         for (int round = 0; round < 20; round++) {
             AiRunAllowance a = allowance();
-            Keep keep = new Keep(2, 20_000, 2_400);
+            Keep keep = new Keep(2, 20_000, 2_400);   // 갈래의 몫은 8만. 셋이 정산된 뒤 마지막 하나: 4 × 4,333 + 3 × 10,000 + 30,000 = 77,332
             List<Future<Integer>> all = new ArrayList<>();
             for (int k = 0; k < 4; k++) {
                 AiRunAllowance mine = a.share(2, keep);
                 all.add(pool.submit(() -> {
                     int calls = 0;
-                    for (int upper : new int[]{13_000, 33_000}) {
+                    for (int upper : new int[]{13_000, 30_000}) {
                         Hold h = mine.reserveModel(upper);
                         assertThat(a.inputTokens()).isLessThanOrEqualTo(80_000);
                         assertThat(a.spent()).isLessThanOrEqualTo(new BigDecimal("0.0165"));
@@ -132,7 +132,7 @@ class AiRunAllowanceWaitTest {
             }
             for (Future<Integer> f : all) assertThat(f.get(10, TimeUnit.SECONDS)).isEqualTo(2);
             assertThat(a.modelCalls()).isEqualTo(8);
-            assertThat(a.inputTokens()).isEqualTo(4 * (13_000 / 3) + 4 * 11_000);
+            assertThat(a.inputTokens()).isEqualTo(4 * (13_000 / 3) + 4 * 10_000);
         }
     }
 }
