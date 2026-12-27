@@ -25,7 +25,7 @@ export function HomePageListPage() {
   const { query, go } = useSearchForm(KEYS, () => ({}));
   const status = query.get("status") ?? "";
   const { data, error, isFetching } = useQuery({ queryKey: ["displays", "home-pages", query.toString()], queryFn: () => fetchDisplays<HomePageRow>("home-pages", query), placeholderData: keepPreviousData });
-  const create = useDisplayAction(() => copyHomePage(null), (r) => void navigate(`/home-pages/${r.pageId}/edit`));
+  const create = useDisplayAction(() => copyHomePage(null), (r) => navigate(`/home-pages/${r.pageId}/edit`));
   const first = status === "" && data?.page === 1;
   return (
     <>

@@ -73,7 +73,7 @@ function ActionDialog({ act, kind, id, name, code, d, onClose, onDone }: { act: 
     if (act === "approve") return displayCall(kind, id, act, { publishReason: again ? reason : null, publishDetail: again ? detail.trim() || null : null, rowVersion: seen });
     return displayCall(kind, id, act, needReason ? { reason: reason.trim(), rowVersion: seen } : { rowVersion: seen });
   }, () => {
-    if (act === "delete") return void navigate(DISPLAY_PATH[kind], { state: { notice: `${name}을(를) 지웠습니다.` } });
+    if (act === "delete") return navigate(DISPLAY_PATH[kind], { state: { notice: `${name}을(를) 지웠습니다.` } });
     onDone({ "request-review": "검수를 요청했습니다.", approve: "승인했습니다.", reject: "반려했습니다.", unschedule: "예약을 거뒀습니다. 고친 뒤 다시 검수를 요청하세요.", "emergency-hide": "고객 화면에서 숨겼습니다.", revoke: "철회했습니다." }[act]);
   });
   const ok = !stale && (!needReason || reason.trim() !== "") && (!again || (reason !== "" && (reason !== "ERROR_CORRECTION" || detail.trim() !== ""))) && (act !== "revoke" || typed.trim() === code);

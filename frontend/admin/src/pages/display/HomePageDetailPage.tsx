@@ -27,7 +27,7 @@ export function HomePageDetailPage() {
   const [notice, setNotice] = useState((useLocation().state as { notice?: string } | null)?.notice ?? "");
   const { data: d, error } = useQuery({ queryKey: ["display", "home-pages", id], queryFn: () => fetchDisplay<HomePage>("home-pages", id) });
   const { data: scheduled } = useQuery({ queryKey: ["displays", "home-pages", "approved"], queryFn: async () => (await Promise.all(["SCHEDULED", "PUBLISHED"].map((status) => fetchDisplays<HomePageRow>("home-pages", new URLSearchParams({ status, size: "100" }))))).flatMap((p) => p.items) });
-  const copy = useDisplayAction(() => copyHomePage(Number(id)), (r) => void navigate(`/home-pages/${r.pageId}/edit`));
+  const copy = useDisplayAction(() => copyHomePage(Number(id)), (r) => navigate(`/home-pages/${r.pageId}/edit`));
   const back = <Link to="/home-pages" className={styles.back}>← 메인 화면</Link>;
   if (!d) return <>{back}<h1 className={styles.title}>메인 화면의 판</h1>{error ? <p className={form.alert} role="alert">{isApiError(error) && error.status === 404 ? "판을 찾을 수 없습니다." : errorText(error)}</p> : <Loading />}</>;
   // 같은 때 승인된 다른 판. 오류가 아니라, 시작이 가장 늦은 판이 보인다
