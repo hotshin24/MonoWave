@@ -193,12 +193,12 @@ public class StatTools {
         List<Param> params = period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL),
                 Param.code("groupBy", "무엇으로 나눠 볼지. 없으면 날짜마다. 주 WEEK(월~일), 달 MONTH, 요일 WEEKDAY, 판매 채널 CHANNEL, 할인 종류 DISCOUNT, 회원과 비회원 CUSTOMER, 결제 수단 PAYMENT_METHOD, 결제한 시각 HOUR, 주문할 때의 회원 등급 GRADE, 환불 사유 REFUND_REASON", false, SPLITS.keySet()));
         params.addAll(against());
-        return ToolKit.tool("sales_stat", "매출. 순매출 = 결제 금액 - 취소·환불. 날짜마다 보거나 groupBy로 나눠 본다. 비교하면 앞 기간의 값과 차이를 나눈 몫을 함께 준다. 비교할 기간을 주지 않으면 서버가 정한다. 날짜마다는 92일, 나눠 보면 366일까지(결제 수단, 시각, 등급, 환불 사유는 92일)",
+        return ToolKit.tool("sales_stat", "매출. 순매출 = 결제 금액 - 취소·환불. 날짜마다 또는 groupBy로 나눠 본다. 비교하면 차이와 그 몫을 준다. 92일까지, 나눠 보면 366일(결제 수단, 시각, 등급, 환불 사유는 92일)",
                 params,
                 "SYS_STAT_SALES", Scope.NONE, false, Set.of("date", "netSales", "orderCnt", "discount", "canceled", "bestDate", "bestNetSales", "channels", "previousNetSales", "netSalesDiff", "netSalesDiffRt",
                         "previousOrderCnt", "orderCntDiff", "orderCntDiffRt", "previousCanceled", "canceledDiff",
                         "paidAmt", "previousPaidAmt", "orderPart", "perOrderPart", "cancelPart", "dailyNetSales", "previousDailyNetSales",
-                        "segment", "dayCnt", "netSalesShareRt", "discountShareRt", "paidShareRt", "perOrderAmt", "previousPerOrderAmt", "perOrderDiff", "previousDiscount", "discountDiff", "paidDiff", "refundCnt", "previousRefundCnt", "canceledShareRt"), MAX_DAYS, c -> {
+                        "segment", "dayCnt", "netSalesShareRt", "discountShareRt", "paidShareRt", "perOrderAmt", "previousPerOrderAmt", "perOrderDiff", "discountDiff", "paidDiff", "refundCnt", "canceledShareRt"), MAX_DAYS, c -> {
             String split = c.code("groupBy");
             boolean raws = split != null && FROM_ORDERS.contains(split);
             int max = split == null || raws ? MAX_DAYS : MAX_GROUPED_DAYS;
@@ -234,7 +234,7 @@ public class StatTools {
                     Sum a = Sum.of(of.apply(q.now())), b = Sum.of(of.apply(q.before()));
                     sum.putAll(row("previousNetSales", b.netSales(), "previousPaidAmt", b.totals().paidAmt(), "previousOrderCnt", b.orderCnt(), "previousCanceled", b.canceled(), "netSalesDiff", a.netSales() - b.netSales(),
                             "netSalesDiffRt", rate(a.netSales() - b.netSales(), b.netSales()), "orderCntDiff", a.orderCnt() - b.orderCnt(), "orderCntDiffRt", rate(a.orderCnt() - b.orderCnt(), b.orderCnt()), "canceledDiff", a.canceled() - b.canceled(),
-                            "previousDiscount", b.discount(), "discountDiff", a.discount() - b.discount(), "previousPerOrderAmt", b.perOrder(), "perOrderDiff", a.perOrder() == null || b.perOrder() == null ? null : a.perOrder() - b.perOrder()));
+                            "discountDiff", a.discount() - b.discount(), "previousPerOrderAmt", b.perOrder(), "perOrderDiff", a.perOrder() == null || b.perOrder() == null ? null : a.perOrder() - b.perOrder()));
                     SalesCompare.Parts parts = SalesCompare.parts(b.totals(), a.totals());
                     if (parts != null) sum.putAll(row("orderPart", parts.order(), "perOrderPart", parts.perOrder(), "cancelPart", parts.cancel()));
                     if (q.now().days() != q.before().days()) sum.putAll(row("dailyNetSales", daily(a, q.now()), "previousDailyNetSales", daily(b, q.before())));
@@ -275,14 +275,13 @@ public class StatTools {
      
     private AiTool assumedProfit() {
         List<Param> params = new ArrayList<>(List.of(Param.number("costRt", "원가율(%). 사용자가 말한 값만", true, 1, 99).notKept()));
-        params.addAll(samePeriod(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
+        params.addAll(samePeriod());
         params.addAll(sameAgainst());
         return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 계산한 매출총이익의 가정. 원가율을 말하지 않았으면 부르지 말고 묻는다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
                 Set.of("segment", "netSales", "deliveryFeeAmt", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
             Period p = asked(c, MAX_GROUPED_DAYS);
-            String ch = c.code("channel");
             int rt = c.number("costRt", 0);
-            Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch), "assumption", "원가율 " + rt + "%", "note", today(p, ASSUMPTION));
+            Map<String, Object> cond = conditions(p, "channel", "전체", "assumption", "원가율 " + rt + "%", "note", today(p, ASSUMPTION));
             String unsaid = SimulationTools.unsaid(c);
             if (unsaid != null) cond.put("unsaidNote", unsaid);
             coverage(cond, asked(() -> stats.salesCoverage(p.from(), p.to())));
@@ -295,15 +294,15 @@ public class StatTools {
                 }
             }
             List<Map<String, Object>> rows = new ArrayList<>();
-            SalesCompare.Assumed a = profitRow(rows, cond, now, ch, rt), b = before == null ? null : profitRow(rows, cond, before, ch, rt);
+            SalesCompare.Assumed a = profitRow(rows, cond, now, rt), b = before == null ? null : profitRow(rows, cond, before, rt);
             Map<String, Object> sum = row("assumedCostRt", rt);
             if (a != null && b != null) sum.putAll(row("assumedProfitDiffAmt", a.profit() - b.profit(), "assumedProfitRtDiff", a.profitRt().subtract(b.profitRt())));
             return new Found(rows, rows.size(), sum, cond);
         });
     }
 
-    private SalesCompare.Assumed profitRow(List<Map<String, Object>> rows, Map<String, Object> cond, Period p, String ch, int rt) {
-        List<Map<String, Object>> raw = asked(() -> stats.sales(p.from(), p.to(), ch));
+    private SalesCompare.Assumed profitRow(List<Map<String, Object>> rows, Map<String, Object> cond, Period p, int rt) {
+        List<Map<String, Object>> raw = asked(() -> stats.sales(p.from(), p.to(), null));
         Sum s = Sum.of(raw);
         SalesCompare.Assumed x = SalesCompare.assume(add(raw, "productSalesAmt"), s.totals(), rt);
         Map<String, Object> m = row("segment", p.from().equals(p.to()) ? p.from().toString() : p.from() + " ~ " + p.to(), "netSales", s.netSales());
@@ -378,7 +377,7 @@ public class StatTools {
         List<Map<String, Object>> out = new ArrayList<>();
         for (String k : DISCOUNTS) {
             Map<String, Object> m = row("segment", DISCOUNT_NAMES.get(k), "discount", add(raw, k), "discountShareRt", rate(add(raw, k), whole));
-            if (before != null) m.putAll(row("previousDiscount", add(before, k), "discountDiff", add(now, k) - add(before, k)));
+            if (before != null) m.putAll(row("discountDiff", add(now, k) - add(before, k)));
             out.add(m);
         }
         return out;
@@ -417,7 +416,7 @@ public class StatTools {
             Map<String, Object> m = row("segment", k.isEmpty() ? "사유가 적히지 않음" : ToolKit.name(codes, "PAYMENT_REFUND_REASON", k), "canceled", v[0], "refundCnt", v[1], "canceledShareRt", rate(v[0], whole));
             if (b != null) {
                 long[] x = a.getOrDefault(k, none), y = b.getOrDefault(k, none);
-                m.putAll(row("previousCanceled", y[0], "canceledDiff", x[0] - y[0], "previousRefundCnt", y[1]));
+                m.putAll(row("previousCanceled", y[0], "canceledDiff", x[0] - y[0]));
             }
             out.add(m);
         }
