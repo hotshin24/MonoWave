@@ -172,6 +172,12 @@ public class AiRunService {
         return out;
     }
 
+    /** 이 도우미의 답을 테스트 모델이 만드는가. 화면이 "외부 AI를 부르지 않는다"고 적어도 되는지의 근거 */
+    public boolean testModel(String agentCd) {
+        AiDefinition d = engine.definitions().get(agentCd);
+        return d != null && "FAKE".equals(d.vendor());
+    }
+
     static boolean closed(boolean forAdmin, String vendor, boolean open) { return !forAdmin && !"FAKE".equals(vendor) && !open; }
 
     private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }

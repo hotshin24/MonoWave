@@ -24,9 +24,10 @@ class MemberAiAgentsTest {
     void typed(boolean open) {
         AiRunService runs = mock(AiRunService.class);
         when(runs.agents(any())).thenReturn(List.of(new AiRunService.Agent("PRODUCT_FINDER", "Finder", List.of("a")), new AiRunService.Agent("SIZE_HELPER", "Size Helper", List.of())));
+        when(runs.testModel("PRODUCT_FINDER")).thenReturn(true);   // 하나는 테스트 모델, 하나는 실제 모델
         Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject("1").claim(JwtService.DEVICE, 7L).build();
         var list = new MemberAiController(runs, null, null, new SizeQuestionService(null, null, null, null, open)).agents(jwt);
-        assertThat(list).extracting(MemberAiController.Agent::agentCd, MemberAiController.Agent::typed)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("PRODUCT_FINDER", true), org.assertj.core.groups.Tuple.tuple("SIZE_HELPER", open));
+        assertThat(list).extracting(MemberAiController.Agent::agentCd, MemberAiController.Agent::typed, MemberAiController.Agent::fake)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("PRODUCT_FINDER", true, true), org.assertj.core.groups.Tuple.tuple("SIZE_HELPER", open, false));
     }
 }
