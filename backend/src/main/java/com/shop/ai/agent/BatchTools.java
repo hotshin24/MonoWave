@@ -295,13 +295,13 @@ public class BatchTools {
 
     private AiTool reconRuns() {
         return new AiTool("recon_runs", "재고 대사 실행 결과. 최근 것부터. 기본 7일", List.of(DAYS, PERIOD, limit()),
-                "INV_STOCK", Scope.NONE, true, Set.of("runId", "type", "target", "baseDt", "status", "comparedCnt", "differenceCnt", "newExceptionCnt"), MAX_ROWS, c -> {
+                "INV_STOCK", Scope.NONE, true, Set.of("runId", "type", "target", "baseDt", "startedAt", "status", "comparedCnt", "differenceCnt", "newExceptionCnt"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
             ToolKit.Period span = span(c, today);
             var l = exceptions.runs(null, span.from(), span.to());
             return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(r -> row("runId", r.reconciliationRunId, "type", ToolKit.name(codes, "STOCK_EXCEPTION_TYPE", r.reconciliationTypeCd), "target", ToolKit.name(codes, "STOCK_RECONCILIATION_TARGET", r.reconciliationTargetCd),
-                    "baseDt", r.reconciliationDt, "status", ToolKit.name(codes, "STOCK_RECONCILIATION_RUN_STATUS", r.reconciliationRunStatusCd), "comparedCnt", r.actualComparisonCnt, "differenceCnt", r.differenceCnt,
-                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size(), Map.of(), row("from", span.from(), "to", span.to()));
+                    "baseDt", r.reconciliationDt, "startedAt", ToolKit.at(r.startedAt), "status", ToolKit.name(codes, "STOCK_RECONCILIATION_RUN_STATUS", r.reconciliationRunStatusCd), "comparedCnt", r.actualComparisonCnt, "differenceCnt", r.differenceCnt,
+                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size(), Map.of(), row("from", span.from(), "to", span.to(), "note", "언제 돌았는지는 startedAt이고, baseDt는 견준 재고의 날짜다. from과 to는 baseDt로 거른 기간이다. 찾은 차이가 지금도 남아 있는지는 재고 예외의 처리 상태로 본다."));
         });
     }
 

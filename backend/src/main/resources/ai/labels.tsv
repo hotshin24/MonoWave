@@ -12,6 +12,8 @@ sizeNm	사이즈
 size	사이즈	
 dueDt	공급 기한	
 timing	기한 상태	
+overdueDays	기한에서 지난 날수	일
+oldestDueDt	가장 이른 기한	
 remainingQty	남은 수량	개
 reason	사유	
 overdueCnt	기한 지남	건

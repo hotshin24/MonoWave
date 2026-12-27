@@ -96,14 +96,14 @@ public class OperationsTools {
     }
 
     private AiTool supplyDeadlines() {
-        return new AiTool("supply_deadlines", "공급 기한이 지났거나 다가온 주문 상품. timing은 기한 상태, reason은 출고가 막힌 까닭",
+        return new AiTool("supply_deadlines", "공급 기한이 지났거나 다가온 주문 상품을 기한이 이른 순으로. timing은 기한 상태, overdueDays는 기한에서 오늘까지 지난 날수(지나지 않았으면 비어 있음), reason은 출고가 막힌 까닭",
                 List.of(Param.code("reason", "막힌 까닭: " + SupplyDeadlineService.REASONS.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", ")), false, SupplyDeadlineService.REASONS.keySet()), limit()),
-                "ORD_ORDER", Scope.NONE, true, Set.of("orderNo", "styleNm", "colorNm", "sizeNm", "dueDt", "timing", "remainingQty", "reason", "overdueCnt", "dueTodayCnt"), MAX_ROWS, c -> {
+                "ORD_ORDER", Scope.NONE, true, Set.of("orderNo", "styleNm", "colorNm", "sizeNm", "dueDt", "timing", "overdueDays", "remainingQty", "reason", "overdueCnt", "dueTodayCnt"), MAX_ROWS, c -> {
             SupplyDeadlineService.Result r = supply.list(c.code("reason"), 1, c.number("limit", MAX_ROWS));
             return new Rows(r.items().stream().map(i -> row("orderNo", i.orderNo(), "styleNm", i.styleNm(), "colorNm", i.colorNm(), "sizeNm", i.sizeNm(),
-                    "dueDt", i.supplyActionDueDt(), "timing", TIMING.getOrDefault(i.timing(), i.timing()), "remainingQty", i.remainingQty(), "reason", reason(i.blockReasonCd()))).toList(),
+                    "dueDt", i.supplyActionDueDt(), "timing", TIMING.getOrDefault(i.timing(), i.timing()), "overdueDays", overdue(i.supplyActionDueDt(), r.baseDt()), "remainingQty", i.remainingQty(), "reason", reason(i.blockReasonCd()))).toList(),
                     r.totalCnt(), row("overdueCnt", r.overdueCnt(), "dueTodayCnt", r.dueTodayCnt()),
-                    row("reason", c.code("reason") == null ? "전체" : reason(c.code("reason")), "note", "overdueCnt와 dueTodayCnt는 까닭과 상관없이 전체 건수다."));
+                    row("reason", c.code("reason") == null ? "전체" : reason(c.code("reason")), "note", "overdueCnt와 dueTodayCnt는 까닭과 상관없이 전체 건수다. overdueDays는 쉬는 날까지 센 달력 날수다. 영업일 수가 아니다."));
         });
     }
 
@@ -222,10 +222,12 @@ public class OperationsTools {
     }
 
     private AiTool openRefunds() {
-        return new AiTool("open_refunds", "아직 끝나지 않은 환불 요청을 상태로 나눈 건수, 아직 돌려주지 않은 금액(leftAmt), 환불 기한이 지난 건수(lateCnt)", List.of(), "PAY_PAYMENT", Scope.NONE, true, Set.of("status", "count", "leftAmt", "lateCnt", "total"), MAX_ROWS, c -> {
+        return new AiTool("open_refunds", "아직 끝나지 않은 환불 요청을 상태로 나눈 건수, 아직 돌려주지 않은 금액(leftAmt), 환불 기한이 지난 건수(lateCnt), 가장 이른 환불 기한(oldestDueDt)과 그 기한에서 오늘까지 지난 날수(overdueDays, 지나지 않았으면 비어 있음)", List.of(), "PAY_PAYMENT", Scope.NONE, true, Set.of("status", "count", "leftAmt", "lateCnt", "oldestDueDt", "overdueDays", "total"), MAX_ROWS, c -> {
             List<Map<String, Object>> rows = home.openRefunds().stream().map(m -> row("status", ToolKit.name(codes, "REFUND_REQUEST_STATUS", m.get("REFUND_REQUEST_STATUS_CD")), "count", ToolKit.num(m.get("CNT")),
-                    "leftAmt", ToolKit.won(m.get("LEFT_AMT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
-            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "leftAmt", total(rows, "leftAmt"), "lateCnt", total(rows, "lateCnt")));
+                    "leftAmt", ToolKit.won(m.get("LEFT_AMT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")), "oldestDueDt", day(m.get("OLDEST_DUE_DT")), "overdueDays", overdue(day(m.get("OLDEST_DUE_DT")), home.today()))).toList();
+            java.time.LocalDate oldest = rows.stream().map(m -> (java.time.LocalDate) m.get("oldestDueDt")).filter(Objects::nonNull).min(java.util.Comparator.naturalOrder()).orElse(null);
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "leftAmt", total(rows, "leftAmt"), "lateCnt", total(rows, "lateCnt"), "oldestDueDt", oldest, "overdueDays", overdue(oldest, home.today())),
+                    row("note", "overdueDays는 가장 이른 기한 하나의 날수이고 쉬는 날까지 센 달력 날수다. 다른 환불은 이보다 덜 지났을 수 있다."));
         });
     }
 
@@ -237,6 +239,11 @@ public class OperationsTools {
     }
 
     private static long total(List<Map<String, Object>> rows, String key) { return rows.stream().mapToLong(m -> ToolKit.num(m.get(key))).sum(); }
+
+    /** 기한에서 오늘까지 지난 날수. 모델은 날짜를 빼서 셈하지 않으므로 서버가 준다. 지나지 않았으면 비운다 */
+    static Long overdue(java.time.LocalDate due, java.time.LocalDate today) { return due == null || !due.isBefore(today) ? null : java.time.temporal.ChronoUnit.DAYS.between(due, today); }
+
+    private static java.time.LocalDate day(Object v) { return v == null ? null : v instanceof java.sql.Date d ? d.toLocalDate() : java.time.LocalDate.parse(v.toString()); }
 
     private static String reason(String code) { return SupplyDeadlineService.REASONS.getOrDefault(code, code); }
 
