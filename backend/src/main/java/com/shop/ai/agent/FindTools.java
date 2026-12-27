@@ -294,7 +294,7 @@ class FindTools {
     }
 
     /** 고객이 화면의 것이라고 짚은 말. 이때는 카드로 보인 것만 본다 */
-    private static final java.util.regex.Pattern ON_SCREEN = java.util.regex.Pattern.compile("(?i)보여 ?(?:준|줬|주신|주었)|화면|(?:이|저) ?(?:두|세|네|[2-4]) ?(?:개|가지|벌|켤레|상품)|\\b(?:these|those) (?:two|three|four|[2-4])\\b|\\bon (?:the |my )?screen\\b|\\b(?:showed|shown|showing)\\b");
+    private static final java.util.regex.Pattern ON_SCREEN = java.util.regex.Pattern.compile("(?i)보여 ?(?:준|줬|주신|주었)|화면|(?:이|저) ?(?:두|세|네|[2-4]) ?(?:개|가지|벌|켤레|상품)|(?:둘|셋|넷|(?:두|세|네|[2-4]) ?(?:개|가지|벌|켤레|상품)) ?(?:중|가운데)|보이는 ?(?:것|거|상품)|위에 ?(?:있는|것|거)|방금 본|(?:첫|두|세|네) ?번째|\\b(?:the two|both|first (?:two|three))\\b|\\b(?:these|those) (?:two|three|four|[2-4])\\b|\\bon (?:the |my )?screen\\b|\\b(?:showed|shown|showing)\\b");
 
     /**
      * "그중에서 여성용만"의 "그중"은 앞에서 찾았다고 말한 전체다. 카드는 많아야 네 개라, 카드만 보면 있는 상품을 없다고 하게 된다 (12-28 실제 모델, 찾2).
