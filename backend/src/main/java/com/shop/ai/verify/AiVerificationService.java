@@ -57,6 +57,8 @@ public class AiVerificationService {
 
     private final List<Item> items;
 
+    AiVerificationService(AiCatalog catalog, AiProperties props) { this(catalog, props, false); }
+
     @Autowired
     public AiVerificationService(AiCatalog catalog, AiProperties props, @org.springframework.beans.factory.annotation.Value("${shop.ai.model-note:false}") boolean note) {
         this(() -> read("/ai/verification.tsv"), () -> sources(read("/ai/verification_sources.tsv"), read("/ai/source_files.tsv"), CODES), () -> configs(catalog, props, note), props.model().mode() == Mode.ANTHROPIC);
