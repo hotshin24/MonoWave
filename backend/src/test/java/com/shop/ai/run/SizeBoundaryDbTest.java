@@ -200,7 +200,7 @@ class SizeBoundaryDbTest {
     void bodyTextIsRefusedWhole(CapturedOutput log) throws Exception {
         String token = member(1);
         int from = model.requests().size(), n = 0;
-        for (String q : List.of("A coat for my chest, 97.3 cm", "저는 174에 63이에요. 코트 추천", "My name is Zanzibar Kim, show me coats"))
+        for (String q : List.of("My chest is 97.3 cm", "저는 174에 63이에요", "My name is Zanzibar Kim, show me coats")   /* 상품의 조건도 말했으면 서버만 찾는다: ProductFinderSentDbTest.bodyStaysOnThisServer */)
             assertThat(send(ask(token, "body-" + n++, Map.of("agentCd", "PRODUCT_FINDER", "question", q))).andReturnBody(400)).contains(q.startsWith("My name") ? "AI_NAME_NOT_SENT" : "AI_MEASUREMENT_NOT_SENT").doesNotContain("97.3", "174", "Zanzibar");
         assertThat(model.requests()).hasSize(from);
         assertThat(rows()).isEqualTo("0/0/0/0");
