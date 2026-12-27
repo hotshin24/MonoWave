@@ -288,4 +288,24 @@ class ProductPhotoSentDbTest {
             assertThatThrownBy(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "key-photo-" + ++n, s))).isInstanceOf(BusinessException.class);
         assertThat(BODIES).isEmpty();
     }
+
+    @Test
+    @DisplayName("사용 중인 버전이 지금 코드와 내용이 다르면(12-27 검수 사이트의 v63) 사진 검색은 목록에 없고, 상품 사진을 올려도 받지 않으며 업체로 0건이고 행도 남지 않는다")
+    void oldVersionStaysShut() throws Exception {
+        String now = java.util.HexFormat.of().formatHex(engine.definitions().get(AGENT).contentHash()), old = "777ce23b11d5cc17c8bf39368403ae69d689f610599d03ba3d65824ab706350b";
+        System.out.println("사진 지문 | 지금 " + now + " | v63 " + old);
+        assertThat(now).isNotEqualTo(old);
+        assertThat(runs.agents(me)).as("전제: 지금 버전이면 열려 있다").extracting(AiRunService.Agent::agentCd).contains(AGENT);
+        String set = "UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH = UNHEX(?) WHERE AI_AGENT_CD = '" + AGENT + "' AND AGENT_VERSION_STATUS_CD = 'IN_USE'";
+        assertThat(jdbc.update(set, old)).isEqualTo(1);
+        try {
+            assertThat(versions.usable(engine.definitions().get(AGENT))).isNull();
+            assertThat(runs.agents(me)).extracting(AiRunService.Agent::agentCd).doesNotContain(AGENT);
+            assertThatThrownBy(() -> ask(null, "Like this", Files.readAllBytes(CHOSEN.resolve("coat.jpg")))).isInstanceOf(BusinessException.class);
+            assertThat(BODIES).isEmpty();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Long.class)).isZero();
+        } finally {
+            jdbc.update(set, now);
+        }
+    }
 }

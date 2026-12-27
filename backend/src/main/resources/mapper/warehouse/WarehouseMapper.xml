@@ -60,7 +60,8 @@
     <sql id="locCols">
         l.WAREHOUSE_LOCATION_ID AS warehouseLocationId, l.WAREHOUSE_ID AS warehouseId, l.LOCATION_CD AS locationCd, l.ZONE_CD AS zoneCd, l.AISLE_CD AS aisleCd, l.LEVEL_CD AS levelCd,
         l.BIN_CD AS binCd, l.LOCATION_USAGE_CD AS locationUsageCd, l.USE_YN AS useYn, l.USE_STATUS_CHANGED_AT AS useStatusChangedAt,
-        l.LOCATION_STOP_REASON_CD AS locationStopReasonCd, l.LOCATION_STOP_REASON_CN AS locationStopReasonCn, l.UPDATED_AT AS updatedAt
+        l.LOCATION_STOP_REASON_CD AS locationStopReasonCd, l.LOCATION_STOP_REASON_CN AS locationStopReasonCn,
+        l.MIXED_ITEM_RULE_CD AS mixedItemRuleCd, l.CAPACITY_QTY AS capacityQty, l.PICK_SEQUENCE_SN AS pickSequenceSn, l.UPDATED_AT AS updatedAt
     </sql>
 
     <sql id="locWhere">
@@ -108,6 +109,20 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
     </update>
+
+    <update id="updateShelfRule">
+        UPDATE SCM_WAREHOUSE_LOCATION
+           SET MIXED_ITEM_RULE_CD = #{mixedItemRuleCd}, CAPACITY_QTY = #{capacityQty}, PICK_SEQUENCE_SN = #{pickSequenceSn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
+    </update>
+
+    <select id="shelfContent" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(DISTINCT s.ITEM_KEY_VAL) AS itemCnt, COUNT(DISTINCT c.STYLE_ID) AS styleCnt, COUNT(DISTINCT CASE WHEN s.SKU_ID IS NULL THEN s.ITEM_KEY_VAL END) AS otherItemCnt,
+               CAST(COALESCE(SUM(s.ON_HAND_QTY), 0) AS SIGNED) AS onHandQty
+          FROM SCM_LOCATION_STOCK s LEFT JOIN PRD_SKU k ON k.SKU_ID = s.SKU_ID LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE s.WAREHOUSE_LOCATION_ID = #{warehouseLocationId} AND s.ON_HAND_QTY &gt; 0
+    </select>
 
     <select id="countStocksAt" resultType="long">
         SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
