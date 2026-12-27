@@ -113,6 +113,7 @@ public class AiRunAllowance {
     }
 
     private final Caps caps;
+    private final String tag = java.util.UUID.randomUUID().toString();
     private int modelCalls, toolCalls;
     private long input, output;
     /** 답을 못 받은 첫 호출의 입력 상한. 끊긴 것 때문에 다시 부르기가 도우미의 입력 한도에 막히지 않게 이만큼만 더 준다  */
@@ -124,6 +125,9 @@ public class AiRunAllowance {
     public AiRunAllowance(Caps caps) {
         this.caps = caps;
     }
+
+    /** 이 몫을 함께 쓰는 호출의 표시. 자식도 같은 값이라 회의 하나가 실행 하나로 세어진다. 실행 번호가 아니다 */
+    public String tag() { return tag; }
 
     /**
      * 실행 전체의 마감 (System.nanoTime 기준). 처음 부른 쪽이 정하고 자식은 같은 마감을 쓴다: 부모가 끝난 뒤 자식만 계속하지 않는다 (P0 D11)
@@ -158,6 +162,7 @@ public class AiRunAllowance {
             @Override public long deadline(Duration total) { return whole.deadline(total); }
             @Override public void close() { throw new IllegalStateException("갈래가 전체를 닫지 않는다"); }
             @Override public BigDecimal spent() { return whole.spent(); }
+            @Override public String tag() { return whole.tag(); }
             @Override public void reserveTools(int count) { whole.reserveTools(count); }
 
             @Override public synchronized Hold reserveModel(long inputUpper) {

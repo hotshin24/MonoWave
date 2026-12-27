@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 조건 없이 찾은 답을 어떻게 보일지. "우산 있어요?"처럼 우리가 알아듣지 못한 말이면 전체 상품을 맞는 상품이라고 하지 않고 되묻고,
+ * 조건 없이 찾은 답을 어떻게 보일지. 실제 모델에서는 모델이 뜻을 읽어 정하고, 아래의 낱말은 모델이 말하지 않았을 때만 쓴다. "우산 있어요?"처럼 우리가 알아듣지 못한 말이면 전체 상품을 맞는 상품이라고 하지 않고 되묻고,
  * "What's new?"처럼 그냥 둘러보는 말이면 상품을 그대로 보인다. 둘러보는 말은 글의 낱말이 모두 아래에 있을 때뿐이다: 모르는 낱말이 하나라도 있으면 그것을 찾는 것일 수 있다.
  */
 final class Browsing {
@@ -33,8 +33,12 @@ final class Browsing {
         return r.state().conditions().isEmpty() && r.relaxed().isEmpty() && r.removed().isEmpty() && r.state().excluded().isEmpty() && r.state().waived().isEmpty();
     }
 
-    /** @param asked 고객이 이번에 쓴 글 */
-    static boolean unclear(String asked, Result r) { return r != null && nothing(r) && (r.hits().isEmpty() || !just(asked)); }
+    /**
+     * 뜻은 모델이 읽는다: 모델이 까닭을 말했으면 그대로 따른다. 서버가 지키는 것은 조건이 하나도 없는 결과를 맞는 상품이라고 하지 않는 것({@link #nothing})뿐이다.
+     * 낱말로 정하는 것은 모델이 까닭을 말하지 않았을 때(테스트 모델)만이다
+     * @param asked 고객이 이번에 쓴 글 @param noFilter 조건 없이 찾은 까닭 (SearchAnswer.Turn), 모르면 null
+     */
+    static boolean unclear(String asked, String noFilter, Result r) { return r != null && nothing(r) && (r.hits().isEmpty() || (noFilter == null ? !just(asked) : !noFilter.equals("BROWSE"))); }
 
     /** 무엇이라고 말하지 않고 둘러보겠다는 말인가. 글이 없으면(단추) 그렇다고 본다 */
     static boolean just(String asked) {

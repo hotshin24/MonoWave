@@ -179,6 +179,11 @@
         SELECT AI_RUN_ID, CHILD_SN, AI_RUN_STATUS_CD, ANSWER_ENC FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} AND ANSWER_ENC IS NOT NULL ORDER BY CHILD_SN
     </select>
 
+    <select id="serviceShareUsed" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
+                        WHERE (r.AI_RUN_ID = #{runId} OR r.PARENT_AI_RUN_ID = #{runId}) AND m.VENDOR_RESULT_CODE_RAW_VAL LIKE '423%')
+    </select>
+
     <select id="findChildViews" resultType="com.shop.ai.run.AiRows$Run">
         SELECT r.AI_RUN_ID, r.CHILD_SN, v.AI_AGENT_CD, v.MODEL_VENDOR_CD, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD, r.QUESTION_ENC, r.ANSWER_ENC, r.STARTED_AT, r.ENDED_AT,
                COALESCE(SUM(m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT), 0) AS inputTokens, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS outputTokens, COALESCE(SUM(m.COST_AMT), 0) AS ACTUAL_COST_AMT

@@ -85,6 +85,9 @@ public interface AiMapper {
     List<Long> findExpired(@Param("now") LocalDateTime now);
 
     /** 화면에 보일 자식: 도우미, 상태, 질문, 답, 시각, 그 자식의 모델 호출이 쓴 토큰과 비용(actualCostAmt) */
+    /** 이 실행이나 그 자식의 호출이 비용의 문에서 서비스의 몫(423)으로 막혔는가. 업체는 이 번호로 답하지 않는다 */
+    boolean serviceShareUsed(@Param("runId") long runId);
+
     List<Run> findChildViews(@Param("parentId") long parentId);
 
     /** 상품 이름과 대분류: 회의실의 글에서 세는 말을 고르는 데 쓴다 */

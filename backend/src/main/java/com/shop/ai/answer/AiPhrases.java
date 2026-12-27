@@ -26,9 +26,11 @@ public interface AiPhrases {
      */
     record Item(String code, String name, String when, boolean needsData) {}
 
-    /** 모델이 고른 것 하나. ref는 이번 실행의 도구 결과 번호이고, styleNo는 그 자료에 있는 품번이다 */
+    /** 모델이 고른 것 하나. ref는 이번 실행의 도구 결과 번호이고, styleNo는 그 자료에 있는 품번이다. row는 그 자료의 줄 번호(0부터)로, 어느 요청이나 문장을 말하는지 가리킨다. 가리키지 않으면 null */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Pick(String item, String styleNo, String ref) {}
+    record Pick(String item, String styleNo, String ref, Integer row) {
+        public Pick(String item, String styleNo, String ref) { this(item, styleNo, ref, null); }
+    }
 
     /** 고를 수 있는 항목 전부. 문장은 이 차례로 나온다 */
     List<Item> items();

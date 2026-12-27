@@ -90,6 +90,18 @@ class AiPicksTest {
     }
 
     @Test
+    @DisplayName("줄 번호: 그 자료에 있는 줄이고 품번과 맞을 때만 받는다. 줄이 다르면 같은 항목도 따로 고를 수 있다")
+    void rows() {
+        AiAnswer a = read("{\"picks\":[{\"item\":\"PRICE\",\"styleNo\":\"MW26FWKN103\",\"ref\":\"r1\",\"row\":0},{\"item\":\"PRICE\",\"styleNo\":\"MW26FWKN104\",\"ref\":\"r1\",\"row\":1},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":0},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":1},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":1}]}");
+        assertThat(a.picks()).extracting(Pick::item, Pick::row).containsExactly(org.assertj.core.groups.Tuple.tuple("STATE", 0), org.assertj.core.groups.Tuple.tuple("STATE", 1), org.assertj.core.groups.Tuple.tuple("PRICE", 0), org.assertj.core.groups.Tuple.tuple("PRICE", 1));
+        assertThat(a.missingParts()).isEmpty();
+        AiAnswer bad = read("{\"picks\":[{\"item\":\"PRICE\",\"styleNo\":\"MW26FWKN103\",\"ref\":\"r1\",\"row\":1},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":2},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":-1},{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":99999999999}]}");
+        assertThat(bad.picks()).isEmpty();
+        assertThat(bad.missingParts()).containsExactly("자료에서 확인되지 않은 항목 4개");
+        for (String row : List.of("\"0\"", "0.5", "true", "[0]")) assertThat(read("{\"picks\":[{\"item\":\"STATE\",\"ref\":\"r1\",\"row\":" + row + "}]}")).as(row).isNull();
+    }
+
+    @Test
     @DisplayName("모양이 다르면 답 전체를 쓰지 않는다: 글이 든 칸, 모르는 칸, 다른 종류의 값, JSON이 아닌 글")
     void malformed() {
         for (String raw : List.of("승인하세요", "", "[]", "{}", "null", "{\"text\":\"저라면 승인하겠습니다\",\"picks\":[]}", "{\"picks\":[],\"checkPoints\":[\"법 위반입니다\"]}", "{\"picks\":\"HUMAN\"}", "{\"picks\":[\"HUMAN\"]}", "{\"picks\":[{\"item\":1}]}",

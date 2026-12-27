@@ -57,11 +57,14 @@ class AnthropicModelClientTest {
     private volatile java.util.concurrent.CountDownLatch hold;
     private AiModelClient client;
 
+    private final List<String> marks = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", x -> {
+            marks.add(x.getRequestHeaders().getFirst("x-monowave-agent") + " " + x.getRequestHeaders().getFirst("x-monowave-run"));
             bodies.add(JSON.readTree(x.getRequestBody().readAllBytes()));
             x.getRequestHeaders().forEach((k, v) -> { if (v.toString().contains(KEY)) keys.add(k.toLowerCase()); });
             var h = hold;
@@ -83,6 +86,18 @@ class AnthropicModelClientTest {
 
     private static Request request(List<Message> messages, Options o, Map<String, Object> schema, Duration timeout) {
         return new Request("OPS", "claude-haiku-5-5", "너는 도우미다", messages, List.of(new ToolSpec("stock_search", "재고", Map.of("limit", Map.of("type", "integer")), List.of("limit"))), 500, timeout, o, schema);
+    }
+
+    @Test
+    @DisplayName("비용의 문이 실행을 셀 표시: 같은 몫을 쓰는 호출은 회의의 자식까지 같은 값이다. 표시가 없는 요청에는 머리글도 없고, 보내는 글에는 들어가지 않는다")
+    void runMark() throws Exception {
+        var caps = new com.shop.ai.engine.AiRunAllowance.Caps(3, 0, 1_000, 100, 1_000, 50, java.math.BigDecimal.ONE, new com.shop.ai.engine.AiRunAllowance.Prices(java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE));
+        var whole = new com.shop.ai.engine.AiRunAllowance(caps);
+        assertThat(whole.share(1, new com.shop.ai.engine.AiRunAllowance.Keep(0, 0, 0)).tag()).isEqualTo(whole.tag()).isNotEqualTo(new com.shop.ai.engine.AiRunAllowance(caps).tag());
+        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag()));
+        call();
+        assertThat(marks).containsExactly("OPS " + whole.tag(), "null null");
+        assertThat(bodies.toString()).doesNotContain(whole.tag());
     }
 
     @Test
@@ -163,6 +178,7 @@ class AnthropicModelClientTest {
         assertThat(fails(429, "rate_limit_error", "limit", "ramp_limit_exceeded")).isEqualTo(Kind.RATE_LIMIT);
         assertThat(fails(401, "authentication_error", "invalid x-api-key", null)).isEqualTo(Kind.BAD_REQUEST);
         assertThat(fails(402, "billing_error", "x", null)).isEqualTo(Kind.SPEND_LIMIT);
+        assertThat(fails(423, "permission_error", "gate: x", null)).as("비용의 문이 한 도우미의 몫만 막음: 전체를 닫지 않는다").isEqualTo(Kind.BAD_REQUEST);
         assertThat(fails(500, "api_error", "x", null)).isEqualTo(Kind.SERVER_ERROR);
         assertThat(fails(529, "overloaded_error", "x", null)).isEqualTo(Kind.OVERLOADED);
         retryAfter = "7";

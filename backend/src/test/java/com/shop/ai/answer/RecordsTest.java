@@ -62,6 +62,14 @@ class RecordsTest {
     }
 
     @Test
+    @DisplayName("자료 검증: 영역의 판정이 정상이 아닌데 정상이라고 하면 뺀다. 정상인 영역의 말은 둔다")
+    void dataChecks() {
+        Map<String, Outcome> checks = Map.of("r2", new Outcome("data_checks", null, Map.of(), null, null, null, AT, List.of(row("area", "주문", "verdict", "미검증"), row("area", "재고", "verdict", "정상")), Map.of(), Map.of(), 2, false));
+        assertThat(text("주문 자료는 정상입니다.", checks, "주문 자료에 문제가 있나요?")).doesNotContain("정상입니다");
+        assertThat(text("재고 자료는 정상입니다.", checks, "재고 자료에 문제가 있나요?")).isEqualTo("재고 자료는 정상입니다.");
+    }
+
+    @Test
     @DisplayName("HX-18: 회의실 밖의 매출 답도 물은 기간과 읽은 기간이 다르면 적는다. 같으면 적지 않는다")
     void period() {
         Outcome week = new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(row("date", "2026-12-25", "orderCnt", 7)), Map.of("orderCnt", 7), Map.of("from", "2026-12-19", "to", "2026-12-25"), 1, false);

@@ -14,7 +14,7 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
                        @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
                        @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures,
                        @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks, @JsonInclude(JsonInclude.Include.NON_NULL) Execution execution) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks, @JsonInclude(JsonInclude.Include.NON_NULL) Execution execution, @JsonInclude(JsonInclude.Include.NON_NULL) String note) {
 
     /**
      * 이 답이 업무를 바꾸었는지, 무엇을 조회하지 못했는지. 모두 서버가 도구 호출과 조회한 줄에서 만든다: 모델의 글을 옮기지 않는다.
@@ -29,15 +29,26 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** @param state AWAITING_APPROVAL 또는 COMPLETED @param what 번호 @param status 자료에 적힌 상태 @param path 그 기록의 화면, 볼 수 없으면 null */
     public record Done(String state, String what, String status, @JsonInclude(JsonInclude.Include.NON_NULL) String path) {}
 
-    public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e); }
+    public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e, note); }
 
 
-    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks, execution); }
+    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks, execution, note); }
 
     /** 모델이 고른 항목. text는 그 항목으로 서버가 쓴 문장이고, 고른 것은 맞게 골랐는지 재려고 함께 둔다 */
-    public AiAnswer withMeeting(Meeting m) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, m, picks, execution); }
+    public AiAnswer withMeeting(Meeting m) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, m, picks, execution, note); }
 
-    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p, execution); }
+    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p, execution, note); }
+
+    
+
+
+
+    public AiAnswer withNote(String n) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, n == null || n.isBlank() ? null : n.strip()); }
+
+    public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices,
+                    List<Action> actions, BagPick.Pending pending, ImageFeatures imageFeatures, com.shop.ai.outfit.OutfitState outfit, Meeting meeting, List<AiPhrases.Pick> picks, Execution execution) {
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, null);
+    }
 
     /** 운영 회의실의 보고서 */
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices, Meeting meeting) {
@@ -87,15 +98,26 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      */
     public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Ranking> rankings,
                           @JsonInclude(JsonInclude.Include.NON_NULL) Subject subject, @JsonInclude(JsonInclude.Include.NON_NULL) Ask ask, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ProductFacts> products, @JsonInclude(JsonInclude.Include.NON_NULL) String compareText,
-                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines) {
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis) {
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, AskedPeriod asked, SystemCheck systemCheck, Boolean compared, List<Ranking> rankings, Subject subject, Ask ask, List<ProductFacts> products, String compareText) {
-            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of());
+            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null);
         }
 
-        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l); }
+        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis); }
+
+        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s); }
 
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null, List.of(), null, null, List.of(), null); }
     }
+
+    /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
+    public record Synthesis(List<Finding> findings, List<Proposal> actions) {}
+
+    /** @param agents 이 문장의 근거를 조회한 도우미의 코드 */
+    public record Finding(String text, List<String> agents) {}
+
+    /** @param no 이어 묻기에서 가리키는 차례 @param effort LOW, MID, HIGH. 모델의 어림이고 조회한 값이 아니다 */
+    public record Proposal(int no, String text, String agent, String effort) {}
 
     /** 도우미마다 확인한 핵심 값 한 줄. 서버가 조회한 값으로 쓴다. 상품의 결론이 없는 회의의 종합이 먼저 보이고 읽는다 (HX-49). 도우미의 답에는 자기 것 하나 */
     public record KeyLine(String agent, String text) {}

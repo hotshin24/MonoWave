@@ -40,8 +40,15 @@ public interface AiModelClient {
 
     enum Role { USER, MODEL, TOOL }
 
-    /** resultSchema = 마지막 답의 JSON 스키마, 정하지 않으면 null */
-    record Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema) {}
+    /**
+     * @param resultSchema 마지막 답의 JSON 스키마, 정하지 않으면 null
+     * @param runTag 한 질문(회의면 자식까지)의 모든 호출이 함께 쓰는 무작위 표시. 비용의 문이 실행 수를 세는 데만 쓰고 업체에는 보내지 않는다. 없으면 null
+     */
+    record Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema, @JsonIgnore String runTag) {
+        public Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema) {
+            this(agent, model, system, messages, tools, maxOutputTokens, timeout, options, resultSchema, null);
+        }
+    }
 
     record Usage(long input, long output, long cacheRead, long cacheWrite) {}
 
