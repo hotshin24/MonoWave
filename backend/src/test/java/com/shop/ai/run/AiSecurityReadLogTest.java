@@ -24,6 +24,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -130,7 +131,10 @@ class AiSecurityReadLogTest {
     @DisplayName("판정하는 동안 업무 표는 그대로다")
     void readsOnly() {
         List<Long> before = rows();
-        call(IP, Map.of("days", 31));
+        LocalDate today = LocalDate.now(clock);
+        assertThat(call(IP, Map.of("from", today.minusDays(30).toString(), "to", today.toString())).ok()).as("실제로 읽었다").isTrue();
+        assertThat(call("security_compare", IP, Map.of()).ok()).isTrue();
+        assertThat(call("security_daily", IP, Map.of("rule", "ADMIN_LOGIN_FAILURE")).ok()).isTrue();
         assertThat(rows()).isEqualTo(before);
     }
 

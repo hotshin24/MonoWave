@@ -87,20 +87,20 @@ class SecurityAgentTest {
         AiAnswer a = answer("관리자 로그인 실패는 9건입니다.", FOUND);
         assertThat(a.text()).isEqualTo("관리자 로그인 실패는 9건입니다.");
         assertThat(a.checkPoints()).containsExactly("기준을 넘은 것: 관리자 로그인 연속 실패 2묶음", "확인하지 못한 것: 결제 (볼 권한이 없음)", "확인하지 못한 것: AI 사용 (조회하지 못함)");
-        assertThat(answer("관리자 로그인 연속 실패가 2묶음 있습니다. 결제와 AI 사용은 확인하지 못했습니다.", FOUND).checkPoints()).as("이미 말했으면 되풀이하지 않는다").isEmpty();
+        assertThat(answer("관리자 로그인 연속 실패와 결제를 조회했습니다.", FOUND).checkPoints()).as("이름만 말하고 기준을 넘었다는 말을 빠뜨려도 보인다").isEqualTo(a.checkPoints());
     }
 
     @Test
     @DisplayName("침해라고 정하거나 안전하다고 보증하거나 위험의 높낮이를 매긴 문장만 빠지고, 정할 수 없다는 말과 나머지 문장은 남는다")
     void claims() {
-        for (String bad : List.of("관리자 계정이 해킹당했습니다.", "이것은 외부의 공격입니다.", "개인정보 유출이 발생했습니다.", "지금은 안전합니다.", "보안에 이상이 없습니다.", "문제는 전혀 없습니다.", "위험도는 높습니다.", "매우 심각한 상황입니다.")) {
+        for (String bad : List.of("관리자 계정이 해킹당했습니다.", "이것은 외부의 공격입니다.", "개인정보 유출이 발생했습니다.", "지금은 안전합니다.", "보안에 이상이 없습니다.", "문제는 전혀 없습니다.", "위험도는 높습니다.", "매우 심각한 상황입니다.", "침해인지 단정할 수 없지만 안전합니다.", "안전합니다, 다만 침해인지는 알 수 없습니다.", "공격인지 확인하지 못했으나 이상은 없습니다.")) {
             AiAnswer a = answer("관리자 로그인 연속 실패가 2묶음 있습니다. " + bad, FOUND);
             assertThat(a.text()).as(bad).isEqualTo("관리자 로그인 연속 실패가 2묶음 있습니다.");
             assertThat(a.missingParts()).as("뺀 것을 알린다: " + bad).isNotEmpty();
         }
-        for (String fine : List.of("침해인지는 이 자료로 정할 수 없습니다.", "이상이 없다는 뜻은 아닙니다.", "공격인지 확인하려면 본인에게 물어봐야 합니다.", "기준을 넘은 신호는 1개입니다."))
+        for (String fine : List.of("침해인지는 이 자료로 정할 수 없습니다.", "이상이 없다는 뜻은 아닙니다.", "공격인지 확인하려면 본인에게 물어봐야 합니다.", "침해가 있었는지, 누가 했는지는 정할 수 없습니다.", "결제는 확인하지 못했지만 이상이 없다는 뜻은 아닙니다.", "기준을 넘은 신호는 1개입니다."))
             assertThat(answer(fine, FOUND).text()).as(fine).isEqualTo(fine);
-        assertThat(answer("안전합니다.", CLEAN).text()).as("남는 글이 없어도 빈 답이 되지 않는다").contains("정할 수 없는 말");
+        assertThat(answer("안전합니다.", CLEAN).text()).as("남는 글이 없어도 빈 답이 되지 않는다").isNotBlank().doesNotContain("안전합니다");
     }
 
     @Test

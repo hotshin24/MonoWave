@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * 보안 분석의 답에서 서버가 지키는 것. 글은 모델이 쓰고 숫자는 {@link AiAnswerReader}가 이미 맞댔다. 여기서는 세 가지만 본다.
  * <ol>
  * <li>침해나 공격이라고 정하거나, 안전하다고 보증하거나, 위험의 높낮이를 매긴 문장을 뺀다: 정해 둔 기준이 없고 사람이 정할 일이다.</li>
- * <li>기준을 넘은 신호와 확인하지 못한 영역을 답이 말하지 않았으면 확인할 점에 붙인다: 모델이 빠뜨리거나 자료 속의 글에 속아도 보인다.</li>
+ * <li>기준을 넘은 신호와 확인하지 못한 영역은 언제나 확인할 점에 붙인다: 이름만 말하고 기준을 넘었다는 말은 빠뜨릴 수 있어, 모델이 말했는지로 정하지 않는다 (-01).</li>
  * <li>아무것도 조회하지 않은 답이면 그렇다고 붙인다.</li>
  * </ol>
  */
@@ -26,6 +26,8 @@ public final class SecurityClaims {
             + "|(?:위험도|심각도|위험 수준)(?:는|은|가)? ?(?:매우 |아주 )?(?:높|낮|중간|보통|심각)|(?:매우|아주|상당히) (?:위험|심각)");
     private static final Pattern NOT_SAID = Pattern.compile("(?:수 없|수는 없|알기 어렵|(?:뜻|말|의미)(?:이|은|가|는)? 아[니닙]|(?:단정|판단|확정|구분)하지 (?:않|못)|인지(?:는)? |여부|(?:았|었|했|됐)는지)");
 
+    private static final Pattern CLAUSE = Pattern.compile("(?<=지만|으나|는데|인데|니까|므로|어서|아서|이며|하며|이고|하고|[,;:·])\\s*");
+
     private SecurityClaims() {}
 
     public static AiAnswer keep(AiAnswer a, Map<String, Outcome> evidence) {
@@ -34,10 +36,9 @@ public final class SecurityClaims {
         String text = said(a.text());
         if (!text.equals(a.text().strip()) || points.size() < a.checkPoints().size()) missing.add(REMOVED);
         List<Outcome> read = evidence.values().stream().filter(o -> o.ok() && o.tool().startsWith("security_")).toList();
-        String shown = text + "\n" + String.join("\n", points) + a.tables().stream().map(Objects::toString).toList();
         for (Outcome o : read) for (Map<String, Object> r : o.rows()) {
             String name = Objects.toString(r.get("name"), "");
-            if (name.isEmpty() || shown.contains(name)) continue;
+            if (name.isEmpty()) continue;
             String add = OVER.equals(r.get("verdict")) ? "기준을 넘은 것: " + name + " " + String.format("%,d", ((Number) r.get("count")).longValue()) + Objects.toString(r.get("unit"), "건")
                     : UNCHECKED.equals(r.get("verdict")) ? "확인하지 못한 것: " + name + " (" + r.get("basis") + ")" : null;
             if (add != null && !points.contains(add)) points.add(add);
@@ -57,5 +58,6 @@ public final class SecurityClaims {
         return String.join("\n", lines).strip();
     }
 
-    static boolean claims(String sentence) { return CLAIM.matcher(sentence).find() && !NOT_SAID.matcher(sentence).find(); }
+    /** 한 문장을 마디로 나눠, 어느 마디라도 정해 말했으면 문장을 뺀다. 유보하는 말이 같은 문장의 다른 마디에 있다고 단정이 남지 않게 한다 (-02) */
+    static boolean claims(String sentence) { return CLAUSE.splitAsStream(sentence).anyMatch(c -> CLAIM.matcher(c).find() && !NOT_SAID.matcher(c).find()); }
 }
