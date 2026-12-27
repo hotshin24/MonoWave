@@ -48,6 +48,7 @@ export function SimulatorPage() {
     queryKey: ["simulation", applied], enabled: applied !== null, retry: false, placeholderData: (p) => p,
     queryFn: () => fetchSimulation(applied!, applied!.cost),
   });
+  const calculated = q.data?.base && !q.isError ? q.data : null;
   const changed = applied !== null && JSON.stringify(applied) !== JSON.stringify(now);
 
   const submit = (e: FormEvent) => {
@@ -126,9 +127,14 @@ export function SimulatorPage() {
           </>
         )}
       </div>
+      {/* 계산하기 전에도 물을 수 있다. 계산한 뒤에는 그 상품과 기간을 함께 보낸다 */}
+      <AiCard agentCd={AGENT.SIMULATOR} title="AI에게 묻기" examples={calculated ? questions(calculated) : FREE}
+        context={{ screenCd: "SIMULATOR", ...(calculated ? { targetNo: `${calculated.styleNo ? `${calculated.styleNo}~` : ""}${calculated.from}~${calculated.to}` } : {}) }} />
     </>
   );
 }
+
+const FREE = ["아우터만 20% 할인하고 주문이 30% 늘면 어떻게 되나요?", "전체를 10% 할인하면 주문이 얼마나 늘어야 매출이 그대로인가요?"];
 
 const Title = ({ text, badge }: { text: string; badge: string }) => <span className={styles.head}>{text}<span className={table.badge}>{badge}</span></span>;
 
@@ -152,9 +158,6 @@ function Result({ r }: { r: Simulation }) {
       </SectionCard>
       {r.base && r.scenarios.length > 0 && <Scenarios r={r} />}
       {r.base && r.sizes.some((x) => x.orderableQty !== null) && <Sizes r={r} />}
-      {r.base && (
-        <AiCard agentCd={AGENT.SIMULATOR} title="AI 설명" context={{ screenCd: "SIMULATOR", targetNo: `${r.styleNo ? `${r.styleNo}~` : ""}${r.from}~${r.to}` }} examples={questions(r)} />
-      )}
     </>
   );
 }
@@ -193,6 +196,8 @@ function Scenarios({ r }: { r: Simulation }) {
             {l.some((s) => s.firstSoldOut !== null) && line("가장 먼저 떨어지는 사이즈", "-", (s) => soldOutText(s.firstSoldOut))}
             {line("매출이 그대로이려면 필요한 주문 증가", "-", (s) => `${s.breakEvenRt.toFixed(1)}%${s.breakEvenInRange ? "" : " (넣을 수 있는 범위를 넘음)"}`)}
             {r.costRt !== null && line(`원가를 뺀 금액 (원가율 ${r.costRt}% 가정)`, base.afterCostAmt === null ? "-" : won(base.afterCostAmt), (s) => (s.afterCostAmt === null ? "-" : won(s.afterCostAmt)))}
+            {l.some((s) => s.cost) && line("원가를 뺀 금액의 차이 (기준값에서)", "-", (s) => (s.cost ? `${signed(s.cost.diffAmt)}원` : "-"))}
+            {l.some((s) => s.cost) && line("원가를 뺀 금액이 그대로이려면 필요한 주문 증가", "-", (s) => (!s.cost ? "-" : s.cost.breakEvenRt === null ? "닿을 수 없음 (새 판매가가 원가보다 높지 않음)" : `${s.cost.breakEvenRt.toFixed(1)}%`))}
           </tbody>
         </table>
       </div>

@@ -7,6 +7,7 @@ import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Talk;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.stat.service.SalesSimulation;
 import com.shop.stat.service.SalesSimulation.Assumption;
 import com.shop.stat.service.SimulationService;
 import com.shop.stat.service.SimulationService.Actual;
@@ -78,9 +79,45 @@ class SimulationToolsTest {
         assertThat(SimulationTools.unsaid(call("2026년에 120장 팔렸는데", "discountRt", 20, "qtyChangeRt", 0))).contains("할인율 20%");
         assertThat(SimulationTools.unsaid(call("12.5% 할인", "discountRt", 12, "qtyChangeRt", 0))).contains("할인율 12%");
         assertThat(SimulationTools.unsaid(call("원가율 35, 20%, 변화 없음", "discountRt", 20, "qtyChangeRt", 0, "costRt", 35))).isNull();
-        assertThat(SimulationTools.unsaid(call("주문이 두 배가 되면", "qtyChangeRt", 100))).contains("주문량 변화 100%", "그대로 쓰고");
+        for (Object[] x : new Object[][]{{"주문이 두 배가 되면", 100}, {"주문이 1.5배로 늘면", 50}, {"주문이 절반으로 줄면", -50}, {"삼십 퍼센트 늘면", 30}, {"3할쯤 늘면", 30}}) assertThat(SimulationTools.unsaid(call((String) x[0], "qtyChangeRt", x[1]))).as((String) x[0]).isNull();
+        assertThat(SimulationTools.unsaid(call("주문이 많이 늘면", "qtyChangeRt", 100))).contains("주문량 변화 100%", "그대로 쓰고");
         assertThat(SimulationTools.unsaid(call("20%와 30%를 견줘", "discountRt", 20, "discountRtB", 35))).contains("할인율 35%").doesNotContain("20%");
         assertThat(SimulationTools.unsaid(call("", "discountRt", 20, "qtyChangeRt", 30))).as("단추로 온 질문").isNull();
+    }
+
+    @Test
+    @DisplayName("이어 묻기: 앞 대화에서 말한 가정은 이어 쓴 값이라고 적고, 앞에도 없는 값만 찾지 못했다고 한다")
+    void carriedOver() {
+        Call c = new Call(new AiSubject.Admin(7, 1), new LinkedHashMap<>(Map.of("discountRt", 15, "qtyChangeRt", 30, "costRt", 35, "costRtB", 48)), null, null, new Talk("할인만 15%로 바꾸면?", null, "20% 할인에 주문이 30% 늘면? 원가율은 35%로 봐 줘\n답"));
+        assertThat(SimulationTools.unsaid(c)).contains("앞 대화에서 이어 쓴 가정", "주문량 변화 30%", "원가율 35%", "숫자로 찾지 못한 가정: 원가율 48%").doesNotContain("할인율");
+    }
+
+    @Test
+    @DisplayName("원가율: 어느 원가율로 계산했는지와 원가를 뺀 금액의 차이를 서버가 준다. 원가율만 다른 안은 첫째 안을 그 원가율로 다시 계산한다")
+    void costs() {
+        SalesSimulation.Cost a = new SalesSimulation.Cost(35, 1_509_300, -167_700, new BigDecimal("44.4")), b = new SalesSimulation.Cost(45, 1_173_900, -245_100, new BigDecimal("57.1"));
+        java.util.function.Function<SalesSimulation.Cost, Scenario> s = k -> new Scenario(20, 30, new BigDecimal("2.6"), 2_683_200, 103_200, new BigDecimal("4.0"), 670_800, null, new BigDecimal("25.0"), true, k.afterAmt(), List.of(), null, List.of(), List.of(), new BigDecimal("2064000"), k);
+        when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 30), new Assumption(20, 30, null, null, 45)), 35)).thenReturn(view(new Base(2_580_000, 0, 0, 1_677_000L), List.of(s.apply(a), s.apply(b))));
+        Rows r = run("simulate_product", call("20% 할인에 30% 늘면, 원가율 35%와 45%로", "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35, "costRtB", 45));
+        assertThat(r.rows()).extracting(m -> m.get("costRt")).containsExactly(35, 45);
+        assertThat(r.rows()).extracting(m -> m.get("discountRt")).containsExactly(20, 20);
+        assertThat(r.rows().getFirst()).containsEntry("afterCostAmt", 1_509_300L).containsEntry("afterCostDiffAmt", -167_700L).containsEntry("breakEvenAfterCostRt", new BigDecimal("44.4")).containsEntry("afterCostFromFirstAmt", null);
+        assertThat(r.rows().get(1)).containsEntry("afterCostFromFirstAmt", -335_400L);
+        assertThat(r.summary()).containsEntry("costRt", 35);
+        assertThat(r.conditions().get("note").toString()).contains("사용자가 말한 가정", "회사의 원가 자료가 아니다").doesNotContain("찾지 못한");
+    }
+
+    @Test
+    @DisplayName("분류로 묻기: 상품과 분류 가운데 하나만 받고, 분류의 할인은 할인율로만, 없는 분류는 줄 없이 그렇게 말한다")
+    void category() {
+        View v = new View(null, "아우터", FROM, TO, 28, LocalDateTime.of(2026, 12, 24, 9, 0), null, new Actual(2, 2_580_000, null, null, null, 50L, null), new Base(2_580_000, 0, 0, null), List.of(scenario(10, 20, 2_786_400, "11.1")), List.of(), List.of());
+        when(service.category(7, "아우터", null, null, List.of(new Assumption(10, 20)), null)).thenReturn(v);
+        Rows r = run("simulate_product", call("아우터 10% 할인에 20% 늘면", "category", "아우터", "discountRt", 10, "qtyChangeRt", 20));
+        assertThat(r.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", 2_786_400L));
+        assertThat(r.conditions()).containsEntry("category", "아우터").doesNotContainKey("styleNo");
+        assertThat(run("simulate_product", call("", "category", "우주복", "discountRt", 10)).conditions().get("note").toString()).contains("분류가 없다");
+        for (Call c : List.of(call("", "discountRt", 10), call("", "category", "아우터", "styleNo", "MW26FWJK102", "discountRt", 10), call("", "category", "아우터", "cutAmt", 10_000)))
+            assertThatThrownBy(() -> run("simulate_product", c)).isInstanceOf(AiTool.BadArgument.class);
     }
 
     @Test
@@ -165,8 +202,8 @@ class SimulationToolsTest {
     @DisplayName("가정은 어느 것도 필수가 아니고, 원가율은 도구 기록에 남기지 않는다")
     void params() {
         assertThat(new SimulationTools(service).all()).allSatisfy(t -> {
-            assertThat(t.requiredParams()).isSubsetOf("styleNo");
-            assertThat(t.params()).filteredOn(p -> p.name().equals("costRt")).singleElement().satisfies(p -> assertThat(p.kept()).isFalse());
+            assertThat(t.requiredParams()).isEmpty();
+            assertThat(t.params()).filteredOn(p -> p.name().startsWith("costRt")).hasSize(3).allSatisfy(p -> assertThat(p.kept()).isFalse());
         });
     }
 }

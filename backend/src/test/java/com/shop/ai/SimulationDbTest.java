@@ -153,6 +153,26 @@ class SimulationDbTest {
     }
 
     @Test
+    @DisplayName("분류: 그 분류와 아래 분류의 상품만 더한 값이고, 기준값과 재고는 표에서 따로 센 값과 같다. 없는 분류는 계산하지 않는다")
+    void categoryMatchesTables() {
+        String name = jdbc.queryForObject("SELECT g.CATEGORY_NM FROM PRD_CATEGORY g JOIN PRD_STYLE s ON g.CATEGORY_PATH_KEY_VAL = SUBSTRING_INDEX((SELECT CATEGORY_PATH_KEY_VAL FROM PRD_CATEGORY WHERE CATEGORY_ID = s.CATEGORY_ID), '/', 1) WHERE s.STYLE_NO = ?", String.class, COAT);
+        View v = simulation.category(1, name, null, null, List.of(new Assumption(10, 20)), 40);
+        String in = " AND s.CATEGORY_ID IN (SELECT x.CATEGORY_ID FROM PRD_CATEGORY x JOIN PRD_CATEGORY t ON t.CATEGORY_NM = ? AND (x.CATEGORY_PATH_KEY_VAL = t.CATEGORY_PATH_KEY_VAL OR x.CATEGORY_PATH_KEY_VAL LIKE CONCAT(t.CATEGORY_PATH_KEY_VAL, '/%')))",
+                on = " AND s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE'", join = " JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID";
+        long base = sql("SELECT COALESCE(SUM(d.ORDER_QTY * (COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) + k.EXTRA_PRICE_AMT)), 0) FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_SKU k ON k.SKU_ID = d.SKU_ID" + join + " WHERE d.SALES_DT BETWEEN ? AND ?" + on + in, FROM, TO, name);
+        assertThat(v.base().amt()).isPositive().isEqualTo(base);
+        assertThat(v.actual().soldQty()).isEqualTo(sql("SELECT SUM(d.ORDER_QTY) FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_SKU k ON k.SKU_ID = d.SKU_ID" + join + " WHERE d.SALES_DT BETWEEN ? AND ?" + in, FROM, TO, name));
+        assertThat(v.actual().orderableQty()).isEqualTo(sql("SELECT COALESCE(SUM(st.GENERAL_ORDERABLE_QTY), 0) FROM INV_STOCK st JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID AND w.USE_YN = 'Y' JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID" + join + " WHERE 1 = 1" + on + in, name));
+        assertThat(v.scenarios().getFirst().cost().rt()).isEqualTo(40);
+        assertThat(simulation.category(7, name, null, null, ONE, null).actual().orderableQty()).as("창고를 모두 담당하지 않는 관리자").isNull();
+        assertThat(simulation.category(1, "없는 분류", null, null, ONE, null)).isNull();
+        Outcome tool = call(1, "simulate_product", "category", name, "discountRt", 10, "qtyChangeRt", 20, "costRt", 40);
+        assertThat(tool.denial()).isNull();
+        assertThat(tool.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", v.scenarios().getFirst().projectedAmt()).containsEntry("costRt", 40));
+        assertThat(call(21, "simulate_product", "category", name, "discountRt", 10).denial()).isEqualTo(Denial.PERMISSION);
+    }
+
+    @Test
     @DisplayName("전체 매출: 통계 행의 합계와 같고, 집계가 없는 날의 수를 말한다")
     void salesMatchesTables() {
         View v = simulation.sales(null, null, ONE, 40);

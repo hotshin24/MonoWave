@@ -155,4 +155,16 @@ class SalesSimulationTest {
         assertThat(SalesSimulation.needed(r.sameQtyAmt(), 10, new BigDecimal("1000000")).changeRt()).isEqualByComparingTo(r.breakEvenRt());
         assertThat(SalesSimulation.needed(r.sameQtyAmt(), 10, new BigDecimal("400000")).changeRt()).isEqualByComparingTo("-50");
     }
+
+    @Test
+    @DisplayName("원가율: 안마다 다르게 넣을 수 있고, 원가를 뺀 금액이 그대로이려면 필요한 주문 증가를 거꾸로 구한다. 새 판매가가 원가보다 높지 않으면 닿을 수 없다")
+    void costs() {
+        List<Result> r = SalesSimulation.total(2, 2_580_000, List.of(new Assumption(20, 30), new Assumption(20, 30, null, null, 45), new Assumption(70, 0)), 35).results();
+        assertThat(r.getFirst().cost()).isEqualTo(new SalesSimulation.Cost(35, 1_509_300, -167_700, new java.math.BigDecimal("44.4")));
+        assertThat(r.getFirst().afterCostAmt()).isEqualTo(1_509_300);
+        assertThat(r.get(1).cost()).isEqualTo(new SalesSimulation.Cost(45, 1_173_900, -245_100, new java.math.BigDecimal("57.1")));
+        assertThat(r.get(2).cost().breakEvenRt()).isNull();
+        assertThat(SalesSimulation.total(2, 2_580_000, List.of(new Assumption(20, 30)), null).results().getFirst().cost()).isNull();
+        assertThatThrownBy(() -> new Assumption(20, 30, null, null, 100)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

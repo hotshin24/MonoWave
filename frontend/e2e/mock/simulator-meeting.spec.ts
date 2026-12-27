@@ -41,6 +41,31 @@ test("시뮬레이터: 실제와 가정으로 계산한 값을 나눠 보이고,
   await expect(page.getByText("조건이 바뀌었습니다. 다시 계산하세요.")).toBeVisible();
 });
 
+test("시뮬레이터: 계산하기 전에도 자유롭게 묻고 이어 묻는다. 계산한 뒤에는 그 상품과 기간을 함께 보내고, 원가율을 넣으면 차이와 필요한 주문을 보인다", async ({ page }) => {
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "SYS_STAT_SALES:READ"], [{ agentCd: "BUSINESS_SIMULATOR", agentNm: "경영 시뮬레이터" }]);
+  const log = await fakeAi(page, "admin", [ok({ text: "주문이 20% 늘어난다고 가정한 값입니다.", tables: [], links: [], checkPoints: [], drafts: [], products: [], sources: [], fake: true })]);
+  await page.goto(`${ADMIN}/stats/simulator`);
+  const talk = page.getByRole("region", { name: "경영 시뮬레이터 대화" });
+  for (const [i, q] of ["가방만 15% 내리고 주문이 20% 늘면?", "주문이 40% 늘면 어떻게 달라져?"].entries()) {
+    await talk.getByLabel("질문").last().fill(q);
+    await talk.getByRole("button", { name: "보내기" }).click();
+    await expect(talk.getByRole("article", { name: "AI 답" })).toHaveCount(i + 1);
+  }
+  expect(log.starts.map((x) => x.body.question)).toEqual(["가방만 15% 내리고 주문이 20% 늘면?", "주문이 40% 늘면 어떻게 달라져?"]);
+  expect(log.starts[1].body.conversationNo).toBe("C1");
+  await noOverflow(page);
+
+  await page.route("**/api/admin/stats/products/MW26FWJK104/simulation?**", (r) => json(r, { ...SIM, costRt: 85, base: { ...SIM.base, afterCostAmt: 1_194_000 },
+    scenarios: SIM.scenarios.map((x, i) => ({ ...x, afterCostAmt: -1, cost: { rt: 85, afterAmt: -1, diffAmt: -1_194_001, breakEvenRt: i === 0 ? 400 : null } })) }));
+  await page.goto(`${ADMIN}/stats/simulator?target=STYLE&styleNo=MW26FWJK104&from=2026-11-27&to=2026-12-24&s=20:30,30:50`);
+  const t = page.getByRole("table", { name: "안마다 계산한 값", exact: true });
+  await expect(t.getByRole("row", { name: /원가를 뺀 금액이 그대로이려면/ })).toContainText("400.0%");
+  await expect(t.getByRole("row", { name: /원가를 뺀 금액이 그대로이려면/ })).toContainText("닿을 수 없음");
+  await page.getByRole("list", { name: "예시 질문" }).getByRole("button").first().click();
+  await expect.poll(() => log.starts.length).toBe(3);
+  expect(log.starts[2].body.context).toEqual({ screenCd: "SIMULATOR", targetNo: "MW26FWJK104~2026-11-27~2026-12-24" });
+});
+
 const part = (agentCd: string, name: string, status: string, x: object = {}) => ({ agentCd, name, status, question: "", failure: null, elapsedMs: null, inputTokens: null, outputTokens: null, costUsd: null, text: null, tables: null, checkPoints: null, sources: null, ...x });
 const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [{ label: "자료", readAt: "2026-12-25T10:00:00" }], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124, fake: true });
 const CHILDREN = [

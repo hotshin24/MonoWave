@@ -17,6 +17,9 @@ public interface SimulationMapper {
      */
     List<Map<String, Object>> skus(@Param("styleNo") String styleNo, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 관리 분류와 그 아래 상품의 SKU마다. 모양은 위와 같고, 지금 팔지도 않고 기간에 팔리지도 않은 SKU는 뺀다. 저장된 집계만 읽는다 */
+    List<Map<String, Object>> categorySkus(@Param("paths") List<String> paths, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 품번의 날짜마다 판매 수량과 금액. 팔린 것이 없는 날은 줄이 없다 */
     List<Map<String, Object>> daily(@Param("styleNo") String styleNo, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

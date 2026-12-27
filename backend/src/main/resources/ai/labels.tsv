@@ -226,7 +226,11 @@ neededQtyChangeRt	목표에 필요한 주문 변화 (예상 아님)	%
 neededQty	목표에 필요한 수량 (예상 아님)	개
 fromFirstPlanAmt	첫째 안과의 차이	원
 breakEvenRt	매출이 그대로이려면 필요한 주문 증가	%
+costRt	원가율 (가정)	%
 afterCostAmt	원가를 뺀 금액 (가정)	원
+afterCostDiffAmt	원가를 뺀 금액의 차이 (기준값에서)	원
+afterCostFromFirstAmt	원가를 뺀 금액의 차이 (첫째 안에서)	원
+breakEvenAfterCostRt	원가를 뺀 금액이 그대로이려면 필요한 주문 증가	%
 newPrices	컬러별 새 판매가	
 firstSoldOut	가장 먼저 떨어지는 사이즈	
 firstSoldOutDt	떨어지는 날	

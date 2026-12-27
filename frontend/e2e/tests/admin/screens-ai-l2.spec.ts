@@ -253,7 +253,7 @@ if (ON.includes("BUSINESS_SIMULATOR"))
     const projected = Math.round(amt * 0.9 * 1.2), given = Math.round(amt * 1.2 * 0.1);
     expect([cell("상품 판매가 합계"), Math.abs(cell("기준값과의 차이")), cell("할인으로 덜 받는 금액")]).toEqual([projected, Math.abs(projected - amt), given]);
     const before = snapshot();
-    const art = await ask(page, "AI 설명");
+    const art = await ask(page, "AI에게 묻기");
     const { head, rows } = await read(art.getByRole("table").first());
     const at = (name: string) => digits(rows[0][head.findIndex((h) => h.startsWith(name))]);
     expect([at("할인율"), at("주문량 변화"), at("예상 상품 판매가 합계"), at("기준값과의 차이"), at("할인으로 덜 받는 금액")]).toEqual([10, 20, projected, projected - amt, given]);

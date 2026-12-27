@@ -69,7 +69,7 @@ public record AiTool(String name, String description, List<Param> params, String
      * @param said 고객이 직접 쓴 글. 단추를 눌렀으면 빈 글이다. 모델이 고객이 말하지 않은 조건을 만들었는지 도구가 확인할 때만 쓴다
      * @param state 접수 때 연 대화 상태(AiConversationState), 없으면 null
      * @param run 이 실행 안에서 도구가 다음 호출에 넘길 것. 저장하지 않는다. 없으면 null
-     * @param earlier 이 대화의 앞선 글 전부. 송장번호를 알아보는 데만 쓰고 모델과 도구에 보내지 않는다
+     * @param earlier 이 대화의 앞선 글 전부. 송장번호를 알아보고, 시뮬레이터의 가정이 앞에서 말한 값인지 확인하는 데만 쓴다. 글 자체는 결과에 넣지 않는다
      * @param screen 고객이 보고 있는 것과 화면에서 고른 것
      */
     public record Talk(String said, Object state, java.util.concurrent.atomic.AtomicReference<Object> run, String earlier, Screen screen) {

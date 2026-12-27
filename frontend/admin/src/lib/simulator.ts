@@ -5,7 +5,7 @@ export type SoldOut = { skuNo: string; color: string; size: string; days: number
 export type NewPrice = { color: string; currentAmt: number; newAmt: number; fromListPriceRt: number | null; overLimit: boolean | null; registrable: boolean };
 export type Scenario = {
   discountRt: number; qtyChangeRt: number; projectedQty: number; projectedAmt: number; diffAmt: number; diffRt: number | null; discountGivenAmt: number; stockLimitedAmt: number | null;
-  breakEvenRt: number; breakEvenInRange: boolean; afterCostAmt: number | null; prices: NewPrice[]; firstSoldOut: SoldOut | null; soldOut: SoldOut[];
+  breakEvenRt: number; breakEvenInRange: boolean; afterCostAmt: number | null; /** 원가율을 넣었을 때만. breakEvenRt가 null이면 몇 장을 팔아도 닿지 않는다 */ cost?: { rt: number; afterAmt: number; diffAmt: number; breakEvenRt: number | null } | null; prices: NewPrice[]; firstSoldOut: SoldOut | null; soldOut: SoldOut[];
   /** 사이즈마다 지금 재고가 모두 팔린다고 할 때의 금액 (서버의 셈). 수요의 예측이 아니다 */
   sellOut?: { skuNo: string; color: string; size: string; qty: number | null; amt: number | null }[];
 };

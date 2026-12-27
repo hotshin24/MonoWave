@@ -34,15 +34,27 @@ public final class SalesSimulation {
      *
      * @param cutAmt 한 장에 깎는 금액. 없으면 null
      * @param setAmt 컬러와 상관없이 이 판매가로. 없으면 null
+     * @param costRt 이 안에서만 쓰는 원가율(%). 없으면 모든 안에 함께 넣은 원가율
      */
-    public record Assumption(int discountRt, int qtyChangeRt, Long cutAmt, Long setAmt) {
-        public Assumption(int discountRt, int qtyChangeRt) { this(discountRt, qtyChangeRt, null, null); }
+    public record Assumption(int discountRt, int qtyChangeRt, Long cutAmt, Long setAmt, Integer costRt) {
+        public Assumption(int discountRt, int qtyChangeRt) { this(discountRt, qtyChangeRt, null, null, null); }
+
+        public Assumption(int discountRt, int qtyChangeRt, Long cutAmt, Long setAmt) { this(discountRt, qtyChangeRt, cutAmt, setAmt, null); }
 
         public Assumption {
             if ((discountRt != 0 ? 1 : 0) + (cutAmt != null ? 1 : 0) + (setAmt != null ? 1 : 0) > 1 || cutAmt != null && cutAmt <= 0 || setAmt != null && setAmt <= 0) throw new IllegalArgumentException("할인은 하나로만");
-            if (discountRt < 0 || discountRt > DISCOUNT_MAX || qtyChangeRt < CHANGE_MIN || qtyChangeRt > CHANGE_MAX) throw new IllegalArgumentException("범위 밖의 가정");
+            if (discountRt < 0 || discountRt > DISCOUNT_MAX || qtyChangeRt < CHANGE_MIN || qtyChangeRt > CHANGE_MAX || costRt != null && (costRt < 1 || costRt > 99)) throw new IllegalArgumentException("범위 밖의 가정");
         }
     }
+
+    /**
+     * 원가율을 넣은 안의 값. 원가율은 지금 판매가 대비이고 한 장의 원가는 할인해도 그대로다
+     *
+     * @param afterAmt 원가를 뺀 금액
+     * @param diffAmt 할인도 주문 변화도 없을 때의 원가를 뺀 금액(같은 원가율)과의 차이
+     * @param breakEvenRt 원가를 뺀 금액이 그대로이려면 필요한 주문 증가(%). 새 판매가가 원가보다 높지 않으면 몇 장을 팔아도 닿지 않아 null
+     */
+    public record Cost(int rt, long afterAmt, long diffAmt, BigDecimal breakEvenRt) {}
 
     /** 가정이 없을 때의 값. droppedQty = 이제 팔지 않아 뺀 판매 수량. 원가를 뺀 금액은 원가율을 넣었을 때만 */
     public record Base(long amt, long soldQty, long droppedQty, Long afterCostAmt) {}
@@ -56,7 +68,7 @@ public final class SalesSimulation {
      * @param soldOut SKU마다 며칠 뒤 떨어지는지. 순서는 받은 순서
      */
     public record Result(Assumption assumption, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
-                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut, List<SellOut> sellOut, BigDecimal sameQtyAmt) {}
+                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut, List<SellOut> sellOut, BigDecimal sameQtyAmt, Cost cost) {}
 
     /** 목표 금액에 닿으려면 필요한 주문 변화(%)와 수량(올림). 거꾸로 구한 값이고 예상이 아니다 */
     public record Needed(BigDecimal changeRt, long qty) {}
@@ -110,10 +122,17 @@ public final class SalesSimulation {
             BigDecimal after = discounted.apply(a), one = after.add(extra);
             BigDecimal projected = part(one, 100 + a.qtyChangeRt());
             long amt = won(projected);
+            Cost c = a.costRt() == null && costRt == null ? null : cost(base, one, projected, a.qtyChangeRt(), a.costRt() == null ? costRt : a.costRt());
             out.add(new Result(a, demand(qty, a).setScale(1, RoundingMode.HALF_UP), amt, amt - baseAmt, percent(BigDecimal.valueOf(amt - baseAmt), base), won(part(priced.subtract(after), 100 + a.qtyChangeRt())),
-                    byStock.apply(a), percent(base.subtract(one), one), cost == null ? null : won(projected.subtract(part(cost, 100 + a.qtyChangeRt()))), soldOut.apply(a), sellOut.apply(a), one));
+                    byStock.apply(a), percent(base.subtract(one), one), c == null ? null : c.afterAmt(), soldOut.apply(a), sellOut.apply(a), one, c));
         }
         return new Outcome(new Base(baseAmt, qty, dropped, cost == null ? null : won(base.subtract(cost))), out);
+    }
+
+    private static Cost cost(BigDecimal base, BigDecimal one, BigDecimal projected, int change, int rt) {
+        BigDecimal cost = part(base, rt), left = one.subtract(cost);
+        long after = won(projected.subtract(part(cost, 100 + change)));
+        return new Cost(rt, after, after - won(base.subtract(cost)), left.signum() <= 0 ? null : percent(base.subtract(one), left));
     }
 
     /** 새 판매가. 10원 단위가 아닐 수 있다 */
