@@ -59,6 +59,7 @@ public final class MeetingWords {
 
     /** 매일 검증은 조회한 줄 수가 아니라 서버가 센 오늘의 검사로 */
     public static String key(AiAnswer.SystemCheck c) {
+        if (c.doneCnt() == 0) return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 끝난 것이 없어, 위반이 있는지는 아직 모릅니다.";
         return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 " + Ko.n(c.doneCnt()) + "개가 끝났고, 찾은 위반은 " + Ko.n(c.violatedCnt()) + "건입니다." + (c.unverifiedCnt() > 0 ? " 확인하지 못한 검사가 " + Ko.n(c.unverifiedCnt()) + "개 있습니다." : "");
     }
 
@@ -81,7 +82,7 @@ public final class MeetingWords {
             case "open_shipments" -> "끝나지 않은 출고는 " + Ko.n(s.get("total")) + "건이고, 도착 예정일이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "warehouse_stock" -> warehouses(o, goods);
             case "selling_short" -> o.rows().isEmpty() ? period(o) + "에 팔린 수량보다 재고가 적은 옵션은 없습니다."
-                    : period(o) + "에 팔린 수량보다 지금 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods);
+                    : period(o) + "에 팔린 수량보다 지금 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods) + gone(o, goods);
             case "open_refunds" -> "끝나지 않은 환불 요청은 " + Ko.n(s.get("total")) + "건, 아직 돌려주지 않은 금액은 " + Ko.won(s.get("leftAmt")) + "이고, 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "inquiry_status" -> "고객 문의는 " + Ko.n(s.get("total")) + "건이고, 답변 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             case "data_checks" -> checks(o);
@@ -119,7 +120,7 @@ public final class MeetingWords {
         String status = Objects.toString(o.conditions().get("status"), "전체"), what = ("전체".equals(Objects.toString(o.conditions().get("checksOnly"), "전체")) ? "배치 작업" : "매일 검증과 재고 대사") + ("전체".equals(status) ? "" : " 가운데 '" + status + "'인 것");
         if (o.rows().isEmpty()) return ranged(o) + " " + what + "의 실행 기록이 없습니다.";
         Map<String, Object> last = o.rows().getFirst();
-        return ranged(o) + " " + what + "의 실행은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건입니다. 가장 최근은 '" + last.get("jobNm") + "'(" + last.get("status") + ")입니다.";
+        return ranged(o) + " " + what + "의 실행은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "번입니다." + (o.rows().size() < o.totalCnt() ? "" : " 작업은 " + o.rows().stream().map(r -> r.get("jobNm")).distinct().count() + "가지입니다.") + " 가장 최근은 '" + last.get("jobNm") + "'(" + last.get("status") + ")입니다.";
     }
 
     private static String exceptions(Outcome o) {
@@ -147,6 +148,15 @@ public final class MeetingWords {
         return " 가장 많이 팔린 것은 " + no + " " + Objects.toString(r.get("color"), "") + " / " + Objects.toString(r.get("size"), "") + "로, " + Ko.n(r.get("soldQty")) + unit + " 팔렸고 " + Ko.n(r.get("orderableQty")) + unit + " 남아 있습니다.";
     }
 
+     
+    private static String gone(Outcome o, Function<String, Goods> goods) {
+        if (Ko.num(o.rows().getFirst().get("orderableQty")) == 0) return "";
+        Map<String, Object> r = o.rows().stream().filter(x -> x.get("orderableQty") instanceof Number n && n.longValue() == 0).findFirst().orElse(null);
+        if (r == null) return "";
+        String no = Objects.toString(r.get("styleNo"), "");
+        return " 하나도 남지 않은 것 가운데 가장 많이 팔린 것은 " + no + " " + Objects.toString(r.get("color"), "") + " / " + Objects.toString(r.get("size"), "") + "로, " + Ko.n(r.get("soldQty")) + goods.apply(no).unit() + " 팔렸습니다.";
+    }
+
     private static String name(Outcome o) { return com.shop.ai.agent.AiCatalog.TOOL_NAMES.getOrDefault(o.tool(), "자료"); }
 
     private static LocalDate day(Outcome o) { return o.asOf() == null ? null : o.asOf().toLocalDate(); }
@@ -165,12 +175,24 @@ public final class MeetingWords {
         if (s.get("netSalesDiff") instanceof Number d) {
             long n = Ko.num(d);
             b.append(n == 0 ? " 앞 기간과 순매출이 같습니다." : " 앞 기간보다 순매출이 " + Ko.won(Math.abs(n)) + (s.get("netSalesDiffRt") == null ? "" : "(" + s.get("netSalesDiffRt").toString().replace("-", "") + "%)") + (n > 0 ? " 많습니다." : " 적습니다."));
+            b.append(otherWay(s, n));
         }
         if (s.get("bestDate") != null && o.rows().size() > 1) {
             LocalDate d = LocalDate.parse(s.get("bestDate").toString());
             b.append(" 순매출이 가장 높았던 날은 ").append(Ko.period(d, d, day(o))).append("(").append(Ko.won(s.get("bestNetSales"))).append(")입니다.");
         }
         return b.append(today(o)).toString();
+    }
+
+    
+
+
+    private static String otherWay(Map<String, Object> s, long net) {
+        if (!(s.get("paidAmt") instanceof Number) || !(s.get("previousPaidAmt") instanceof Number) || !(s.get("previousCanceled") instanceof Number)) return "";
+        long before = Ko.num(s.get("previousPaidAmt")), paid = Ko.num(s.get("paidAmt")) - before, back = Ko.num(s.get("canceled")) - Ko.num(s.get("previousCanceled"));
+        if (net == 0 || paid == 0 || net > 0 == paid > 0 || Ko.num(s.get("netSales")) - Ko.num(s.get("previousNetSales")) != net) return "";   // 견준 기간이 조회한 기간과 다르면 세 값을 섞지 않는다
+        return " 다만 결제 금액은 앞 기간보다 " + Ko.won(Math.abs(paid)) + (before <= 0 ? "" : "(" + java.math.BigDecimal.valueOf(Math.abs(paid)).multiply(java.math.BigDecimal.valueOf(100)).divide(java.math.BigDecimal.valueOf(before), 1, java.math.RoundingMode.HALF_UP).toPlainString() + "%)")
+                + (paid > 0 ? " 많고, " : " 적고, ") + "취소·환불이 " + Ko.won(Math.abs(back)) + (back > 0 ? " 많습니다." : " 적습니다.");
     }
 
     /** 오늘이 든 기간의 합계는 아직 늘어난다 */

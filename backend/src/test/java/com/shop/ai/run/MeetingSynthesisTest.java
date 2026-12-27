@@ -63,6 +63,19 @@ class MeetingSynthesisTest {
     }
 
     @Test
+    @DisplayName("일부 줄만 읽고 한 '대부분'은 그 문장을 빼고 뺐다고 알린다. 없는 화면의 이름은 지운다. 실행의 수를 작업의 수라고 한 문장은 버린다")
+    void onlyWhatWasCounted() {
+        Map<String, Outcome> runs = Map.of("r1", read("batch_runs", Map.of(), List.of(Map.of("jobNm", "결제 만료"), Map.of("jobNm", "결제 만료"), Map.of("jobNm", "알림"))));
+        assertThat(MeetingSynthesis.kept("최근 배치 작업 3건이 끝나지 못했습니다.", "", runs, RULES)).isNull();
+        MeetingSynthesis.Checked c = check(f("순매출은 52,300,000원입니다. 대부분 주말에 팔렸습니다.", S), a("매출 분석 화면에서 날짜별 매출을 확인하세요.", S, "LOW"));
+        assertThat(c.synthesis().findings().getFirst().text()).isEqualTo("순매출은 52,300,000원입니다.");
+        assertThat(c.dropped()).isTrue();
+        assertThat(c.synthesis().actions().getFirst().text()).isEqualTo("날짜별 매출을 확인하세요.");
+        assertThat(check(f("52,300,000원의 매출은 대부분 주말에 나왔습니다.", S), "").synthesis()).isNull();
+        assertThat(MeetingSynthesis.counted("재고 위주로 확인하세요.")).isEqualTo("재고 위주로 확인하세요.");
+    }
+
+    @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {
         for (String t : List.of("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", "이익은 원가 자료가 없어 판단하기 어렵습니다.")) assertThat(check(f(t, S), "").synthesis()).as(t).isNotNull();
