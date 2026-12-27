@@ -676,6 +676,13 @@ class AiMeeting {
             }
 
             @Override public boolean stillRunning() { return to.stillRunning(); }
+            /** 총괄에게는 도구가 없어 언제나 거절되지만, 부르려 한 것은 남긴다 */
+            @Override public void toolStarted(int s, int modelSeq, String callId, String tool) {
+                last = seq(s);
+                to.toolStarted(last, seq(modelSeq), callId, tool);
+            }
+
+            @Override public void toolEnded(int s, com.shop.ai.tool.AiToolGate.Outcome o, int sentChars) { to.toolEnded(seq(s), o, sentChars); }
             @Override public void modelNotCalled(int s) { to.modelNotCalled(seq(s)); }
             @Override public void modelEnded(AiRunLoop.ModelEnd m) {
                 to.modelEnded(new AiRunLoop.ModelEnd(seq(m.seq()), m.charge(), m.stop(), m.error(), m.vendorCode(), m.requestId(), m.model(), m.permitWait()));

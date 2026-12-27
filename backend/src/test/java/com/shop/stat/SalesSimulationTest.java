@@ -126,4 +126,33 @@ class SalesSimulationTest {
     void range() {
         for (int[] a : new int[][]{{-1, 0}, {91, 0}, {0, -91}, {0, 501}}) assertThatThrownBy(() -> new Assumption(a[0], a[1])).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("금액으로 말한 할인: 컬러마다 값이 달라도 한 장에 3만원을 깎거나 같은 값에 판다. 추가 금액은 그대로다. 손풀이")
+    void byAmount() {
+        // 10만원 3장 + 20만원 1장(추가 1만원) = 510,000. 3만원씩 깎으면 7만×3 + 18만 = 390,000 → 두 배면 780,000, 할인으로 덜 받는 돈 3만×4×2
+        Sku[] skus = {sku(1, 3, 100_000, 0, 100), sku(2, 1, 200_000, 10_000, 100)};
+        Result cut = SalesSimulation.product(List.of(skus), 28, List.of(new Assumption(0, 100, 30_000L, null)), null).results().getFirst();
+        assertThat(List.of(cut.projectedAmt(), cut.diffAmt(), cut.discountGivenAmt())).containsExactly(780_000L, 270_000L, 240_000L);
+        assertThat(cut.breakEvenRt()).isEqualByComparingTo("30.8");   // 510,000 ÷ 390,000
+        // 모두 9만9천원이면 99,000×4 + 10,000 = 406,000
+        Result set = SalesSimulation.product(List.of(skus), 28, List.of(new Assumption(0, 0, null, 99_000L)), null).results().getFirst();
+        assertThat(set.projectedAmt()).isEqualTo(406_000);
+        // 10만원에서 2만원은 20%와 같다
+        assertThat(SalesSimulation.product(List.of(skus[0]), 28, List.of(new Assumption(0, 30, 20_000L, null)), 40).results().getFirst()).usingRecursiveComparison().ignoringFields("assumption").withEqualsForType((a, b) -> a.compareTo(b) == 0, BigDecimal.class)
+                .isEqualTo(run(20, 30, 40, 28, skus[0]).results().getFirst());
+        assertThat(List.of(SalesSimulation.fits(99_000, new Assumption(0, 0, null, 99_000L)), SalesSimulation.fits(98_000, new Assumption(0, 0, null, 99_000L)), SalesSimulation.fits(30_000, new Assumption(0, 0, 30_000L, null)))).containsExactly(true, false, false);
+        for (Runnable bad : List.<Runnable>of(() -> new Assumption(10, 0, 1_000L, null), () -> new Assumption(0, 0, 1_000L, 2_000L), () -> new Assumption(0, 0, 0L, null))) assertThatThrownBy(bad::run).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("목표에서 거꾸로: 필요한 주문 변화를 다시 넣으면 목표 금액이 나온다. 수량은 모자라지 않게 올린다")
+    void needed() {
+        Result r = run(20, 0, null, 28, sku(1, 10, 100_000, 0, 100)).results().getFirst();   // 기준 1,000,000, 할인 뒤 800,000
+        SalesSimulation.Needed n = SalesSimulation.needed(r.sameQtyAmt(), 10, new BigDecimal("1100000"));
+        assertThat(n.changeRt()).isEqualByComparingTo("37.5");
+        assertThat(n.qty()).isEqualTo(14);   // 13.75장
+        assertThat(SalesSimulation.needed(r.sameQtyAmt(), 10, new BigDecimal("1000000")).changeRt()).isEqualByComparingTo(r.breakEvenRt());
+        assertThat(SalesSimulation.needed(r.sameQtyAmt(), 10, new BigDecimal("400000")).changeRt()).isEqualByComparingTo("-50");
+    }
 }

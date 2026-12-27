@@ -493,4 +493,34 @@ class FindToolsTest {
         assertThat(found.rows().getFirst().get("sizesInStock").toString()).contains("M");
         assertThat(AiAnswerReader.usedRows(raw.replace("measurements", "sizesInStock"), Map.of("r1", outcome(found))).toString()).contains("styleNo").doesNotContain("sizesInStock");
     }
+
+    private static List<Object> found(Rows r) { return r.rows().stream().map(x -> x.get("styleNo")).toList(); }
+
+    @Test
+    @DisplayName("방금 보인 상품 가운데서만 찾고, 화면에 상품이 없으면 모두에서 찾는다. 앞의 조건은 그대로 이어진다")
+    void among() {
+        SearchState s = SearchState.EMPTY.show(List.of("MW26FWCT102", "MW26FWCT103", "MW26FWCT105"));
+        assertThat(found(run(s, "Only the ones you just showed me that I can buy", "among", "Y"))).containsExactly("MW26FWCT102", "MW26FWCT103", "MW26FWCT105");
+        assertThat(found(run(s.set(Kind.COLOR, List.of("BLACK"), true), "방금 보여 준 것 중에서 25만 원 이하만", "among", "Y", "maxPrice", 250_000))).containsExactly("MW26FWCT105");
+        assertThat(found(run(SearchState.EMPTY, "그중에서 골라 줘", "among", "Y"))).hasSize(6);
+    }
+
+    @Test
+    @DisplayName("다른 색을 달라고 하면 그 색을 뺀다. 고객이 그렇게 말하지 않았으면 모델의 인자로는 빼지 않고, 꼭 그 색이라고 한 것도 지킨다")
+    void avoidColors() {
+        Rows r = run(SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), false, SearchState.Source.PHOTO), "이거랑 비슷한데 색은 다른 걸로", "avoidColors", "BLACK");
+        assertThat(found(r)).containsExactly("MW26FWCT102");
+        assertThat(r.conditions()).containsEntry("withoutColors", "BLACK").doesNotContainKey("cannotFilterBy");
+        assertThat(found(run(SearchState.EMPTY, "Something like this in another color", "avoidColors", "BLACK"))).containsExactly("MW26FWCT102");
+        assertThat(found(run(SearchState.EMPTY, "Something like this", "avoidColors", "BLACK"))).hasSize(6);
+        assertThat(found(run(SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), true), "다른 색은 싫어요", "avoidColors", "BLACK"))).hasSize(5).doesNotContain("MW26FWCT102");
+        assertThat(found(run(SearchState.EMPTY, "not black, please"))).as("모델이 빠뜨려도 고객의 글로 뺀다").containsExactly("MW26FWCT102");
+    }
+
+    @Test
+    @DisplayName("상품의 글에서 찾는 말은 상품을 줄이지 않고, 도구 기록의 조건에도 남지 않는다")
+    void look() {
+        assertThat(found(run(SearchState.EMPTY, "출근할 때 입을 옷", "look", "tailored, wool"))).hasSize(6).startsWith("MW26FWCT101", "MW26FWCT102");
+        assertThat(run(SearchState.EMPTY, "출근할 때 입을 옷", "look", "wool").conditions()).doesNotContainValue("wool");
+    }
 }

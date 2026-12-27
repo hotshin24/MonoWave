@@ -221,6 +221,30 @@ test("[가짜 응답] 사진: 형식을 가리고, 서버가 거절한 사진 �
   await expect(page.getByLabel("Title (required)")).toHaveValue("Hello");
 });
 
+test("[가짜 응답] PDF: 서버가 받을 때만 고를 수 있고, 하나만, 파일 이름 그대로 보내며, 못 여는 까닭을 옆에 적는다", async ({ page }) => {
+  let posted = "";
+  await form(page, (r) => ((posted = r.request().postDataBuffer()?.toString("latin1") ?? ""), send(r, errors.photo("PDF_ENCRYPTED", 0))));
+  const input = page.locator('input[type="file"]');
+  await expect(input).toHaveAttribute("accept", "image/jpeg,image/png");
+  await page.route("**/api/members/me/inquiries/options", (r) => json(r, { ...options, pdfAllowed: true, pdfPageMax: 20 }));
+  await page.reload();
+  await expect(input).toHaveAttribute("accept", "image/jpeg,image/png,application/pdf");
+  const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
+  await input.setInputFiles([pdf("receipt.pdf"), pdf("second.pdf")]);
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Remove receipt.pdf" }) }); // 이름은 글과 단추 두 곳에 있다
+  await expect(row).toBeVisible();
+  await expect(page.getByText("You can add one PDF.")).toBeVisible();
+  await expect(page.getByText("One PDF, up to 20 pages.")).toBeVisible();
+  await clean(page);
+  await pick(page, /Topic/, "Something else");
+  await write(page);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(row).toContainText("This PDF is locked with a password.");
+  if (posted) expect(posted).toContain('filename="receipt.pdf"'); // WebKit은 보낸 파일 내용을 보여 주지 않을 때가 있다
+  await page.getByRole("button", { name: "Remove receipt.pdf" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 async function detail(page: Page, q: object, on: Record<string, (r: Route) => unknown> = {}) {
   await member(page, { [`/api/members/me/inquiries/${inquiries.received.inquiryNo}`]: (r) => json(r, q), "/api/members/me/inquiries/*/attachments/*": (r) => r.fulfill({ contentType: "image/png", body: PNG }), ...on });
   await page.goto(`${CUSTOMER}/account/inquiries/${inquiries.received.inquiryNo}`);
@@ -277,6 +301,46 @@ test("[가짜 응답] 끝난 문의는 새 문의로 잇고, 철회는 답이 �
   await expect(page.getByText("This follows your inquiry Q20261225-104233.")).toBeVisible();
   await expect(page.getByRole("combobox", { name: /Topic/ })).toContainText("Delivery status or delay");
 });
+test("[가짜 응답] 만족도: 별점은 꼭 고르고, 한 번 남기면 고칠 수 없으며, 그사이 막혔으면 알린다", async ({ page }) => {
+  const sent: unknown[] = [];
+  const to = inquiries.toRate;
+  const rated = { ...to, canRate: false, satisfaction: { ...to.satisfaction, score: 5, submittedAt: "2099-01-02T10:00:00" } }; // 그사이 다른 창에서 남긴 것
+  await detail(page, to, {
+    [`/api/members/me/inquiries/${to.inquiryNo}`]: (r) => json(r, sent.length ? rated : to),
+    "/api/members/me/inquiries/*/satisfaction": (r) => (sent.push(r.request().postDataJSON()), send(r, errors.conflict)),
+  });
+  const button = page.getByRole("button", { name: "Send rating" });
+  await expect(page.getByText("You can rate this until Jan 8, 2099.")).toBeVisible();
+  await button.click();
+  await expect(page.getByText("Choose a rating.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await clean(page);
+  await page.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await page.getByLabel("Anything to add? (optional)").fill("  Quick reply ");
+  await button.click();
+  await expect(page.getByText("already been rated, or the time to rate it has passed")).toBeVisible();
+  expect(sent).toEqual([{ score: 4, comment: "Quick reply" }]);
+  await expect(button).toBeDisabled();
+  await page.getByRole("button", { name: "Show this inquiry again" }).click();
+  await expect(page.getByRole("region", { name: "Your rating" })).toContainText("5 out of 5");
+  await expect(button).toHaveCount(0);
+});
+
+test("[가짜 응답] 만족도: 남긴 점수는 글자 그대로 보이고, 묻지 않는 문의에는 칸이 없다", async ({ page }) => {
+  const to = inquiries.toRate;
+  await detail(page, to, { "/api/members/me/inquiries/*/satisfaction": (r) => json(r, { ...to, canRate: false, satisfaction: { ...to.satisfaction, score: 4, comment: "Quick <b>reply</b>", submittedAt: "2099-01-02T10:00:00" } }) });
+  await page.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await page.getByRole("button", { name: "Send rating" }).click();
+  await expect(page.getByText("Thanks for your rating.")).toBeVisible();
+  const mine = page.getByRole("region", { name: "Your rating" });
+  await expect(mine).toContainText("4 out of 5");
+  await expect(mine).toContainText("Quick <b>reply</b>");
+  await expect(page.getByRole("button", { name: "Send rating" })).toHaveCount(0);
+  await detail(page, inquiries.autoClosed);
+  await expect(page.getByText("This inquiry is closed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send rating" })).toHaveCount(0);
+});
+
 test("[가짜 응답] 철회: 성공과, 답이 먼저 온 경우", async ({ page }) => {
   let read = 0, n = 0;
   await detail(page, {}, {

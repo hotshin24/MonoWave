@@ -76,7 +76,21 @@ public class ProductSearch {
     public ProductSearch(ProductQueryService products) { this.products = products; }
 
     /** 한 번 읽은 것. 조건을 바꿔 가며 세는 동안 다시 읽지 않는다 */
-    private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut, SalesChannel channel) {}
+    private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut, SalesChannel channel, Within within) {}
+
+    /**
+     * 조건이 아니라 이번 물음에만 쓰는 것. 대화 상태에 남기지 않는다.
+     * @param only 이 품번 가운데서만 ("방금 보여준 것 중에서"). 비었으면 모두
+     * @param look 상품의 이름, 설명, 소재에서 찾는 말. 거르지 않고 많이 맞는 것을 앞에 둔다: 쓰임새나 느낌은 맞다, 아니다로 자를 수 없다
+     */
+    public record Within(Collection<String> only, List<String> look) {
+        public static final Within ALL = new Within(List.of(), List.of());
+
+        private long fits(Hit h) {
+            String text = (h.styleNm + " " + h.summary + " " + h.materials).toLowerCase(java.util.Locale.ROOT);
+            return look.stream().map(w -> w.strip().toLowerCase(java.util.Locale.ROOT)).filter(w -> !w.isEmpty()).distinct().filter(w -> java.util.regex.Pattern.compile("\\b" + java.util.regex.Pattern.quote(w)).matcher(text).find()).count();
+        }
+    }
 
     public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit) { return search(asked, more, withSoldOut, limit, List.of(), List.of()); }
 
@@ -95,7 +109,11 @@ public class ProductSearch {
     }
 
     public Result search(SalesChannel channel, SearchState asked, boolean more, boolean withSoldOut, int limit, Collection<Kind> remove, Collection<Condition> change) {
-        Read read = read(channel, asked);
+        return search(channel, asked, more, withSoldOut, limit, remove, change, Within.ALL);
+    }
+
+    public Result search(SalesChannel channel, SearchState asked, boolean more, boolean withSoldOut, int limit, Collection<Kind> remove, Collection<Condition> change, Within within) {
+        Read read = read(channel, asked, within);
 
         SearchState used = asked;
         List<Condition> relaxed = new ArrayList<>();
@@ -118,8 +136,8 @@ public class ProductSearch {
         Set<String> seen = new HashSet<>(asked.shown());
         int remaining = (int) all.stream().filter(h -> !seen.contains(h.styleNo)).count();
         List<Hit> rows = new ArrayList<>(all.stream().map(h -> seen.contains(h.styleNo) ? seen(h) : h).toList());
-        if (more) rows.removeIf(Hit::seen);
-        else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
+        if (more && within.only.isEmpty()) rows.removeIf(Hit::seen);
+        else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing((Hit h) -> h.seen && within.only.isEmpty()).thenComparing(Hit::liningOnly).thenComparing(Comparator.comparingLong(within::fits).reversed()));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
                 withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(channel), List.of(), withoutPrice(read, used), List.of());
     }
@@ -148,14 +166,14 @@ public class ProductSearch {
         return read.cut || free.conditions().size() == s.conditions().size() ? null : (Integer) match(read, free, true).size();
     }
 
-    private Read read(SalesChannel channel, SearchState s) {
+    private Read read(SalesChannel channel, SearchState s, Within within) {
         boolean[] cut = {false};
         List<ProductCard> cards = load(channel, s, cut);
         Set<String> not = new HashSet<>(s.excluded());
-        cards.removeIf(p -> not.contains(p.styleNo));
+        cards.removeIf(p -> not.contains(p.styleNo) || !within.only.isEmpty() && !within.only.contains(p.styleNo));
         Map<Long, SearchText> texts = new HashMap<>();
         products.searchTexts(cards.stream().map(p -> p.styleId).toList()).forEach(t -> texts.put(t.styleId(), t));
-        return new Read(cards, products.colorFamilies(), texts, cut[0], channel);
+        return new Read(cards, products.colorFamilies(), texts, cut[0], channel, within);
     }
 
     private Map<String, String> categories(SalesChannel channel) {
@@ -197,7 +215,7 @@ public class ProductSearch {
     private static List<Hit> match(Read read, SearchState s, boolean buyable) {
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE), below = s.price(Kind.PRICE_BELOW);
         List<String> colors = s.values(Kind.COLOR), sizes = s.values(Kind.SIZE), materials = s.values(Kind.MATERIAL);
-        boolean sale = s.has(Kind.ON_SALE);
+        boolean sale = s.has(Kind.ON_SALE), refuses = COLOR_FAMILIES.stream().anyMatch(f -> s.refused(Kind.COLOR, f));
         List<Hit> out = new ArrayList<>();
         for (ProductCard p : read.cards) {
             SearchText t = read.texts.get(p.styleId);
@@ -213,7 +231,8 @@ public class ProductSearch {
             boolean anyBuyable = false;
             Set<String> names = new java.util.LinkedHashSet<>(), left = new java.util.LinkedHashSet<>();
             for (ColorChip ch : p.colors) {
-                if (!colors.isEmpty() && !colors.contains(read.families.get(ch.colorCd))) continue;
+                String family = read.families.get(ch.colorCd);
+                if (colors.isEmpty() ? family != null && s.refused(Kind.COLOR, family) : !colors.contains(family)) continue;   // 싫다고 한 색은 빼고, 색을 말했으면 그 색만
                 int rate = ch.discountRt == null ? 0 : ch.discountRt;
                 if (sale && rate == 0) continue;
                 BigDecimal best = null;
@@ -238,7 +257,7 @@ public class ProductSearch {
                 names.add(ch.colorDisplayNm);
             }
             if (names.isEmpty() || !buyable && anyBuyable) continue;
-            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), lining, false));
+            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() && !refuses ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), lining, false));
         }
         if (s.sort() == Sort.PRICE_ASC) out.sort(Comparator.comparing(Hit::price));
         return out;
@@ -274,6 +293,6 @@ public class ProductSearch {
 
     /** 이미 읽은 카드로 센다. 분류와 성별은 읽을 때 거르는 조건이라 다시 읽는다: 모자처럼 모두 공용이면 성별을 고른 목록에 없다 */
     private int count(Read read, SearchState to, Kind changed) {
-        return match(changed == Kind.CATEGORY || changed == Kind.GENDER ? read(read.channel(), to) : read, to, true).size();
+        return match(changed == Kind.CATEGORY || changed == Kind.GENDER ? read(read.channel(), to, read.within()) : read, to, true).size();
     }
 }

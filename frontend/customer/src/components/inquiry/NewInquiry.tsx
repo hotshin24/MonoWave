@@ -89,7 +89,7 @@ function Editor({ options, start }: { options: Options; start: Start }) {
   const [styleNo, setStyleNo] = useState(start.styleNo ?? "");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const pics = usePhotos(options.photoMax, options.photoMaxBytes);
+  const pics = usePhotos(options);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [error, setError] = useState<InquiryError | null>(null);
   const [busy, setBusy] = useState(false);

@@ -43,6 +43,8 @@ class FindTools {
     private static final int SOLD_OUT = 4;
     private static final String FAMILY = "BLACK|WHITE|GRAY|BEIGE|BROWN|NAVY|BLUE|GREEN|KHAKI|RED|PINK|PURPLE|YELLOW|ORANGE|MULTI";
     private static final String FIBER = com.shop.ai.search.Materials.names();
+    /** 색을 바꿔 달라는 말. "말고"와 "빼고"는 Said.rejects가 본다 */
+    private static final java.util.regex.Pattern OTHER_COLOR = java.util.regex.Pattern.compile("다른\\s*(?:색|컬러|칼라)|(?:색|컬러|칼라)\\S{0,3}\\s*(?:만\\s*)?(?:다른|다르|바꾸|바꿔)|\\b(?:another|different|other|new) colou?rs?\\b|\\bcolou?rs?\\b.{0,12}\\bdifferent\\b");
     private static final String KINDS = "COLOR|SIZE|MATERIAL|ON_SALE|MIN_PRICE";
 
     private final ProductQueryService products;
@@ -91,6 +93,9 @@ class FindTools {
                         Param.number("minPrice", "At least, in won", false, 0, WON).notKept(), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON).notKept(), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON).notKept(),
                         Param.no("colors", "1-3 of " + FAMILY.replace("|", ", "), false, some(FAMILY, 3)), Param.no("sizes", "1-3 sizes: XS to XXL, FREE, waist like W30, shoes like S250", false, some("[A-Z0-9]{1,10}", 3)).notKept(),
                         Param.no("materials", "1-3 of " + FIBER.replace("|", ", "), false, some(FIBER, 3)), Param.code("onSale", "Y for discounted items only", false, Set.of("Y")),
+                        Param.no("avoidColors", "1-3 colors the shopper does not want, from the same list. For \"like this but in another color\", the color of that item", false, some(FAMILY, 3)),
+                        Param.no("look", "1-6 plain English words to look for in product names and descriptions when the shopper describes a use, a feeling or a detail, e.g. the qualities such clothes have. Not a filter: products with more of these words come first", false, some(" ?[A-Za-z][A-Za-z -]{1,24}", 6)).notKept(),
+                        Param.code("among", "Y to look only among \"Products on screen in order\", when the shopper asks about the ones just shown", false, Set.of("Y")),
                         Param.no("prefer", "Which of these filters the shopper only prefers (\"ideally\", \"if possible\", \"되도록\"): " + KINDS.replace("|", ", "), false, some(KINDS, 5)),
                         Param.no("askToRemove", "Required filters the shopper may want to drop: " + KINDS.replace("|", ", ") + ", GENDER, MAX_PRICE", false, some(KINDS + "|GENDER|MAX_PRICE", 5)),
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
@@ -183,12 +188,18 @@ class FindTools {
         if (!refused.isEmpty()) s = s.exclude(refused);   // 모델이 빠뜨려도 뺀다
         if (c.code("sort") != null) s = s.sort(Sort.valueOf(c.code("sort")));
 
+        if (c.code("avoidColors") != null && (said.rejects() || OTHER_COLOR.matcher(c.talk().said().toLowerCase(java.util.Locale.ROOT)).find())) {
+            for (String v : list(c, "avoidColors")) if (!s.required(Kind.COLOR) || !s.values(Kind.COLOR).contains(v)) s = s.remove(Kind.COLOR, v).refuse(Kind.COLOR, v);   // 고객이 꼭 그 색이라고 한 것은 모델의 인자로 빼지 않는다
+        }
+
         SearchState state = s;
         List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();
         remove = new ArrayList<>(remove);
         for (Kind k : READ) if (state.has(k) && !remove.contains(k) && asked.stream().noneMatch(a -> a.kind() == k) && stated.takesBack(k, state.values(k))) remove.add(k);   // 거두는 말을 모델이 알아듣지 못해도 말없이 남기지 않는다 (: 누르는 것이 동의다)
-        Result r = search.search(c.talk().screen().channel(), s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked);
-        r = r.telling(stated.notes(r.state(), r.categories()), gone);
+        Result r = search.search(c.talk().screen().channel(), s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked,
+                new ProductSearch.Within(c.code("among") == null ? List.of() : s.last(), list(c, "look")));
+        List<String> left = r.state().has(Kind.COLOR) ? List.of() : ProductSearch.COLOR_FAMILIES.stream().filter(v -> state.refused(Kind.COLOR, v)).map(v -> "Not " + SearchAnswer.label(Kind.COLOR, v, Map.of())).toList();   // 이제 뺀 색이다
+        r = r.telling(stated.notes(r.state(), r.categories()).stream().filter(n -> !left.contains(n)).toList(), gone);
         List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
                 r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();
         Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
@@ -199,6 +210,8 @@ class FindTools {
         Map<String, Object> used = new LinkedHashMap<>();
         r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), x.value(), (a, b) -> a + "," + b));
         used.put("sort", r.state().sort().name());
+        if (!left.isEmpty()) used.put("withoutColors", String.join(", ", ProductSearch.COLOR_FAMILIES.stream().filter(v -> state.refused(Kind.COLOR, v)).toList()));
+        if (c.code("among") != null && !state.last().isEmpty()) used.put("among", "products on screen");
         if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + x.value()).toList()));
         if (!r.notApplied().isEmpty()) used.put("cannotFilterBy", String.join(", ", r.notApplied()));
         return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r, c.talk().said(), c.code("noFilter")));

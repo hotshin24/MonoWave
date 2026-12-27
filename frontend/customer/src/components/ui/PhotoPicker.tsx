@@ -6,7 +6,8 @@ import styles from "./PhotoPicker.module.css";
 
 // 새 공용 : 사진 고르기와 미리 보기. 형식·크기 검사와 줄이기는 쓰는 쪽이 한다.
 // removed: 저장된 사진을 빼기로 한 것(저장 전에는 Undo). children: 사진마다 붙일 내용(활용 동의 등).
-export type PickedPhoto = { key: string; url: string | null; removed?: boolean; error?: string };
+// name: 그림으로 볼 수 없는 파일(PDF)의 이름. 사진 자리에 이름을 적는다.
+export type PickedPhoto = { key: string; url: string | null; name?: string; removed?: boolean; error?: string };
 
 type Props = {
   legend: string;
@@ -16,13 +17,14 @@ type Props = {
   busy?: boolean;
   error?: string | null;
   hint?: ReactNode;
+  addLabel?: string;
   onAdd: (files: File[]) => void;
   onRemove: (key: string) => void;
   onUndo?: (key: string) => void;
   children?: (photo: PickedPhoto) => ReactNode;
 };
 
-export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, onAdd, onRemove, onUndo, children }: Props) {
+export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, addLabel = "Add photos", onAdd, onRemove, onUndo, children }: Props) {
   const id = useId();
   const full = photos.filter((p) => !p.removed).length >= max;
   // 누른 단추가 사라져도 초점이 쪽 맨 위로 튀지 않게: 같은 줄에 생기는 단추(Remove ↔ Undo), 줄이 없어졌으면 Add photos로
@@ -40,6 +42,7 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
               <div className={`${styles.thumb} ${p.removed ? styles.removed : ""}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 안의 blob: 주소라 next/image가 줄일 수 없음 */}
                 {p.url && <img src={p.url} alt={`Selected photo ${i + 1}`} />}
+                {p.name && <span className={styles.file} aria-hidden>PDF</span>}
               </div>
               <div className={styles.side}>
                 {p.removed ? (
@@ -52,8 +55,9 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
                   </p>
                 ) : (
                   <>
+                    {p.name && <span className={styles.name}>{p.name}</span>}
                     <button id={`${id}-${p.key}`} type="button" className={form.textLink} onClick={() => act(p.key, onRemove)}>
-                      Remove<span className={styles.srOnly}> photo {i + 1}</span>
+                      Remove<span className={styles.srOnly}> {p.name ?? `photo ${i + 1}`}</span>
                     </button>
                     {children?.(p)}
                   </>
@@ -82,7 +86,7 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
             if (files.length) onAdd(files);
           }}
         />
-        <label htmlFor={id} className={styles.addButton}>{busy ? "Preparing photos…" : "Add photos"}</label>
+        <label htmlFor={id} className={styles.addButton}>{busy ? "Preparing photos…" : addLabel}</label>
       </div>
       {error && (
         <p id={`${id}-err`} className={styles.error} role="alert">

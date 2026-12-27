@@ -29,9 +29,17 @@ public final class SalesSimulation {
         boolean sells() { return salePrice != null; }
     }
 
-    /** 사람이 넣은 가정: 지금 판매가에서의 할인율(%), 주문량 변화(%) */
-    public record Assumption(int discountRt, int qtyChangeRt) {
+    /**
+     * 사람이 넣은 가정: 지금 판매가에서의 할인율(%), 주문량 변화(%). 금액으로 말한 할인은 상품 하나에서만 쓰고 그때 할인율은 0이다
+     *
+     * @param cutAmt 한 장에 깎는 금액. 없으면 null
+     * @param setAmt 컬러와 상관없이 이 판매가로. 없으면 null
+     */
+    public record Assumption(int discountRt, int qtyChangeRt, Long cutAmt, Long setAmt) {
+        public Assumption(int discountRt, int qtyChangeRt) { this(discountRt, qtyChangeRt, null, null); }
+
         public Assumption {
+            if ((discountRt != 0 ? 1 : 0) + (cutAmt != null ? 1 : 0) + (setAmt != null ? 1 : 0) > 1 || cutAmt != null && cutAmt <= 0 || setAmt != null && setAmt <= 0) throw new IllegalArgumentException("할인은 하나로만");
             if (discountRt < 0 || discountRt > DISCOUNT_MAX || qtyChangeRt < CHANGE_MIN || qtyChangeRt > CHANGE_MAX) throw new IllegalArgumentException("범위 밖의 가정");
         }
     }
@@ -44,10 +52,25 @@ public final class SalesSimulation {
      * @param stockLimitedAmt 사이즈마다 가정한 주문량과 지금 재고 가운데 적은 쪽만큼 팔린 금액. 재고가 모두 팔린 금액이 아니다 (그것은 SellOut). 재고를 볼 수 없으면 null
      * @param discountGivenAmt 할인으로 덜 받는 금액
      * @param breakEvenRt 매출이 그대로이려면 필요한 주문 증가(%)
+     * @param sameQtyAmt 주문량이 그대로일 때 새 판매가로 판 금액. 반올림하지 않은 값
      * @param soldOut SKU마다 며칠 뒤 떨어지는지. 순서는 받은 순서
      */
     public record Result(Assumption assumption, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
-                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut, List<SellOut> sellOut) {}
+                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut, List<SellOut> sellOut, BigDecimal sameQtyAmt) {}
+
+    /** 목표 금액에 닿으려면 필요한 주문 변화(%)와 수량(올림). 거꾸로 구한 값이고 예상이 아니다 */
+    public record Needed(BigDecimal changeRt, long qty) {}
+
+    /** @param soldQty 기준값에 들어간 판매 수량 */
+    public static Needed needed(BigDecimal sameQtyAmt, long soldQty, BigDecimal targetAmt) {
+        return new Needed(percent(targetAmt.subtract(sameQtyAmt), sameQtyAmt), targetAmt.multiply(BigDecimal.valueOf(soldQty)).divide(sameQtyAmt, 0, RoundingMode.CEILING).longValueExact());
+    }
+
+    /** 이 판매가에 걸 수 있는 할인인가: 새 값이 0원보다 크고 지금 값보다 높지 않다 */
+    public static boolean fits(long salePrice, Assumption a) {
+        BigDecimal p = price(salePrice, a);
+        return p.signum() > 0 && p.compareTo(BigDecimal.valueOf(salePrice)) <= 0;
+    }
 
     /** 지금 재고가 모두 팔린다고 할 때의 금액 (재고 × 새 판매가). 판매량과 상관없고 수요의 예측이 아니다. 재고를 볼 수 없으면 null */
     public record SellOut(long skuId, Long qty, Long amt) {}
@@ -63,7 +86,8 @@ public final class SalesSimulation {
         List<Sku> selling = skus.stream().filter(Sku::sells).toList();
         long qty = selling.stream().mapToLong(Sku::soldQty).sum(), dropped = skus.stream().filter(s -> !s.sells()).mapToLong(Sku::soldQty).sum();
         BigDecimal priced = sum(selling.stream().map(s -> times(s.soldQty(), s.salePrice())).toList()), extra = sum(selling.stream().map(s -> times(s.soldQty(), s.extraPrice())).toList());
-        return calculate(qty, dropped, priced, extra, assumptions, costRt, a -> selling.stream().anyMatch(s -> s.stockQty() == null) ? null : won(sum(selling.stream().map(s ->
+        return calculate(qty, dropped, priced, extra, assumptions, costRt, a -> sum(selling.stream().map(s -> price(s.salePrice(), a).multiply(BigDecimal.valueOf(s.soldQty()))).toList()),
+                a -> selling.stream().anyMatch(s -> s.stockQty() == null) ? null : won(sum(selling.stream().map(s ->
                         demand(s.soldQty(), a).min(BigDecimal.valueOf(Math.max(0, s.stockQty()))).multiply(price(s.salePrice(), a).add(BigDecimal.valueOf(s.extraPrice())))).toList())),
                 a -> selling.stream().map(s -> new SoldOut(s.skuId(), days(s, periodDays, a))).toList(),
                 a -> selling.stream().map(s -> sellOut(s, a)).toList());
@@ -71,10 +95,10 @@ public final class SalesSimulation {
 
     /** 전체: 상품마다 가격과 재고가 달라 지난 금액에 바로 곱하고 재고는 보지 않는다 */
     public static Outcome total(long soldQty, long soldAmt, List<Assumption> assumptions, Integer costRt) {
-        return calculate(soldQty, 0, BigDecimal.valueOf(soldAmt), BigDecimal.ZERO, assumptions, costRt, a -> null, a -> List.of(), a -> List.of());
+        return calculate(soldQty, 0, BigDecimal.valueOf(soldAmt), BigDecimal.ZERO, assumptions, costRt, a -> part(BigDecimal.valueOf(soldAmt), 100 - a.discountRt()), a -> null, a -> List.of(), a -> List.of());
     }
 
-    private static Outcome calculate(long qty, long dropped, BigDecimal priced, BigDecimal extra, List<Assumption> assumptions, Integer costRt,
+    private static Outcome calculate(long qty, long dropped, BigDecimal priced, BigDecimal extra, List<Assumption> assumptions, Integer costRt, java.util.function.Function<Assumption, BigDecimal> discounted,
                                      java.util.function.Function<Assumption, Long> byStock, java.util.function.Function<Assumption, List<SoldOut>> soldOut,
                                      java.util.function.Function<Assumption, List<SellOut>> sellOut) {
         BigDecimal base = priced.add(extra);
@@ -83,17 +107,19 @@ public final class SalesSimulation {
         BigDecimal cost = costRt == null ? null : part(base, costRt);   // 한 장의 원가는 할인해도 그대로라 지금 판매가를 기준으로 한다
         List<Result> out = new ArrayList<>();
         for (Assumption a : assumptions) {
-            BigDecimal grown = part(priced, 100 + a.qtyChangeRt()), one = part(priced, 100 - a.discountRt()).add(extra);
+            BigDecimal after = discounted.apply(a), one = after.add(extra);
             BigDecimal projected = part(one, 100 + a.qtyChangeRt());
             long amt = won(projected);
-            out.add(new Result(a, demand(qty, a).setScale(1, RoundingMode.HALF_UP), amt, amt - baseAmt, percent(BigDecimal.valueOf(amt - baseAmt), base), won(part(grown, a.discountRt())),
-                    byStock.apply(a), percent(base.subtract(one), one), cost == null ? null : won(projected.subtract(part(cost, 100 + a.qtyChangeRt()))), soldOut.apply(a), sellOut.apply(a)));
+            out.add(new Result(a, demand(qty, a).setScale(1, RoundingMode.HALF_UP), amt, amt - baseAmt, percent(BigDecimal.valueOf(amt - baseAmt), base), won(part(priced.subtract(after), 100 + a.qtyChangeRt())),
+                    byStock.apply(a), percent(base.subtract(one), one), cost == null ? null : won(projected.subtract(part(cost, 100 + a.qtyChangeRt()))), soldOut.apply(a), sellOut.apply(a), one));
         }
         return new Outcome(new Base(baseAmt, qty, dropped, cost == null ? null : won(base.subtract(cost))), out);
     }
 
     /** 새 판매가. 10원 단위가 아닐 수 있다 */
-    public static BigDecimal price(long salePrice, Assumption a) { return part(BigDecimal.valueOf(salePrice), 100 - a.discountRt()); }
+    public static BigDecimal price(long salePrice, Assumption a) {
+        return a.setAmt() != null ? BigDecimal.valueOf(a.setAmt()) : a.cutAmt() != null ? BigDecimal.valueOf(salePrice - a.cutAmt()) : part(BigDecimal.valueOf(salePrice), 100 - a.discountRt());
+    }
 
     /** 정가에서 얼마나 내린 값인지 (%) */
     public static BigDecimal fromListPrice(BigDecimal price, long listPrice) { return percent(BigDecimal.valueOf(listPrice).subtract(price), BigDecimal.valueOf(listPrice)); }

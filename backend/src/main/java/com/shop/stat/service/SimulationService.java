@@ -48,9 +48,15 @@ public class SimulationService {
     /** @param soldOutDt 날짜로 말하지 않을 만큼 멀면 null이고 days는 있다. 기간에 안 팔렸거나 재고를 볼 수 없으면 둘 다 null */
     public record SoldOut(String skuNo, String color, String size, Long days, LocalDate soldOutDt) {}
 
+    /** @param sameQtyAmt 주문량이 그대로일 때 새 판매가로 판 금액. 목표에서 거꾸로 구할 때 쓴다 */
     public record Scenario(int discountRt, int qtyChangeRt, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
                            BigDecimal breakEvenRt, boolean breakEvenInRange, Long afterCostAmt, List<NewPrice> prices, SoldOut firstSoldOut, List<SoldOut> soldOut,
-                           List<SellOut> sellOut) {
+                           List<SellOut> sellOut, BigDecimal sameQtyAmt) {
+        public Scenario(int discountRt, int qtyChangeRt, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
+                        BigDecimal breakEvenRt, boolean breakEvenInRange, Long afterCostAmt, List<NewPrice> prices, SoldOut firstSoldOut, List<SoldOut> soldOut, List<SellOut> sellOut) {
+            this(discountRt, qtyChangeRt, projectedQty, projectedAmt, diffAmt, diffRt, discountGivenAmt, stockLimitedAmt, breakEvenRt, breakEvenInRange, afterCostAmt, prices, firstSoldOut, soldOut, sellOut, null);
+        }
+
         /** 모든 사이즈의 지금 재고가 다 팔린다고 할 때의 금액. 비교표와 회의실의 글이 함께 쓴다. 하나라도 볼 수 없으면 null */
         public Long sellOutAmt() { return sellOut.isEmpty() || sellOut.stream().anyMatch(s -> s.amt() == null) ? null : Long.valueOf(sellOut.stream().mapToLong(SellOut::amt).sum()); }
 
@@ -119,7 +125,10 @@ public class SimulationService {
         List<Sku> skus = rows.stream().map(r -> new Sku(num(r.get("SKU_ID")), num(r.get("ORDER_QTY")), sells(r) ? won(r.get("SALE_PRICE_AMT")) : null, num(r.get("EXTRA_PRICE_AMT")),
                 everyWarehouse ? num(r.get("ORDERABLE_QTY")) : null)).toList();
         long days = days(p);
-        Outcome o = SalesSimulation.product(skus, days, assumptions, costRt);
+        boolean fits = skus.stream().filter(s -> s.salePrice() != null).allMatch(s -> assumptions.stream().allMatch(a -> SalesSimulation.fits(s.salePrice(), a)));
+        Outcome o = fits ? SalesSimulation.product(skus, days, assumptions, costRt) : new Outcome(null, List.of());
+        if (!fits) notes.add("넣은 금액이 지금 판매가보다 높거나, 깎으면 0원 이하가 되는 컬러가 있어 할인으로 계산하지 않았습니다. 지금 판매가는 "
+                + String.join(", ", rows.stream().filter(SimulationService::sells).map(r -> r.get("COLOR_DISPLAY_NM") + " " + String.format("%,d", won(r.get("SALE_PRICE_AMT"))) + "원").distinct().toList()) + "입니다.");
         long sold = rows.stream().filter(SimulationService::sells).mapToLong(r -> num(r.get("ORDER_AMT"))).sum();
         int unknown = stats.unconfirmedProductDays(p.from(), p.to());
         if (unknown > 0) notes.add("상품 판매 집계가 끝났는지 확인하지 못한 날이 " + unknown + "일 있습니다. 그날의 판매는 빠졌을 수 있습니다.");
@@ -127,8 +136,8 @@ public class SimulationService {
         else if (!everyWarehouse) notes.add("일부 창고만 담당하고 있어 재고와 소진일은 보이지 않습니다.");
         else notes.add("앞으로 들어올 재고는 자료가 없어 넣지 않았습니다.");
         if (!list) notes.add("이 상품의 정가와 할인 한도를 볼 권한이 없어 결재가 필요한지는 알 수 없습니다.");
-        if (o.base() == null) notes.add("이 기간에 지금 파는 상품의 판매가 없어 계산할 수 없습니다.");
-        else if (o.base().droppedQty() > 0) notes.add("이제 팔지 않는 사이즈의 판매 " + o.base().droppedQty() + "장은 계산에서 뺐습니다.");
+        if (fits && o.base() == null) notes.add("이 기간에 지금 파는 상품의 판매가 없어 계산할 수 없습니다.");
+        else if (fits && o.base().droppedQty() > 0) notes.add("이제 팔지 않는 사이즈의 판매 " + o.base().droppedQty() + "장은 계산에서 뺐습니다.");
         Long listPrice = list ? won(style.get("LIST_PRICE_AMT")) : null;
         Integer limit = list ? limits.state(num(style.get("STYLE_ID"))).effectiveRt() : null;
         Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
@@ -187,7 +196,7 @@ public class SimulationService {
     private Scenario scenario(Result r, List<NewPrice> prices, List<SoldOut> soldOut, List<SellOut> sellOut) {
         SoldOut first = soldOut.stream().filter(s -> s.days() != null).min(java.util.Comparator.comparingLong(SoldOut::days)).orElse(null);
         return new Scenario(r.assumption().discountRt(), r.assumption().qtyChangeRt(), r.projectedQty(), r.projectedAmt(), r.diffAmt(), r.diffRt(), r.discountGivenAmt(), r.stockLimitedAmt(), r.breakEvenRt(),
-                r.breakEvenRt().compareTo(BigDecimal.valueOf(SalesSimulation.CHANGE_MAX)) <= 0, r.afterCostAmt(), prices, first, soldOut, sellOut);
+                r.breakEvenRt().compareTo(BigDecimal.valueOf(SalesSimulation.CHANGE_MAX)) <= 0, r.afterCostAmt(), prices, first, soldOut, sellOut, r.sameQtyAmt());
     }
 
     private SoldOut soldOut(Map<String, Object> r, Long days) {

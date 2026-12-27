@@ -6,7 +6,7 @@ import { PhotoPicker } from "@/components/ui/PhotoPicker";
 import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
 import { inquiryErrorText, type InquiryError } from "@/lib/inquiries";
-import { PHOTO_ACCEPT, type usePhotos } from "./usePhotos";
+import { type usePhotos } from "./usePhotos";
 import styles from "./Inquiry.module.css";
 
 // 문의 쓰기와 이어 묻기가 함께 쓰는 조각
@@ -34,15 +34,21 @@ export function TextArea({ id, label, max, value, onChange, error }: { id: strin
 export function Photos({ pics, max }: { pics: ReturnType<typeof usePhotos>; max: number }) {
   return (
     <PhotoPicker
-      legend={`Photos (optional, up to ${max})`}
+      legend={pics.pdf ? `Photos or a PDF (optional, up to ${max} files)` : `Photos (optional, up to ${max})`}
+      addLabel={pics.pdf ? "Add photos or a PDF" : undefined}
       max={max}
-      accept={PHOTO_ACCEPT}
+      accept={pics.accept}
       busy={pics.picking}
       error={pics.error}
       photos={pics.photos}
       onAdd={pics.add}
       onRemove={pics.remove}
-      hint={<p>Please don&apos;t upload your resident registration number, ID documents or bankbook photos.</p>}
+      hint={
+        <>
+          <p>Please don&apos;t upload your resident registration number, ID documents or bankbook photos.</p>
+          {pics.pdf && <p>One PDF, up to {pics.pdf} pages. We keep pictures of the pages, not the file itself. Sending it can take up to a minute.</p>}
+        </>
+      }
     />
   );
 }

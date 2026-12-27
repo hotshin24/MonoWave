@@ -7,7 +7,7 @@ import { fetchFailedSends, fetchOrderFlow, fetchTodo, TODO_GROUPS } from "../../
 import { fetchSales, fetchMembers, n0, byDate, MEMBER_SUM_KEYS, SALES_SUM_KEYS, type Row } from "../../lib/stats";
 import { fetchSupplyDeadlines } from "../../lib/orders";
 import { fetchStallCounts } from "../../lib/shipments";
-import { fetchJobs, fetchRuns } from "../../lib/batches";
+import { fetchJobs, fetchRuns, type BatchRun } from "../../lib/batches";
 import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_TYPE } from "../../config/codes";
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
 import { HBarChart } from "../../components/ui/HBarChart";
@@ -222,8 +222,14 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
 /** 할 일 아래의 두 칸: 최근 실패 배치 · 최근 발송 실패. 오른쪽 칸이 길어 할 일 아래가 비던 것을 채운다 */
 function FailPanel({ me }: { me: Me }) {
   const jobs = useQuery({ queryKey: ["homeBatchJobs"], queryFn: fetchJobs, enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
-  const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "5" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
+  const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "50" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
   const sends = useQuery({ queryKey: ["homeFailedSends"], queryFn: fetchFailedSends, enabled: can(me, "SYS_NOTIFICATION"), staleTime: 60_000 });
+  // 같은 작업의 실패는 한 줄로: 목록은 최신이 먼저라 처음 만난 것이 마지막 실패
+  const failedJobs = [...(runs.data?.items ?? []).reduce((m, r) => {
+    const seen = m.get(r.jobCd);
+    if (seen) seen.cnt += 1; else m.set(r.jobCd, { last: r, cnt: 1 });
+    return m;
+  }, new Map<string, { last: BatchRun; cnt: number }>()).values()];
   if (!can(me, "SYS_BATCH") && !can(me, "SYS_NOTIFICATION")) return null;
   return (
     <div className={h.fails}>
@@ -236,9 +242,16 @@ function FailPanel({ me }: { me: Me }) {
         <SectionCard title="최근 실패한 배치" tools={<Link className={form.textLink} to="/batches/runs?status=FAILED">목록</Link>}>
           <ul className={h.sideList}>
             {runs.data.items.length === 0 && <li className={page.muted}>없습니다.</li>}
-            {runs.data.items.slice(0, 3).map((r) => (
-              <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{jobs.data?.find(j => j.jobCd === r.jobCd)?.jobNm ?? (r.jobCd === "ORD_PAYMENT_EXPIRY" ? "미결제 주문 만료 처리" : "배치 작업")} <small>({r.jobCd})</small></Link> <small>{shortDateTime(r.startedAt)}</small></li>
-            ))}
+            {failedJobs.slice(0, 3).map(({ last, cnt }) => {
+              const job = jobs.data?.find((j) => j.jobCd === last.jobCd);
+              // 실패는 그대로 두고, 그 뒤의 실행이 성공했을 때만 함께 적는다
+              const recovered = job?.lastRun?.batchRunStatusCd === "SUCCEEDED" && job.lastRun.batchRunId > last.batchRunId;
+              return (
+                <li key={last.jobCd}><Link to={`/batches/runs?status=FAILED&jobCd=${last.jobCd}`}>{job?.jobNm ?? last.jobCd}</Link>
+                  <small>실패 {num(cnt)}번 · 마지막 {shortDateTime(last.startedAt)}{recovered && ` · 이후 정상 (${shortDateTime(job.lastRun!.startedAt)} 성공)`}</small></li>
+              );
+            })}
+            {failedJobs.length > 0 && runs.data.totalCnt > runs.data.items.length && <li><small>최근 실패 {num(runs.data.items.length)}번까지 센 수입니다.</small></li>}
           </ul>
         </SectionCard>
       )}

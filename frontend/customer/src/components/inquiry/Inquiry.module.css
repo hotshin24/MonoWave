@@ -287,6 +287,15 @@
   margin-top: var(--sp20);
 }
 
+/* ---------- 만족도 */
+.rated {
+  margin-bottom: var(--sp40);
+}
+
+.rated p {
+  margin: 0;
+}
+
 /* ---------- FAQ */
 .topics {
   display: flex;

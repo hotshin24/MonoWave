@@ -86,7 +86,7 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, hei
       {/* 읽어 주는 자리는 늘 두고 안만 바꾼다 */}
       <p className={styles.readout} aria-live="polite">
         {at !== null && p === null ? <><b>{open!.label}</b> {format(open!.value)} <span>{open!.note}. 앞 기간과 견주지 않습니다.</span></>
-            : shown && <><b>{shown.name ?? shown.label}</b> {shown.value === null ? empty : format(shown.value)}{prevName && <span>{shown.prevName} {shown.prev == null ? empty : format(shown.prev)}</span>}</>}
+            : shown && <><b>{shown.name ?? shown.label}</b> {shown.value === null ? empty : format(shown.value)}{prevName && <span>{shown.prevName ?? prevName} {shown.prev == null ? empty : format(shown.prev)}</span>}</>}
       </p>
     </figure>
   );
