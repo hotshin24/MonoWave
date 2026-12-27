@@ -208,7 +208,7 @@ class ShelfStocktakeTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_LOCATION_ID = ?", Integer.class, A2)).as("대표 로케이션이 아니다").isZero();
         LocalDateTime seen = jdbc.queryForObject("SELECT UPDATED_AT FROM SCM_WAREHOUSE_LOCATION WHERE WAREHOUSE_LOCATION_ID = ?", LocalDateTime.class, A2);
         code(CONFIRMER, () -> { setup.stopLocation(A2, "LAYOUT_CHANGED", null, seen); return null; }, ErrorCode.LOCATION_IN_USE);
-        code(CONFIRMER, () -> setup.changeUsage(A2, "HOLD", seen), ErrorCode.LOCATION_IN_USE);
+        code(CONFIRMER, () -> setup.changeUsage(A2, "DEFECTIVE", seen), ErrorCode.LOCATION_IN_USE);
         assertThat(shelves.stocks(BSN, "A", null, "SKU", SKU, 1, 50).totalCnt()).isEqualTo(1);
     }
 
