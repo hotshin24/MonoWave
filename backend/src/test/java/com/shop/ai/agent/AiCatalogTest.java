@@ -59,6 +59,16 @@ class AiCatalogTest {
     }
 
     @Test
+    @DisplayName("한 건의 토큰 상한은 DB의 제약(V374: 입력 120,000, 답 40,000) 안이다. 넘으면 설정 버전을 저장하지 못해 그 도우미가 켜지지 않는다")
+    void capsFitTheTable() {
+        AiCatalog catalog = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        assertThat(Stream.concat(catalog.definitions("FAKE").values().stream(), Stream.of(catalog.virtualCustomer("FAKE"), SecurityAgentTest.on().get(AiCatalog.SECURITY))).toList()).allSatisfy(d -> {
+            assertThat(d.caps().inputTokens()).as(d.code() + " 입력").isBetween(1L, 120_000L);
+            assertThat(d.caps().outputTokens()).as(d.code() + " 답").isBetween(1L, 40_000L);
+        });
+    }
+
+    @Test
     @DisplayName("등록 목록: 모든 도구에 이름이 있고, 상품 등록 도우미는 수정 권한으로만 시작하며, 고객 도우미에는 관리자 메뉴를 쓰는 도구가 없다")
     void definitions() {
         Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");

@@ -61,7 +61,7 @@ public final class SecurityClaims {
         if (read.isEmpty()) points.addFirst(NOT_READ);
         if (text.isEmpty() && points.isEmpty()) points.add(judged.isEmpty() ? "설명을 쓸 수 없어 뺐습니다. 다시 물어봐 주세요" : "조회한 신호 가운데 기준을 넘은 것은 없습니다. 이상이 없다는 뜻이 아닙니다");
         if (text.isEmpty()) text = "이 자료로 정할 수 없는 말만 있어 답에서 뺐습니다. 아래의 확인할 점을 봐 주세요.";
-        return new AiAnswer(text, a.tables(), a.links(), List.copyOf(points), a.drafts(), a.products(), a.sources(), missing.stream().distinct().toList(), a.search(), a.choices(), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks(), a.execution(), a.note());
+        return new AiAnswer(text, a.tables(), a.links(), List.copyOf(points), a.drafts(), a.products(), a.sources(), missing.stream().distinct().toList(), a.search(), a.choices(), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks(), a.execution(), a.note(), a.origin());
     }
 
     /** 정해 말한 문장만 빼고 줄의 모양은 그대로 둔다 */

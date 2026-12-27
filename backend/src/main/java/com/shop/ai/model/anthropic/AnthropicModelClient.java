@@ -93,12 +93,13 @@ public class AnthropicModelClient implements AiModelClient {
                     .putAdditionalProperty("additionalProperties", JsonValue.from(false)).build()).build());
         }
         if (r.options().thinkingOff()) b.thinking(ThinkingConfigDisabled.builder().build());
-        if (r.options().effort() != null || r.resultSchema() != null) {
+        Map<String, Object> schema = r.toolFirst() ? null : r.resultSchema();
+        if (r.options().effort() != null || schema != null) {
             OutputConfig.Builder o = OutputConfig.builder();
             if (r.options().effort() != null) o.effort(OutputConfig.Effort.of(r.options().effort()));
-            if (r.resultSchema() != null) {
+            if (schema != null) {
                 JsonOutputFormat.Schema.Builder s = JsonOutputFormat.Schema.builder();
-                r.resultSchema().forEach((k, v) -> s.putAdditionalProperty(k, JsonValue.from(v)));
+                schema.forEach((k, v) -> s.putAdditionalProperty(k, JsonValue.from(v)));
                 o.format(JsonOutputFormat.builder().schema(s.build()).build());
             }
             b.outputConfig(o.build());

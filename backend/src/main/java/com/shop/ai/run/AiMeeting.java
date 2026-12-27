@@ -1006,7 +1006,7 @@ class AiMeeting {
                 }
                 changed |= o != null && (columns.contains("size") || columns.contains("color") || o.tool().equals("product_stat")) && named((tools.jackson.databind.node.ArrayNode) t.path("columns"), o.rows());
             }
-            return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed()) : r;
+            return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed(), r.lookup()) : r;
         } catch (tools.jackson.core.JacksonException e) {
             return r;
         }

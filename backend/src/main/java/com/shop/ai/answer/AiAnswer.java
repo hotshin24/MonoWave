@@ -14,7 +14,7 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
                        @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
                        @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures,
                        @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks, @JsonInclude(JsonInclude.Include.NON_NULL) Execution execution, @JsonInclude(JsonInclude.Include.NON_NULL) String note) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks, @JsonInclude(JsonInclude.Include.NON_NULL) Execution execution, @JsonInclude(JsonInclude.Include.NON_NULL) String note, @JsonInclude(JsonInclude.Include.NON_NULL) Origin origin) {
 
     /**
      * 이 답이 업무를 바꾸었는지, 무엇을 조회하지 못했는지. 모두 서버가 도구 호출과 조회한 줄에서 만든다: 모델의 글을 옮기지 않는다.
@@ -29,27 +29,38 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** @param state AWAITING_APPROVAL 또는 COMPLETED @param what 번호 @param status 자료에 적힌 상태 @param path 그 기록의 화면, 볼 수 없으면 null */
     public record Done(String state, String what, String status, @JsonInclude(JsonInclude.Include.NON_NULL) String path) {}
 
-    public AiAnswer withText(String t) { return new AiAnswer(t, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, note); }
-
-    public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e, note); }
+    
 
 
-    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks, execution, note); }
+
+
+
+
+    public record Origin(String lookup, String text, String told) {}
+
+    public AiAnswer withOrigin(Origin o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, note, o); }
+
+    public AiAnswer withText(String t) { return new AiAnswer(t, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, note, origin); }
+
+    public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e, note, origin); }
+
+
+    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks, execution, note, origin); }
 
     /** 모델이 고른 항목. text는 그 항목으로 서버가 쓴 문장이고, 고른 것은 맞게 골랐는지 재려고 함께 둔다 */
-    public AiAnswer withMeeting(Meeting m) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, m, picks, execution, note); }
+    public AiAnswer withMeeting(Meeting m) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, m, picks, execution, note, origin); }
 
-    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p, execution, note); }
+    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p, execution, note, origin); }
 
     
 
 
 
-    public AiAnswer withNote(String n) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, n == null || n.isBlank() ? null : n.strip()); }
+    public AiAnswer withNote(String n) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, n == null || n.isBlank() ? null : n.strip(), origin); }
 
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices,
                     List<Action> actions, BagPick.Pending pending, ImageFeatures imageFeatures, com.shop.ai.outfit.OutfitState outfit, Meeting meeting, List<AiPhrases.Pick> picks, Execution execution) {
-        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, null);
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, execution, null, null);
     }
 
     /** 운영 회의실의 보고서 */

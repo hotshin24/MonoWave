@@ -7,7 +7,7 @@ import { MEETING_AGENTS } from "../../../config/aiCenter";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Handed, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type FollowUp, type Handed, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -211,12 +211,12 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
     if (live && ok) (top.current?.querySelector("[data-result]") ?? top.current)?.scrollIntoView({ block: "start" });
   }, [live, ok]);
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
-  const started = l.filter((c) => !isSkipped(c)), queued = started.filter(isQueued).length, over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
+  const started = l.filter((c) => !isSkipped(c)), queued = started.filter(isQueued).length, over = started.filter(isEnded), ended = over.length, more = started.filter((c) => c.other && !isEnded(c.other)), merging = !done && started.length > 0 && ended === started.length && !more.length;
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null), found1 = over.filter((c) => usable(reads.get(c.agentCd) ?? null));
   const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good), run?.status === "PARTIALLY_SUCCEEDED");
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   // 물은 기간과 조회한 기간이 다르면 결론보다 먼저 보이고 먼저 읽는다: 뒤에 나오면 앞의 값이 물은 기간의 것처럼 들린다
-  const period = found?.asked?.matched === false ? <p className={form.notice} role="note" data-say>{TEXT.otherPeriod(found.asked.label, found.asked.from, found.asked.to)}</p> : null;
+  const period = <>{found?.asked?.matched === false && <p className={form.notice} role="note" data-say>{TEXT.otherPeriod(found.asked.label, found.asked.from, found.asked.to)}</p>}{found?.followUp && <FollowUpLine f={found.followUp} l={l} />}</>;
   // AI의 종합이 있으면 그것이 맨 위이고, 기간이 다르다는 말과 마치지 못한 에이전트도 그 위에서 한 번만 말한다
   const syn = found?.synthesis ?? null, otherPeriod = syn ? null : period, fakeRun = readAnswer(run?.answer)?.fake === true;
   // 총괄이 바로 답한 글에 같은 문장이 들어 있으면 그 카드가 이미 보인다
@@ -226,7 +226,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
     <div className={stage.stage} ref={top}>
       <div className={stage.nowHead}>
         {asked}
-        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, found1.length, started.length) : "") : TEXT.phase(again, started.length - queued, merging, queued)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
+        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, found1.length, started.length) : "") : TEXT.phase(again, started.length - queued, merging, queued)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}{more.length > 0 && <small>{more.map((c) => faceOf(c.agentCd, c.name).name).join(", ")}: 총괄 에이전트가 한 번 더 확인을 맡김</small>}</p>
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
       <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
@@ -266,7 +266,7 @@ function Report({ run }: { run: AiRun }) {
   const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unordered = (run.missingParts ?? []).find(isNoOrder), missing = missingWith((run.missingParts ?? []).filter((x) => !isNoOrder(x)), all, found);
   const name = (x: string) => renamed(x, all, (c) => faceOf(c.agentCd, c.name).name), m1 = found?.conflicts[0]?.styleNo, unit = useStyleCard(m1 && found!.conflicts.every((c) => c.styleNo === m1) ? m1 : undefined, undefined).unit;
   const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
-  const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다
+  const parts = [...told].sort((a, b) => at(a) - at(b)).flatMap((c) => (c.other?.answer.text ? [c, c.other as Child] : [c]));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다
   const byServer = found !== null && found.compared !== null;   // 부분의 글을 서버가 썼으면 "AI 작성"이라고 하지 않는다
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (
@@ -276,6 +276,7 @@ function Report({ run }: { run: AiRun }) {
         {unordered && <p className={form.notice} role="note">{unordered.startsWith(NO_ORDER[0]) ? TEXT.noSynthesis : TEXT.noOrder}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(withoutSynthesis(found?.lineup ? answer.text.replace(found.lineup.text, "").replace(/\n{2,}/g, "\n").trim() : answer.text, found?.synthesis ?? null)))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
+        {found?.followUp && <FollowUpLine f={found.followUp} l={all} />}
         {found?.handed?.length ? <HandedList l={found.handed} name={(cd) => faceOf(cd, all.find((c) => c.agentCd === cd)?.name ?? cd).name} /> : null}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>자료를 함께 견준 결과를 읽지 못했습니다.</p>}
         <details>
@@ -292,7 +293,7 @@ function Report({ run }: { run: AiRun }) {
               {parts.length > 0 && (
                 <section>
                   <h3>부분별 정리</h3>
-                  <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
+                  <ul className={styles.parts}>{parts.map((c, i) => <li key={`${c.agentCd}-${i}`}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
                     <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
                     {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}> {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
                   </li>)}</ul>
@@ -333,6 +334,12 @@ function Conflicts({ m, name, unit }: { m: Meeting; name: (s: string) => string;
       {m.notCompared.length > 0 && <ul className={form.small}>{m.notCompared.map((x) => <li key={x}>{x}</li>)}</ul>}
     </section>
   );
+}
+
+/** 첫 답들과 결론 사이: 총괄이 한 번 더 부르려 한 것과 그 결과. 하지 못했으면 그 말이 먼저 */
+function FollowUpLine({ f, l }: { f: FollowUp; l: Child[] }) {
+  const name = faceOf(f.agentCd, l.find((c) => c.agentCd === f.agentCd)?.name ?? "다른 에이전트").name;
+  return <p className={f.outcome === "DONE" ? form.small : form.notice} role="note"><b>{{ DONE: "추가 확인함", NO_ANSWER: "추가 확인: 답을 받지 못함", NOT_CALLED: "추가 확인: 부르지 못함" }[f.outcome]}</b> · {name}. {f.reason} 총괄 에이전트가 한 번 더 확인하려 했습니다. {f.told}</p>;
 }
 
 /** 앞 에이전트의 결과를 이어받아 조사한 때만. 받은 에이전트가 그 자료를 썼는지는 알 수 없어 "넘겼다"고만 한다 */

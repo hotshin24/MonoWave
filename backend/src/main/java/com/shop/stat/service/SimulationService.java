@@ -157,6 +157,21 @@ public class SimulationService {
                         everyWarehouse ? num(r.get("ORDERABLE_QTY")) : null)).toList(), notes, daily(styleNo, p));
     }
 
+    /** 상품 통계의 순위로 찾은 상품. byQty면 판매 수량, 아니면 판매 금액(할인 전)의 rank위. whole이 false면 판매 금액이 큰 상품만 읽고 고른 것 */
+    public record Top(String styleNo, String styleNm, LocalDate from, LocalDate to, long soldQty, long salesAmt, boolean whole) {}
+
+    /** 기간은 계산과 같게 정한다. 그 순위의 상품이 없거나 없는 분류면 null. 어제의 집계가 끝나지 않았으면 임시 테이블을 만들므로 읽기 전용이 아니다 */
+    @Transactional
+    public Top top(boolean byQty, int rank, String category, LocalDate from, LocalDate to) {
+        StatService.Period p = check(from, to, List.of(new Assumption(0, 0)), null);
+        List<String> paths = category == null ? null : stats.categoryPaths(category);
+        if (paths != null && paths.isEmpty()) return null;
+        List<Map<String, Object>> rows = stats.products(p.from(), p.to(), "STYLE", stats.readAll(), paths);
+        return rows.stream().filter(r -> num(r.get(byQty ? "orderQty" : "orderAmt")) > 0)
+                .sorted(java.util.Comparator.comparingLong((Map<String, Object> r) -> num(r.get(byQty ? "orderQty" : "orderAmt"))).reversed()).skip(rank - 1L).findFirst()
+                .map(r -> new Top((String) r.get("keyCd"), (String) r.get("keyNm"), p.from(), p.to(), num(r.get("orderQty")), num(r.get("orderAmt")), rows.size() < stats.readAll())).orElse(null);
+    }
+
     /**
      * 관리 분류 하나(그 아래까지). 실적은 통계 화면처럼 담당 브랜드로 거르지 않고, 재고는 재고 조회 권한과 창고 전체 담당이 있어야 보인다. 상품마다 가격이 달라 할인은 할인율로만 받는다.
      * 없는 분류는 null이다 (까닭은 product와 같다)

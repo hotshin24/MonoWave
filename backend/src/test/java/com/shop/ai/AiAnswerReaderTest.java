@@ -30,6 +30,16 @@ class AiAnswerReaderTest {
     private static AiAnswer text(String t) { return read("{\"text\":\"" + t + "\"}"); }
 
     @Test
+    @DisplayName("시뮬레이터: 질문에 적힌 수는 가정이라 '조회한 자료에 없는 수'라고 적지 않는다. 가정을 있었던 일처럼 적은 문장만 빠진다. 다른 AI는 그대로 적는다")
+    void assumptionsAreNotPremises() {
+        Rules plain = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true);
+        String asked = "11월에 가장 많이 팔린 상품 가격을 10% 내리면 매출과 이익이 어떻게 될까?", json = "{\"text\":\"10% 내리면 매출이 어떻게 될지 보려면 상품을 정해야 합니다. 매출이 10% 늘었습니다. 10% 내리면 매출도 10% 줄어듭니다.\"}";
+        String simulated = AiAnswerReader.read(json, asked, Map.of(), plain.assuming(true)).text();
+        assertThat(simulated).contains("10% 내리면").contains("상품을 정해야 합니다").doesNotContain("자료에 없는 수", "늘었습니다", "줄어듭니다");
+        assertThat(AiAnswerReader.read(json, asked, Map.of(), plain).text()).contains("조회한 자료에 없는 수");
+    }
+
+    @Test
     @DisplayName("말한 원가율로 계산한 값: 가정이라고 밝힌 문장은 남고, 밝히지 않은 문장은 빠지고, 실제 매출의 값은 그대로 말한다")
     void assumedProfit() {
         Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("netSales", 5_000_000L)), Map.of("netSales", 5_000_000L), Map.of(), 1, false);
@@ -139,6 +149,36 @@ class AiAnswerReaderTest {
         java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "매출은?", Map.of("r1", sales), rules).text();
         assertThat(said.apply("순매출은 305100000원이고 주문은 1554건입니다.")).contains("305,100,000원").contains("1,554건");
         assertThat(said.apply("순매출은 305,100,000원입니다.")).contains("순매출은 305,100,000원입니다.");
+    }
+
+    private static final Map<String, String> SALES_LABELS = Map.of("netSales", "순매출", "orderCnt", "주문", "discount", "할인", "canceled", "취소·환불", "dailyNetSales", "하루 평균 순매출", "segment", "나눈 것", "date", "일자", "paidAmt", "결제 금액");
+
+    private static AiAnswer.Table compared(String table, Map<String, Object> cond, Map<String, Object> more, List<Map<String, Object>> rows) {
+        Map<String, Object> sum = new java.util.HashMap<>(Map.of("netSales", 900L, "previousNetSales", 600L, "netSalesDiff", 300L, "orderCnt", 9L, "previousOrderCnt", 5L, "paidAmt", 1000L, "previousPaidAmt", 650L, "canceled", 100L, "previousCanceled", 50L));
+        sum.putAll(Map.of("discount", 30L, "discountDiff", -10L, "dailyNetSales", 30L, "previousDailyNetSales", 19L));
+        sum.putAll(more);
+        Map<String, Object> c = new java.util.HashMap<>(Map.of("from", "2026-11-01", "to", "2026-11-30", "previousFrom", "2026-10-01", "previousTo", "2026-10-31"));
+        c.putAll(cond);
+        Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), rows, sum, c, rows.size(), false);
+        return AiAnswerReader.read("{\"text\":\"조회했습니다.\",\"tables\":[" + table + "]}", "10월과 11월 매출을 비교해 줘", Map.of("r1", sales), new Rules(List.of("SYS_STAT_SALES:READ"), SALES_LABELS, Map.of(), Map.of("sales_stat", "매출"), true)).tables().getFirst();
+    }
+
+    @Test
+    @DisplayName("두 기간을 견준 매출의 표는 기간마다 한 줄이고 첫 칸이 기간이다. 값은 조회한 합계에서 오고 이른 기간이 위다")
+    void comparedPeriods() {
+        List<Map<String, Object>> month = List.of(Map.of("segment", "2026-11-01 ~ 2026-11-30", "netSales", 900L, "orderCnt", 9L, "discount", 30L, "canceled", 100L, "dailyNetSales", 30L));
+        AiAnswer.Table t = compared("{\"ref\":\"r1\",\"title\":\"10월과 11월 매출 비교\",\"columns\":[\"netSales\",\"discount\",\"canceled\",\"dailyNetSales\"],\"rows\":[0]}", Map.of("groupBy", "달"), Map.of(), month);
+        assertThat(t.columns()).containsExactly("기간", "순매출", "할인", "취소·환불", "하루 평균 순매출");
+        assertThat(t.rows()).containsExactly(List.of("2026-10-01 ~ 2026-10-31", "600", "40", "50", "19"), List.of("2026-11-01 ~ 2026-11-30", "900", "30", "100", "30"));
+        // 오늘이 들어 합계와 견준 값이 다르거나 견주지 못했으면 두 줄로 두지 않는다. 그래도 무엇의 줄인지는 보인다
+        String one = "{\"ref\":\"r1\",\"title\":\"매출\",\"columns\":[\"netSales\"],\"rows\":[0]}";
+        assertThat(compared(one, Map.of("groupBy", "달"), Map.of("netSalesDiff", 200L), month).rows()).containsExactly(List.of("2026-11-01 ~ 2026-11-30", "900"));
+        // 채널로 나눈 줄에는 앞 기간의 값이 함께 있다
+        assertThat(compared(one, Map.of("groupBy", "판매 채널"), Map.of(), List.of(Map.of("segment", "앱", "netSales", 900L))).rows()).containsExactly(List.of("앱", "900"));
+        // 날짜마다의 흐름을 보인 표는 그대로다
+        List<Map<String, Object>> days = List.of(Map.of("date", "2026-11-01", "netSales", 400L), Map.of("date", "2026-11-02", "netSales", 500L));
+        assertThat(compared("{\"ref\":\"r1\",\"title\":\"날짜별 매출\",\"columns\":[\"date\",\"netSales\"],\"rows\":[0,1]}", Map.of(), Map.of(), days).rows()).containsExactly(List.of("2026-11-01", "400"), List.of("2026-11-02", "500"));
+        assertThat(compared("{\"ref\":\"r1\",\"title\":\"10월과 11월 매출 비교\",\"columns\":[\"date\",\"netSales\"],\"rows\":[0,1]}", Map.of(), Map.of(), days).columns()).containsExactly("기간", "순매출", "주문", "결제 금액", "취소·환불");
     }
 
     @Test
@@ -272,10 +312,10 @@ class AiAnswerReaderTest {
     @DisplayName("일반 설명: 사이즈를 권하거나 고객 한 사람에게 하는 말은 빼고, 옷과 모델을 설명하는 글은 둔다 (치수-한계 B)")
     void generalExplanation() {
         Rules general = new Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true);
-        Outcome o = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("cm", 58, "heightCm", 188, "a", 96, "b", 175)), Map.of(), Map.of(), 1, false);
-        java.util.function.Function<String, AiAnswer> r = s -> AiAnswerReader.read("{\"text\":\"" + s + "\"}", "", Map.of("r1", o), general);
+        Outcome o = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("styleNo", "MW26FWCT101", "cm", 58, "heightCm", 188, "a", 96, "b", 175)), Map.of(), Map.of(), 1, false);
+        java.util.function.Function<String, AiAnswer> r = s -> AiAnswerReader.read("{\"text\":\"" + s + "\"}", "[상품 MW26FWCT101]\n", Map.of("r1", o), general);
         for (String s : List.of("Choose size M.", "Take the M.", "We suggest M.", "Pick a medium.", "Order one size up.", "Size up for a looser look.", "Take your usual size.", "It runs true to size.", "M fits most people.", "M should be fine for you.",
                 "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s).text()).as(s).doesNotContain(s).startsWith("No fit is listed");   // 버린 자리는 서버가 상품 자료로 쓴다 (SizeFactsTest)
-        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s).text()).as(s).isEqualTo(s);
+        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the collar is wide.")) assertThat(r.apply(s).text()).as(s).isEqualTo(s);
     }
 }

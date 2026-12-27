@@ -94,10 +94,23 @@ class AnthropicModelClientTest {
         var caps = new com.shop.ai.engine.AiRunAllowance.Caps(3, 0, 1_000, 100, 1_000, 50, java.math.BigDecimal.ONE, new com.shop.ai.engine.AiRunAllowance.Prices(java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE));
         var whole = new com.shop.ai.engine.AiRunAllowance(caps);
         assertThat(whole.share(1, new com.shop.ai.engine.AiRunAllowance.Keep(0, 0, 0)).tag()).isEqualTo(whole.tag()).isNotEqualTo(new com.shop.ai.engine.AiRunAllowance(caps).tag());
-        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag()));
+        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag(), false));
         call();
         assertThat(marks).containsExactly("OPS " + whole.tag(), "null null");
         assertThat(bodies.toString()).doesNotContain(whole.tag());
+    }
+
+    @Test
+    @DisplayName("도구를 먼저 부르게 하는 첫 호출은 답 형식만 빠지고 나머지(도구, 지시문, effort)는 같다")
+    void toolFirst() throws Exception {
+        Map<String, Object> form = Map.of("type", "object", "properties", Map.of("text", Map.of("type", "string")));
+        Request with = request(List.of(Message.user("재고")), new Options("low", false), form, Duration.ofSeconds(5));
+        client.call(new Request(with.agent(), with.model(), with.system(), with.messages(), with.tools(), 500, with.timeout(), with.options(), form, null, true));
+        client.call(with);
+        JsonNode first = bodies.get(bodies.size() - 2), second = bodies.getLast();
+        assertThat(first.at("/output_config/format").isMissingNode()).isTrue();
+        assertThat(second.at("/output_config/format/type").asString()).isEqualTo("json_schema");
+        for (String same : List.of("/tools", "/system", "/messages", "/output_config/effort")) assertThat(first.at(same)).as(same).isEqualTo(second.at(same));
     }
 
     @Test

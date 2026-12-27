@@ -17,6 +17,9 @@ public class WarehouseLocationRow extends Audited {
     public LocalDateTime useStatusChangedAt;
     public String locationStopReasonCd;
     public String locationStopReasonCn;
+    public String mixedItemRuleCd;
+    public Integer capacityQty;
+    public Integer pickSequenceSn;
 
     public String code() {
         return zoneCd + "-" + aisleCd + "-" + levelCd + (binCd == null ? "" : "-" + binCd);

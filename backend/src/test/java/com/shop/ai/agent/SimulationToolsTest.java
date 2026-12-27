@@ -168,17 +168,17 @@ class SimulationToolsTest {
     }
 
     @Test
-    @DisplayName("할인율만 말했으면 예상 금액을 지어내지 않고 필요한 주문 증가를, 주문량만 말했으면 지금 판매가 그대로, 아무것도 말하지 않았으면 실적과 재고만")
+    @DisplayName("할인율만 말했으면 예상 금액을 지어내지 않고 주문이 그대로일 때의 금액과 필요한 주문 증가를, 주문량만 말했으면 지금 판매가 그대로, 아무것도 말하지 않았으면 실적과 재고만")
     void partial() {
         when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 0)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(scenario(20, 0, 2_064_000, "25.0"))));
         Rows discount = run("simulate_product", call("MW26FWJK102를 20% 할인하면 어떨까?", "styleNo", "MW26FWJK102", "discountRt", 20));
         assertThat(discount.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("discountRt", 20).containsEntry("breakEvenRt", new BigDecimal("25.0")).containsEntry("qtyChangeRt", null).containsEntry("projectedSalesAmt", null)
-                .containsEntry("salesDiffAmt", null).containsEntry("stockLimitedAmt", null).containsEntry("firstSoldOut", null));
-        assertThat(discount.conditions().get("note").toString()).contains("예상 금액을 계산하지 않았다");
+                .containsEntry("salesDiffAmt", null).containsEntry("stockLimitedAmt", null).containsEntry("firstSoldOut", null).containsEntry("sameQtySalesAmt", 2_064_000L).containsKey("sameQtyDiffAmt").doesNotContainKey("sameQtyAfterCostAmt"));
+        assertThat(discount.conditions().get("note").toString()).contains("주문이 그대로라고 가정한 금액", "예측이 아니다");
 
         when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(0, 30)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(scenario(0, 30, 3_354_000, "0.0"))));
         Rows qty = run("simulate_product", call("주문이 30% 늘면 재고가 버텨?", "styleNo", "MW26FWJK102", "qtyChangeRt", 30));
-        assertThat(qty.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", 3_354_000L).containsEntry("discountRt", null).containsEntry("breakEvenRt", null).containsEntry("firstSoldOut", "Black / M"));
+        assertThat(qty.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", 3_354_000L).doesNotContainKey("sameQtySalesAmt").containsEntry("discountRt", null).containsEntry("breakEvenRt", null).containsEntry("firstSoldOut", "Black / M"));
         assertThat(qty.conditions().get("note").toString()).contains("지금 판매가 그대로");
 
         when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(0, 0)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(scenario(0, 0, 2_580_000, "0.0"))));
@@ -186,6 +186,27 @@ class SimulationToolsTest {
         assertThat(bare.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("plan", "가정 없음").containsEntry("projectedSalesAmt", null).containsEntry("firstSoldOut", "Black / M"));
         assertThat(bare.summary()).containsEntry("soldQty", 2L);
         assertThat(bare.conditions().get("note").toString()).contains("판매 속도가 이어진다고 가정");
+    }
+
+    @Test
+    @DisplayName("순위로 말한 상품: 서버가 찾은 품번을 찾은 기간 그대로 계산하고, 몇 위로 찾았는지 적는다. 분류와 함께면 그 분류 안에서, 없으면 0건, 품번과 함께면 거절")
+    void topSeller() {
+        LocalDate from = LocalDate.of(2026, 11, 1), to = LocalDate.of(2026, 11, 30);
+        when(service.top(true, 1, null, from, to)).thenReturn(new SimulationService.Top("MW26FWJK102", "Blazer", from, to, 2, 2_580_000, true));
+        when(service.product(7, "MW26FWJK102", from, to, List.of(new Assumption(10, 20)), 40)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(scenario(10, 20, 2_786_400, "11.1"))));
+        Rows r = run("simulate_product", call("11월에 가장 많이 팔린 상품의 가격을 10% 내리고 주문이 20% 늘면? 원가율 40%", "topBy", "QTY", "from", from, "to", to, "discountRt", 10, "qtyChangeRt", 20, "costRt", 40));
+        assertThat(r.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", 2_786_400L));
+        assertThat(r.conditions()).containsEntry("styleNo", "MW26FWJK102").containsEntry("styleNm", "Blazer").doesNotContainKey("category");
+        assertThat(r.conditions().get("found").toString()).contains("판매 수량 1위").doesNotContain("안에서만");
+
+        when(service.top(false, 2, "아우터", null, null)).thenReturn(new SimulationService.Top("MW26FWJK102", "Blazer", FROM, TO, 2, 2_580_000, false));
+        when(service.product(7, "MW26FWJK102", FROM, TO, List.of(new Assumption(10, 0)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(scenario(10, 0, 2_322_000, "11.1"))));
+        Rows second = run("simulate_product", call("아우터 매출 2위를 10% 내리면?", "topBy", "AMT", "topRank", 2, "category", "아우터", "discountRt", 10));
+        assertThat(second.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("sameQtySalesAmt", 2_322_000L));
+        assertThat(second.conditions().get("found").toString()).contains("아우터에서 판매 금액 2위", "안에서만");
+
+        assertThat(run("simulate_product", call("", "topBy", "QTY", "topRank", 99, "discountRt", 10)).rows()).isEmpty();
+        assertThatThrownBy(() -> run("simulate_product", call("", "topBy", "QTY", "styleNo", "MW26FWJK102", "discountRt", 10))).hasMessageContaining("품번과 순위");
     }
 
     @Test

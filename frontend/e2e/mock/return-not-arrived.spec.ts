@@ -102,9 +102,11 @@ test("일부 받은 뒤 미도착 종료: 완료 대신 일부 접수와 거절 
 test("반품 대리 신청: 사은품을 고르는 칸이 옆의 입력 칸과 같은 모양이다", async ({ page }) => {
   await open(page, [], undefined, { name: "Policy gift", qty: 2, unitValueAmt: 8900, statusCd: "SHIPPED", waybills: [] });
   await page.getByRole("button", { name: /대리 신청/ }).click();
-  const d = page.getByRole("dialog", { name: "반품 대리 신청" }), gift = d.getByLabel("Gifts you will send with this return"), at = d.getByLabel("고객센터 접수 일시");
+  const d = page.getByRole("dialog", { name: "반품 대리 신청" }), gift = d.getByLabel("함께 돌려보낼 사은품"), at = d.getByLabel("고객센터 접수 일시");
   const look = (l: typeof gift) => l.evaluate((e) => { const c = getComputedStyle(e); return [c.height, c.fontSize, c.backgroundColor, c.borderTopColor, c.borderRadius]; });
   expect(await look(gift)).toEqual(await look(at));
   await gift.selectOption("1");
   await expect(gift).toHaveValue("1");
+  await expect(d.getByText("돌려보내지 않아 환불금에서 빼는 금액: 8,900원")).toBeVisible();
+  await expect(d, "관리자 화면에 고객 화면의 영어가 나오지 않는다").not.toContainText(/gift value|send back|Issued/i);
 });

@@ -42,11 +42,12 @@ public interface AiModelClient {
 
     /**
      * @param resultSchema 마지막 답의 JSON 스키마, 정하지 않으면 null
+     * @param toolFirst 아직 도구를 부를 수 있는 첫 호출이라 업체에 답 형식을 보내지 않는다: 형식과 도구를 함께 주면 모델이 필요한 도구를 건너뛰는 일이 있다 (공식 문서 Prompting Claude Haiku 5.5, 실제 AI_RUN 488~491)
      * @param runTag 한 질문(회의면 자식까지)의 모든 호출이 함께 쓰는 무작위 표시. 비용의 문이 실행 수를 세는 데만 쓰고 업체에는 보내지 않는다. 없으면 null
      */
-    record Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema, @JsonIgnore String runTag) {
+    record Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema, @JsonIgnore String runTag, @JsonIgnore boolean toolFirst) {
         public Request(String agent, String model, String system, List<Message> messages, List<ToolSpec> tools, int maxOutputTokens, Duration timeout, Options options, Map<String, Object> resultSchema) {
-            this(agent, model, system, messages, tools, maxOutputTokens, timeout, options, resultSchema, null);
+            this(agent, model, system, messages, tools, maxOutputTokens, timeout, options, resultSchema, null, false);
         }
     }
 

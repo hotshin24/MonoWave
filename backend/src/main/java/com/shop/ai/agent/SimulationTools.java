@@ -25,7 +25,7 @@ import static com.shop.ai.tool.AiTool.row;
  * 경영 시뮬레이터(#14)의 도구. 화면의 [계산]과 같은 {@link SimulationService}를 부르므로 같은 조건이면 같은 값이다.
  * <ul>
  * <li>안을 셋까지 한 번에 받고, 안끼리의 차이도 서버가 뺀다. 모델은 숫자를 더하거나 빼지 못한다.</li>
- * <li>말하지 않은 가정은 채우지 않는다. 주문량 변화를 말하지 않았으면 주문량이 있어야 하는 값은 비우고, 할인율만으로 정해지는 값(새 판매가, 한도, 매출이 그대로이려면 필요한 주문 증가)만 준다.</li>
+ * <li>말하지 않은 가정은 채우지 않는다. 주문량 변화를 말하지 않았으면 예상 금액은 비우고, 주문이 그대로일 때의 금액(sameQty로 시작하는 칸)과 매출이 그대로이려면 필요한 주문 증가를 준다.</li>
  * <li>이번 질문에 없는 가정은 앞 대화에서 찾아 이어 쓴 값이라고 적고, 거기에도 없으면 그 사실을 적는다: 모델이 지어낸 값일 수 있다.</li>
  * <li>원가율은 사람이 말한 가정이다. 안마다 다르게 넣을 수 있고, 어느 원가율로 계산했는지 줄마다 적는다.</li>
  * </ul>
@@ -33,9 +33,9 @@ import static com.shop.ai.tool.AiTool.row;
 public class SimulationTools {
 
     private static final Set<String> FIELDS = Set.of("plan", "cutAmt", "setPriceAmt", "targetAmt", "neededQtyChangeRt", "neededQty", "discountRt", "qtyChangeRt", "projectedQty", "projectedSalesAmt", "salesDiffAmt", "salesDiffRt", "fromFirstPlanAmt", "discountGivenAmt", "stockLimitedAmt", "sellOutAmt", "sellOutQty", "breakEvenRt", "costRt", "afterCostAmt", "afterCostDiffAmt", "afterCostFromFirstAmt", "breakEvenAfterCostRt",
-            "newPrices", "firstSoldOut", "firstSoldOutDt",
+            "newPrices", "firstSoldOut", "firstSoldOutDt", "sameQtySalesAmt", "sameQtyDiffAmt", "sameQtyDiffRt", "sameQtyAfterCostAmt", "sameQtyAfterCostDiffAmt",
             "soldQty", "salesAmt", "netSales", "baseAmt", "priceChangeAmt", "listPrice", "limitRt", "orderableQty", "baseAfterCostAmt");
-    private static final String CATEGORY = "category";
+    private static final String CATEGORY = "category", TOP = "topBy";
     private static final String NOTE = "할인율과 주문량 변화는 사람이 넣은 가정이고 예측이 아니다. 실제 자료는 soldQty, salesAmt, netSales, listPrice, orderableQty이고 나머지 금액은 가정으로 계산한 값이다. soldQty와 salesAmt, 계산한 금액은 취소와 반품을 빼기 전이다."
             + " 비교는 지금 판매가로 다시 곱한 baseAmt와 한다. 상품 판매가의 합계라 할인과 환불을 빼기 전 금액이다.";
     private static final List<String> SUFFIX = List.of("", "B", "C"), PLAN = List.of("첫째 안", "둘째 안", "셋째 안");
@@ -63,14 +63,33 @@ public class SimulationTools {
         String how = " 견줄 안이 둘이면 discountRtB와 qtyChangeRtB, 셋이면 C까지 한 번에 넣는다. fromFirstPlanAmt가 첫째 안과의 차이다. 말하지 않은 가정은 비워 둔다";
         return List.of(ToolKit.tool("simulate_sales", "전체 매출에 할인율과 주문량 변화 가정을 넣어 계산한다." + how, params(false), "SYS_STAT_SALES", Scope.NONE, false, FIELDS, SalesSimulation.SCENARIO_MAX,
                 c -> { List<Said> plans = plans(c); return found(c, plans, asked(() -> simulation.sales(c.date("from"), c.date("to"), assumptions(plans), cost(c)))); }),
-                ToolKit.tool("simulate_product", "상품 하나(styleNo)나 분류 하나(category)의 실적과 재고에 할인율과 주문량 변화 가정을 넣어 계산하고, 재고로 팔 수 있는 금액과 먼저 떨어지는 사이즈를 구한다." + " \"3만원 깎으면\"은 cutAmt, \"99,000원에 팔면\"은 setPriceAmt에 넣는다." + how, params(true, ToolKit.styleNo(false), Param.text(CATEGORY, "상품 하나가 아니라 분류 전체일 때. 분류의 한글 이름(예: 아우터)", false, 1, 30)), "SYS_STAT_PRODUCT", Scope.NONE, true, FIELDS, SalesSimulation.SCENARIO_MAX,
+                ToolKit.tool("simulate_product", "상품 하나나 분류 하나(category)의 실적과 재고에 할인율과 주문량 변화 가정을 넣어 계산하고, 재고로 팔 수 있는 금액과 먼저 떨어지는 사이즈를 구한다." + " 상품은 품번(styleNo)으로, \"가장 많이 팔린 상품\"처럼 순위로 말하면 topBy로 정한다: 서버가 그 기간의 순위에서 찾아 바로 계산한다. \"3만원 깎으면\"은 cutAmt, \"99,000원에 팔면\"은 setPriceAmt에 넣는다." + how, params(true, ToolKit.styleNo(false), Param.code(TOP, "품번 대신 순위로 말했을 때. 많이 팔린 것, 잘 팔린 것, 인기 있는 것은 QTY(판매 수량), 매출이나 금액이 큰 것은 AMT", false, Set.of("QTY", "AMT")), Param.number("topRank", "몇 위인지. 없으면 1위", false, 1, 100),
+                        Param.text(CATEGORY, "상품 하나가 아니라 분류 전체일 때. topBy와 함께 넣으면 그 분류 안의 순위. 분류의 한글 이름(예: 아우터)", false, 1, 30)), "SYS_STAT_PRODUCT", Scope.NONE, false, FIELDS, SalesSimulation.SCENARIO_MAX,
                         c -> {
                             List<Said> plans = plans(c);
+                            if (c.code(TOP) != null) return top(c, plans);
                             if ((c.code("styleNo") == null) == (c.text(CATEGORY) == null)) throw new BadArgument("상품과 분류 가운데 하나만");
                             if (c.text(CATEGORY) != null) return category(c, plans);
                             View v = asked(() -> simulation.product(ToolKit.admin(c), c.code("styleNo"), c.date("from"), c.date("to"), assumptions(plans), cost(c)));
                             return v == null ? Found.none(row("styleNo", c.code("styleNo"), "note", "이 품번의 상품이 없다.")) : found(c, plans, v);
                         }).withOwnMenus(Set.of("INV_STOCK", "PRD_STYLE")));
+    }
+
+    /** 순위로 말한 상품. 품번을 되묻지 않고 상품 통계와 같은 순위에서 찾아 같은 기간으로 계산한다 */
+    private Found top(Call c, List<Said> plans) {
+        if (c.code("styleNo") != null) throw new BadArgument("품번과 순위 가운데 하나만");
+        boolean qty = c.code(TOP).equals("QTY");
+        int rank = c.number("topRank", 1);
+        String category = c.text(CATEGORY) == null ? null : c.text(CATEGORY).strip(), what = (category == null ? "" : category + "에서 ") + (qty ? "판매 수량 " : "판매 금액 ") + rank + "위";
+        SimulationService.Top t = asked(() -> simulation.top(qty, rank, category, c.date("from"), c.date("to")));
+        View v = t == null ? null : asked(() -> simulation.product(ToolKit.admin(c), t.styleNo(), t.from(), t.to(), assumptions(plans), cost(c)));
+        if (v == null) return Found.none(row(TOP, what, "note", "그 기간에 그 순위의 상품이 없거나 없는 분류 이름이다."));
+        Found f = found(c, plans, v);
+        Map<String, Object> cond = new java.util.LinkedHashMap<>(f.conditions());
+        cond.put("styleNo", t.styleNo());
+        cond.remove(CATEGORY);
+        cond.put("found", what + "로 찾은 상품. 답에 상품 이름과 품번, 몇 위인지를 함께 쓴다." + (t.whole() ? "" : " 상품이 많아 판매 금액이 큰 상품 안에서만 골랐다."));
+        return new Found(f.rows(), f.totalCnt(), f.summary(), cond);
     }
 
     private Found category(Call c, List<Said> plans) {
@@ -123,7 +142,7 @@ public class SimulationTools {
         boolean bare = plans.getFirst().empty();
         if (bare) notes.add("가정을 말하지 않아 실적과 재고만 보였다. firstSoldOut은 이 기간의 판매 속도가 이어진다고 가정한 것이다.");
         else {
-            if (plans.stream().anyMatch(Said::unknownQty)) notes.add("주문량 변화를 말하지 않은 안은 예상 금액을 계산하지 않았다. 할인하면 얼마나 더 팔릴지는 자료로 알 수 없다. breakEvenRt만큼 주문이 늘어야 매출이 그대로다.");
+            if (plans.stream().anyMatch(Said::unknownQty)) notes.add("주문량 변화를 말하지 않은 안은 예상 금액 대신 주문이 그대로라고 가정한 금액(sameQtySalesAmt, 기준값과의 차이 sameQtyDiffAmt)을 계산했다. 예측이 아니다. 할인하면 얼마나 더 팔릴지는 자료로 알 수 없다. breakEvenRt만큼 주문이 늘어야 매출이 그대로다.");
             if (plans.stream().anyMatch(p -> !p.discounted())) notes.add("할인율을 말하지 않은 안은 지금 판매가 그대로 계산했다.");
         }
         java.math.BigDecimal target = target(c, v);
@@ -132,6 +151,7 @@ public class SimulationTools {
         String unsaid = unsaid(c);
         if (unsaid != null) notes.add(unsaid);
         Map<String, Object> cond = row(c.text(CATEGORY) == null ? "styleNo" : CATEGORY, v.styleNo() != null ? v.styleNo() : v.styleNm() == null ? "전체" : v.styleNm(), "from", v.from(), "to", v.to(), "note", String.join(" ", notes));
+        if (v.styleNo() != null && v.styleNm() != null) cond.put("styleNm", v.styleNm());
         Map<String, Object> actual = row("soldQty", v.actual().soldQty(), "salesAmt", v.actual().productSalesAmt(), "netSales", v.actual().netSalesAmt(), "listPrice", v.actual().listPriceAmt(),
                 "limitRt", v.actual().discountLimitRt(), "orderableQty", v.actual().orderableQty());
         if (v.base() == null) return new Found(List.of(), 0, actual, cond);
@@ -170,6 +190,8 @@ public class SimulationTools {
                 "discountGivenAmt", amounts ? s.discountGivenAmt() : null, "stockLimitedAmt", amounts ? s.stockLimitedAmt() : null, "sellOutAmt", s.sellOutAmt(), "sellOutQty", s.sellOutQty(),
                 "breakEvenRt", !p.discounted() ? null : s.breakEvenRt(), "afterCostAmt", null, "newPrices", s.prices().stream().map(SimulationTools::price).toList(),
                 "firstSoldOut", p.unknownQty() || s.firstSoldOut() == null ? null : s.firstSoldOut().color() + " / " + s.firstSoldOut().size(), "firstSoldOutDt", p.unknownQty() || s.firstSoldOut() == null ? null : s.firstSoldOut().soldOutDt());
+        if (p.unknownQty()) r.putAll(row("sameQtySalesAmt", s.projectedAmt(), "sameQtyDiffAmt", s.diffAmt(), "sameQtyDiffRt", s.diffRt()));
+        if (p.unknownQty() && k != null) r.putAll(row("sameQtyAfterCostAmt", k.afterAmt(), "sameQtyAfterCostDiffAmt", k.diffAmt()));
         if (k != null) r.putAll(row("costRt", k.rt(), "afterCostAmt", amounts ? k.afterAmt() : null, "afterCostDiffAmt", amounts ? k.diffAmt() : null,
                 "afterCostFromFirstAmt", amounts && !first && i > 0 && k1 != null ? k.afterAmt() - k1.afterAmt() : null, "breakEvenAfterCostRt", p.discounted() ? k.breakEvenRt() : null));
         return r;
@@ -219,7 +241,7 @@ public class SimulationTools {
     }
 
     /** 서비스가 받지 않는 기간은 인자 거절로 바꾼다. 가정의 범위는 관문이 먼저 본다 */
-    private static View asked(java.util.function.Supplier<View> q) {
+    private static <T> T asked(java.util.function.Supplier<T> q) {
         try {
             return q.get();
         } catch (BusinessException e) {

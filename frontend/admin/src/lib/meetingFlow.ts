@@ -10,7 +10,7 @@ export const produced = (r: RunNode) => r.status === "SUCCEEDED" || r.status ===
 const read = (r: RunNode) => r.calls.some((c) => c.kind === "TOOL" && c.status === "SUCCEEDED");
 export const retried = (r: RunNode) => r.calls.filter((c) => c.kind === "MODEL" && c.attempt > 1).length;
 
-export type Step = { agents: RunNode[]; /** 결과를 받았을 수 있는 바로 앞 묶음의 에이전트. 첫 묶음이면 비었다. 하나면 그것을 받은 것이다 */ given: RunNode[] };
+export type Step = { /** 총괄이 앞의 결과를 읽은 뒤에 부른 것: 앞 차례가 끝나고 이 차례가 시작하기 전에 총괄의 모델 호출이 있다 */ added: boolean; agents: RunNode[]; /** 결과를 받았을 수 있는 바로 앞 묶음의 에이전트. 첫 묶음이면 비었다. 하나면 그것을 받은 것이다 */ given: RunNode[] };
 export type Flow = {
   steps: Step[];
   /** 앞 결과를 기다리는 중 */ waiting: RunNode[];
@@ -42,7 +42,8 @@ export function meetingFlow({ run, children }: Pick<RunTree, "run" | "children">
   for (const c of started) {
     const last = steps[steps.length - 1];
     if (last && !last.agents.every((x) => x.endedAt && gap(x.endedAt, c.startedAt!) >= 0)) last.agents.push(c);
-    else steps.push({ agents: [c], given: last ? last.agents.filter(produced) : [] });
+    else steps.push({ agents: [c], given: last ? last.agents.filter(produced) : [],
+      added: !!last && run.calls.some((m) => m.kind === "MODEL" && last.agents.every((x) => gap(x.endedAt!, m.startedAt) >= 0) && gap(m.startedAt, c.startedAt!) >= 0) });
   }
   const first = started[0]?.startedAt, open = rest.some((c) => !c.endedAt), ends = started.map((c) => c.endedAt).filter((x): x is string => !!x).sort((a, b) => gap(b, a));
   const end = open ? undefined : ends[ends.length - 1];
