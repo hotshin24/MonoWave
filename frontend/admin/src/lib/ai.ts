@@ -18,7 +18,8 @@ export const AGENT = {
   SALES: "SALES_ANALYST",                 // #10
   SIMULATOR: "BUSINESS_SIMULATOR",        // #14
   PRICE: "PRICE_REVIEW",                  // #13
-  AD_REVIEW: "AD_LABEL_REVIEW",           // #16
+  AD_REVIEW: "AD_LABEL_REVIEW",           // #16. 상품 하나의 전체 점검. 직접 적은 질문은 받지 않는다
+  AD_ASK: "AD_LABEL_ASK",                 // #16의 자유 질문
   MEETING: "OPERATIONS_MEETING",          // #15. 전용 쪽 /ai/meeting에서만 쓴다
   DESIGN_DOC: "DESIGN_DOC",               // #21
 } as const;
@@ -45,8 +46,8 @@ export function useAgentsQuery() {
   });
 }
 
-/** 자기 화면의 카드(가격 결재, 상품 상세)나 전용 쪽(회의실)에서만 쓰는 도우미. 이것뿐이면 1:1로 물을 도우미가 없다  */
-const OWN_PLACE: string[] = [AGENT.PRICE, AGENT.AD_REVIEW, AGENT.MEETING];
+/** 자기 화면의 카드(가격 결재, 상품 목록과 상세)나 전용 쪽(회의실)에서만 쓰는 도우미. 이것뿐이면 1:1로 물을 도우미가 없다  */
+const OWN_PLACE: string[] = [AGENT.PRICE, AGENT.AD_REVIEW, AGENT.AD_ASK, AGENT.MEETING];
 export const hasChat = (agents: AiAgent[]) => agents.some((a) => !OWN_PLACE.includes(a.agentCd));
 
 /** 보던 화면에 맞는 도우미를 먼저 고른다. 짝이 없으면 목록의 첫 도우미 */

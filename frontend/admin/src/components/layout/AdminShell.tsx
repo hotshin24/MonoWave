@@ -28,7 +28,7 @@ export function AdminShell() {
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
-  const agents = useAgents(), helpers = hasChat(agents) ? agents.filter((a) => a.agentCd !== AGENT.MEETING) : [];   // 1:1로 물을 도우미가 없으면 단추도 두지 않는다
+  const agents = useAgents(), helpers = hasChat(agents) ? agents.filter((a) => a.agentCd !== AGENT.MEETING && a.agentCd !== AGENT.AD_REVIEW) : [];   // 1:1로 물을 도우미가 없으면 단추도 두지 않는다
   const review = useReviewScreens(me);   // 켜지 않은 서버에서는 메뉴가 없다
   const [aiOpen, setAiOpen] = useState(false);
   const aiButton = useRef<HTMLButtonElement>(null);

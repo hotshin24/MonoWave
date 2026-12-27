@@ -38,6 +38,7 @@ export function AiAnswerView({ answer, missing, drafts, agentCd, asOf }: { /** �
         </dl>
       )}
       {answer.checkPoints.length > 0 && <><h3>확인할 곳</h3><ul>{answer.checkPoints.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
+      {answer.note && <><h3>AI 의견</h3><p>{answer.note}</p><p className={form.small}>모델이 쓴 생각입니다. 사실은 위의 글과 표에서 확인하세요.</p></>}
       {!!missing?.length && <><h3>답하지 못한 부분</h3><ul>{missing.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
       {answer.links.length > 0 && <><h3>관련 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link to={l.path}>{l.label}</Link></li>)}</ul></>}
       {answer.sources.length > 0 && (

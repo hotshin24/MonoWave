@@ -69,6 +69,7 @@ public class OutfitTools {
                         Param.number("maxTotal", "Total price at most, in won (\"up to\", \"around\")", false, 1, WON).notKept(), Param.number("totalBelow", "Total price less than, in won (\"under\")", false, 2, WON).notKept(),
                         Param.no("want", "Per part, e.g. TOP:COLOR=BLACK,SHOES:SIZE=S250. COLOR is one of the color families, MATERIAL a fiber such as WOOL, SIZE a size the shopper said", false, some("(?:" + PART + "):(?:COLOR|MATERIAL|SIZE)=[A-Z0-9]{1,20}", 8)).notKept(),
                         Param.no("keep", "Parts of the current outfit to keep when only the others should change", false, some(PART, 5)),
+                        Param.code("cheaper", "Y when the shopper wants the current outfit for less and named no amount. The limit becomes less than its current total", false, Set.of("Y")),
                         Param.code("startWithThis", "Y to build around the product the shopper is looking at. Its part must be in parts", false, Set.of("Y")),
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y for different sets than the ones already given", false, Set.of("Y"))),
@@ -84,6 +85,7 @@ public class OutfitTools {
             OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC)));
             s = change(c, memo.state, told, notApplied);
             s = s.notApplied(told.notApplied(s));
+            if (c.code("cheaper") != null) s = cheaper(c, s, notApplied);
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
                 var d = products.detail(SalesChannel.PC, c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
@@ -161,6 +163,19 @@ public class OutfitTools {
         summary.put("sets", lines);
         remember(c, new Memo(s, keep, all, count));
         return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null));
+    }
+
+    private static final java.util.regex.Pattern LESS = java.util.regex.Pattern.compile("(?i)\\b(?:cheap\\w*|less|lower|reduce|cut|save|budget|afford\\w*|expensive|pric(?:e|ey|ier))\\b|싸|저렴|비싸|줄여|줄이|낮춰|낮추|아껴|아끼|예산|부담");
+
+    /** "더 싸게": 금액은 서버가 지금 코디의 지금 값으로 정한다. 고객이 싼 것을 말하지 않았거나, 견줄 코디의 값을 모르면 쓰지 않고 밝힌다 */
+    private OutfitState cheaper(Call c, OutfitState s, List<String> notApplied) {
+        List<Long> prices = outfits.lines(s).stream().map(Outfits.Line::price).toList();
+        if (prices.isEmpty() || prices.contains(null) || c.talk().said() == null || !LESS.matcher(c.talk().said()).find()) {
+            notApplied.add("cheaper: there is no current outfit with a known total, or the shopper did not ask for less. Say so");
+            return s;
+        }
+        long total = prices.stream().mapToLong(x -> x).sum();
+        return s.maxTotal() != null && s.maxTotal() < total ? s : s.budget(total - 1, true);
     }
 
     /** 모델이 준 것보다 고객이 또렷이 말한 총액, 성별, 부위의 색·소재·사이즈가 먼저다. 모델이 빠뜨리거나 바꿔도 지킨다  */

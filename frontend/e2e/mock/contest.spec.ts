@@ -49,3 +49,29 @@ test("조건이 다르면 나란히 놓지 않고 한 명씩만 보인다", asyn
   await expect(t.getByRole("columnheader")).toHaveText(["항목", "P4 고객 P4"]);
   await expect(t.getByRole("row", { name: /^비용/ })).not.toContainText("계산값");
 });
+
+test("도는 중인 대회: 진행 중으로 보이고, 새로 고치지 않아도 단계가 늘고 끝나면 결과로 바뀐다. 오래된 것은 도는 중이라고 하지 않는다", async ({ page }) => {
+  const kst = (msAgo: number) => new Date(Date.now() - msAgo + 9 * 3600_000).toISOString().slice(0, 19);
+  const live = { ...head, openedAt: kst(60_000), closedAt: null as string | null }, old = { ...head, id: "r96_20261225-100000", contestNo: "r96", openedAt: kst(3 * 3600_000), closedAt: null };
+  const said = (o: object) => customer("P8-1", { personaNm: "말로 받은 과제", goalNm: "부모님께 드릴 것 하나 골라서 사 줘", verdictCd: null, verdictNote: null, success: null, problems: [], elapsedMs: null, ...o });
+  let now: object = said({ status: "RUNNING", steps: [step(1)], used: { steps: 1, costUsd: 0 } }), ended = false;
+  await adminSession(page, ["SYS_AI:READ"], []);
+  await page.route("**/api/admin/ai/contests", (r) => json(r, { items: [live, old].map((h) => ({ ...h, customerCnt: 1, successCnt: 0, costUsd: 0 })), unreadableCnt: 0 }));
+  await page.route(`**/api/admin/ai/contests/${head.id}`, (r) => json(r, { ...live, closedAt: ended ? kst(0) : null, comparable: true, differ: [], notes: [], customers: [now] }));
+  await page.goto(`${ADMIN}/ai/contests`);
+  await expect(page.getByRole("row", { name: /r97/ })).toContainText("지금 도는 중");
+  await expect(page.getByRole("row", { name: /r96/ })).toContainText("끝나지 않은 기록");
+  await page.getByRole("link", { name: "r97" }).click();
+  await expect(page.getByText("지금 도는 중")).toBeVisible();
+  const t = page.getByRole("table", { name: "고객마다의 결과" });
+  await expect(t.getByRole("row", { name: /^과제/ })).toContainText("부모님께 드릴 것 하나 골라서 사 줘");
+  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["진행 중"]);
+  await page.getByRole("button", { name: /행동 보기$/ }).click();
+  await expect(page.getByText("행동 1", { exact: true })).toBeVisible();
+  now = said({ status: "RUNNING", steps: [step(1), step(2)], used: { steps: 2, costUsd: 0 } });
+  await expect(page.getByText("행동 2", { exact: true })).toBeVisible();
+  await shot(page, "contest_3_live");
+  now = said({ status: "SUCCEEDED", success: true, verdictCd: "PASSED", elapsedMs: 61_000, steps: [step(1), step(2)] }); ended = true;
+  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["성공"]);
+  await expect(page.getByText("돌려 둔 결과")).toBeVisible();
+});
