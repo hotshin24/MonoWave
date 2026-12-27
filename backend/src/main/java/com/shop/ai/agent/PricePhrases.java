@@ -27,6 +27,8 @@ final class PricePhrases implements AiPhrases {
             new Item("APPROVAL_BASIS", "결재가 필요한 까닭", "왜 결재가 필요한지, 할인율과 한도를 물을 때. price_request의 결과", true),
             new Item("RETURN", "돌아오는 가격과 때", "언제 얼마로 돌아오는지, 끝나는 때를 물을 때. price_request의 결과", true),
             new Item("REASON", "요청한 사유와 때", "왜, 언제 요청했는지 물을 때. price_request의 결과", true),
+            new Item("COMPARE_RATES", "할인율 견주기", "여러 요청 가운데 할인율이 더 낮거나 높은 것을 물을 때. price_requests의 결과면 견줄 요청의 REQUEST_LIST도 함께 고른다", true),
+            new Item("OVERLAP", "겹치는 기간", "두 요청의 기간이 겹치는지, 언제 겹치는지 물을 때. price_request의 결과", true),
             new Item("NOW_PRICES", "지금 가격", "상품이 지금 얼마인지, 컬러마다 다른지, 지금 가격이 언제까지인지 물을 때. style_prices의 결과", true),
             new Item("OTHER_PLANNED", "다른 예약", "같은 상품에 다른 가격 예약이 있는지 물을 때. price_request나 style_prices의 결과", true),
             new Item("PAST_PRICES", "지난 가격", "상품의 끝난 가격을 물을 때. style_prices의 결과", true),
@@ -42,6 +44,8 @@ final class PricePhrases implements AiPhrases {
     @Override public String write(Pick p, Outcome o) {
         return switch (p.item()) {
             case "HUMAN_DECIDES" -> HUMAN;
+            case "COMPARE_RATES" -> (is(o, "price_requests") || is(o, "price_requests_review")) && !o.rows().isEmpty() || request(o) ? "" : null;   // 둘을 함께 봐야 해서 together가 말한다
+            case "OVERLAP" -> request(o) ? "" : null;
             case "ASK_TARGET" -> ASK;
             case "NO_DATA" -> "이 도우미가 읽는 자료로는 답할 수 없는 부분이 있습니다. 매출 예측, 할인의 효과, 법에 맞는지는 다루지 않습니다.";
             case "REQUEST_LIST" -> is(o, "price_requests") ? p.row() == null ? list(o) : listed(o.rows().get(p.row())) + "." : null;
@@ -67,29 +71,46 @@ final class PricePhrases implements AiPhrases {
     }
 
     /** 아무것도 찾아보지 않았으면 자료가 없는 것이 아니라 무엇을 볼지 모르는 것이다 */
-    @Override public String nothing(Map<String, Outcome> evidence) { return evidence.isEmpty() ? ASK : CANNOT; }
+    @Override public String nothing(boolean looked) { return looked ? CANNOT : ASK; }
 
-    @Override public List<String> together(List<Pick> picks, Map<String, Outcome> evidence) {
-        List<String> l = new ArrayList<>();
+    @Override public Both together(List<Pick> picks, Map<String, Outcome> evidence) {
+        List<String> rates = new ArrayList<>(), times = new ArrayList<>(), first = new ArrayList<>(), last = new ArrayList<>();
+        List<Outcome> read = evidence.values().stream().filter(PricePhrases::request).toList();
+        rates.add(compared(read.stream().map(Outcome::summary).distinct().toList(), false));
         evidence.forEach((ref, o) -> {
             if (!is(o, "price_requests") && !is(o, "price_requests_review")) return;
-            String s = compared(picks.stream().filter(p -> ref.equals(p.ref()) && p.row() != null && List.of("REQUEST_LIST", "REVIEWED").contains(p.item())).map(p -> o.rows().get(p.row())).distinct().toList());
-            if (s != null) l.add(s);
+            List<Pick> mine = picks.stream().filter(p -> ref.equals(p.ref()) && List.of("REQUEST_LIST", "REVIEWED", "COMPARE_RATES").contains(p.item())).toList();
+            List<Map<String, Object>> rows = mine.stream().filter(p -> p.row() != null).map(p -> o.rows().get(p.row())).distinct().toList();
+            if (rows.size() > 1) rates.add(compared(rows, rows.size() == o.rows().size() && !o.truncated()));
+            else if (!o.truncated() && mine.stream().anyMatch(p -> p.row() == null)) rates.add(compared(o.rows(), true));
         });
-        List<Outcome> read = evidence.values().stream().filter(PricePhrases::request).toList();
-        for (int i = 0; i < read.size(); i++) for (int j = i + 1; j < read.size(); j++) l.addAll(overlaps(read.get(i), read.get(j)));
-        return l.stream().distinct().toList();
+        for (int i = 0; i < read.size(); i++) for (int j = i + 1; j < read.size(); j++) times.addAll(overlaps(read.get(i), read.get(j)));
+        rates.removeIf(Objects::isNull);
+        if (rates.isEmpty() && picked(picks, "COMPARE_RATES")) rates.add("할인율을 견줄 요청이 둘 이상 읽히지 않았습니다.");
+        if (times.isEmpty() && picked(picks, "OVERLAP")) times.add("읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.");
+        (picked(picks, "COMPARE_RATES") ? first : last).addAll(rates);
+        (picked(picks, "OVERLAP") ? first : last).addAll(times);
+        return new Both(first.stream().distinct().toList(), last.stream().distinct().toList());
     }
 
-    /** 여러 요청의 최대 할인율을 견준다. 하나라도 값이 없으면 말하지 않는다 */
-    private static String compared(List<Map<String, Object>> rows) {
+    private static boolean picked(List<Pick> picks, String item) { return picks.stream().anyMatch(p -> p.item().equals(item)); }
+
+    /**
+     * 여러 요청의 최대 할인율을 견준다. 하나라도 값이 없으면 말하지 않는다
+     * @param all 조건에 맞는 요청을 모두 견주는지. 일부면 가장 낮다는 말이 틀릴 수 있어 견준 범위를 밝힌다
+     */
+    private static String compared(List<Map<String, Object>> rows, boolean all) {
         if (rows.size() < 2 || rows.stream().anyMatch(r -> r.get("maxDiscountRt") == null)) return null;
-        List<BigDecimal> rates = rows.stream().map(r -> new BigDecimal(r.get("maxDiscountRt").toString())).toList();
+        List<BigDecimal> rates = rows.stream().map(PricePhrases::max).toList();
         BigDecimal low = rates.stream().min(BigDecimal::compareTo).orElseThrow(), high = rates.stream().max(BigDecimal::compareTo).orElseThrow();
-        if (low.compareTo(high) == 0) return "최대 할인율은 모두 " + rate(low) + "로 같습니다.";
-        Function<BigDecimal, String> who = v -> String.join(", ", rows.stream().filter(r -> new BigDecimal(r.get("maxDiscountRt").toString()).compareTo(v) == 0).map(r -> r.get("requestNo").toString()).toList()) + "(" + rate(v) + ")";
-        return rows.size() == 2 ? "최대 할인율은 " + who.apply(low) + "가 " + who.apply(high) + "보다 낮습니다." : "최대 할인율이 가장 낮은 요청은 " + who.apply(low) + ", 가장 높은 요청은 " + who.apply(high) + "입니다.";
+        String where = all || rows.size() == 2 ? "" : "여기 적은 요청 " + rows.size() + "건 가운데 ";
+        if (low.compareTo(high) == 0) return where + (rows.size() == 2 ? named(rows, low) + "의 최대 할인율은 같습니다." : "최대 할인율은 모두 " + rate(low) + "로 같습니다.");
+        return rows.size() == 2 ? "최대 할인율은 " + named(rows, low) + "가 " + named(rows, high) + "보다 낮습니다." : where + "최대 할인율이 가장 낮은 요청은 " + named(rows, low) + ", 가장 높은 요청은 " + named(rows, high) + "입니다.";
     }
+
+    private static BigDecimal max(Map<String, Object> r) { return new BigDecimal(r.get("maxDiscountRt").toString()); }
+
+    private static String named(List<Map<String, Object>> rows, BigDecimal v) { return String.join(", ", rows.stream().filter(r -> max(r).compareTo(v) == 0).map(r -> r.get("requestNo").toString()).toList()) + "(" + rate(v) + ")"; }
 
     /** 읽은 두 요청의 판매가가 같은 상품에서 겹치는 때. 끝나는 때는 그 시각을 넣지 않는다. 서로 다른 컬러처럼 겹칠 수 없는 줄은 견주지 않고, 다 읽지 못했으면 겹치지 않는다고 하지 않는다 */
     private static List<String> overlaps(Outcome a, Outcome b) {
@@ -99,15 +120,24 @@ final class PricePhrases implements AiPhrases {
         boolean near = false;
         for (Map<String, Object> r : running(a)) for (Map<String, Object> q : running(b)) {
             if (!Objects.equals(r.get("styleNo"), q.get("styleNo")) || !whole(r) && !whole(q) && !Objects.equals(r.get("target"), q.get("target"))) continue;
+            boolean same = Objects.equals(r.get("target"), q.get("target"));
+            if (same && (open(r) || open(q))) {   // 끝나는 때 없이 쓰이는 값은 새 값이 시작하면 물러난다. 둘이 함께 쓰이는 것처럼 겹친다고 하지 않는다
+                Map<String, Object> next = open(r) ? q : r;
+                if (!open(next) && "예약".equals(next.get("state"))) l.add(r.get("styleNo") + " " + target(next) + ": " + (open(r) ? x : y) + "의 가격은 끝나는 때 없이 적용 중이고, " + at(next.get("startAt")) + "부터는 " + (open(r) ? y : x) + "의 가격으로 팔립니다.");
+                continue;
+            }
             near = true;
             LocalDateTime from = later(time(r, "startAt"), time(q, "startAt")), one = time(r, "endAt"), two = time(q, "endAt"), to = one == null ? two : two == null || one.isBefore(two) ? one : two;
             if (to != null && !from.isBefore(to)) continue;
             l.add(x + "(" + target(r) + ")와 " + y + "(" + target(q) + ")는 " + r.get("styleNo") + "에서 " + at(from) + "부터 " + (to == null ? "겹치고, 끝나는 때가 없습니다." : at(to) + " 전까지 겹칩니다.")
-                    + (whole(r) == whole(q) ? "" : " 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다."));
+                    + (same ? "" : " 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다."));
         }
         if (l.isEmpty() && near && !a.truncated() && !b.truncated()) l.add(x + "와 " + y + "의 판매가 기간은 겹치지 않습니다.");
         return cut(l);
     }
+
+    /** 끝나는 때 없이 지금 쓰이는 값 */
+    private static boolean open(Map<String, Object> r) { return "적용 중".equals(r.get("state")) && r.get("endAt") == null; }
 
     /** 앞으로 적용되거나 적용 중인 판매가의 줄. 철회, 반려, 기한이 지난 요청은 적용되지 않는다 */
     private static List<Map<String, Object>> running(Outcome o) {
@@ -204,8 +234,6 @@ final class PricePhrases implements AiPhrases {
         List<String> l = new ArrayList<>(List.of(what + "이 " + o.totalCnt() + "건입니다. 철회한 요청은 세지 않았습니다."));
         List<String> each = o.rows().stream().map(PricePhrases::listed).toList();
         l.addAll(each.stream().limit(LINES).toList());
-        String both = o.truncated() ? null : compared(o.rows());
-        if (both != null) l.add(both);
         if (o.totalCnt() > LINES && each.size() > LINES) l.add("이 밖에 " + (o.totalCnt() - LINES) + "건이 있습니다.");
         return String.join("\n", l);
     }

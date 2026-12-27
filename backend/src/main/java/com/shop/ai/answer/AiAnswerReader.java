@@ -588,8 +588,13 @@ public class AiAnswerReader {
      */
     public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) { return readPicks(raw, null, evidence, rules, phrases); }
 
-    /** @param question 이번에 물은 글. 서버가 질문만 보고 먼저 말할 것이 있는지 본다 */
-    public static AiAnswer readPicks(String raw, String question, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
+    public static AiAnswer readPicks(String raw, String question, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) { return readPicks(raw, question, evidence, rules, phrases, !evidence.isEmpty()); }
+
+    /**
+     * @param question 이번에 물은 글. 서버가 질문만 보고 먼저 말할 것이 있는지 본다
+     * @param looked 도구를 하나라도 불렀는지. 자료에는 성공한 조회만 있어 따로 받는다
+     */
+    public static AiAnswer readPicks(String raw, String question, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases, boolean looked) {
         JsonNode a;
         try {
             a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
@@ -633,6 +638,10 @@ public class AiAnswerReader {
         Set<String> used = new HashSet<>();
         for (AiPhrases.Pick x : picks) {
             String s = phrases.write(x, x.ref() == null ? null : evidence.get(x.ref()));
+            if ("".equals(s)) {
+                written.add(x);
+                continue;
+            }
             if (s == null || s.isBlank()) {
                 missing.add(items.get(x.item()).name());
                 continue;
@@ -641,9 +650,10 @@ public class AiAnswerReader {
             written.add(x);
             if (x.ref() != null) used.add(x.ref());
         }
-        List<String> both = phrases.together(List.copyOf(picks), evidence);
-        said.addAll(0, both);
-        if (!both.isEmpty()) evidence.forEach((ref, o) -> { if (o.ok()) used.add(ref); });
+        AiPhrases.Both both = phrases.together(List.copyOf(picks), evidence);
+        said.addAll(0, both.first());
+        said.addAll(both.last());
+        if (!both.equals(AiPhrases.Both.NONE)) evidence.forEach((ref, o) -> { if (o.ok()) used.add(ref); });
         if (!missing.isEmpty() && !said.isEmpty()) said.add("답하지 못한 것: " + String.join(", ", missing.stream().distinct().toList()));
         if (unknown > 0) missing.add("자료에서 확인되지 않은 항목 " + unknown + "개");
 
@@ -660,7 +670,7 @@ public class AiAnswerReader {
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         List<String> first = question == null ? List.of() : phrases.onQuestion(question);
         said.addAll(0, first);
-        if (said.isEmpty()) said.add(phrases.nothing(evidence));
+        if (said.isEmpty()) said.add(phrases.nothing(looked));
         said.remove(AiPhrases.HUMAN);
         said.add(AiPhrases.HUMAN);
         return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written).withNote(written.isEmpty() || !a.path("note").isString() ? null : com.shop.ai.agent.AdminNote.kept(a.path("note").asString(), evidence.values()));
