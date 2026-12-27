@@ -6,6 +6,8 @@ import java.time.LocalDate;
 public class SupplyDeadlineItem {
     public long orderItemId;
     public long orderId;
+    /** 비회원 주문이면 null. 화면에는 주지 않는다: 밖의 AI로 보내지 않을 회원을 가르는 데만 쓴다 */
+    public Long memberId;
     public String orderNo;
     public String orderItemNo;
     public String styleNm;

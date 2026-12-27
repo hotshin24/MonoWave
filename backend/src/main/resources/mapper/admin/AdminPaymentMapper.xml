@@ -138,7 +138,7 @@
 
     <!-- 예외 처리함 결제 행 탭: 수동 확인 대상·미해결 우선·갱신 시각 인덱스(V350). 재확인 UNKNOWN 조건도 유지한다. -->
     <select id="findPaymentExceptions" resultType="java.util.LinkedHashMap">
-        SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.UNKNOWN_OCCURRED_AT, p.INQUIRY_CNT,
+        SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, o.MEMBER_ID, p.PAYMENT_STATUS_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.UNKNOWN_OCCURRED_AT, p.INQUIRY_CNT,
                pr.MANUAL_CHECK_REASON_CD, pr.RESULT_CONFIRM_REASON_CN, pr.MANUAL_CHECK_RESOLVED_AT, pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID,
                pr.PG_PAYMENT_STATUS_RAW_VAL, pr.PG_RESULT_CODE_RAW_VAL, pr.CREATED_AT AS RAISED_BASE_AT, pr.UPDATED_AT
         <choose>
@@ -179,7 +179,7 @@
 
     <!-- 예외 처리함 취소 행 탭 (IX_PAY_PAYMENT_CANCEL_DETAIL_MANUAL_CHECK_OPEN) -->
     <select id="findCancelExceptions" resultType="java.util.LinkedHashMap">
-        SELECT <include refid="cancelCols"/>, p.PAYMENT_NO, o.ORDER_NO, p.REFUNDABLE_AMT, d.UPDATED_AT
+        SELECT <include refid="cancelCols"/>, p.PAYMENT_NO, o.ORDER_NO, o.MEMBER_ID, p.REFUNDABLE_AMT, d.UPDATED_AT
           FROM PAY_PAYMENT_REFUND_DETAIL d
           JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID

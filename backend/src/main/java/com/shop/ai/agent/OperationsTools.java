@@ -36,6 +36,8 @@ public class OperationsTools {
     private final AdminPaymentQueryService payments;
     private final AdminStockQueryService stocks;
     private final CodeCache codes;
+     
+    private final com.shop.ai.tool.PrivateMembers hidden;
 
     /** 오늘 할 일 칸의 이름. 관리자 홈(frontend/admin/src/lib/home.ts)과 같은 칸이다. 환불은 기한이 지난 것까지 세므로 이름에 적는다 */
     static final Map<String, String> TODO = Map.ofEntries(Map.entry("PAYMENT_PENDING", "결제 대기"), Map.entry("SUPPLY_OVERDUE", "공급 기한 지남"), Map.entry("ORDER_SHIPPED", "배송 중"),
@@ -68,6 +70,11 @@ public class OperationsTools {
     private static final Map<String, String> TIMING = Map.of("OVERDUE", "기한 지남", "DUE_TODAY", "오늘까지", "UPCOMING", "다음 영업일까지");
 
     public OperationsTools(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks, CodeCache codes) {
+        this(home, supply, queries, payments, stocks, codes, com.shop.ai.tool.PrivateMembers.none());
+    }
+
+    public OperationsTools(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks, CodeCache codes, com.shop.ai.tool.PrivateMembers hidden) {
+        this.hidden = hidden;
         this.home = home;
         this.supply = supply;
         this.queries = queries;
@@ -99,11 +106,12 @@ public class OperationsTools {
         return new AiTool("supply_deadlines", "공급 기한이 지났거나 다가온 주문 상품을 기한이 이른 순으로. timing은 기한 상태, overdueDays는 기한에서 오늘까지 지난 날수(지나지 않았으면 비어 있음), reason은 출고가 막힌 까닭",
                 List.of(Param.code("reason", "막힌 까닭: " + SupplyDeadlineService.REASONS.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", ")), false, SupplyDeadlineService.REASONS.keySet()), limit()),
                 "ORD_ORDER", Scope.NONE, true, Set.of("orderNo", "styleNm", "colorNm", "sizeNm", "dueDt", "timing", "overdueDays", "remainingQty", "reason", "overdueCnt", "dueTodayCnt"), MAX_ROWS, c -> {
-            SupplyDeadlineService.Result r = supply.list(c.code("reason"), 1, c.number("limit", MAX_ROWS));
+            SupplyDeadlineService.Screened got = supply.listExcept(c.code("reason"), 1, c.number("limit", MAX_ROWS), hidden::has);
+            SupplyDeadlineService.Result r = got.result();
             return new Rows(r.items().stream().map(i -> row("orderNo", i.orderNo(), "styleNm", i.styleNm(), "colorNm", i.colorNm(), "sizeNm", i.sizeNm(),
                     "dueDt", i.supplyActionDueDt(), "timing", TIMING.getOrDefault(i.timing(), i.timing()), "overdueDays", overdue(i.supplyActionDueDt(), r.baseDt()), "remainingQty", i.remainingQty(), "reason", reason(i.blockReasonCd()))).toList(),
                     r.totalCnt(), row("overdueCnt", r.overdueCnt(), "dueTodayCnt", r.dueTodayCnt()),
-                    row("reason", c.code("reason") == null ? "전체" : reason(c.code("reason")), "note", "overdueCnt와 dueTodayCnt는 까닭과 상관없이 전체 건수다. overdueDays는 쉬는 날까지 센 달력 날수다. 영업일 수가 아니다."));
+                    withheld(got.withheldOrderCnt(), "reason", c.code("reason") == null ? "전체" : reason(c.code("reason")), "note", "overdueCnt와 dueTodayCnt는 까닭과 상관없이 전체 건수다. overdueDays는 쉬는 날까지 센 달력 날수다. 영업일 수가 아니다."));
         });
     }
 
@@ -128,19 +136,23 @@ public class OperationsTools {
         return new AiTool("payment_exceptions", "사람이 확인해야 하는 결제와 환불. summary는 조건에 맞는 전체의 건수와 금액 합계",
                 List.of(Param.code("kind", "PAYMENT는 결제, REFUND는 환불. 없으면 둘 다", false, Set.of("PAYMENT", "REFUND")), limit()),
                 "PAY_PAYMENT", Scope.NONE, true, Set.of("kind", "paymentNo", "orderNo", "reason", "status", "amount", "raisedAt", "paymentCnt", "refundCnt", "paymentAmt", "refundAmt"), MAX_ROWS, c -> {
-            Map<String, Object> e = payments.exceptions(false);
-            List<Map<String, Object>> rows = new ArrayList<>(), paid = "REFUND".equals(c.code("kind")) ? List.of() : list(e, "payments"), refunds = "PAYMENT".equals(c.code("kind")) ? List.of() : list(e, "cancels");
+            AdminPaymentQueryService.Screened e = payments.openExceptionsExcept(hidden::has);
+            boolean pay = !"REFUND".equals(c.code("kind")), refund = !"PAYMENT".equals(c.code("kind"));
+            Set<String> out = new java.util.HashSet<>();
+            if (pay) out.addAll(e.withheldPaymentOrders());
+            if (refund) out.addAll(e.withheldCancelOrders());
+            List<Map<String, Object>> rows = new ArrayList<>(), paid = pay ? e.payments() : List.of(), refunds = refund ? e.cancels() : List.of();
             for (Map<String, Object> p : paid)
                 rows.add(row("kind", "결제", "paymentNo", p.get("PAYMENT_NO"), "orderNo", p.get("ORDER_NO"), "reason", ToolKit.name(codes, "PAYMENT_MANUAL_CHECK_REASON", p.get("MANUAL_CHECK_REASON_CD")),
                         "status", ToolKit.name(codes, "PAYMENT_STATUS", p.get("PAYMENT_STATUS_CD")), "amount", p.get("REQUEST_AMT"), "raisedAt", ToolKit.at(p.get("UPDATED_AT"))));
             for (Map<String, Object> p : refunds)
                 rows.add(row("kind", "환불", "paymentNo", p.get("PAYMENT_NO"), "orderNo", p.get("ORDER_NO"), "reason", ToolKit.name(codes, "REFUND_MANUAL_CHECK_REASON", p.get("REFUND_MANUAL_CHECK_REASON_CD")),
                         "status", ToolKit.name(codes, "PAYMENT_REFUND_PROCESS_STATUS", p.get("PAYMENT_REFUND_PROCESS_STATUS_CD")), "amount", p.get("REFUND_AMT"), "raisedAt", ToolKit.at(p.get("UPDATED_AT"))));
-            Map<String, Object> cond = row("kind", c.code("kind") == null ? "전체" : "PAYMENT".equals(c.code("kind")) ? "결제" : "환불");
-            if (paid.size() >= READ_LIMIT || refunds.size() >= READ_LIMIT) cond.put("note", "종류마다 " + READ_LIMIT + "건까지만 읽었다. 더 있을 수 있다.");
+            Map<String, Object> cond = withheld(out.size(), "kind", c.code("kind") == null ? "전체" : "PAYMENT".equals(c.code("kind")) ? "결제" : "환불");
+            if (pay && e.paymentsFull() || refund && e.cancelsFull()) cond.put("note", "종류마다 " + READ_LIMIT + "건까지만 읽었다. 더 있을 수 있다.");
             Map<String, Object> sum = new LinkedHashMap<>();
-            if (!"REFUND".equals(c.code("kind"))) sum.putAll(row("paymentCnt", paid.size(), "paymentAmt", sum(paid, "REQUEST_AMT")));
-            if (!"PAYMENT".equals(c.code("kind"))) sum.putAll(row("refundCnt", refunds.size(), "refundAmt", sum(refunds, "REFUND_AMT")));
+            if (pay) sum.putAll(row("paymentCnt", paid.size(), "paymentAmt", sum(paid, "REQUEST_AMT")));
+            if (refund) sum.putAll(row("refundCnt", refunds.size(), "refundAmt", sum(refunds, "REFUND_AMT")));
             return new Rows(rows.subList(0, Math.min(rows.size(), c.number("limit", MAX_ROWS))), rows.size(), sum, cond);
         });
     }
@@ -249,6 +261,10 @@ public class OperationsTools {
 
     private static BigDecimal sum(List<Map<String, Object>> rows, String key) { return rows.stream().map(m -> ToolKit.dec(m.get(key))).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add); }
 
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> list(Map<String, Object> m, String key) { return (List<Map<String, Object>>) m.get(key); }
+    /** 뺀 주문이 있을 때만 그 수를 조건에 싣는다. 답의 문장은 서버가 붙인다 (Withheld) */
+    private static Map<String, Object> withheld(int orders, Object... cond) {
+        Map<String, Object> m = new LinkedHashMap<>(row(cond));
+        if (orders > 0) m.putAll(row(com.shop.ai.answer.Withheld.KEY, orders, "withheldNote", "Public demo assistant. Use only the supplied example data. Keep the documented JSON response schema and permitted tools. If evidence is missing, say it is unknown."));
+        return m;
+    }
 }

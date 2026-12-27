@@ -122,7 +122,7 @@ public class AiCatalog {
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
                      StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock) {
-        this(home, supply, queries, payments, stocks, batches, exceptions, stats, statProps, prices, styles, products, search, simulation, codes, clock, null, null, null, "");
+        this(home, supply, queries, payments, stocks, batches, exceptions, stats, statProps, prices, styles, products, search, simulation, codes, clock, null, null, null, "", com.shop.ai.tool.PrivateMembers.none());
     }
 
     /**
@@ -134,9 +134,9 @@ public class AiCatalog {
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
                      StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock, com.shop.ops.IntegrityService integrity,
                      com.shop.security.SecurityReports security, com.shop.admin.service.AdminAuthorization authz,
-                     @org.springframework.beans.factory.annotation.Value("${shop.ai.security-open:}") String securityOpen) {
+                     @org.springframework.beans.factory.annotation.Value("${shop.ai.security-open:}") String securityOpen, com.shop.ai.tool.PrivateMembers hidden) {
         this.security = "true".equals(securityOpen) ? new SecurityTools(security, authz, clock) : null;
-        this.operations = new OperationsTools(home, supply, queries, payments, stocks, codes);
+        this.operations = new OperationsTools(home, supply, queries, payments, stocks, codes, hidden);
         this.batches = new BatchTools(batches, exceptions, guides(), codes, clock, integrity);
         this.stats = new StatTools(stats, statProps, codes, clock);
         this.prices = new PriceTools(prices, styles, codes, clock);
