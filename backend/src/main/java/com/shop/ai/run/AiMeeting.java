@@ -482,7 +482,11 @@ class AiMeeting {
             if (before != null) evidence.add(before);
             MeetingSynthesis.Checked c = MeetingSynthesis.check(written, now(asking), evidence, called, store.rules(def, me));
             com.shop.ai.answer.Dropped.synthesis(written, c.synthesis());
-            found = found.withSynthesis(com.shop.ai.answer.SalesParts.add(c.synthesis(), evidence));
+            AiAnswer.Synthesis said = com.shop.ai.answer.SalesParts.add(c.synthesis(), evidence);
+            // 앞에서 정한 상품이 있으면 대상은 이미 정해졌다
+            Set<String> readTools = java.util.stream.Stream.of(seen.stream(), decided.stream()).flatMap(x -> x).map(MeetingConflicts.Seen::tool).collect(java.util.stream.Collectors.toSet());
+            good.stream().flatMap(p -> p.evidence().stream()).filter(com.shop.ai.tool.AiToolGate.Outcome::ok).forEach(o -> readTools.add(o.tool()));
+            found = found.withSynthesis(those != null || focused.styleNos() != null ? said : narrowed(said, now(asking), readTools));
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
         dataNotes.forEach(n -> notices.add("자료 안내: " + n));   // 결론보다 먼저 읽힌다
@@ -568,13 +572,24 @@ class AiMeeting {
 
     static final String NOT_CALLED = " (질문에 있지만 총괄이 부르지 않아 답이 없음. 이어서 물으면 조사함)";
     private static final String LEFT_OUT = "(?![^.?!,\\n]{0,8}(?:빼|말고|제외|없이|필요 ?없))";
+    private static final String GOODS = "[^.?!,\\n]{0,12}(?:상품|제품|옷|품번)";
+    /** 결재를 기다리는 가격 변경 요청. "결제 승인"은 다른 일이고, "이 할인을 승인할까요"는 요청을 고르는 말이 아니다 */
+    private static final String WAITING_PRICE = "(?:(?:가격|할인)(?: ?변경)? ?요청|결재할|결재(?:를|을|가|이)? ?(?:기다리|대기|전인|안 ?[된난]|나지 ?않|되지 ?않|필요한|받을)|(?<!결제 )(?<!결제)(?:승인|심사)(?:을|를|이|가)? ?(?:기다리|대기|전인|안 ?[된난]|나지 ?않|되지 ?않|필요한|받을)[^.?!,\\n]{0,12}(?:상품|제품|옷|할인|가격))";
     private static final Map<String, java.util.regex.Pattern> NAMED_PARTS = namedParts();
+
+    /** 물은 상품을 정하는 자료: 사람이 말한 조건, 알릴 이름, 그 상품을 알 수 있는 도구. 보류는 건수만 주는 도구뿐이라 어느 상품인지 알 수 없다 */
+    private record Target(java.util.regex.Pattern said, String name, Set<String> tools) {}
+    private static final List<Target> TARGETS = List.of(
+            new Target(java.util.regex.Pattern.compile(WAITING_PRICE + LEFT_OUT), "결재를 기다리는 가격 변경 요청의 상품", Set.of("price_requests", "price_request")),
+            new Target(java.util.regex.Pattern.compile("보류" + GOODS + LEFT_OUT), "보류된 주문의 상품", Set.of()),
+            new Target(java.util.regex.Pattern.compile("공급 ?기한" + GOODS + LEFT_OUT), "공급 기한으로 고른 상품", Set.of("supply_deadlines")),
+            new Target(java.util.regex.Pattern.compile("(?:품절|재고가? ?(?:적|부족|없|모자|얼마 ?안|바닥))" + GOODS + LEFT_OUT), "재고로 고른 상품", Set.of("stock_search", "selling_short")));
 
     private static Map<String, java.util.regex.Pattern> namedParts() {
         Map<String, java.util.regex.Pattern> m = new LinkedHashMap<>();
-        m.put("SALES_ANALYST", java.util.regex.Pattern.compile("(?:매출|판매 ?(?:순위|량|실적|금액))" + LEFT_OUT));
+        m.put("SALES_ANALYST", java.util.regex.Pattern.compile("(?:매출|판매 ?(?:순위|량|실적|금액)|얼마나 ?(?:많이 ?)?팔)" + LEFT_OUT));
         m.put("OPERATIONS_ASSISTANT", java.util.regex.Pattern.compile("(?:재고|급한 ?일|공급 ?기한)" + LEFT_OUT));
-        m.put("PRICE_REVIEW", java.util.regex.Pattern.compile("(?:(?:가격|할인)(?: ?변경)? ?요청|결재할)" + LEFT_OUT));
+        m.put("PRICE_REVIEW", java.util.regex.Pattern.compile(WAITING_PRICE + LEFT_OUT));
         m.put("DAILY_CHECK_EXPLAINER", java.util.regex.Pattern.compile("(?:검증|재고 ?대사)" + LEFT_OUT));
         return m;
     }
@@ -585,6 +600,19 @@ class AiMeeting {
      */
     static List<String> notCalled(String now, Set<String> called, boolean stockRead) {
         return NAMED_PARTS.entrySet().stream().filter(e -> !called.contains(e.getKey()) && e.getValue().matcher(e.getKey().equals("OPERATIONS_ASSISTANT") ? (stockRead ? now.replace("재고", "") : now.replaceAll("재고 ?대사", "")) : now).find()).map(Map.Entry::getKey).toList();
+    }
+
+    /**
+     * 물은 상품을 정하는 자료를 아무도 읽지 않았으면 결론의 맨 앞에 그렇다고 적는다 (시험대 회의-4: 전체 상품의 1위가 물은 상품의 판매처럼 읽혔다).
+     * 부르지 않은 것, 볼 권한이 없는 것, 답을 만들지 못한 것이 모두 같다. 총괄의 결론이 없으면 붙이지 않는다: 확인하지 못한 부분에는 이미 적혀 있다
+     * @param read 이번에 읽은 도구
+     */
+    static AiAnswer.Synthesis narrowed(AiAnswer.Synthesis s, String now, Set<String> read) {
+        if (s == null || s.findings().isEmpty()) return s;
+        List<String> l = TARGETS.stream().filter(t -> t.said().matcher(now).find() && t.tools().stream().noneMatch(read::contains)).map(Target::name).toList();
+        if (l.isEmpty()) return s;
+        String told = "물으신 " + String.join(", ", l) + "이 무엇인지 이번에 확인하지 못했습니다. 아래는 그 상품만의 값이 아닙니다.";
+        return new AiAnswer.Synthesis(java.util.stream.Stream.concat(java.util.stream.Stream.of(new AiAnswer.Finding(told, List.of(), MeetingSynthesis.NOTICE)), s.findings().stream()).toList(), s.actions());
     }
 
     /** 앞 회차를 뺀 이번 질문의 글 */

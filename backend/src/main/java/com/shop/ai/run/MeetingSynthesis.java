@@ -336,9 +336,12 @@ final class MeetingSynthesis {
         return b.toString();
     }
 
+    /** 서버가 알리는 문장: AI의 글을 바로잡은 것도, AI가 쓴 것도 아니다 */
+    static final String NOTICE = "NOTICE";
+
     /** 이 답의 글을 누가 썼는가: 총괄의 문장이 남았는지, 서버가 바로잡은 문장이 있는지 */
     static AiAnswer.Origin origin(AiAnswer.Synthesis s) {
-        long server = s == null ? 0 : s.findings().stream().filter(f -> "SERVER".equals(f.writer())).count(), own = s == null ? 0 : s.findings().size() - server + s.actions().size();
+        long server = s == null ? 0 : s.findings().stream().filter(f -> "SERVER".equals(f.writer())).count(), own = s == null ? 0 : s.findings().stream().filter(f -> f.writer() == null).count() + s.actions().size();
         return new AiAnswer.Origin("MODEL", own > 0 ? "MODEL" : "SERVER", own == 0 && server == 0 ? "도우미들이 찾은 값으로 서버가 썼습니다." : (own > 0 ? "종합은 총괄 AI가 쓰고 서버가 조회한 값과 맞춰 봤습니다." : "종합은 서버가 조회한 값으로 썼습니다.") + (server == 0 ? "" : " 그 가운데 " + server + "문장은 AI의 글이 조회한 값과 달라 서버의 값으로 바로잡았습니다."));
     }
 
