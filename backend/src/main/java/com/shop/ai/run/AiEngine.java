@@ -198,7 +198,7 @@ public class AiEngine implements DisposableBean {
                 return;
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());
-            String asked = withContext(def, prompt);
+            String asked = withContext(def, prompt, talk);
             AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, asked, image, talk, canceled::get, store.recorder(runId, def));
             allowance.close();
             boolean stopping = Thread.interrupted();   // 끄는 중이어도 끝맺음은 저장해 본다. 못 하면 다시 켠 뒤 만료 정리가 닫는다
@@ -214,8 +214,8 @@ public class AiEngine implements DisposableBean {
     }
 
     /** 못 읽어도 실행은 계속한다. 모델이 도구로 확인할 수 있다 */
-    private String withContext(AiDefinition def, String prompt) throws InterruptedException {
-        java.util.concurrent.Callable<String> context = catalog.context(def.code());
+    private String withContext(AiDefinition def, String prompt, AiTool.Talk talk) throws InterruptedException {
+        java.util.concurrent.Callable<String> context = catalog.context(def.code(), talk.screen().channel());
         if (context == null) return prompt;
         try {
             return permits.toolQuery(true, context) + "\n" + prompt;

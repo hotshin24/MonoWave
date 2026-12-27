@@ -56,9 +56,10 @@ class FindTools {
     }
 
     /** 질문과 함께 줄 분류 목록: 지금 상품이 있는 것만 */
-    String categories() {
+     
+    String categories(SalesChannel channel) {
         List<String> out = new ArrayList<>();
-        products.categories(SalesChannel.PC).forEach(n -> walk(n, out));
+        products.categories(channel).forEach(n -> walk(n, out));
         return "[Categories: " + String.join(", ", out) + "]";
     }
 

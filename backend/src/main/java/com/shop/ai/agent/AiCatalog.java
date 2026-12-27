@@ -156,7 +156,7 @@ public class AiCatalog {
     }
 
     /** 질문 앞에 붙일 지금의 자료를 읽는 조회. 없으면 null. 자주 바뀌어 설정 버전에 넣지 않는다 */
-    public java.util.concurrent.Callable<String> context(String agentCd) { return java.util.Set.of("PRODUCT_FINDER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER").contains(agentCd) ? find::categories : null; }
+    public java.util.concurrent.Callable<String> context(String agentCd, com.shop.common.web.SalesChannel channel) { return java.util.Set.of("PRODUCT_FINDER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER").contains(agentCd) ? () -> find.categories(channel) : null; }
 
     public AdReviewChecks review() { return review; }
 
