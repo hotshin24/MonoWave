@@ -208,7 +208,7 @@ public class IntegrityService {
      * @param last 마지막 실행의 결과인가. 아니면 그 앞 성공의 것
      * @param violations 위반 수를 읽을 수 없으면 null
      */
-    private record Found(Long violations, LocalDateTime startedAt, LocalDateTime endedAt, boolean last, boolean incomplete, Extent extent) {}
+    private record Found(Long violations, LocalDateTime startedAt, LocalDateTime endedAt, boolean last, boolean incomplete, Extent extent, long observations) {}
 
     private static void found(String checksJson, LocalDateTime startedAt, LocalDateTime endedAt, boolean last, Map<String, Found> out) {
         if (checksJson == null) return;
@@ -217,12 +217,12 @@ public class IntegrityService {
             Extent e = extent(n);
             Long violations = number(n, "violations");
             boolean plain = e.equals(new Extent(null, null, null, null, null, null, false));
-            mine.merge(n.path("rule").asString(), new Found(violations, startedAt, endedAt, last, !passed(n, violations, e), plain ? null : e),
-                    (a, b) -> new Found(a.violations() == null || b.violations() == null ? null : a.violations() + b.violations(), startedAt, endedAt, last, a.incomplete() || b.incomplete(), a.extent() == null ? b.extent() : a.extent()));
+            mine.merge(n.path("rule").asString(), new Found(violations, startedAt, endedAt, last, !passed(n, violations, e), plain ? null : e, n.path("observations").asLong(0)),
+                    (a, b) -> new Found(a.violations() == null || b.violations() == null ? null : a.violations() + b.violations(), startedAt, endedAt, last, a.incomplete() || b.incomplete(), a.extent() == null ? b.extent() : a.extent(), a.observations() + b.observations()));
         }
         // 끝까지 보지 못했고 위반도 찾지 못한 줄은 새 결과가 아니다. 앞선 성공의 결과를 지우지 않고, 이번에 보지 못한 것만 적는다
         mine.forEach((rule, f) -> out.merge(rule, f, (old, now) -> now.incomplete() && (now.violations() == null || now.violations() <= 0)
-                ? new Found(old.violations(), old.startedAt(), old.endedAt(), false, true, now.extent()) : now));
+                ? new Found(old.violations(), old.startedAt(), old.endedAt(), false, true, now.extent(), old.observations()) : now));
     }
 
     private static Extent extent(JsonNode n) {
@@ -266,8 +266,11 @@ public class IntegrityService {
             k = !exact ? null : known.stream().filter(x -> x.jobCd().equals(g.jobCd()) && x.ruleCd().equals(g.ruleCd()) && f.violations() <= x.max() && !today.isAfter(x.until())).findFirst().orElse(null);
             s = k == null ? Status.DEFECT : Status.KNOWN_EXCEPTION;
         }
-        return new Rule("SYS_DAILY_CHECK".equals(g.jobCd()) && g.ruleCd().startsWith("AI_") ? AI : DOMAIN.get(g.jobCd()), g.jobCd(), g.ruleCd(), s, why, f == null ? null : f.violations(), g.meaning(), "-".equals(g.screen()) ? null : g.screen(), g.todo(),
-                k == null ? null : k.reason(), k == null ? null : k.evidence(), f == null ? null : f.endedAt(), f != null && !f.last(), f == null ? null : f.extent());
+        boolean observation = "DLV_DAILY_CHECK".equals(g.jobCd()) && "PICKUP_TIME_UNKNOWN".equals(g.ruleCd());
+        long observed = f == null ? 0 : Math.max(f.observations(), f.violations() == null ? 0 : f.violations());
+        if (observation && f != null) s = why != null ? Status.UNVERIFIED : observed > 0 ? Status.KNOWN_EXCEPTION : Status.NORMAL;
+        return new Rule("SYS_DAILY_CHECK".equals(g.jobCd()) && g.ruleCd().startsWith("AI_") ? AI : DOMAIN.get(g.jobCd()), g.jobCd(), g.ruleCd(), s, why, f == null ? null : observation ? Long.valueOf(0) : f.violations(), g.meaning(), "-".equals(g.screen()) ? null : g.screen(), g.todo(),
+                observation && observed > 0 ? "집화 시각을 모르는 회수 " + observed + "건이며 위반이 아닙니다. 필요하면 추적 기록을 확인하세요." : k == null ? null : k.reason(), observation && observed > 0 ? "PUBLIC_POLICY_EXAMPLE_1" : k == null ? null : k.evidence(), f == null ? null : f.endedAt(), f != null && !f.last(), f == null ? null : f.extent());
     }
 
     /** 대사 결과를 모르면 모두 미검증으로 본다 */

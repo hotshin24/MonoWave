@@ -77,7 +77,7 @@ export const AI_RUN_STATUS: CodeList = [
   ["ACCEPTED", "대기"], ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIALLY_SUCCEEDED", "부분 성공"], ["FAILED", "실패"], ["CANCELED", "취소"],
 ];
 export const AI_FAILURE: CodeList = [
-  ["MODEL_ERROR", "모델 업체 오류"], ["MODEL_REFUSED", "모델이 답을 거절"], ["ANSWER_CUT", "답이 끊김"], ["TIMEOUT", "시간 초과"], ["SERVER_STOPPED", "서버 중단"], ["CALL_LIMIT", "호출 수 상한"],
+  ["MODEL_ERROR", "모델 업체 오류"], ["MODEL_REFUSED", "모델이 답을 거절"], ["ANSWER_CUT", "답이 끊김"], ["TIMEOUT", "시간 초과"], ["QUEUE_TIMEOUT", "처리 대기 시간 초과"], ["SERVER_STOPPED", "서버 중단"], ["CALL_LIMIT", "호출 수 상한"],
   ["TOKEN_LIMIT", "토큰 상한"], ["COST_LIMIT", "비용 상한"], ["SPEND_LIMIT", "업체 지출 한도"], ["SUBJECT_REVOKED", "권한·로그인 회수"], ["BAD_REPLY", "답 형식 오류"], ["INTERNAL", "내부 오류"],
 ];
 /** 세션의 결과 구분 (VIRTUAL_CUSTOMERS.md 4장·6장) */

@@ -77,6 +77,6 @@ public record OrderCreateRequest(
             @Pattern(regexp = "PASSWORD|CALL_SECURITY|FREE_ACCESS|OTHER") String entranceAccessMethodCd,
             @Size(max = 100) String entranceAccess,
             @Size(max = 300) String deliveryRequest,
-            @Pattern(regexp = "[0-9]{10}") String legalDongCd) {
+            @NotBlank @Pattern(regexp = "[0-9]{10}") String legalDongCd) {
     }
 }

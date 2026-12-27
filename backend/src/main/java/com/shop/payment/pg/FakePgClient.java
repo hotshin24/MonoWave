@@ -1,6 +1,9 @@
 package com.shop.payment.pg;
 
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
+import com.shop.payment.mapper.PaymentMapper;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -11,7 +14,7 @@ import java.util.function.Function;
 
 /**
  * 가짜 PG (로컬, 테스트 전용). 기존 FAKE 결제의 조회와 취소를 위해 항상 제공하며 모든 PG 코드를 맡는다.
- * 결제 키마다 테스트가 {@link #prepare}로 정한 결과를 돌려주고, 없으면 신한카드(토스 발급사 코드 4V) 일시불 승인을 돌려준다.
+ * 결제 키마다 테스트가 {@link #prepare}로 정한 결과를 돌려주고, 없으면 시작 수단에 맞춰 카드 또는 간편결제(카드 전액) 승인을 돌려준다.
  * 결제 키별 호출 수를 센다 (중복 승인 방지 시험).
  * 취소는 테스트가 {@link #prepareCancel}로 정한 결과를, 없으면 DONE을 돌려주고 취소번호별 호출 수를 센다. 취소 조회는
  * {@link #prepareCancelInquiry}로 정한 결과를, 없으면 그 번호로 DONE이 된 취소를, 그것도 없으면 거래 없음을 돌려준다.
@@ -38,14 +41,23 @@ public class FakePgClient implements PgClient {
     private final Map<String, AtomicInteger> cancelCalls = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> cancelInquiries = new ConcurrentHashMap<>();
     private final Clock clock;
+    private final PaymentMapper payments;
 
     /** 취소 요청 하나를 받아 응답하거나 예외를 던지는 결과 */
     public interface CancelOutcome extends Function<CancelRequest, PgCancel> {}
 
     public record CancelRequest(String pgCd, String paymentKey, String cancelNo, long amount, long taxFreeAmount, String reason, int call) {}
 
-    public FakePgClient(Clock clock) {
+    public FakePgClient(Clock clock) { this(clock, (PaymentMapper) null); }
+
+    @Autowired
+    public FakePgClient(Clock clock, ObjectProvider<PaymentMapper> payments) {
+        this(clock, payments.getIfAvailable());
+    }
+
+    public FakePgClient(Clock clock, PaymentMapper payments) {
         this.clock = clock;
+        this.payments = payments;
     }
 
     @Override
@@ -58,9 +70,26 @@ public class FakePgClient implements PgClient {
         calls.computeIfAbsent(paymentKey, k -> new AtomicInteger()).incrementAndGet();
         Request r = new Request(pgCd, paymentKey, orderId, amount);
         Outcome o = prepared.get(paymentKey);
-        PgPayment p = o != null ? o.apply(r) : cardApproval(r, OffsetDateTime.now(clock));
+        PgPayment p = o != null ? o.apply(r) : defaultApproval(r);
         if ("DONE".equals(p.status())) approved.put(paymentKey, p);
         return p;
+    }
+
+    private PgPayment defaultApproval(Request r) {
+        var started = payments == null ? null : payments.findView(r.orderId());
+        if (started == null || !"EASY_PAY".equals(started.paymentMethodCd)) return cardApproval(r, OffsetDateTime.now(clock));
+        String provider = switch (started.easyPayProviderCd) {
+            case "NAVER_PAY" -> "네이버페이";
+            case "KAKAO_PAY" -> "카카오페이";
+            case "TOSS_PAY" -> "토스페이";
+            case "PAYCO" -> "페이코";
+            case "SAMSUNG_PAY" -> "삼성페이";
+            case "APPLE_PAY" -> "애플페이";
+            default -> throw new IllegalStateException("가짜 PG의 간편결제사를 확인할 수 없습니다.");
+        };
+        PgPayment p = easyPayApproval(r, OffsetDateTime.now(clock), 0);
+        return new PgPayment(p.status(), p.paymentKey(), p.lastTransactionKey(), p.method(), p.approvedAt(), p.totalAmount(), p.balanceAmount(),
+                p.discountAmount(), p.isPartialCancelable(), p.card(), new PgPayment.EasyPay(provider, 0, 0), p.receiptUrl(), p.orderId());
     }
 
     /** 정하지 않은 결제 키는 키마다 다른 카드로 본다 */

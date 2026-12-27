@@ -15,15 +15,15 @@ public interface OpsMapper {
     // ---- AI ----
     List<Map<String, Object>> findActiveRuns(@Param("now") LocalDateTime now, @Param("max") int max);
 
-    List<Map<String, Object>> findEndedRuns(@Param("from") LocalDateTime from, @Param("max") int max);
+    List<Map<String, Object>> findEndedRuns(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("max") int max);
 
-    List<Map<String, Object>> countRunsByStatus(@Param("since") LocalDateTime since);
+    List<Map<String, Object>> countRunsByStatus(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
 
-    List<Map<String, Object>> countNotJoined(@Param("since") LocalDateTime since);
+    List<Map<String, Object>> countNotJoined(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
 
-    List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since);
+    List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
 
-    Map<String, Object> sumCalls(@Param("since") LocalDateTime since);
+    Map<String, Object> sumCalls(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
 
     /** 이 실행과 같은 대화의 실행을 물은 차례로 */
     List<Map<String, Object>> findTurns(@Param("runNo") String runNo, @Param("max") int max);

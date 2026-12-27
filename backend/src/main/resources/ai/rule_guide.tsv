@@ -124,3 +124,4 @@ ORD_DAILY_CHECK	ORDER_POINT_EARN	구매가 확정되거나 취소·반품으로 
 ORD_DAILY_CHECK	EMPLOYEE_DISCOUNT_SUM	주문의 임직원 할인액이 주문 상품의 임직원 할인 합과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
 ORD_DAILY_CHECK	EMPLOYEE_LIMIT_BALANCE	임직원 할인 한도에서 쓴 금액이 그 한도로 산 상품의 합과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
 재고 예외	INTERNAL_RECONCILIATION_FREEBIE	사은품의 예약 수량과 실제 확보 기록이 맞지 않음	STOCK_EXCEPTIONS	사은품 확보와 출고 기록 확인
+DLV_DAILY_CHECK	PICKUP_TIME_UNKNOWN	수기 도착 확인 등으로 집화 시각을 모르는 회수 관찰이며 위반이 아님	SHIPMENTS	필요하면 회수 추적 기록을 확인하고 시각을 추측해서 채우지 않음

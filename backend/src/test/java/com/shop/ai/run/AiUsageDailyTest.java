@@ -154,6 +154,29 @@ class AiUsageDailyTest {
     }
 
     @Test
+    @DisplayName("조회시각 바로 앞 접수만 집계: 정각·뒤 접수는 사용량·오늘 예산·일별·목록에서 모두 제외")
+    void queryTimeExcludesFutureRunsEverywhere() {
+        LocalDateTime cutoff = TODAY.atTime(15, 0);
+        call(run(cutoff.minusMinutes(1), real, "SUCCEEDED"), 1, cutoff.minusMinutes(1), "0.01");
+        call(run(cutoff, real, "SUCCEEDED"), 1, cutoff, "0.02");
+        call(run(cutoff.plusNanos(1000), real, "SUCCEEDED"), 1, cutoff.plusNanos(1000), "0.03");
+        Map<String, Object> u = usage.usage(TODAY, TODAY);
+        assertThat(((Number) ((Map<?, ?>) u.get("runs")).get("totalCnt")).longValue()).isEqualTo(1);
+        assertThat(new BigDecimal(((Map<?, ?>) u.get("cost")).get("actualUsd").toString())).isEqualByComparingTo("0.01");
+        Map<String, Object> daily = usage.daily(TODAY, TODAY);
+        assertThat(((Number) side(daily, TODAY, "real").get("runCnt")).longValue()).isEqualTo(1);
+        assertThat(new BigDecimal(side(daily, TODAY, "real").get("actualUsd").toString())).isEqualByComparingTo("0.01");
+        List<Map<String, Object>> budgets = (List<Map<String, Object>>) u.get("budgets");
+        for (String code : List.of("TOTAL", "ADMIN")) {
+            Map<String, Object> budget = budgets.stream().filter(b -> code.equals(b.get("code"))).findFirst().orElseThrow();
+            assertThat(new BigDecimal(budget.get("actualUsd").toString())).isEqualByComparingTo("0.01");
+        }
+        Map<String, Object> runs = usage.runs(TODAY, TODAY, null, null, 1, 50);
+        assertThat(((Number) runs.get("totalCnt")).longValue()).isEqualTo(1);
+        assertThat((List<?>) runs.get("items")).hasSize(1);
+    }
+
+    @Test
     @DisplayName("같은 기간의 /usage와 꼭 맞는다: 날의 합 = 전체 합 = 에이전트의 합 = 사용량 화면의 실행, 호출, 재시도, 실제·추정·예약")
     void sameAsUsage() {
         sample();

@@ -12,8 +12,8 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -48,8 +48,8 @@ public class AiOpsService {
 
     public Map<String, Object> now() {
         Reading<Map<String, Object>> runs = reader.read("ai.now", NOW_KEEP, () -> {
-            LocalDateTime now = LocalDateTime.now(clock);
-            return Map.of("active", clean(mapper.findActiveRuns(now, ACTIVE_MAX)), "ended", clean(mapper.findEndedRuns(now.minusDays(1), ENDED_MAX)));
+            LocalDateTime now = readTime();
+            return Map.of("active", clean(mapper.findActiveRuns(now, ACTIVE_MAX)), "ended", clean(mapper.findEndedRuns(now.minusDays(1), now, ENDED_MAX)));
         });
         Reading<Map<String, Object>> today = reader.read("ai.today", TODAY_KEEP, this::today);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -75,22 +75,27 @@ public class AiOpsService {
         return m;
     }
 
+    private LocalDateTime readTime() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
     private Map<String, Object> today() {
-        LocalDateTime since = LocalDate.now(clock).atStartOfDay();
+        LocalDateTime now = readTime();
+        LocalDateTime since = now.toLocalDate().atStartOfDay();
         List<Map<String, Object>> budgets = new ArrayList<>();
         BigDecimal settled = BigDecimal.ZERO, reserved = BigDecimal.ZERO;
-        for (Map<String, Object> b : mapper.sumSpent(since)) {
+        for (Map<String, Object> b : mapper.sumSpent(since, now)) {
             settled = settled.add((BigDecimal) b.get("settledUsd"));
             reserved = reserved.add((BigDecimal) b.get("reservedUsd"));
             budgets.add(b);
         }
         BigDecimal limit = new BigDecimal(policies.text(PolicyKey.AI_DAILY_COST_LIMIT));
         Map<String, Object> m = new LinkedHashMap<>();
-        List<Map<String, Object>> statuses = mapper.countRunsByStatus(since);
+        List<Map<String, Object>> statuses = mapper.countRunsByStatus(since, now);
         statuses.forEach(x -> flag(x, "test"));
         m.put("statuses", statuses);
-        m.put("notJoined", mapper.countNotJoined(since));
-        m.put("calls", mapper.sumCalls(since));
+        m.put("notJoined", mapper.countNotJoined(since, now));
+        m.put("calls", mapper.sumCalls(since, now));
         m.put("budgets", budgets);
         m.put("limitUsd", limit);
         m.put("settledUsd", settled);
