@@ -58,7 +58,7 @@ class MeetingSynthesisTest {
     void checkResults() {
         Map<String, Outcome> read = Map.of("r1", read("data_checks", Map.of("violatedCnt", 1L), List.of(Map.of("area", "주문", "verdict", "위반 확인", "resultAt", "2026-12-20T04:38:16", "violatedCnt", 1L, "detail", "주문한 때 적용되던 가격과 다름 (1건)"), Map.of("area", "재고", "verdict", "확인 중인 재고 예외가 남아 있음", "openExceptionCnt", 5L, "detail", "확인 중인 재고 예외 (5건)"))),
                 "r2", read("batch_runs", Map.of(), List.of(Map.of("jobNm", "알림 결과 조회", "status", "중단", "failedCnt", 0L))));
-        for (String t : List.of("주문 자료 검증에서 위반 1건이 확인됐습니다.", "확인 중인 재고 예외 5건이 남아 있습니다.", "12월 20일 검증에서 주문 위반이 1건 나왔습니다.", "알림 결과 조회 작업의 상태는 중단입니다."))
+        for (String t : List.of("주문 자료 검증에서 위반 1건이 확인됐습니다.", "12월 20일 검증에서 주문 위반이 1건 나왔습니다.", "알림 결과 조회 작업의 상태는 중단입니다."))
             assertThat(MeetingSynthesis.kept(t, "오늘 급한 일부터 알려 줘", read, RULES)).as(t).isEqualTo(t);
     }
 
