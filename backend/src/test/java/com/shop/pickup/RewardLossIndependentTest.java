@@ -283,4 +283,49 @@ class RewardLossIndependentTest {
         if (reason.equals("DEFECTIVE")) assertThat(end).as("고객이 쓸 수 있는 적립으로 남아야 함").isEqualTo("2000 0 GRANTED CONFIRMED");
         else assertThat(end).startsWith("2000 2000 REVOKED");
     }
+
+    /** 회수 접수 → 도착 → 세기 → 반품 확인. from부터 이틀 걸린다 */
+    private void bringBack(Made m, long item, LocalDateTime from) {
+        clock.set(from);
+        String no = book(m, 1).trackingNos().getFirst();
+        event(no, "PICKUP", from.plusHours(6));
+        event(no, "ARRIVE", from.plusDays(1));
+        clock.set(from.plusDays(1).plusHours(2));
+        track(no);
+        count(m, no, 1);
+        admin(() -> returns.confirm(item, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0),
+                from.toLocalDate().plusDays(1), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", item), null, null, false, null, null)));
+    }
+
+    private void reason(String claimNo, String reason) {
+        jdbc.update("UPDATE CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID SET ci.CUSTOMER_REASON_CD = ? WHERE c.CLAIM_NO = ?", reason, claimNo);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[18] 2벌 가운데 1벌은 {0}, 남은 1벌은 {1} → {2}")
+    @org.junit.jupiter.params.provider.CsvSource({"DEFECTIVE,DEFECTIVE,2000 0 GRANTED CONFIRMED", "DEFECTIVE,SIMPLE_CHANGE_OF_MIND,2000 2000 REVOKED CANCELED", "SIMPLE_CHANGE_OF_MIND,DEFECTIVE,2000 2000 REVOKED CANCELED"})
+    @DisplayName("[18] 두 벌을 나눠 반품: 한 벌이 남아 있으면 까닭과 상관없이 상품평도 적립도 그대로다. 모두 반품한 때에는 모두 회사 잘못이어야 적립이 남는다 ")
+    void rewardPartialReturn(String first, String second, String expected) {
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET ACCRUAL_TRIGGER_CD = 'REVIEW_WRITTEN', NEW_MEMBER_JOIN_DAY_CNT = NULL, FIRST_PURCHASE_ONLY_YN = 'N' WHERE DISCOUNT_POLICY_ID = 107");
+        Made m = made(2, 1);
+        String itemNo = jdbc.queryForObject("SELECT i.ORDER_ITEM_NO FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, m.orderNo());
+        long item = num("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_NO = ?", itemNo);
+        reason(m.claimNo(), first);
+        long id = ActorContext.callAs(Actor.member(MEMBER), () -> reviews.write(MEMBER, m.orderNo(), itemNo, new com.shop.review.service.ReviewWriteService.Input(5, "TRUE_TO_SIZE", Map.of(), "색이 사진과 같고 어깨가 편해요", List.of()), List.of()));
+        String sql = "SELECT CONCAT_WS(' ', w.REWARD_AMT, w.REVOKED_AMT, w.REWARD_STATUS_CD, l.POINT_LEDGER_STATUS_CD) FROM PRM_REVIEW_REWARD w JOIN PAY_POINT_LEDGER l ON l.POINT_LEDGER_ID = w.POINT_LEDGER_ID WHERE w.REVIEW_ID = ?";
+
+        bringBack(m, item, DAY8);
+        assertThat(jdbc.queryForMap("SELECT RETURNED_QTY, ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", item)).containsEntry("RETURNED_QTY", 1).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(jdbc.queryForObject(sql, String.class, id)).as("한 벌이 남아 있음").isEqualTo("2000 0 GRANTED SCHEDULED");
+        assertThat(jdbc.queryForObject("SELECT REVIEW_STATUS_CD FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).isEqualTo("PUBLISHED");
+
+        LocalDateTime day11 = LocalDateTime.of(2026, 12, 11, 9, 0);
+        clock.set(day11);
+        String claimNo = ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, m.orderNo(), List.of(new ReturnRequestService.Line(itemNo, 1, "SIMPLE_CHANGE_OF_MIND")), null));
+        reason(claimNo, second);
+        long request = admin(() -> requests.create(claimNo, null, "경비실에 맡겨 주세요"));
+        bringBack(new Made(claimNo, m.orderNo(), request, num("SELECT PICKUP_REQUEST_ITEM_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ID = ?", request)), item, day11);
+        assertThat(jdbc.queryForObject("SELECT ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, item)).isEqualTo("RETURNED");
+        assertThat(jdbc.queryForObject(sql, String.class, id)).isEqualTo(expected);
+        assertThat(jdbc.queryForObject("SELECT REVIEW_STATUS_CD FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).as("모두 반품하면 숨김").isEqualTo("HIDDEN");
+    }
 }

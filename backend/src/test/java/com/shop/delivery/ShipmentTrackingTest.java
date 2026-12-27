@@ -103,6 +103,12 @@ class ShipmentTrackingTest {
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ?", maxOrderId);   // 출고 일시 정정의 처리 기록
+        String reviews = "(SELECT REVIEW_ID FROM (SELECT REVIEW_ID FROM PRM_REVIEW WHERE ORDER_ITEM_ID IN (" + items + ")) x)";
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID IN " + reviews);
+        jdbc.update("DELETE FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE REVIEW_ID IN " + reviews);
+        jdbc.update("UPDATE PRM_REVIEW SET CURRENT_REVIEW_MODERATION_ID = NULL, REVIEW_STATUS_CD = 'DELETED_BY_WRITER', CONTENT_PURGE_DUE_AT = COALESCE(CONTENT_PURGE_DUE_AT, NOW(6)) WHERE REVIEW_ID IN " + reviews);
+        jdbc.update("DELETE FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID IN " + reviews);
+        jdbc.update("DELETE FROM PRM_REVIEW WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
@@ -347,6 +353,40 @@ class ShipmentTrackingTest {
         clock.set(dec(8, 12));
         assertThat(refresh(w).shipmentWaybillStatusCd()).isEqualTo("DELIVERED");
         assertThat(item(s.orderItemId())).containsEntry("DELIVERED_AT", dec(8, 10));
+    }
+
+    @Autowired com.shop.review.service.ReviewSubmitService reviews;
+
+    private String reviewStatus(long reviewId) {
+        return jdbc.queryForObject("SELECT CONCAT_WS(':', r.REVIEW_STATUS_CD, m.HIDDEN_REASON_CD) FROM PRM_REVIEW r LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = r.CURRENT_REVIEW_MODERATION_ID WHERE r.REVIEW_ID = ?", String.class, reviewId);
+    }
+
+    @Test
+    @DisplayName("상품평과 추적: 배송 중에는 쓰지 못하고, 택배사 기록으로 배송 완료가 되면 쓸 수 있다. 그 배송 완료를 되돌리면 숨기고, 새 배송 완료 기록이 오면 다시 보인다 ")
+    void reviewAfterTrackedDelivery() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        Callable<Long> write = () -> ActorContext.callAs(Actor.member(MEMBER), () -> reviews.write(MEMBER, s.orderNo(), s.orderItemNo(),
+                new com.shop.review.service.ReviewWriteService.Input(5, "TRUE_TO_SIZE", Map.of(), "색이 사진과 같고 어깨가 편해요", List.of()), List.of()));
+        event(w, PICKED, dec(6, 18));
+        clock.set(dec(6, 20));
+        refresh(w);
+        assertThatThrownBy(write::call).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.REVIEW_NOT_WRITABLE));
+
+        event(w, DONE, dec(7, 14));
+        clock.set(dec(7, 20));
+        assertThat(refresh(w).shipmentWaybillStatusCd()).isEqualTo("DELIVERED");
+        long id;
+        try { id = write.call(); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e); }
+        assertThat(reviewStatus(id)).isEqualTo("PUBLISHED");
+
+        asWorker(() -> completion.revertDelivered(w, "다른 집에 배달된 기록"));
+        assertThat(reviewStatus(id)).isEqualTo("HIDDEN:DELIVERY_REVERTED");
+
+        event(w, DONE, dec(8, 10));
+        clock.set(dec(8, 12));
+        assertThat(refresh(w).shipmentWaybillStatusCd()).isEqualTo("DELIVERED");
+        assertThat(reviewStatus(id)).isEqualTo("PUBLISHED");
     }
 
     @Test
