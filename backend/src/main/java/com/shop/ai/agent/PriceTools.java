@@ -79,7 +79,7 @@ public class PriceTools {
                 return Found.none(cond);
             }
             if (brands.isEmpty() || !brands.stream().allMatch(c.brands()::contains)) return Found.none(cond);
-            return read(no, cond);
+            return read(no, cond, ToolKit.admin(c), new HashMap<>());
         });
     }
 
@@ -98,8 +98,9 @@ public class PriceTools {
             var p = prices.list(ToolKit.admin(c), "ACTIVE", c.code("approval"), "Y".equals(c.code("waitingForMe")), from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay(),
                     c.code("styleNo"), 1, c.number("limit", REVIEWED));
             List<Map<String, Object>> rows = new ArrayList<>();
+            Map<String, String> sale = new HashMap<>();   // 같은 상품을 요청마다 다시 읽지 않게
             for (Map<String, Object> m : p.items()) {
-                Found one = read((String) m.get("requestNo"), row());
+                Found one = read((String) m.get("requestNo"), row(), ToolKit.admin(c), sale);
                 Map<String, Object> s = one.summary();
                 List<Object> checks = new ArrayList<>((List<?>) s.get("checks"));
                 if (one.totalCnt() > one.rows().size()) checks.add("줄이 많아 앞의 " + one.rows().size() + "줄만 읽음");
@@ -114,8 +115,8 @@ public class PriceTools {
         });
     }
 
-    /** 요청 하나의 줄과 확인할 점. 담당 브랜드는 부르는 쪽이 먼저 본다 */
-    private Found read(String no, Map<String, Object> cond) {
+    /** 요청 하나의 줄과 확인할 점. 담당 브랜드는 부르는 쪽이 먼저 본다. sale은 이미 읽은 상품의 판매 상태 */
+    private Found read(String no, Map<String, Object> cond, long adminId, Map<String, String> sale) {
         Map<String, Object> d = prices.detail(no);
         Map<Long, JsonNode> basis = new HashMap<>();
         if (d.get("approvalBasis") instanceof JsonNode n) for (JsonNode e : n) basis.put(e.path("스타일 ID").asLong(), e);
@@ -144,8 +145,51 @@ public class PriceTools {
         Map<String, Object> sum = row("requestNo", no, "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
                 "approvalRequired", yes(d.get("approvalRequired")), "requestedAt", at(d.get("requestedAt")), "decidedAt", at(d.get("approvalDecidedAt")), "withdrawn", d.get("revokedAt") == null ? "아니오" : "예",
                 "styleCnt", d.get("targetStyleCnt"), "maxDiscountRt", d.get("maxRequestedDiscountRt"), "limitRt", d.get("requestDefaultDiscountLimitRt"), "overLimitStyleCnt", d.get("overLimitStyleCnt"));
-        sum.put("checks", checks(rows, d, now));
+        List<String> checks = new ArrayList<>(checks(rows, d, now));
+        Map<Long, String> nos = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> h : hists) nos.putIfAbsent(id(h, "styleId"), (String) h.get("styleNo"));
+        for (Map<String, Object> e : ends) nos.putIfAbsent(id(e, "styleId"), (String) e.get("styleNo"));
+        nos.forEach((style, styleNo) -> { if (basis.containsKey(style)) special(styleNo, basis.get(style)).ifPresent(checks::add); });
+        checks.addAll(crossed(no, shown, all));
+        nos.values().stream().filter(Objects::nonNull).limit(STATUS_STYLES).forEach(s -> {
+            String cd = sale.computeIfAbsent(s, k -> Objects.requireNonNullElse(lookup.saleStatus(adminId, k), ""));
+            if (!cd.isEmpty() && !"ON_SALE".equals(cd)) checks.add(s + ": 지금 판매 상태가 \"" + name(codes, "PRODUCT_SALE_STATUS", cd) + "\"");
+        });
+        sum.put("checks", checks.stream().distinct().toList());
         return new Found(rows, shown.size() + ends.size(), sum, cond);
+    }
+
+    /** 왜 특별 할인인지: 저장된 근거의 할인율과 기준, 이 상품에 허용된 한도. 다시 판정하지 않는다 */
+    private static java.util.Optional<String> special(String styleNo, JsonNode b) {
+        if (styleNo == null || !"Y".equals(b.path("한도 초과").asString()) || !b.path("최대 할인율").isNumber()) return java.util.Optional.empty();
+        java.math.BigDecimal rt = b.path("최대 할인율").decimalValue();
+        int limit = b.path("적용 한도").asInt();
+        String head = styleNo + ": 할인율 " + rt.setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%, ";
+        String base = b.path("기준 한도").isNumber() && b.path("기준 한도").asInt() < limit ? "결재 없이 할 수 있는 기준 " + b.path("기준 한도").asInt() + "%보다 큼, " : "";
+        return java.util.Optional.of(head + base + "이 상품에 허용된 한도는 " + limit + "%");
+    }
+
+    /**
+     * 상품 전체의 판매가 예약과 컬러 하나의 판매가 예약이 다른 요청에서 겹치는 것. 같은 대상끼리는 저장할 때 막히지만 이 둘은 함께 저장되고, 겹치는 동안 그 컬러는 컬러 가격으로 팔린다.
+     * 컬러 이름은 사람이 적은 글이라 옮기지 않는다
+     */
+    private static List<String> crossed(String no, List<Map<String, Object>> shown, Map<Long, List<Map<String, Object>>> all) {
+        List<String> l = new ArrayList<>();
+        for (Map<String, Object> h : shown) {
+            if (!saleRow(h) || !planned(h)) continue;
+            for (Map<String, Object> x : all.getOrDefault(id(h, "styleId"), List.of())) {
+                if (no.equals(x.get("requestNo")) || x.get("requestNo") == null || !saleRow(x) || !planned(x) || (h.get("styleColorId") == null) == (x.get("styleColorId") == null) || !overlap(h, x)) continue;
+                l.add(h.get("styleNo") + ": 요청 " + x.get("requestNo") + "의 " + (x.get("styleColorId") == null ? "상품 전체" : "컬러 하나") + " 판매가 예약과 기간이 겹침. 겹치는 동안 그 컬러는 컬러 가격으로 팔림");
+            }
+        }
+        return l;
+    }
+
+    private static boolean saleRow(Map<String, Object> h) { return "SALE_PRICE".equals(h.get("priceRowTypeCd")) && h.get("skuId") == null && !"RESTORE".equals(h.get("priceChangeReasonCd")); }
+
+    private static boolean overlap(Map<String, Object> a, Map<String, Object> b) {
+        LocalDateTime as = time(a.get("applyStartAt")), ae = time(a.get("applyEndAt")), bs = time(b.get("applyStartAt")), be = time(b.get("applyEndAt"));
+        return (be == null || as.isBefore(be)) && (ae == null || bs.isBefore(ae));
     }
 
     /** 확인할 점 (가격-2). 결재에 알아야 할 사실만 고르고 승인이나 반려는 말하지 않는다. 돌려주는 줄까지만 본다 */
@@ -162,7 +206,7 @@ public class PriceTools {
         return l;
     }
 
-    private static final int SOON_HOURS = 24;
+    private static final int SOON_HOURS = 24, STATUS_STYLES = 10;
 
     private AiTool stylePrices() {
         return ToolKit.tool("style_prices", "상품 하나의 가격 이력과 예약. 적용 시작이 늦은 것부터. 철회한 줄은 빼고 준다", List.of(ToolKit.styleNo(true)),

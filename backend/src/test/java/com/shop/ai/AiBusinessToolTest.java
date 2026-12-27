@@ -573,9 +573,12 @@ class AiBusinessToolTest {
         when(prices.detail(no)).thenReturn(row("title", "연말 특가", "approvalStatusCd", "PENDING", "approvalRequired", true, "maxRequestedDiscountRt", 50, "requestDefaultDiscountLimitRt", 40, "overLimitStyleCnt", 1,
                 "targetStyleCnt", 1, "requestedByAdminNm", "김하늘", "approvalComment", "비밀", "approvalBasis", JsonMapper.builder().build().readTree("[{\"스타일 ID\":9,\"최대 할인율\":50.0,\"적용 한도\":40,\"한도 초과\":\"Y\"}]"),
                 "rows", List.of(special, restore, color), "endChanges", List.of()));
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", special.get("styleNo"), "STYLE_ID", 9L, "SALE_STATUS_CD", "SUSPENDED"))));
         AiTool tool = new PriceTools(prices, styles, codes, CLOCK).all().get(1);
         Rows r = tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1));
         assertUnits(r);
+         
+        assertThat(r.summary().get("checks").toString()).contains(special.get("styleNo") + ": 할인율 50%, 이 상품에 허용된 한도는 40%", "지금 판매 상태가").doesNotContain("기간이 겹침");
         assertThat(r.rows()).hasSize(2);   // 돌아오는 줄은 따로 세지 않는다
         assertThat(r.rows().get(0)).containsEntry("currentPrice", 120_000L).containsEntry("newPrice", 80_000L).containsEntry("discountRt", new BigDecimal("33.3")).containsEntry("returnPrice", 120_000L)
                 .containsEntry("returnAt", "2026-12-20T00:00").containsEntry("overLimit", "예").containsEntry("otherPlannedCnt", 1L);
@@ -584,6 +587,26 @@ class AiBusinessToolTest {
         assertThat(new PriceTools(prices, styles, codes, CLOCK).all()).allSatisfy(t -> assertThat(t.fields()).as("사람이 적은 글은 모델에도 표에도 가지 않는다").doesNotContain("title", "requestedByAdminNm", "approvalComment"));
         assertThat(r.toString()).doesNotContain("연말 특가", "비밀", "김하늘");
         assertThat(r.toString()).doesNotContain("김하늘").doesNotContain("비밀");
+    }
+
+    @Test
+    @DisplayName("가격 요청: 다른 요청의 컬러 예약과 상품 전체 예약이 겹치면 알린다. 돌아오는 줄, 끝난 예약, 맞닿기만 한 기간은 겹침이 아니다")
+    void crossedReservations() {
+        String no = "PCR-20261227-004", other = "PCR-20261227-005";
+        when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 0, List.of()));
+        var whole = price(3, "SALE_PRICE", null, 22_500, "2027-01-05T00:00", "2027-01-12T00:00", "MARKDOWN", null, no);
+        when(prices.detail(no)).thenReturn(row("overLimitStyleCnt", 1, "rows", List.of(whole), "endChanges", List.of(),
+                "approvalBasis", JsonMapper.builder().build().readTree("[{\"스타일 ID\":9,\"최대 할인율\":55.0,\"적용 한도\":60,\"기준 한도\":40,\"한도 초과\":\"Y\"}]")));
+        AiTool tool = new PriceTools(prices, styles, codes, CLOCK).all().get(1);
+        java.util.function.Function<Map<String, Object>, String> checks = x -> {
+            when(prices.stylePrices(9)).thenReturn(List.of(whole, x));
+            return tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1)).summary().get("checks").toString();
+        };
+        var color = price(5, "SALE_PRICE", 31L, 21_000, "2027-01-08T00:00", "2027-01-15T00:00", "MARKDOWN", null, other);
+        assertThat(checks.apply(color)).contains("할인율 55%, 결재 없이 할 수 있는 기준 40%보다 큼, 이 상품에 허용된 한도는 60%", "요청 " + other + "의 컬러 하나 판매가 예약과 기간이 겹침").doesNotContain("지금 판매 상태");
+        for (var x : List.of(price(5, "SALE_PRICE", 31L, 21_000, "2027-01-12T00:00", null, "MARKDOWN", null, other), price(5, "SALE_PRICE", 31L, 21_000, "2027-01-08T00:00", null, "RESTORE", null, other),
+                with(price(5, "SALE_PRICE", 31L, 21_000, "2027-01-08T00:00", null, "MARKDOWN", null, other), "revokedAt", time("2026-12-03T00:00")))) assertThat(checks.apply(x)).doesNotContain("기간이 겹침");
     }
 
     @Test
@@ -596,6 +619,7 @@ class AiBusinessToolTest {
         var newBack = price(5, "SALE_PRICE", null, 110_000, "2026-12-27T00:00", null, "RESTORE", null, later);
         when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
         when(prices.detail(no)).thenReturn(row("title", "특가", "rows", List.of(special, oldBack), "endChanges", List.of()));
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 0, List.of()));
         AiTool tool = new PriceTools(prices, styles, codes, CLOCK).all().get(1);
         when(prices.stylePrices(9)).thenReturn(List.of(newBack, oldBack, special, usual));
         assertThat(tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1)).rows().getFirst()).containsEntry("returnPrice", 110_000L).containsEntry("returnAt", "2026-12-27T00:00");

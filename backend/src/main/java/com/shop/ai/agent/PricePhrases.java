@@ -167,7 +167,7 @@ final class PricePhrases implements AiPhrases {
     private static String checked(Map<String, Object> r) {
         List<String> on = checks(r);
         return r.get("requestNo") + " (" + r.get("styleNo") + (num(r.get("styleCnt")) > 1 ? " 외 " + (num(r.get("styleCnt")) - 1) + "개" : "") + ", " + r.get("approvalStatus")
-                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + "): " + (on.isEmpty() ? "정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다" : String.join(", ", on)) + ".";
+                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + "): " + (on.isEmpty() ? "정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다" : String.join(". ", on)) + ".";
     }
 
     private static List<String> checks(Map<String, Object> r) { return r.get("checks") instanceof List<?> c ? c.stream().map(Object::toString).toList() : List.of(); }

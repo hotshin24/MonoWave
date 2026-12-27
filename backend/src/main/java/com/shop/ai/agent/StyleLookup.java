@@ -9,9 +9,13 @@ final class StyleLookup {
 
     StyleLookup(StyleAdminService styles) { this.styles = styles; }
 
-    Long id(long adminUserId, String styleNo) {
+    Long id(long adminUserId, String styleNo) { return find(adminUserId, styleNo).map(m -> ((Number) m.get("STYLE_ID")).longValue()).orElse(null); }
+
+    /** 지금 판매 상태 코드. 볼 수 없는 상품이면 null */
+    String saleStatus(long adminUserId, String styleNo) { return find(adminUserId, styleNo).map(m -> (String) m.get("SALE_STATUS_CD")).orElse(null); }
+
+    private java.util.Optional<java.util.Map<String, Object>> find(long adminUserId, String styleNo) {
         // 목록 조회가 담당 브랜드(상위 브랜드면 라인까지)로 거른다
-        return styles.list(adminUserId, new StyleAdminService.Search(null, null, null, null, null, null, styleNo), 1, 20).items().stream()
-                .filter(m -> styleNo.equals(m.get("STYLE_NO"))).map(m -> ((Number) m.get("STYLE_ID")).longValue()).findFirst().orElse(null);
+        return styles.list(adminUserId, new StyleAdminService.Search(null, null, null, null, null, null, styleNo), 1, 20).items().stream().filter(m -> styleNo.equals(m.get("STYLE_NO"))).findFirst();
     }
 }
