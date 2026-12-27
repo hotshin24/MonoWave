@@ -71,6 +71,31 @@ class FindToolsTest {
         }
     };
     private static final AiTool FIND = new FindTools(PRODUCTS, new ProductSearch(PRODUCTS)).find();
+
+    @Test
+    @DisplayName("첫 상품 찾기 도구도 접수한 채널의 상품과 분류만 읽는다")
+    void firstAnswerKeepsCustomerChannel() {
+        for (SalesChannel channel : SalesChannel.values()) {
+            List<SalesChannel> readChannels = new java.util.ArrayList<>();
+            List<SalesChannel> categoryChannels = new java.util.ArrayList<>();
+            ProductQueryService products = new ProductQueryService(null, null, null, null) {
+                @Override public Page list(SalesChannel ch, String category, Gender gender, Sort sort, String cursor, int size) {
+                    readChannels.add(ch);
+                    return new Page(ch == SalesChannel.PC ? List.of(CARDS.getFirst()) : List.of(), null, null);
+                }
+                @Override public List<CategoryNode> categories(SalesChannel ch) { categoryChannels.add(ch); return List.of(); }
+                @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK"); }
+                @Override public List<SearchText> searchTexts(List<Long> ids) { return List.of(); }
+            };
+            AiTool tool = new FindTools(products, new ProductSearch(products)).find();
+            AiTool.Talk talk = new AiTool.Talk("Show me clothes.", SearchState.EMPTY, new AiTool.Screen(null, null, null, channel));
+            Rows result = tool.query().run(new AiTool.Call(null, Map.of(), null, null, talk));
+            assertThat(readChannels).isNotEmpty().containsOnly(channel);
+            assertThat(categoryChannels).isNotEmpty().containsOnly(channel);
+            assertThat(result.rows()).hasSize(channel == SalesChannel.PC ? 1 : 0);
+            if (channel == SalesChannel.PC) assertThat(result.rows().getFirst()).containsEntry("styleNo", CARDS.getFirst().styleNo);
+        }
+    }
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false);
 
