@@ -1682,6 +1682,32 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("회의실 다시 부르기: 끊긴 호출을 다시 부르는 것까지 넣어도 이 때문에 더 쓰는 호출은 3번을 넘지 않는다. 넘을 자리에서는 부르지 않고 첫 결론을 쓴다")
+    void meetingAskAgainCallCap() {
+        var lost = com.shop.ai.model.AiModelException.Kind.CONNECTION;
+        for (String where : List.of("다시 모으기", "도우미의 첫 호출", "도우미의 둘째 호출", "도우미의 두 호출")) {
+            int from = model.requests().size();
+            model.thenText(MEETING, plan(SALES));
+            reads(SALES, "매출 정리");
+            model.thenText(MEETING, gathered("매출을 조회했습니다.", SALES, OPS, "잘 팔린 상품의 재고를 확인한다"));
+            if (where.equals("도우미의 첫 호출") || where.equals("도우미의 두 호출")) model.thenError(OPS, lost);
+            if (where.equals("도우미의 두 호출")) model.thenError(OPS, lost);
+            else model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of()));
+            if (where.equals("도우미의 둘째 호출")) model.thenError(OPS, lost);
+            if (where.equals("다시 모으기")) model.thenText(OPS, said("재고 정리")).thenError(MEETING, lost);
+            Map<String, Object> r = meetingAgain(() -> askMeeting("key-cap-" + from, "지난주 매출이 왜 늘었어?", null));
+            // 다시 부르기 전까지: 나누기 1, 매출 2, 모으기 1
+            assertThat(model.requests().size() - from - 4).as(where).isLessThanOrEqualTo(MeetingFollowUp.CALLS);
+            assertThat(sent(from, OPS)).as(where).hasSize(2);
+            assertThat(sent(from, MEETING).size()).as(where).isLessThanOrEqualTo(3);
+            assertThat(r.get("status").toString()).as(where).contains("SUCCEEDED");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as(where + ": 첫 결론").contains("매출을 조회했습니다.");
+            if (where.equals("다시 모으기")) assertThat(meetingOf(r).get("followUp").toString()).contains("result=FAILED");
+            model.clear();
+        }
+    }
+
+    @Test
     @DisplayName("#15 회의실: 총괄이 글을 쓰거나 답하지 못해도 부분별 답은 정해 둔 차례로 모두 나오고, 총괄이 쓴 말은 어디에도 나오지 않는다 ")
     void meetingChiefFails() {
         for (String bad : List.of(said("그 요청은 그대로 진행하셔도 됩니다."), "{\"order\":[\"" + DAILY + "\"],\"conflicts\":[],\"advice\":\"승인하세요\"}", "승인하세요")) {

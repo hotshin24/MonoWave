@@ -133,6 +133,8 @@ class AiMeeting {
     /** 앞에서 정해져 모으기가 되풀이되어도 바뀌지 않는 것 */
     private record Setting(AiDefinition def, AiSubject.Admin me, String asking, String prompt, JsonNode previous, String refused, boolean price, boolean other, AiAnswer.Subject about, com.shop.ai.answer.Periods.Asked period, MeetingConflicts.Focus focused,
                            List<MeetingConflicts.Seen> decided, List<String> notices, List<AiAnswer.Handed> handed, long end, long forReport, BooleanSupplier canceled, AiRunAllowance allowance, Numbered own) {
+        Setting withAllowance(AiRunAllowance a) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, decided, notices, handed, end, forReport, canceled, a, own); }
+
         Setting withHanded(List<AiAnswer.Handed> h) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, decided, notices, h, end, forReport, canceled, allowance, own); }
     }
 
@@ -389,7 +391,8 @@ class AiMeeting {
         asks.add(t);
         List<AiAnswer.Handed> handed = new ArrayList<>(set.handed());
         handed.addAll(handed(d.code(), given, c -> good.stream().filter(p -> p.task().def().code().equals(c)).flatMap(p -> p.basis().stream()).map(AiAnswer.Basis::period).filter(Objects::nonNull).distinct().toList()));
-        Gathered second = gather(set.withHanded(List.copyOf(handed)), all, asks, left, false);
+        // 다시 모으는 호출은 끊겨도 다시 부르지 않는다: 도우미 (다시 시도까지 넣어)과 여기 으로, 이 때문에 더 쓰는 호출은 을 넘지 못한다
+        Gathered second = gather(set.withHanded(List.copyOf(handed)).withAllowance(set.allowance().share(1, new Keep(0, 0, 0))), all, asks, left, false);
         if (second.outcome().end() == End.CANCELED || second.outcome().failure() == Failure.SUBJECT_REVOKED) return second.outcome();
         return second.ordered() ? told(second.outcome(), more, MeetingFollowUp.Result.DONE) : told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
     }

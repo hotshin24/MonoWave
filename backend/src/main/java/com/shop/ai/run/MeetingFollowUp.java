@@ -41,7 +41,7 @@ final class MeetingFollowUp {
     record More(String agent, Why why, String question) {}
 
     static final int QUESTION = 200;
-    /** 더 부르는 데 드는 호출: 도우미가 자료를 읽고(1) 답하고(1), 총괄이 다시 모은다(1) */
+    /** 더 부르는 데 드는 호출: 도우미가 자료를 읽고(1) 답하고(1), 총괄이 다시 모은다(1). 끊긴 호출을 다시 부르는 것까지 넣어 이보다 많이 부르지 않는다 */
     static final int CHILD_CALLS = 2, CALLS = CHILD_CALLS + 1;
     /** 도우미 하나가 두 번 묻는 데 잡아 두는 입력과 답. 보내는 바이트로 잡으므로 실제 토큰보다 크다 */
     static final long CHILD_INPUT = 25_000, CHILD_OUTPUT = 1_800;
