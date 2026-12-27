@@ -301,6 +301,27 @@ class ProductFinderSentDbTest {
     }
 
     @Test
+    @DisplayName("답을 준 뒤 같은 화면에서 숨긴 상품은 이어 물어도 품번과 이름이 다시 나가지 않는다. 차례는 남고, 다시 보이면 전처럼 나간다")
+    void hiddenAfterTheAnswer() {
+        String conv = (String) ask(SalesChannel.PC, null, "겉옷이나 니트 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}")).get("conversationNo");
+        String name = jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_NO=?", String.class, COAT);
+        assertThat(sent()).contains(COAT, name);
+        jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N' WHERE STYLE_NO=?", COAT);
+        try {
+            vendor.bodies.clear();
+            ask(SalesChannel.PC, conv, "더 싼 것도 보여 줘", vendor.tools("find_products", Map.of("sort", "PRICE_ASC")), vendor.text("{\"text\":\"골랐어요.\"}"));
+            assertThat(vendor.bodies).hasSize(2);
+            assertThat(sent()).doesNotContain(COAT, name).contains(") (no longer shown)");
+            log("답을 준 뒤 숨긴 상품");
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='Y' WHERE STYLE_NO=?", COAT);
+        }
+        vendor.bodies.clear();
+        ask(SalesChannel.PC, conv, "처음 것 다시 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.getFirst()).contains(COAT).doesNotContain("(no longer shown)");
+    }
+
+    @Test
     @DisplayName("한 화면에서 어떤 분류의 상품을 모두 숨기면 그 화면의 질문에는 그 분류 이름도 나가지 않고, 다른 화면의 질문에는 나간다")
     void categoryOfThisScreen() {
         String outer = "STYLE_ID IN (SELECT * FROM (SELECT s.STYLE_ID FROM PRD_STYLE s JOIN PRD_CATEGORY c USING (CATEGORY_ID) WHERE c.CATEGORY_PATH_KEY_VAL='OUTER' OR c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/%') x)";
