@@ -257,9 +257,9 @@ public class StatTools {
         });
     }
 
-    private static final String ASSUMPTION = "실제 자료는 netSales뿐이고 assumed로 시작하는 값은 모두 물은 사람이 말한 원가율로 계산한 가정이다. 회사의 원가 자료가 아니다."
-            + " 원가율은 할인 전 상품 판매가에서 원가가 차지하는 몫으로 보고 모든 상품과 두 기간에 똑같이 썼다. 취소·환불된 상품은 원가도 돌아온 것으로 보았고 부가세를 뺐다."
-            + " 결제 수수료, 배송비, 광고비, 인건비는 빼지 않아 영업이익이 아니다. 원가율이 같다고 보았으므로 이익률의 차이는 할인과 배송비의 비중이 달라진 것에서만 나온다. 실제 원가가 달라졌는지는 알 수 없다.";
+    private static final String ASSUMPTION = "실제 자료는 netSales와 deliveryFeeAmt뿐이고 assumed로 시작하는 값은 모두 물은 사람이 말한 원가율로 계산한 가정이다. 회사의 원가 자료가 아니다."
+            + " 원가율은 팔린 때의 판매가(쿠폰과 등급 할인 전)에서 원가가 차지하는 몫으로 보고 모든 상품과 두 기간에 똑같이 썼다. 취소·환불된 상품은 원가도 돌아온 것으로 보았고 부가세를 뺐다."
+            + " 결제 수수료, 배송비, 광고비, 인건비는 빼지 않아 영업이익이 아니다. 원가율이 같다고 보았으므로 이익률의 차이는 할인과 배송비의 비중이 달라진 것에서만 나온다. 판매가를 내려 판 것은 원가도 함께 내려간 것으로 계산되어 이익률에 나타나지 않고, 취소·환불은 이익 금액만 줄이고 이익률은 바꾸지 않는다. 그래서 이익률이 그대로라는 결과를 수익성이 그대로라고 말하지 않는다. 실제 원가가 달라졌는지는 알 수 없다.";
 
      
     private AiTool assumedProfit() {
@@ -267,7 +267,7 @@ public class StatTools {
         params.addAll(period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
         params.addAll(against());
         return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 매출총이익을 계산한 가정. 회사의 실제 원가나 이익이 아니다. 비교하면 두 기간을 같은 원가율로 계산한다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
-                Set.of("segment", "netSales", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
+                Set.of("segment", "netSales", "deliveryFeeAmt", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
             Period p = asked(c, MAX_GROUPED_DAYS);
             String ch = c.code("channel");
             int rt = c.number("costRt", 0);
@@ -284,19 +284,22 @@ public class StatTools {
                 }
             }
             List<Map<String, Object>> rows = new ArrayList<>();
-            SalesCompare.Assumed a = profitRow(rows, now, ch, rt), b = before == null ? null : profitRow(rows, before, ch, rt);
+            SalesCompare.Assumed a = profitRow(rows, cond, now, ch, rt), b = before == null ? null : profitRow(rows, cond, before, ch, rt);
             Map<String, Object> sum = row("assumedCostRt", rt);
             if (a != null && b != null) sum.putAll(row("assumedProfitDiffAmt", a.profit() - b.profit(), "assumedProfitRtDiff", a.profitRt().subtract(b.profitRt())));
             return new Found(rows, rows.size(), sum, cond);
         });
     }
 
-    private SalesCompare.Assumed profitRow(List<Map<String, Object>> rows, Period p, String ch, int rt) {
+    private SalesCompare.Assumed profitRow(List<Map<String, Object>> rows, Map<String, Object> cond, Period p, String ch, int rt) {
         List<Map<String, Object>> raw = asked(() -> stats.sales(p.from(), p.to(), ch));
         Sum s = Sum.of(raw);
         SalesCompare.Assumed x = SalesCompare.assume(add(raw, "productSalesAmt"), s.totals(), rt);
         Map<String, Object> m = row("segment", p.from().equals(p.to()) ? p.from().toString() : p.from() + " ~ " + p.to(), "netSales", s.netSales());
         if (x != null) m.putAll(row("assumedNetSalesAmt", x.netSalesExVat(), "assumedCostAmt", x.cost(), "assumedProfitAmt", x.profit(), "assumedProfitRt", x.profitRt()));
+        else cond.merge("emptyNote", m.get("segment") + ": 순매출이 0원 이하라 남은 상품을 알 수 없어 계산하지 않았다. 이익이 0원이라는 뜻이 아니다.", (a, b) -> a + " " + b);
+        long delivery = add(raw, "deliveryFeeAmt");
+        if (delivery > 0) m.put("deliveryFeeAmt", delivery);   // 순매출에 들어 있지만 원가는 없다: 있으면 이익률이 조금 높게 나온다
         rows.add(m);
         return x;
     }

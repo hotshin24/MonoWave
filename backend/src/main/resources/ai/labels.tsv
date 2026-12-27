@@ -175,6 +175,7 @@ previousRefundCnt	앞 기간에 끝난 환불	건
 canceledShareRt	취소·환불 비중	%
 returnedRt	판매 수량 대비 반품	%
 canceledRt	판매 수량 대비 취소	%
+deliveryFeeAmt	받은 배송비 (순매출에 듦)	원
 assumedCostRt	가정한 원가율	%
 assumedNetSalesAmt	부가세를 뺀 순매출 (가정 계산)	원
 assumedCostAmt	원가 (가정)	원

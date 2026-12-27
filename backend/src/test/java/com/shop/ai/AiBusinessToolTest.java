@@ -507,12 +507,14 @@ class AiBusinessToolTest {
         // 남은 상품의 판매가 550,000원 → 부가세를 빼고 500,000원 → 원가 200,000원. 순매출 400,000원
         assertThat(r.rows().get(1)).containsEntry("assumedCostAmt", 200_000L).containsEntry("assumedProfitAmt", 200_000L).containsEntry("assumedProfitRt", new BigDecimal("50.0"));
         assertThat(r.summary()).containsEntry("assumedCostRt", 40).containsEntry("assumedProfitDiffAmt", 400_000L).containsEntry("assumedProfitRtDiff", new BigDecimal("10.0"));
-        assertThat(cond(r).get("note").toString()).contains("가정").contains("실제 원가가 달라졌는지는 알 수 없다").contains("영업이익이 아니다");
+        assertThat(cond(r).get("note").toString()).contains("가정").contains("실제 원가가 달라졌는지는 알 수 없다").contains("영업이익이 아니다").contains("판매가를 내려 판 것은");
         assertThat(cond(r)).containsEntry("assumption", "원가율 40%");
-        for (Rows x : List.of(r)) x.rows().forEach(m -> m.keySet().stream().filter(k -> !List.of("segment", "netSales").contains(k)).forEach(k -> assertThat(AgentTexts.labels().get(k).name()).as(k).contains("가정")));
+        for (Rows x : List.of(r)) x.rows().forEach(m -> m.keySet().stream().filter(k -> !List.of("segment", "netSales", "deliveryFeeAmt").contains(k)).forEach(k -> assertThat(AgentTexts.labels().get(k).name()).as(k).contains("가정")));
         // 팔린 것이 없으면 0원의 이익이라고 하지 않는다
         when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(full("2026-12-04", 1));
-        assertThat(run(stat(500), "assumed_profit", "costRt", 40, "from", day("2026-12-04"), "to", day("2026-12-04")).rows()).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("assumedProfitAmt", "assumedProfitRt"));
+        Rows none = run(stat(500), "assumed_profit", "costRt", 40, "from", day("2026-12-04"), "to", day("2026-12-04"));
+        assertThat(none.rows()).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("assumedProfitAmt", "assumedProfitRt", "deliveryFeeAmt"));
+        assertThat(cond(none).get("emptyNote").toString()).contains("2026-12-04").contains("0원이라는 뜻이 아니다");
     }
 
     private static Map<String, Object> goods(long id, long qty, long amt, long canceled, long returned) {
