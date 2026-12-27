@@ -217,7 +217,7 @@ public class AiAnswerReader {
             Search search = found == null || unclear ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
             FinderWords.Said said = FinderWords.say(found == null ? given : wrote, tongue, why, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
             Choices choices = unclear ? null : ShopKo.say(tongue, found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search)));
-            return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
+            return new AiAnswer(ShopTalk.shown(said.text(), found, products.size(), ShopKo.korean(tongue)), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }
         // 사이즈 도우미: 실측 표는 서버가 원본에서 늘 붙이고, 보고 있는 그 상품의 카드는 붙이지 않는다
         Outcome sized = rules.general() ? lastOf(evidence, "product_info") : null;

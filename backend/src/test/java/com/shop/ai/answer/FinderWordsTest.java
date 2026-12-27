@@ -75,6 +75,31 @@ class FinderWordsTest {
     }
 
     @Test
+    @DisplayName("찾은 수보다 카드가 적으면 몇 개를 보이는지 말한다. 다 보이거나 네 개를 넘으면 전과 같다 (12-28 실제 모델, 찾1과 찾5)")
+    void saysHowManyAreShown() {
+        Result two = result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 2, COAT, KNIT);
+        String one = "[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}]", both = "[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"},{\"styleNo\":\"MW26FWKN102\",\"why\":\"\"}]";
+        AiAnswer a = answer("네이비 옷 있어?", one, found(two));
+        assertThat(a.text()).isEqualTo("조건에 맞는 상품을 2개 찾았습니다. 그중 1개를 보여 드립니다.");
+        assertThat(a.products()).hasSize(1);
+        assertThat(answer("navy clothes", one, found(two)).text()).isEqualTo("We found 2 styles that match. Here is one of them.");
+        assertThat(answer("navy clothes", both, found(two)).text()).isEqualTo("We found 2 styles that match.");
+        assertThat(answer("navy clothes", one, found(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 12, COAT, KNIT))).text()).isEqualTo("We found 12 styles that match. Here are some of them.");
+    }
+
+    @Test
+    @DisplayName("음성: 맞는 상품이 없을 때 바꿀 조건을 묻는 글도 우리말이다 (12-28 실제 모델, 음4)")
+    void voiceAsksInKorean() {
+        List<Condition> on = List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.PRICE_BELOW, "200000"));
+        Result none = new Result(new SearchState(on, List.of(), List.of(), List.of(), SearchState.Sort.MATCH), List.of(), 0, 0, List.of(), true, 0, List.of(),
+                List.of(new com.shop.ai.search.ProductSearch.Option("REMOVE", Kind.PRICE_BELOW, null, 3)), Map.of("OUTER/COAT", "Coats"), List.of(), null, List.of());
+        AiAnswer a = VoiceWords.answer(List.of(), none, List.of(), null, false);
+        assertThat(a.choices().question()).isEqualTo("모두 맞는 상품이 없습니다. 무엇을 바꿔 볼까요?");
+        assertThat(a.choices().options()).hasSize(1);
+        assertThat(a.text()).startsWith("조건에 맞는 상품을 찾지 못했어요.");
+    }
+
+    @Test
     @DisplayName("찾은 답: 글은 건수의 문장, 까닭은 말한 조건 가운데 자료로 맞은 것만. 모델의 글, 확인할 점, 표 제목, 질문은 하나도 나오지 않는다")
     void found() {
         Result r = result(List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.COLOR, "NAVY"), said(Kind.MATERIAL, "WOOL"), said(Kind.SIZE, "M"), said(Kind.PRICE_BELOW, "200000"), said(Kind.ON_SALE, "Y")), List.of(), 12, COAT, KNIT);
