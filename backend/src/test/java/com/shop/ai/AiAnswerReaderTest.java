@@ -392,6 +392,26 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("초안을 쓰지 않는 도우미가 초안 칸을 채우면 그 칸만 버리고 답의 글을 그대로 검사해 보인다. 상품 등록 도우미는 전과 같다 (실제 매일 점검의 재고 대사)")
+    void draftsOfAnotherAgent() {
+        Outcome recon = new Outcome("recon_runs", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 28, 2, 35), List.of(Map.of("runId", 1013, "comparedCnt", 6, "differenceCnt", 4)), Map.of(), Map.of(), 1, false);
+        Rules check = new Rules(List.of("SYS_BATCH:READ"), Map.of("differenceCnt", "차이"), Map.of(), Map.of("recon_runs", "재고 대사"), true), writes = new Rules(List.of("PRD_STYLE:WRITE"), Map.of(), Map.of("summaryDesc", new DraftField("요약 설명", 333)), Map.of(), true),
+                shop = new Rules(List.of(), Map.of(), Map.of(), Map.of(), false);
+        String draft = ",\"drafts\":[{\"field\":\"summaryDesc\",\"value\":\"Zorblax 987\"}]}";
+        AiAnswer a = AiAnswerReader.read("{\"text\":\"마지막 재고 대사에서 찾은 차이는 4건입니다.\"" + draft, "재고 대사는?", Map.of("r1", recon), check);
+        assertThat(a.text()).contains("차이는 4건입니다").doesNotContain("등록 내용", "초안", "Zorblax");
+        assertThat(a.drafts()).isEmpty();
+        assertThat(a.missingParts()).isEmpty();
+        AiAnswer wrong = AiAnswerReader.read("{\"text\":\"마지막 재고 대사에서 찾은 차이는 4건입니다. 비교한 것은 987건입니다.\"" + draft, "재고 대사는?", Map.of("r1", recon), check);
+        assertThat(wrong.text()).as("버린 초안의 수는 근거가 아니다").contains("4건").doesNotContain("987", "등록 내용");
+        assertThat(AiAnswerReader.read("{\"text\":\"요약 설명 초안입니다.\"" + draft, "써 줘", Map.of("r1", recon), writes).text()).as("상품 등록 도우미").contains("상품의 등록 내용을 읽지 않아");
+        for (Map.Entry<String, Rules> who : Map.of("Which size would you like?", shop, "마지막 재고 대사에서 찾은 차이는 4건입니다.", check).entrySet()) {
+            AiAnswer with = AiAnswerReader.read("{\"text\":\"" + who.getKey() + "\"" + draft, "?", Map.of("r1", recon), who.getValue());
+            assertThat(with).as("초안 칸이 빈 답과 똑같다: " + who.getKey()).isNotNull().isEqualTo(AiAnswerReader.read("{\"text\":\"" + who.getKey() + "\",\"drafts\":[]}", "?", Map.of("r1", recon), who.getValue()));
+        }
+    }
+
+    @Test
     @DisplayName("초안은 허용한 칸과 길이만, 상품은 이번에 찾은 품번만 남는다")
     void draftsAndProducts() {
         Outcome style = new Outcome("style_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("styleNo", "MW26FWCT101", "notice", Map.of("제품 소재", "Wool"))), Map.of(), Map.of(), 1, false);
