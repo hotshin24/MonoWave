@@ -32,7 +32,7 @@ class SecurityAgentTest {
             FAILURE = new Signal("ADMIN_LOGIN_FAILURE", "관리자 로그인 실패", 9L, "비밀번호와 2차 인증의 실패 건수", Verdict.NO_STANDARD, LocalDateTime.of(2026, 12, 26, 22, 14, 3, 500_000_000)),
             BULK = new Signal("PII_BULK_DOWNLOAD", "개인정보 대량 다운로드", 0L, "한 번에 1000명 이상 내려받은 건수", Verdict.NONE, null);
 
-    private static AiCatalog catalog(String open) { return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, java.time.Clock.systemDefaultZone(), null, null, null, open); }
+    private static AiCatalog catalog(String open) { return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, java.time.Clock.systemDefaultZone(), null, null, null, open, com.shop.ai.tool.PrivateMembers.none()); }
 
     static Map<String, AiDefinition> on() { return catalog("true").definitions("FAKE"); }
 

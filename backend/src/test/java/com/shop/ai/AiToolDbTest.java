@@ -301,6 +301,47 @@ class AiToolDbTest {
         assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).summary()).containsOnlyKeys("refundCnt", "refundAmt");
     }
 
+    @Test
+    @DisplayName("밖의 AI로 보내지 않을 회원: 그 회원의 주문만 빠지고 건수와 합계도 뺀 뒤의 수다. 뺀 주문 수를 주고, 화면이 쓰는 조회는 그대로다")
+    void privateMembers() {
+        SupplyDeadlineService.Result screen = supply.list(null, 1, 100);
+        String first = screen.items().getFirst().orderNo();
+        Long member = jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, first);
+        java.util.function.Predicate<String> his = no -> java.util.Objects.equals(member, jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no));
+        Outcome d = call(root, without(member), "supply_deadlines");
+        assertThat(d.rows()).noneMatch(r -> his.test(r.get("orderNo").toString()));
+        assertThat(d.totalCnt()).isEqualTo(screen.items().stream().filter(i -> !his.test(i.orderNo())).count());
+        assertThat(((Number) d.summary().get("overdueCnt")).longValue()).isEqualTo(screen.items().stream().filter(i -> i.timing().equals("OVERDUE") && !his.test(i.orderNo())).count());
+        assertThat(((Number) d.conditions().get("withheldOrderCnt")).longValue()).isEqualTo(screen.items().stream().map(SupplyDeadlineService.Item::orderNo).filter(his).distinct().count()).isPositive();
+        assertThat(d.rows()).allSatisfy(r -> assertThat(r.keySet()).doesNotContain("memberId", "MEMBER_ID"));
+        assertThat(supply.list(null, 1, 100)).isEqualTo(screen);
+
+        // 시험 자료에는 미처리 예외가 없어 여기서만 연다
+        List<Long> pays = jdbc.queryForList("SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE MANUAL_CHECK_REQUIRED_YN = 'N'", Long.class), backs = jdbc.queryForList("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND_DETAIL WHERE MANUAL_CHECK_REQUIRED_YN = 'N'", Long.class);
+        try {
+            pays.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_ID = ?", id));
+            backs.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET MANUAL_CHECK_REQUIRED_YN = 'Y', REFUND_MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_REFUND_ID = ?", id));
+            Map<String, Object> all = payments.exceptions(false);
+            @SuppressWarnings("unchecked") List<Map<String, Object>> paid = (List<Map<String, Object>>) all.get("payments"), back = (List<Map<String, Object>>) all.get("cancels");
+            assertThat(java.util.stream.Stream.concat(paid.stream(), back.stream()).toList()).isNotEmpty().noneMatch(m -> m.containsKey("MEMBER_ID"));
+            String no = (paid.isEmpty() ? back : paid).getFirst().get("ORDER_NO").toString();
+            Long owner = jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no);
+            Outcome p = call(root, without(owner), "payment_exceptions");
+            assertThat(p.rows()).noneMatch(r -> r.get("orderNo").equals(no));
+            assertThat(((Number) p.conditions().get("withheldOrderCnt")).longValue()).isPositive();
+            assertThat(p.rows()).as("다른 회원의 예외는 남는다").isNotEmpty();
+            assertThat(p.totalCnt()).isLessThan(paid.size() + back.size()).isEqualTo(((Number) p.summary().get("paymentCnt")).longValue() + ((Number) p.summary().get("refundCnt")).longValue());
+            assertThat(call(root, "payment_exceptions").conditions()).doesNotContainKey("withheldOrderCnt");
+        } finally {
+            pays.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'N', MANUAL_CHECK_REASON_CD = NULL WHERE PAYMENT_ID = ?", id));
+            backs.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET MANUAL_CHECK_REQUIRED_YN = 'N', REFUND_MANUAL_CHECK_REASON_CD = NULL WHERE PAYMENT_REFUND_ID = ?", id));
+        }
+    }
+
+    private Map<String, AiTool> without(Long member) {
+        return AiToolGate.index(new OperationsTools(home, supply, queries, payments, stocks, codes, new com.shop.ai.tool.PrivateMembers(member == null ? "GUEST" : member.toString())).all());
+    }
+
     private long n(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
 
     private static long sum(Outcome o, String key) { return ((Number) o.summary().get(key)).longValue(); }
