@@ -14,6 +14,7 @@ import com.shop.stat.service.SimulationService.Actual;
 import com.shop.stat.service.SimulationService.Base;
 import com.shop.stat.service.SimulationService.NewPrice;
 import com.shop.stat.service.SimulationService.Scenario;
+import com.shop.stat.service.SimulationService.SizeRow;
 import com.shop.stat.service.SimulationService.SoldOut;
 import com.shop.stat.service.SimulationService.View;
 import org.junit.jupiter.api.DisplayName;
@@ -153,6 +154,24 @@ class SimulationToolsTest {
     private static Scenario scenario(int discount, int change, long amt, String breakEven) {
         SoldOut m = new SoldOut("S-M", "Black", "M", 10L, LocalDate.of(2027, 1, 3));
         return new Scenario(discount, change, new BigDecimal("2.6"), amt, amt - 2_580_000, new BigDecimal("4.0"), 670_800, 2_000_000L, new BigDecimal(breakEven), true, null, List.of(), m, List.of(m), List.of());
+    }
+
+    @Test
+    @DisplayName("이미 재고가 없는 사이즈는 앞으로 떨어질 사이즈로 주지 않고 이미 없다고 따로 적는다. 오늘 안에 떨어질 만큼 남은 것은 그대로 준다 ")
+    void alreadyGone() {
+        SoldOut s = new SoldOut("S-S", "Black", "S", 0L, LocalDate.of(2026, 12, 24)), m = new SoldOut("S-M", "Black", "M", 10L, LocalDate.of(2027, 1, 3)), l = new SoldOut("S-L", "Black", "L", 452L, LocalDate.of(2028, 3, 20));
+        Scenario plan = new Scenario(20, 30, new BigDecimal("2.6"), 2_683_200, 103_200, new BigDecimal("4.0"), 670_800, 2_000_000L, new BigDecimal("25.0"), true, null, List.of(), s, List.of(l, s, m), List.of());
+        java.util.function.LongFunction<Rows> with = left -> {
+            View v = view(new Base(2_580_000, 0, 0, null), List.of(plan));
+            when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 30)), null)).thenReturn(new View(v.styleNo(), v.styleNm(), v.from(), v.to(), v.days(), v.readAt(), null, v.actual(), v.base(), v.scenarios(),
+                    List.of(new SizeRow("S-S", "Black", "S", 1, left), new SizeRow("S-M", "Black", "M", 1, 5L), new SizeRow("S-L", "Black", "L", 1, 45L), new SizeRow("S-XL", "Black", "XL", 0, 0L)), v.notes()));
+            return run("simulate_product", call("20% 할인하고 주문이 30% 늘면?", "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30));
+        };
+        Rows gone = with.apply(0), little = with.apply(1);
+        assertThat(gone.rows().getFirst()).containsEntry("firstSoldOut", "Black / M").containsEntry("firstSoldOutDt", "2027-01-03");
+        assertThat(gone.conditions().get("note").toString()).contains("이미 재고가 없는 사이즈: Black / S.").doesNotContain("XL");
+        assertThat(little.rows().getFirst()).containsEntry("firstSoldOut", "Black / S").containsEntry("firstSoldOutDt", "2026-12-24");
+        assertThat(little.conditions().get("note").toString()).doesNotContain("이미 재고가 없는");
     }
 
     @Test

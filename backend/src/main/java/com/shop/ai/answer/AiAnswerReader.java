@@ -304,6 +304,11 @@ public class AiAnswerReader {
             if (!t.text().equals(String.join(" ", text.split("(?<=[.!?。])\\s+|\\n")))) text = t.text().isEmpty() ? Executions.ONLY_READ : t.text();
         }
         if (rules.general() && !rules.voice() && NO_SIZES.matcher(text).find() && evidence.values().stream().noneMatch(o -> o.ok() && (o.rows() + " " + o.conditions()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:no |not |without )[a-z ]{0,20}measure.*"))) text = "";
+        if (rules.assumes() && !text.isEmpty()) {   // "주문이 그대로라고 가정하면 매출이 같으려면 주문이 11.1% 늘어야"는 앞뒤가 어긋난다 (12-28 시험대 시뮬-1~3)
+            String kept = SAME_QTY_BREAK_EVEN.matcher(text).replaceAll("");
+            Dropped.step("SAME_QTY_BREAK_EVEN (어긋나는 가정)", text, kept);
+            text = kept;
+        }
         String echoed = null;
         boolean cut = false;
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
@@ -477,6 +482,9 @@ public class AiAnswerReader {
         return false;
     }
 
+    /** 매출이 그대로이려면 늘어야 하는 주문을 말하면서 그 바로 앞에 붙인 "주문이 그대로라고 가정하면". 뒤에 금액을 말하는 문장은 맞는 말이라 걸리지 않는다 */
+    private static final Pattern SAME_QTY_BREAK_EVEN = Pattern.compile("주문(?:량)?[이은] 그대로(?:라고 (?:가정)?하면|라면|이면),?\\s+(?:매출[이은]? [^.,0-9]{0,20}같[고으][^.,0-9]{0,3},\\s*)?"
+            + "(?=(?:\\S+ 안은 )?(?:매출[이을] [^.,0-9]{0,12}려면|주문(?:량)?이 [0-9.]+% (?:더 )?늘어야))");
     private static final Pattern SAME_QTY = Pattern.compile("그대로|가정|같다면|같다고");
     private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|(?:가정|가정이|원가율|원가율이|주문량|주문량이|기간|기간이|품번|품번이|값|값이) (?:꼭 |더 |함께 )?필요합니다|(?:알|구할|계산할|말할|말씀드릴|답할) 수(?:는|가|도)? 없습니다|(?:계산|답|설명)\\S* ?(?:하겠습니다|드리겠습니다|드릴게요)|계산할 수 있습니다)[.]?)\\s*$"),
             HAPPENED = Pattern.compile("실제|실적|(?<!계산)[았었했됐였렸졌랐췄왔꿨]습니다|고 있습니다|추세|증가세|감소세");
