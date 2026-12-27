@@ -44,7 +44,8 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     }
     throw { status: res.status, code: body.code, detail: body.detail, body } satisfies ApiError;
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  const text = await res.text();   // 저장은 됐는데 본문이 빈 답(200·204)도 있다. 비었다고 연결 실패로 보이면 안 된다
+  return (text === "" ? undefined : JSON.parse(text)) as T;
 }
 
 /** 파일 내려받기 (관리자 엑셀, 관리자 개인정보 다운로드는 POST 본문): 오류는 adminCall과 같은 ApiError, 성공이면 서버가 준 파일 이름으로 저장하고 그 이름을 돌려줌 */
