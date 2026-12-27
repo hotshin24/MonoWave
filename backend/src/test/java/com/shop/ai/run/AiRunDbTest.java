@@ -1405,6 +1405,23 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("회의실: 도우미가 조회를 마친 뒤 글만 길이에 걸려 잘리면 조회한 값은 표와 서버의 글로 남고, 설명을 마치지 못했다고 밝힌다. 회의 전체가 실패하지 않는다 (12-27 첫 실제 회의)")
+    void meetingCutAfterReading() {
+        java.util.function.Consumer<String> cut = a -> model.then(a, q -> new com.shop.ai.model.AiModelClient.Reply("{\"te", List.of(), com.shop.ai.model.AiModelClient.Stop.LENGTH, FakeAiModelClient.USAGE, "f", "f"));
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(DAILY, PRICE)).thenText(MEETING, order(PRICE));
+        model.thenTools(DAILY, new ToolCall("c1", "batch_runs", Map.of()));
+        cut.accept(DAILY);
+        model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of()));
+        cut.accept(PRICE);
+        Map<String, Object> r = meetAfterBlank("key-cut-read", 60);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+        assertThat(children()).isEqualTo("1:" + DAILY + ":PARTIALLY_SUCCEEDED 2:" + PRICE + ":PARTIALLY_SUCCEEDED");
+        assertThat(r.get("missingParts").toString()).contains("매일 검증 해설의 설명 (조회한 값만 보임)");
+        assertThat(texts(root, r)).contains("배치 실행 이력", "가격 변경 요청이");
+        assertThat((List<?>) parts(root, r).getFirst().get("tables")).isNotEmpty();
+    }
+
+    @Test
     @DisplayName("회의실: 후보 다섯을 모두 골라도 자식 행은 넷을 넘지 않고, 볼 수 없는 도우미 때문에 볼 수 있는 도우미가 빠지지 않는다")
     void meetingFive() {
         AiSubject md = login(3);

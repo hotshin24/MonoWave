@@ -61,6 +61,8 @@ class AiMeeting {
     /** 자식 하나가 모델을 부르는 수. 보통 자료를 읽고(1) 답한다(1). 1(나누기) + 2 × 4 + 1(모으기) = 10이고 상한은 재시도를 더해 모두 12  */
     private static final int CHILD_CALLS = 3, QUESTION = 1_000;
     private static final long REPORT_INPUT = 30_000;
+    /** 뒤에 시작할 도우미 하나가 두 번 묻고 짧게 답하는 데 드는 답의 몫. 한 번 답의 상한으로 남기면 셋이 기다릴 때 실행의 합계를 넘어 앞의 도우미가 하나도 시작하지 못한다 */
+    private static final long LATER_REPLY = 900;
 
     /** 총괄에게 지금 어느 단계인지 알리는 말. 지시문(resources/ai)이 이 말로 두 단계를 나눈다 */
     static final String PLAN = "[단계: 나누기]\n", REPORT = "[단계: 모으기]\n";
@@ -263,7 +265,7 @@ class AiMeeting {
             List<Long> waiting = turn.stream().map(i -> parts.get(i)).filter(p -> later.contains(p.task().def().code())).map(Part::runId).toList();
             if (!waiting.isEmpty()) store.openChildren(() -> { waiting.forEach(store::startWaiting); return true; });
             int left = w + 1 < turns.size() ? turns.get(w + 1).size() : 0;
-            Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, reply * (1L + left));
+            Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, reply + LATER_REPLY * left);
             long until = end - forReport - System.nanoTime();
             List<Part> before = List.copyOf(parts);
             List<Callable<Part>> work = turn.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, results(before.get(i).task(), before), focused, canceled)).toList();
@@ -280,6 +282,7 @@ class AiMeeting {
         }
         if (canceled.getAsBoolean()) return new Outcome(End.CANCELED, null, null);
         if (parts.stream().anyMatch(p -> p.failure() == Failure.SUBJECT_REVOKED)) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
+        for (Part p : parts) if (p.produced() && p.failure() != null) missing.add(p.task().def().name() + "의 설명 (조회한 값만 보임)");
         for (Part p : parts) if (!p.produced()) missing.add(p.task().def().name() + (p.answer() != null ? " (조회한 자료 없음)" + (p.answer().execution() == null || p.answer().execution().missed().isEmpty() ? "" : ": " + String.join(", ", p.answer().execution().missed())) : p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
         List<Part> good = parts.stream().filter(Part::produced).toList();
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
@@ -546,12 +549,18 @@ class AiMeeting {
 
     private Part answer(Part p, AiRunAllowance share, AiSubject.Admin me, String prompt, String results, MeetingConflicts.Focus focus, BooleanSupplier canceled) {
         AiDefinition d = p.task().def();
-        AiRunLoop.Result r = loop.run(d.agent(), share, me, prompt + results + "\n[맡은 부분] " + p.task().question() + "\n맡은 부분만 답한다. 자료는 한 번에 모두 조회한다.", canceled, store.recorder(p.runId(), d));
+        Reading reading = new Reading(store.recorder(p.runId(), d));
+        AiRunLoop.Result r = loop.run(d.agent(), share, me, prompt + results + "\n[맡은 부분] " + p.task().question() + "\n맡은 부분만 답한다. 자료는 한 번에 모두 조회한다. 글은 서버가 조회한 값으로 따로 쓰므로 text는 한 문장으로 짧게 쓰고, 표는 물음에 꼭 필요한 것만 둘까지 고른다.", canceled, reading);
         // 총괄이 쓴 질문의 숫자는 근거가 아니다. 원래 질문과 도구 결과에 있는 숫자만 통과한다
-        AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r, focus);
+        // 조회는 마쳤는데 마지막 글만 잘리거나 끊겼으면 읽은 값은 살린다: 회의의 글과 표는 어차피 서버가 조회한 값으로 쓴다 (12-27 17:01 첫 실제 회의)
+        AiRunLoop.Result kept = reading.rescue(d, r);
+        boolean cut = kept != r;
+        Failure why = r.failure();
+        r = kept;
+        AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r, focus, cut);
         List<MeetingConflicts.Seen> seen = new ArrayList<>();
         if (a != null) r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).forEach(o -> seen.add(MeetingConflicts.seen(d.name(), o)));   // 모델이 표에 고른 줄이 아니라 조회한 줄 모두 (HX-11)
-        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty(), seen,
+        return new Part(p.task(), p.runId(), a, a != null && !cut ? null : cut ? why : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty(), seen,
                 r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).map(o -> basis(d.name(), o)).toList(),
                 r.evidence().values().stream().filter(o -> com.shop.ai.answer.Periods.read(o) != null).toList(), r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).toList());
     }
@@ -752,6 +761,48 @@ class AiMeeting {
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */
+    /** 도우미가 조회한 것을 옆에서 함께 적어 둔다: 실패로 끝난 실행의 결과에는 조회한 자료가 없다 */
+    static final class Reading implements AiRunLoop.Recorder {
+        /** 글만 못 쓴 것. 권한이 거두어졌거나 멈춘 실행은 살리지 않는다 */
+        private static final Set<Failure> WRITING = Set.of(Failure.ANSWER_CUT, Failure.TOKEN_LIMIT, Failure.CALL_LIMIT, Failure.COST_LIMIT, Failure.MODEL_ERROR);
+        private final AiRunLoop.Recorder to;
+        private final Map<String, com.shop.ai.tool.AiToolGate.Outcome> read = java.util.Collections.synchronizedMap(new LinkedHashMap<>());
+
+        Reading(AiRunLoop.Recorder to) { this.to = to; }
+
+        /** 읽은 것이 있으면 표 둘까지만 고른 답으로 바꾼다. 없거나 살릴 수 없는 실패면 받은 것 그대로 */
+        AiRunLoop.Result rescue(AiDefinition d, AiRunLoop.Result r) {
+            if (r.end() != End.FAILED || !WRITING.contains(r.failure()) || read.values().stream().noneMatch(o -> !o.rows().isEmpty())) return r;
+            List<Map<String, Object>> tables = new ArrayList<>(), picks = new ArrayList<>();
+            read.forEach((ref, o) -> {
+                if (o.tool().equals("price_requests")) picks.add(pick("REQUEST_LIST", ref));
+                List<String> columns = o.rows().isEmpty() ? List.of() : o.rows().getFirst().keySet().stream().filter(k -> o.rows().stream().noneMatch(x -> x.get(k) instanceof Map || x.get(k) instanceof java.util.Collection)).limit(6).toList();
+                if (!columns.isEmpty() && tables.size() < 2) tables.add(Map.of("ref", ref, "title", "", "columns", columns, "rows", java.util.stream.IntStream.range(0, Math.min(10, o.rows().size())).boxed().toList()));
+            });
+            picks.add(pick("HUMAN_DECIDES", null));
+            boolean phrases = AiCatalog.phrases(d.code()) != null;
+            return new AiRunLoop.Result(End.SUCCEEDED, null, AiRunStore.JSON.writeValueAsString(phrases ? Map.of("picks", picks, "tables", List.of(), "links", List.of()) : Map.of("text", "", "tables", tables)), new LinkedHashMap<>(read));
+        }
+
+        private static Map<String, Object> pick(String item, String ref) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("item", item);
+            m.put("styleNo", null);
+            m.put("ref", ref);
+            return m;
+        }
+
+        @Override public void modelStarted(AiRunLoop.ModelStart m) { to.modelStarted(m); }
+        @Override public boolean stillRunning() { return to.stillRunning(); }
+        @Override public void modelNotCalled(int s) { to.modelNotCalled(s); }
+        @Override public void modelEnded(AiRunLoop.ModelEnd m) { to.modelEnded(m); }
+        @Override public void toolStarted(int s, int modelSeq, String callId, String tool) { to.toolStarted(s, modelSeq, callId, tool); }
+        @Override public void toolEnded(int s, com.shop.ai.tool.AiToolGate.Outcome o, int sentChars) {
+            to.toolEnded(s, o, sentChars);
+            if (o.ok()) read.put("r" + s, o);
+        }
+    }
+
     private static final class Numbered implements AiRunLoop.Recorder {
             private final AiRunLoop.Recorder to;
 
