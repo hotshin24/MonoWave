@@ -514,6 +514,24 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
       expect(await image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       await expect(image).toHaveCSS("object-fit", "contain");
     }
+    const first = products.locator(":scope > li").first();
+    const media = (await first.locator("article > a").boundingBox())!;
+    const cardBox = (await first.locator("article").boundingBox())!;
+    expect(media.width).toBeCloseTo(cardBox.width, 0);
+    if (width === 390) expect(media.width / media.height).toBeCloseTo(3 / 4, 2);
+    if (width === 1440) {
+      expect(media.height).toBeGreaterThanOrEqual(270);
+      expect(media.height).toBeLessThanOrEqual(290);
+    }
+    await first.locator("article").evaluate((el) => el.setAttribute("data-ai-focus", "true"));
+    expect(await first.locator("article").evaluate((el) => {
+      const badge = getComputedStyle(el, "::after");
+      return parseFloat(badge.top) + parseFloat(badge.lineHeight) <= el.getBoundingClientRect().height;
+    })).toBe(true);
+    await first.locator("article").evaluate((el) => el.removeAttribute("data-ai-focus"));
+    const resize = dock(page).getByRole("button", { name: "작게", exact: true });
+    await expect(resize).toHaveCSS("display", "inline-flex");
+    await expect(resize).toHaveCSS("align-items", "center");
     const inputY = (await dock(page).getByRole("textbox").boundingBox())!.y;
     expect((await dock(page).getByRole("button", { name: "말하기", exact: true }).boundingBox())!.y).toBe(inputY);
     expect((await dock(page).getByRole("button", { name: "끝내기", exact: true }).boundingBox())!.y).toBe(inputY);

@@ -151,8 +151,8 @@
 }
 
 .products article > a {
-  height: min(18dvh, var(--sp150));
-  aspect-ratio: auto;
+  height: auto;
+  aspect-ratio: 3 / 4;
   margin-bottom: var(--sp05);
 }
 
@@ -160,6 +160,53 @@
   object-fit: contain;
 }
 
-.products h3 {
+.voiceAnswer .products h3 {
+  height: auto;
+  margin-bottom: var(--sp05);
   font-size: var(--fs14);
+  line-height: 1.4;
+}
+
+/* 상품 카드의 색·사이즈 칸은 음성 결과 안에서만 여백을 줄인다. */
+.voiceAnswer .products article > div {
+  margin-bottom: var(--sp05);
+}
+
+.voiceAnswer .products article > div:has(> ul[aria-label="Colour"]) {
+  height: auto;
+  overflow: visible;
+}
+
+.voiceAnswer .products article > p {
+  margin-bottom: var(--sp05);
+}
+
+.voiceAnswer .products article > p:last-child:empty {
+  display: none;
+}
+
+/* 선택 표지는 카드 안에 두어 아래 안내를 가리지 않는다. */
+.products article[data-ai-focus]::after {
+  top: var(--sp05);
+  left: var(--sp05);
+}
+
+.dock > .row label {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.dock > .row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sp30);
+  line-height: 1.4;
+}
+
+@media (min-width: 768px) {
+  .products article > a {
+    height: min(32dvh, calc(var(--sp140) * 2));
+    aspect-ratio: auto;
+  }
 }
