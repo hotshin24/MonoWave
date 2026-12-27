@@ -555,15 +555,42 @@ public class AiRunService {
     }
 
     /** 지금도 볼 수 있는 앞 회차의 값. 없으면 null */
-    private JsonNode previousMeeting(List<Run> before) { return before.isEmpty() ? null : AiRunStore.JSON.readTree(cipher.decryptToString(before.getFirst().answerEnc)).path("meeting"); }
+    private JsonNode previousMeeting(List<Run> before) { return lastMeeting(before.stream().map(r -> AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("meeting")).toList()); }
+
+    /**
+     * 다음 회차가 이어받을 앞 회의. 새로 조회하지 않은 회차가 사이에 있어도 정한 요청과 상품, 앞 제안을 잊지 않는다
+     * @param recent 최근 것부터
+     */
+    static JsonNode lastMeeting(List<JsonNode> recent) {
+        JsonNode last = null;
+        for (JsonNode m : recent.reversed()) {
+            if (!m.isObject()) continue;   // 되묻거나 답할 수 없다고 한 회차
+            JsonNode s = m.path("synthesis");
+            boolean asked = m.path("ask").isObject(), again = !asked && s.isObject() && m.path("basis").isEmpty();
+            if (last != null && again) last = ((ObjectNode) last.deepCopy()).set("synthesis", s);   // 앞 제안만 다시 정리한 회차
+            else if (last != null && asked && !s.isObject() && last.path("synthesis").isObject()) last = ((ObjectNode) m.deepCopy()).set("synthesis", last.path("synthesis"));   // 어느 요청인지 되물은 회차: 앞의 상품은 잇지 않는다. 그 가운데서 고르게 한 것이다
+            else last = m;
+        }
+        return last;
+    }
 
     /** 회의실의 다음 회차에 넘기는 것: 앞 회차가 찾은 품번과 조회한 값뿐이다. 글은 넘기지 않는다  */
     static String confirmed(JsonNode answer) {
         Map<String, java.util.LinkedHashSet<String>> facts = new LinkedHashMap<>();
         for (JsonNode c : answer.path("meeting").path("conflicts")) for (JsonNode s : c.path("sides"))
             facts.computeIfAbsent(c.path("styleNo").asString(""), k -> new java.util.LinkedHashSet<>()).add(s.path("fact").asString("") + (s.path("stock").isObject() ? ", 모든 옵션을 더한 재고 " + s.path("stock").path("totalQty").asLong() : ""));
+        JsonNode meeting = answer.path("meeting");
         String all = facts.isEmpty() ? "갈린 판단으로 나온 상품 없음" : facts.entrySet().stream().map(e -> e.getKey() + ": " + String.join("; ", e.getValue())).collect(java.util.stream.Collectors.joining(" | "));
-        return all.length() > PREVIOUS_ANSWER ? all.substring(0, PREVIOUS_ANSWER) : all;
+        List<String> more = new ArrayList<>();
+        String requests = meeting.path("products").valueStream().map(p -> p.path("styleNo").asString("") + p.path("discounts").valueStream().map(d -> d.path("requestNo").asString("")).filter(n -> !n.isEmpty()).distinct().collect(java.util.stream.Collectors.joining(", ", " (할인 요청 ", ")")).replace(" (할인 요청 )", "")).collect(java.util.stream.Collectors.joining(", "));
+        if (!requests.isEmpty()) more.add("다룬 상품: " + requests);
+        for (JsonNode k : meeting.path("rankings"))
+            more.add("판매 순위" + (k.path("from").isString() ? " (" + k.path("from").asString("") + "~" + k.path("to").asString("") + ")" : "") + ": " + k.path("rows").valueStream().map(r -> r.path("rank").asLong() + "위 " + r.path("styleNo").asString("") + (r.path("soldQty").isNumber() ? " " + r.path("soldQty").asLong() + "개" : "")).collect(java.util.stream.Collectors.joining(", ")));
+        String readers = meeting.path("basis").valueStream().map(b -> b.path("agent").asString("")).filter(x -> !x.isEmpty()).distinct().collect(java.util.stream.Collectors.joining(", "));
+        if (!readers.isEmpty()) more.add("조회한 도우미: " + readers);
+        // 이 글은 총괄의 두 호출과 도우미 모두에게 가므로 회차마다의 상한은 그대로 둔다. 잘리는 것은 뒤쪽이다
+        String told = more.isEmpty() ? all : all + " | " + String.join(" | ", more);
+        return told.length() > PREVIOUS_ANSWER ? told.substring(0, PREVIOUS_ANSWER) : told;
     }
 
      
