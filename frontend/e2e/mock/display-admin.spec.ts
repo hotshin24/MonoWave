@@ -1,7 +1,7 @@
 import { evidencePhoto } from "../evidence";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, adminSession, json } from "./lib";
+import { ADMIN, adminSession, json, hammer } from "./lib";
 
 // 관리자 기획전·공지 화면. 가짜 응답이라 통과해도 실제 연동이 된 것이 아니다. 권한, 기간, 할인율, 고객에게 새지 않는지는 실제 서버 시험의 몫이다.
 const ALL = ["PRM_EXHIBITION", "PRM_NOTICE"].flatMap((m) => [`${m}:READ`, `${m}:WRITE`, `${m}:APPROVE`]).concat("PRD_STYLE:READ");
@@ -170,8 +170,9 @@ test("만들기: 상품을 찾아 넣고, 품번을 한 번에 넣고, 순서를
   await box(page, "MW26FWPT110 순서").fill("1");
   await box(page, "MW26FWPT110 순서").press("Enter");
   await btn(page, "MW26FWKN101 위로").click();
-  await btn(page, "저장").click();
+  await hammer(btn(page, "저장"));
   await expect(page).toHaveURL(/\/exhibitions\/7$/);
+  expect(sent).toHaveLength(1);
   expect((sent[0].body.sections as { items: { styleId: number; styleColorId: number | null }[] }[])[0].items.map((i) => [i.styleId, i.styleColorId])).toEqual([[4, null], [1, null], [3, 30]]);
   expect(sent[0].body).toMatchObject({ rowVersion: null, startAt: "2027-01-01T00:00:00", endAt: null, channels: null, detailPriority: null });
 });

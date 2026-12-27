@@ -55,8 +55,8 @@ function View({ start, saved }: { start: ContentForm; saved?: Content }) {
     setKept(sent);
     setVer(r.rowVersion);
     setNotice(text);
-    if (close) navigate(`/contents/${r.contentId}`, { state: { notice: text, saved: true } });
-    else if (!saved) navigate(`/contents/${r.contentId}/edit`, { replace: true, state: { notice: text, saved: true } });
+    if (close) return navigate(`/contents/${r.contentId}`, { state: { notice: text, saved: true } });
+    if (!saved) return navigate(`/contents/${r.contentId}/edit`, { replace: true, state: { notice: text, saved: true } });
   });
   if (!open) return <><Link to={back} className={styles.back}>← 매거진·룩북</Link><h1 className={styles.title}>고쳐 쓰기</h1><p className={form.notice}>지금 상태에서는 고칠 수 없거나 고칠 권한이 없습니다.</p></>;
 

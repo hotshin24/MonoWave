@@ -49,6 +49,9 @@ test("새로 쓰기: 제목만으로 임시저장하고, 이어서 고치는 쪽
   await expect(page.getByText("임시저장했습니다. 고객에게는 보이지 않습니다.")).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ method: "POST", body: { rowVersion: null, type: "MAGAZINE", title: "제목만", startAt: null, thumbnail: null, blocks: [] } });
+  await box(page, "제목 (필수)").fill("고친 제목");   // 옮겨 온 쪽에서는 바로 다시 저장할 수 있다
+  await btn(page, "임시저장").click();
+  await expect.poll(() => sent.length).toBe(2);
 });
 
 test("덩이: 더하고, 차례를 바꾸고, 빼고, 두 번 저장해도 버전이 이어진다", async ({ page }) => {

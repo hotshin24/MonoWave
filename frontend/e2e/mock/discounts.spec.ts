@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, adminSession, json } from "./lib";
+import { ADMIN, adminSession, json, hammer } from "./lib";
 
 // 관리자 할인·쿠폰 화면. 가짜 응답이라 여기서 통과해도 실제 연동이 된 것이 아니다. 결재 판정·한도·본인 결재 금지는 서버 시험의 몫이다.
 const M = "PRM_DISCOUNT_POLICY", READ = [`${M}:READ`], WRITE = [...READ, `${M}:WRITE`, "PRD_STYLE:READ"], APPROVE = [...READ, `${M}:APPROVE`], ALL = [...WRITE, `${M}:APPROVE`, ...["READ", "WRITE", "APPROVE"].map((a) => `PRM_MEMBER_COUPON:${a}`)];
@@ -156,7 +156,7 @@ test("등록: 확인한 뒤에만 저장하고, 칸을 바꾸면 다시 확인�
   await expect(btn(page, "저장하고 결재 올리기")).toHaveCount(0);
   await btn(page, "확인하기").click();
   await box(page, /^결재 요청 사유/).fill("연말 판매");
-  await btn(page, "저장하고 결재 올리기").dblclick();
+  await hammer(btn(page, "저장하고 결재 올리기"));
   await expect(page).toHaveURL(new RegExp(`/discounts/${NO}$`));
   await expect(page.getByText("저장하고 결재를 올렸습니다.")).toBeVisible();
   const saves = sent.filter((s) => s.path === "");
