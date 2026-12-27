@@ -35,6 +35,7 @@ async function open(page: Page, opt: { extra?: object; reply?: (b: Sent, n: numb
     await json(r, x.body, x.status);
   });
   await page.goto(CUSTOMER);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();   // 화면이 준비되기 전의 누름은 사라진다
   await openStudio(page);
   const d = page.getByRole("dialog", { name: "AI Studio" });
   await d.getByRole("tab", { name: "Style me" }).click();

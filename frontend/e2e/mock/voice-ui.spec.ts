@@ -685,7 +685,7 @@ test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 저절로 접히며, 마
   await page.goto(CUSTOMER);
   await open(page);
   await say(page, "코트 보여 줘");
-  await expect(dock(page)).toBeVisible();
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("코트를 찾았습니다.");   // 답이 오기 전의 말은 보내지지 않는다 (아래 시험)
   steps[0] = ok({ text: "상품을 열었습니다.", products: [card], actions: [{ type: "OPEN_PRODUCT", styleNo: "MOCK001" }] });
   await say(page, "첫 번째 상품 열어 줘");
   await expect(page).toHaveURL(/\/products\/MOCK001$/);
@@ -698,6 +698,27 @@ test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 저절로 접히며, 마
   await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("다른 코트를 찾았습니다.");
   await expect(dock(page)).toBeVisible();
   expect(log.starts).toHaveLength(3);
+});
+
+test("답이 오는 중에 한 말은 버리지 않고 글 칸에 두며, 보내지 않았다고 알린다. 답이 온 뒤 보낼 수 있다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [running];
+  const log = await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "코트 보여 줘");
+  await expect(dock(page).getByText("Checking products…")).toBeVisible();
+  await say(page, "검은색만 보여 줘");
+  await expect(dock(page).getByRole("alert")).toContainText("Still working on your last request.");
+  await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toHaveValue("검은색만 보여 줘");
+  expect(log.starts).toHaveLength(1);
+  steps[0] = ok({ text: "코트를 찾았습니다.", products: [card] });
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("코트를 찾았습니다.");
+  await dock(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body).toMatchObject({ question: "검은색만 보여 줘" });
+  await expect(dock(page).getByRole("alert")).toHaveCount(0);
 });
 
 test("펼치면 화면 전체이고 뒤 쪽은 누를 수 없다. 접으면 그 쪽을 그대로 쓰고, 상품을 눌러도 접힌다", async ({ page }) => {

@@ -355,7 +355,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       return;
     }
     if (c.busy || adding.current) {
-      setText(q);
+      setText(q);   // 버리지 않고 글 칸에 둔다. 아무 말이 없으면 보낸 줄 안다
+      setError("Still working on your last request. Your words are in the box below, so press Send when it's done.");
       return;
     }
     const request = ++offerRequest.current;

@@ -19,6 +19,7 @@ async function open(page: Page, steps = [found], onStart?: Parameters<typeof fak
   await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }, { agentCd: "IMAGE_PRODUCT_FINDER" }, { agentCd: "STYLIST" }]));
   const log = await fakeAi(page, "members", steps, onStart);
   await page.goto(CUSTOMER);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();   // 화면이 준비되기 전의 누름은 사라진다
   await openStudio(page);
   const d = page.getByRole("dialog", { name: "AI Studio" });
   await expect(d.getByRole("button", { name: "Search with a photo" })).toBeVisible();
@@ -299,7 +300,7 @@ test("새로고침하거나 로그아웃하면 사진과 결과가 모두 없다
   expect(await blobs()).toBe(1);
   await page.route("**/api/members/token/logout", (r) => r.fulfill({ status: 204 }));
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect.poll(blobs).toBe(0);
+  await expect.poll(() => blobs().catch(() => -1)).toBe(0);   // 로그아웃하며 쪽이 바뀌는 순간에는 읽지 못한다
 });
 
 test("New search는 닫지 않고 사진과 결과를 모두 지우고 사진 고르기로 간다. 고르기를 취소해도 되살아나지 않는다", async ({ page }) => {
