@@ -29,6 +29,7 @@ class RevenueReturnsTest {
     final List<Item> items = new ArrayList<>();
     final List<Event> events = new ArrayList<>();
     final List<ReturnDetail> details = new ArrayList<>();
+    final List<ShortageRefund> shortages = new ArrayList<>();
     final List<Line> ledger = new ArrayList<>();
     final List<String> notices = new ArrayList<>();
     final TreeSet<String> open = new TreeSet<>(List.of("202701", "202702", "202703"));
@@ -47,6 +48,7 @@ class RevenueReturnsTest {
             case "findItems" -> items;
             case "findEvents" -> events;
             case "findReturns" -> details;
+            case "findShortageRefunds" -> shortages;
             case "findLines" -> List.copyOf(ledger);
             case "lockOpenMonthFrom" -> open.ceiling((String) a[0]);
             case "insertLine" -> insert((Line) a[0]);
@@ -236,6 +238,57 @@ class RevenueReturnsTest {
         ledger.clear();
         d.deliveryFeeRefundAmt = 7001;
         assertThatThrownBy(this::run).isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("배송비보다 많음");
+    }
+
+    /** 결품이나 구매 확정 전 미수령의 환불. 판매 후 환불 상세에 적지 않는다  */
+    ShortageRefund shortage(long id, Item i, int qty, long amt, LocalDateTime at) {
+        ShortageRefund r = new ShortageRefund();
+        r.refundRequestId = id;
+        r.orderItemId = i.orderItemId;
+        r.refundAmt = amt;
+        r.requestedAt = at;
+        i.canceledQty += qty;
+        shortages.add(r);
+        return r;
+    }
+
+    @Test
+    @DisplayName("결품으로 주문이 끝나며 돌려준 처음 배송비만 되돌린다: 마지막 결품 전에는 그대로, 끝나면 매출과 부가세가 0이고 다시 돌려도 같다")
+    void deliveryFeeRefundedWithShortage() {
+        order.baseDeliveryFeeAmt = 3000;
+        order.remoteAreaDeliveryFeeAmt = 4000;
+        Item sent = item(8, 10000, 0, 0, 1), i = item(9, 10000, 1000, 500, 3);   // 상품 값 29,000원(적립금 500원 포함)
+        event("DELIVERED", 1, sent, DAY);
+        back(sent, 1, DAY.plusDays(1));
+        shortage(200, i, 1, 9666, DAY.plusDays(2));   // 29,000 ÷ 3 버림
+        run();
+        assertThat(net()).as("아직 끝나지 않음").isEqualTo(7000);
+        ShortageRefund last = shortage(201, i, 2, 19334 + 7000, DAY.plusDays(3));   // 나머지 19,334원 + 배송비 7,000원
+        int before = ledger.size();
+        assertThat(run(true)).as("환불한 날에 빼기로 하면 환불이 끝나야 함").isZero();
+        last.completedAt = DAY.plusDays(4);
+        assertThat(run(true)).isEqualTo(2);
+        assertThat(rows(before)).allMatch(r -> r.startsWith("FEE_REFUND:") && r.contains(":201 0 -"));
+        assertThat(net()).isZero();
+        assertThat(ledger.stream().mapToLong(l -> l.vatAmt).sum()).isZero();
+        assertThat(run(true)).isZero();
+        assertThat(notices).isEmpty();
+    }
+
+    @Test
+    @DisplayName("결품으로 끝났어도 배송비를 돌려주지 않았으면 그대로 두고, 상품 값과 낸 배송비로 설명되지 않으면 멈춘다")
+    void shortageWithoutDeliveryFeeRefund() {
+        order.baseDeliveryFeeAmt = 3000;
+        Item sent = item(8, 10000, 0, 0, 1), i = item(9, 10000, 0, 0, 1);
+        event("DELIVERED", 1, sent, DAY);
+        ShortageRefund r = shortage(200, i, 1, 10000, DAY.plusDays(2));
+        run();
+        assertThat(net()).isEqualTo(13000);
+        for (long wrong : List.of(9999L, 13001L)) {
+            r.refundAmt = wrong;
+            assertThatThrownBy(this::run).isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("설명되지 않는 환불");
+        }
+        assertThat(net()).isEqualTo(13000);
     }
 
     @Test

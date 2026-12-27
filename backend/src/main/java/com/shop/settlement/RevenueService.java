@@ -113,6 +113,7 @@ public class RevenueService {
                 default -> returned(book, it, e);
             }
         }
+        shortageFees(book, start);
         return book.added;
     }
 
@@ -360,6 +361,38 @@ public class RevenueService {
         // 장부를 열기 전의 배송비는 되돌릴 줄이 없다. 상품 줄은 넣고 알린다 (확정_판매후환불상세, 건수를 센 뒤 정함)
         if (left > 0 && !b.old.isEmpty()) b.notice.accept("장부를 열기 전에 받은 배송비를 돌려줌, 넣지 않음: 주문 " + b.order.orderNo + " " + left);
         else if (left > 0) throw new UnclearException("돌려준 배송비가 매출로 넣은 배송비보다 많음: 주문 " + b.order.orderNo + " " + left);
+    }
+
+    /**
+     * 결품이나 구매 확정 전 미수령으로 주문이 끝나며 돌려준 처음 배송비. 그 환불은 판매 후 환불 상세에 적지 않으므로 환불 요청에서 찾는다.
+     * 상품이 모두 끝나면 상품 값의 환불 합계는 끝수까지 낸 상품 값과 같다. 그보다 많은 만큼이 배송비이고, 마지막 환불에만 더해진다.
+     */
+    private void shortageFees(Book b, LocalDateTime start) {
+        if (b.refundableFees().stream().allMatch(f -> b.feeLeft(f) <= 0)) return;   // 넣은 배송비가 없거나 이미 다 되돌렸다
+        Map<Long, List<ShortageRefund>> byItem = mapper.findShortageRefunds(b.order.orderId).stream().collect(Collectors.groupingBy(r -> r.orderItemId));
+        for (Item it : b.items.values()) {
+            List<ShortageRefund> refunds = byItem.getOrDefault(it.orderItemId, List.of());
+            if (refunds.isEmpty() || it.canceledQty + it.returnedQty != it.orderQty) continue;
+            ShortageRefund last = refunds.getLast();
+            LocalDateTime at = rules.returnOnRefund() ? last.completedAt : last.requestedAt;
+            if (at == null || last.requestedAt.isBefore(start)) continue;
+            if (b.oldClaimReturned.getOrDefault(it.orderItemId, 0) > 0) {   // 상세가 없는 옛 반품의 금액은 여기서 알 수 없다
+                b.notice.accept("장부를 열기 전 반품이 섞여 돌려준 배송비를 셀 수 없음, 넣지 않음: 주문 " + b.order.orderNo + " 환불 요청 " + last.refundRequestId);
+                continue;
+            }
+            long product = it.unitPriceAmt * it.orderQty - it.discountAmt;
+            long returned = b.chains.values().stream().map(List::getFirst).filter(d -> d.orderItemId == it.orderItemId).mapToLong(d -> d.grossSalesAmt - d.discountAmt).sum();
+            long amt = refunds.stream().mapToLong(r -> r.refundAmt).sum() + returned - product;
+            if (amt == 0) continue;
+            long paid = b.order.baseDeliveryFeeAmt + b.order.remoteAreaDeliveryFeeAmt - b.order.deliveryFeeDiscountAmt;
+            if (amt < 0 || amt > paid) throw new UnclearException("상품 값과 낸 배송비로 설명되지 않는 환불: 주문 상품 " + it.orderItemId + " " + amt + "/" + paid);
+            ReturnDetail d = new ReturnDetail();
+            d.refundRequestId = last.refundRequestId;
+            Event e = new Event();
+            e.occurredAt = at;
+            e.detail = d;
+            refundFee(b, e, amt);
+        }
     }
 
     /** 상세의 금액을 뺀다. 부가세는 고객에게 남은 매출의 부가세가 줄어든 만큼이라 다 반품하면 합이 0이다 @param left 남은 매출. 장부를 열기 전 판매면 null */

@@ -31,6 +31,9 @@ public interface RevenueMapper {
     /** 반품 금액 상세. 처리 키, 정정 순번 순  */
     List<ReturnDetail> findReturns(@Param("orderId") long orderId);
 
+    /** 판매 후 환불 상세가 없는 결품·미수령 환불. 환불 요청 번호 순 */
+    List<ShortageRefund> findShortageRefunds(@Param("orderId") long orderId);
+
     int insertLine(Line l);
 
     List<Month> findMonths();

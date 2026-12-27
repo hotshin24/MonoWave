@@ -482,8 +482,17 @@ class PickupScenarioTest extends PickupShop {
         assertThat(expectedNormal).isEqualTo(7);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        // 아홉째 흐름은 가져갔다는 소식 없이 도착한 박스다. 잘못이 아니라 보여 주기만 하는 규칙이 그 한 박스를 보인다. 그 밖에는 하나도 없어야 한다
-        assertThat(violations(day(115, 0, 0).toLocalDate())).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING).contains("PICKUP_TIME_UNKNOWN", "\"violations\":1}");
+        assertThat(violations(day(115, 0, 0).toLocalDate())).isEmpty();
+        // 아홉째 흐름은 가져갔다는 소식 없이 도착한 박스다. 잘못이 아니라 보여 주기만 하는 규칙이 그 한 박스를 위반이 아닌 관찰로 보인다
+        JsonNode seen = JSON.readTree(jdbc.queryForObject("SELECT r.RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
+                + " WHERE j.JOB_CD = 'DLV_DAILY_CHECK' ORDER BY r.BATCH_RUN_ID DESC LIMIT 1", String.class)).get("checks");
+        List<JsonNode> observed = new ArrayList<>();
+        seen.forEach(c -> { if (c.path("observations").asLong() > 0) observed.add(c); });
+        assertThat(observed).singleElement().satisfies(c -> {
+            assertThat(c.get("rule").asString()).isEqualTo("PICKUP_TIME_UNKNOWN");
+            assertThat(c.get("observations").asLong()).isEqualTo(1);
+            assertThat(c.get("violations").asLong()).isZero();
+        });
         // X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다

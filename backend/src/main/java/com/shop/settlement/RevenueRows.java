@@ -53,6 +53,15 @@ public final class RevenueRows {
         long netAmt() { return grossSalesAmt - discountAmt - pointAmt; }
     }
 
+    /**
+     * 판매 후 환불 상세에 적지 않는 환불 : 결품과 구매 확정 전 미수령. 상품 값은 매출이 된 적이 없거나 배송 완료를 되돌리며 빠지므로 여기서 다시 빼지 않는다.
+     * 이 환불에 더해 돌려준 처음 배송비만 찾는 데 쓴다. refundAmt는 결제 수단과 적립금을 합한 환불 총액
+     */
+    public static class ShortageRefund {
+        public long refundRequestId, orderItemId, refundAmt;
+        public LocalDateTime requestedAt, completedAt;
+    }
+
     /** 주문에서 일어난 일 하나. kind: DELIVERED 배송 완료, REVERTED 배송 완료 되돌림, RETURNED 반품. 반품이면 금액은 detail */
     public static class Event {
         public String kind;
