@@ -70,6 +70,8 @@ class AiBusinessToolTest {
         when(stats.productCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
         when(mapper.memberDates(any(), any())).thenAnswer(a -> stats.members(a.getArgument(0), a.getArgument(1), null).stream()
                 .map(r -> (LocalDate) r.get("statDt")).distinct().map(d -> Map.<String, Object>of("STAT_DT", d, "CREATED_DT", d.plusDays(1))).toList());
+        // 도우미는 가입과 탈퇴만 읽는 조회를 쓴다. 같은 자료에서 온다
+        when(stats.memberMovements(any(), any(), any())).thenAnswer(a -> stats.members(a.getArgument(0), a.getArgument(1), a.getArgument(2)));
         when(stats.memberCoverage(any(), any())).thenAnswer(a -> coverage.memberCoverage(a.getArgument(0), a.getArgument(1)));
     }
 
