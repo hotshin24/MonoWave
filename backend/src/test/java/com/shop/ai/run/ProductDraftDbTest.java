@@ -77,12 +77,15 @@ class ProductDraftDbTest {
     }
 
     @Test
-    @DisplayName("고시에 없는 소재, 나라, 기능, 수는 초안 옆에 확인할 말로 나오고, 고시대로 쓴 초안에는 없다")
+    @DisplayName("고시에 없는 소재, 나라, 기능은 초안 옆에 확인할 말로 나오고, 읽은 자료에 없는 수가 든 초안은 아예 빠진다. 고시대로 쓴 초안에는 확인할 말이 없다")
     void inventedFacts() {
         AiSubject md = login(7);
-        JsonNode bad = draft(md, "product-draft-2", COAT, Map.of("summaryDesc", "A waterproof cashmere coat made in Italy. Weighs 640 g."));
+        JsonNode bad = draft(md, "product-draft-2", COAT, Map.of("summaryDesc", "A waterproof cashmere coat made in Italy."));
         assertThat(bad.path("drafts")).hasSize(1);
-        assertThat(bad.path("drafts").get(0).path("toCheck").toString().toLowerCase()).contains("cashmere", "italy", "waterproof", "640");
+        assertThat(bad.path("drafts").get(0).path("toCheck").toString().toLowerCase()).contains("cashmere", "italy", "waterproof");
+        Map<String, Object> number = run(md, "product-draft-9", COAT, Map.of("summaryDesc", "A wool coat. Weighs 640 g."));
+        assertThat(JSON.valueToTree(number.get("answer")).path("drafts")).isEmpty();
+        assertThat(String.valueOf(number.get("missingParts"))).contains("초안 일부");
         JsonNode good = draft(md, "product-draft-3", COAT, Map.of("summaryDesc", "A double-breasted coat in a wool blend with a polyester lining."));
         assertThat(good.path("drafts")).hasSize(1);
         assertThat(good.path("drafts").get(0).path("toCheck").isEmpty()).as(good.toString()).isTrue();
@@ -107,10 +110,11 @@ class ProductDraftDbTest {
     @DisplayName("글자 수를 넘긴 초안과 초안을 쓸 수 없는 칸은 빠지고 남은 초안만 나온다. 자르지 않는다")
     void tooLong() {
         AiSubject md = login(7);
-        JsonNode a = draft(md, "product-draft-6", COAT, Map.of("metaTitle", "Wool coat " + "x".repeat(57), "summaryDesc", "A wool coat.", "notice", "Wool 100%"));
+        Map<String, Object> r = run(md, "product-draft-6", COAT, Map.of("metaTitle", "Wool coat " + "x".repeat(57), "summaryDesc", "A wool coat.", "notice", "Wool 100%"));
+        JsonNode a = JSON.valueToTree(r.get("answer"));
         assertThat(a.path("drafts")).hasSize(1);
         assertThat(a.path("drafts").get(0).path("field").asString()).isEqualTo("summaryDesc");
-        assertThat(a.path("missingParts").toString()).contains("초안 일부");
+        assertThat(String.valueOf(r.get("missingParts"))).contains("초안 일부");
     }
 
     @Test
@@ -149,10 +153,12 @@ class ProductDraftDbTest {
 
     // ---------------------------------------------------------------- 도우미
 
-    private JsonNode draft(AiSubject s, String key, String styleNo, Map<String, String> drafts) {
+    private JsonNode draft(AiSubject s, String key, String styleNo, Map<String, String> drafts) { return JSON.valueToTree(run(s, key, styleNo, drafts).get("answer")); }
+
+    private Map<String, Object> run(AiSubject s, String key, String styleNo, Map<String, String> drafts) {
         model.thenTools(DRAFT, new ToolCall("c1", "style_info", Map.of("styleNo", styleNo)));
         model.thenText(DRAFT, answer("초안입니다.", drafts));
-        return ask(s, key, "요약 설명 초안을 써 줘");
+        return ask(s, DRAFT, key, "요약 설명 초안을 써 줘");
     }
 
     private static String answer(String text, Map<String, String> drafts) {
