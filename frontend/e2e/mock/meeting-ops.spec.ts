@@ -100,22 +100,55 @@ test("관제 권한이 없으면 앞 회차에도 실행 내역이 없다", asyn
   await expect(page.getByText("1차 실행 내역")).toHaveCount(0);
 });
 
-test("[시연] 앞 에이전트가 넘긴 자료: 넘긴 표의 줄 수, 기간, 상품을 보이고, 기록이 없던 답과 읽지 못한 답에는 구역이 없다", async ({ page }) => {
+/** 두 에이전트가 자료를 읽었다: 근거가 없으면 화면은 그 글을 보이지 않는다 */
+const READ = ["매출 분석", "운영 도우미"].map((agent) => ({ agent, what: "자료", period: null, scope: null, readAt: null, whole: true }));
+/** 새 회의 하나를 열어 끝난 보고서까지. 회의를 이어 가며 답을 바꾸면 앞 회차가 함께 보여, 경우마다 새로 연다 */
+async function one(page: Page, meeting: object, more: (kids: Record<string, unknown>[]) => Record<string, unknown>[] = () => []) {
+  const base = answer(["SALES_ANALYST", "OPERATIONS_ASSISTANT"]) as unknown as { answer: { meeting: object }; children: Record<string, unknown>[] };
   await adminSession(page, ["SYS_AI:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["아침 회의"] }], 200, true);
-  const cds = ["SALES_ANALYST", "OPERATIONS_ASSISTANT"], first = answer(cds), base = first as unknown as { answer: { meeting: object } };
-  const line = { from: "SALES_ANALYST", to: "OPERATIONS_ASSISTANT", tables: [{ title: "판매 순위", rows: 5, leftOut: 2 }], styleNos: ["A1", "A2", "A3", "A4", "A5", "A6"], periods: ["2026-12-21 ~ 2026-12-27"] };
-  let handed: unknown = [line];
-  await fakeAi(page, "admin", [first]);
-  await page.route(/\/api\/admin\/ai\/runs\/[^/]+$/, (r) => json(r, { runNo: r.request().url().split("/").pop(), conversationNo: "C1", ...base, answer: { ...base.answer, meeting: { ...base.answer.meeting, ...(handed === undefined ? {} : { handed }) } } }));
-  const ask = async () => { await page.goto(`${ADMIN}/ai/meeting`); await send(page, "잘 팔린 상품의 재고를 확인해 주세요."); await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible(); };
-  const part = page.getByRole("region", { name: "앞 에이전트가 넘긴 자료" });
-  await ask();
-  await expect(part.getByRole("listitem")).toHaveCount(1);
-  await expect(part).toContainText("판매 순위 5줄 (2줄은 길어서 뺌), 서버가 쓴 요약");
-  await expect(part).toContainText("조회 기간 2026-12-21 ~ 2026-12-27");
-  await expect(part).toContainText("상품 A1, A2, A3, A4, A5 외 1개");
-  handed = [{ ...line, tables: [], styleNos: [], periods: [] }];
-  await ask();
-  await expect(part).toContainText("서버가 쓴 요약만");
-  for (const x of [undefined, [line, { from: "SALES_ANALYST" }]]) { handed = x; await ask(); await expect(part).toHaveCount(0); }
+  await fakeAi(page, "admin", [answer(["SALES_ANALYST", "OPERATIONS_ASSISTANT"])]);
+  await page.route(/\/api\/admin\/ai\/runs\/[^/]+$/, (r) => json(r, { runNo: r.request().url().split("/").pop(), conversationNo: "C1", ...base, children: [...base.children, ...more(base.children)], answer: { ...base.answer, meeting: { ...base.answer.meeting, basis: READ, ...meeting } } }));
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await send(page, "잘 팔린 상품의 재고를 확인해 주세요.");
+  await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
+}
+const GIVEN = { from: "SALES_ANALYST", to: "OPERATIONS_ASSISTANT", tables: [{ title: "판매 순위", rows: 5, leftOut: 2 }], styleNos: ["A1", "A2", "A3", "A4", "A5", "A6"], periods: ["2026-12-21 ~ 2026-12-27"] };
+
+test("[시연] 앞 에이전트가 넘긴 자료: 넘긴 표의 줄 수, 기간, 상품을 보인다. 표를 넘기지 못했으면 요약만", async ({ page }) => {
+  await one(page, { handed: [GIVEN, { ...GIVEN, from: "PRICE_REVIEW", tables: [], styleNos: [], periods: [] }] });
+  const l = page.getByRole("region", { name: "앞 에이전트가 넘긴 자료" }).getByRole("listitem");
+  await expect(l).toHaveCount(2);
+  await expect(l.first()).toContainText("판매 순위 5줄 (2줄은 길어서 뺌), 서버가 쓴 요약");
+  await expect(l.first()).toContainText("조회 기간 2026-12-21 ~ 2026-12-27");
+  await expect(l.first()).toContainText("상품 A1, A2, A3, A4, A5 외 1개");
+  await expect(l.last()).toContainText("서버가 쓴 요약만");
+});
+
+for (const [what, handed] of [["기록이 없던 답", undefined], ["한 줄을 읽지 못한 답", [GIVEN, { from: "SALES_ANALYST" }]]] as const) test(`[시연] 앞 에이전트가 넘긴 자료: ${what}에는 구역이 없다`, async ({ page }) => {
+  await one(page, handed ? { handed } : {});
+  await expect(page.getByRole("region", { name: "앞 에이전트가 넘긴 자료" })).toHaveCount(0);
+  await expect(page.getByRole("note").filter({ hasText: "추가 확인" }), "한 번 더 부르지 않은 회의").toHaveCount(0);
+});
+
+const AGAIN = (result: string, told: string) => ({ followUp: { agent: "OPERATIONS_ASSISTANT", why: "MISSING", reason: "첫 답에 물음에 답할 자료가 빠져 있어", task: "재고 조회", result, told } });
+test("[시연] 한 번 더 부르기: 못 부른 것은 그 까닭과 함께 '부르지 못함'이다", async ({ page }) => {
+  await one(page, AGAIN("NO_BUDGET", "이번 회의에 남은 사용량이 모자라 다시 부르지 못했습니다."));
+  await expect(page.getByRole("note").filter({ hasText: "추가 확인" }).last()).toContainText("추가 확인: 부르지 못함 · 재고·운영 에이전트. 첫 답에 물음에 답할 자료가 빠져 있어 총괄 에이전트가 한 번 더 확인하려 했습니다. 이번 회의에 남은 사용량이 모자라");
+});
+
+test("[시연] 한 번 더 부르기: 두 번째가 실패해도 같은 에이전트의 앞 답이 그대로다", async ({ page }) => {
+  await one(page, AGAIN("FAILED", "다시 불렀으나 답을 받지 못해, 처음 결론을 그대로 보입니다."), (kids) => [{ ...kids[1], childSn: 3, status: "FAILED", text: null, failure: "답을 만들지 못했습니다." }]);
+  await expect(page.getByRole("note").filter({ hasText: "추가 확인" }).last()).toContainText("추가 확인: 답을 받지 못함");
+  const card = page.locator('li[data-agent="OPERATIONS_ASSISTANT"]').first();
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("답을 만들지 못했습니다");
+});
+
+test("[시연] 한 번 더 부르기: 받은 답은 상세 보고서에 앞 답과 함께 있다", async ({ page }) => {
+  await one(page, AGAIN("DONE", "다시 불러 확인했습니다."), (kids) => [{ ...kids[1], childSn: 3, text: "두 번째로 조회했습니다." }]);
+  await expect(page.getByRole("note").filter({ hasText: "추가 확인" }).last()).toContainText("추가 확인함");
+  await page.locator("summary", { hasText: "상세 보고서" }).click();
+  await page.locator("summary", { hasText: "3개" }).click();
+  await expect(page.getByText("두 번째로 조회했습니다.")).toBeVisible();
+  await expect(page.getByText("조회했습니다.", { exact: true }).last()).toBeVisible();
 });

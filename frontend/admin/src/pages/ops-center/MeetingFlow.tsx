@@ -24,9 +24,9 @@ export function MeetingFlow({ tree }: { tree: RunTree }) {
     <section className={`${panel.card} ${page.block}`} aria-labelledby="run-flow">
       <h2 id="run-flow">회의 진행 순서</h2>
       <ol className={styles.steps}>
-        <Row name="업무 배정" note={`총괄 에이전트가 질문을 읽고 ${children.length}개 에이전트를 골랐습니다.${f.readBefore ? ` 서버가 대상을 확인하려고 ${num(f.readBefore)}번 조회했습니다.` : ""}`} />
+        <Row name="업무 배정" note={`총괄 에이전트가 질문을 읽고 ${children.length - f.steps.filter((s) => s.added).reduce((n, s) => n + s.agents.length, 0)}개 에이전트를 골랐습니다.${f.readBefore ? ` 서버가 대상을 확인하려고 ${num(f.readBefore)}번 조회했습니다.` : ""}`} />
         {f.steps.map((s, i) => (
-          <Row key={s.agents[0].runNo} name={f.steps.length > 1 ? `${i + 1}차 분석` : "분석"} note={noteOf(s, i)}>
+          <Row key={s.agents[0].runNo} name={s.added ? "추가 확인" : f.steps.length > 1 ? `${i + 1}차 분석` : "분석"} note={noteOf(s, i)}>
             {s.agents.map((r) => <Agent key={r.runNo} r={r} did={[label(AI_RUN_STATUS, r.status), r.durationMs != null && ms(r.durationMs), again(retried(r))]} />)}
           </Row>
         ))}
@@ -55,6 +55,7 @@ function mergeText(f: Flow, run: RunNode): string {
 }
 
 function noteOf(s: Step, i: number): string {
+  if (s.added) return "총괄 에이전트가 앞의 결과를 읽은 뒤 한 번 더 불렀습니다.";
   if (i === 0) return s.agents.length > 1 ? `서로 기다리지 않고 ${s.agents.length}개가 함께 시작했습니다.` : "먼저 시작했습니다.";
   if (s.given.length === 1) return `${names(s.given)}의 결과를 받아 시작했습니다.`;
   if (s.given.length > 1) return `먼저 끝난 ${names(s.given)} 가운데 필요한 결과를 받아 시작했습니다. 어느 결과인지는 기록에 없습니다.`;

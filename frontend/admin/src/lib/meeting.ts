@@ -23,7 +23,10 @@ export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; 
 export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
 /** 앞 에이전트가 다음 에이전트에게 실제로 넘긴 것. 서버가 넘긴 글에서 읽어 적는다. 표가 비었으면 서버가 쓴 요약만 넘긴 것이다 */
 export type Handed = { from: string; to: string; tables: { title: string; rows: number; leftOut: number }[]; styleNos: string[]; periods: string[] };
-export type Meeting = { lineup: Lineup | null; /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
+/** 첫 답들을 본 총괄이 에이전트 하나를 한 번 더 부르려 한 것. 글은 모두 서버의 것이고, 더 물은 말은 받지 않는다. failed: 부르지 못함, 답을 받지 못함 */
+export type FollowUp = { agentCd: string; reason: string; told: string; outcome: "DONE" | "NO_ANSWER" | "NOT_CALLED" };
+const FOLLOW: Record<string, FollowUp["outcome"]> = { DONE: "DONE", FAILED: "NO_ANSWER", NO_BUDGET: "NOT_CALLED", NO_TIME: "NOT_CALLED", NOT_AVAILABLE: "NOT_CALLED" };
+export type Meeting = { lineup: Lineup | null; followUp: FollowUp | null; /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
   /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[]; /** AI가 여러 에이전트의 결과를 이어 쓴 글. 없으면 null */ synthesis: Synthesis | null };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
@@ -93,6 +96,8 @@ function handedOf(v: unknown): Handed[] | null {
   return v as Handed[];
 }
 
+const followUpOf = (v: unknown): FollowUp | null => (obj(v) && text(v.agent) && text(v.reason) && text(v.told) && text(v.result) && FOLLOW[v.result] ? { agentCd: v.agent, reason: v.reason, told: v.told, outcome: FOLLOW[v.result] } : null);
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -101,7 +106,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     && m.notCompared.every(text) && m.basis.every((b) => obj(b) && text(b.agent) && text(b.what));
   if (!good) return null;
   return {
-    lineup: lineupOf(m.lineup), handed: handedOf(m.handed),
+    lineup: lineupOf(m.lineup), handed: handedOf(m.handed), followUp: followUpOf(m.followUp),
     conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (전의 보고서)
@@ -117,8 +122,16 @@ export const refusedTurn = (t: { error?: unknown; runNo?: string }) => !!t.error
 export const styleOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "STYLE_DETAIL" ? (t.context.targetNo ?? null) : null);
 export const requestOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "PRICE_REQUEST" ? (t.context.targetNo ?? null) : null);
 
-export type Child = NonNullable<ReturnType<typeof readChildren>>[number];
-export const childrenOf = (r?: AiRun) => (r?.children === undefined ? [] : readChildren(r.children));
+type Row = NonNullable<ReturnType<typeof readChildren>>[number];
+export type Child = Row & { /** 같은 에이전트의 다른 부름. 총괄이 한 번 더 불렀을 때만 */ other?: Row };
+/** 에이전트마다 한 줄. 두 번 불렀으면 답이 있는 앞의 것이 그 에이전트의 자리에 서고(앞에 답이 없으면 뒤의 것), 나머지는 other로 남는다: 뒤의 실패가 앞의 답을 덮지 않게 */
+export function childrenOf(r?: AiRun): Child[] | null {
+  const l = r?.children === undefined ? [] : readChildren(r.children);
+  if (!l) return null;
+  const by = new Map<string, Child>();
+  for (const c of l) { const a = by.get(c.agentCd); by.set(c.agentCd, !a ? c : a.answer.text || !c.answer.text ? { ...a, other: c } : { ...c, other: a }); }
+  return [...by.values()];
+}
 
 /** 권한 없음과 사용할 수 없음은 시작하지 않은 것이라 실패가 아니다  */
 export const isSkipped = (c: Child) => c.status === "NOT_PERMITTED" || c.status === "NOT_AVAILABLE";

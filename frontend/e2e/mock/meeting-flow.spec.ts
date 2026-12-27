@@ -84,3 +84,12 @@ test("종합 호출이 도는 중이거나 실패하거나 끊겼으면 종합 �
     if (!text.includes("받았습니다") && !text.includes("다 쓰이지")) await expect(row(flow, "종합")).not.toContainText("답을 받았습니다");
   }
 });
+
+test("[시연] 총괄이 앞 결과를 읽은 뒤 더 부른 것은 '추가 확인'으로 갈리고, 처음 배정한 수에 넣지 않는다", async ({ page }) => {
+  const calls = [model(0, 2), model(12, 15, { sn: 2 }), model(26, 32, { sn: 3 })];
+  const flow = await open(page, node({ calls }), [child(1, "SALES_ANALYST", 3, 9), child(2, "OPERATIONS_ASSISTANT", 3, 11), child(3, "OPERATIONS_ASSISTANT", 16, 25)]);
+  await expect(flow.locator("ol > li > h3")).toHaveText(["업무 배정", "1차 분석", "추가 확인", "종합"]);
+  await expect(row(flow, "업무 배정")).toContainText("2개 에이전트를 골랐습니다.");
+  await expect(row(flow, "추가 확인")).toContainText("총괄 에이전트가 앞의 결과를 읽은 뒤 한 번 더 불렀습니다.");
+  await expect(row(flow, "추가 확인")).toContainText("재고·운영 에이전트");
+});
