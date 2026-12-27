@@ -318,7 +318,7 @@
 
 
 .runningValues { display:flex; flex-wrap:wrap; gap:12px 24px; padding:16px; border-left:3px dotted var(--c-series-1); background:var(--c-surface); }
-.runningValues strong { color:var(--c-series-1); }
+.runningValues strong { color:var(--c-ink-1); }
 
 .hourMap { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:4px; }
 .hourMap > div { display:grid; gap:8px; padding:12px 4px; text-align:center; border:1px solid var(--c-line); color:var(--c-text); }

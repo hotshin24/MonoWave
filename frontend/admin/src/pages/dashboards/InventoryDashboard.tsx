@@ -242,7 +242,7 @@ function Trend({ first }: { first: Dashboard }) {
       )}
       {days !== base && !other.data ? (other.error ? <PanelFailed retry={other.refetch} /> : <Loading />) : (
         <>
-          <DailyTrend title={`최근 ${days}일 출고·배송 완료`} rows={list} today={(days === base ? first : other.data ?? first).baseAt.slice(0,10)} fields={[{key:"shippedCnt",name:"창고 출발"},{key:"deliveredCnt",name:"배송 완료"}]} />
+          <DailyTrend sameScale title={`최근 ${days}일 출고·배송 완료`} rows={list} today={(days === base ? first : other.data ?? first).baseAt.slice(0,10)} fields={[{key:"shippedCnt",name:"창고 출발"},{key:"deliveredCnt",name:"배송 완료"}]} />
           <details className={s.gapTop}>
             <summary>날짜마다 보기</summary>
             <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="날짜마다의 출고와 배송 완료">

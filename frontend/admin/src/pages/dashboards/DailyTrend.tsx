@@ -3,16 +3,17 @@ import { num } from "../../lib/format";
 import type { Row } from "../../lib/dashboards";
 import d from "./Dashboards.module.css";
 
-export function DailyTrend({ title, rows, today, fields, format = (v) => `${num(v)}건`, tick = num }: {
+export function DailyTrend({ title, rows, today, fields, format = (v) => `${num(v)}건`, tick = num, sameScale = false }: {
   title: string; rows: Row[]; today: string; fields: { key: string; name: string }[];
-  format?: (v: number) => string; tick?: (v: number) => string;
+  format?: (v: number) => string; tick?: (v: number) => string; /** 견주는 두 값의 눈금을 같게 (높이가 곧 크기로 읽히게) */ sameScale?: boolean;
 }) {
   const past = rows.filter(r => String(r.dt) < today), current = rows.find(r => String(r.dt) === today);
+  const top = sameScale ? Math.max(0, ...past.flatMap(r => fields.map(f => typeof r[f.key] === "number" ? r[f.key] as number : 0))) : undefined;
   return <div className={d.stack}>
     <p className={d.cellSub}>어제까지는 선으로, 오늘은 별도 점으로 표시합니다. 오늘 값은 과거 그래프의 눈금에 포함하지 않습니다.</p>
     <div className={fields.length === 1 ? d.stack : d.two}>{fields.map(f => <div key={f.key}>
       <h3>{f.name} · 어제까지</h3>
-      <CompareChart height={220} title={`${title} · ${f.name} · 어제까지`} name={f.name} format={format} tick={tick}
+      <CompareChart height={220} title={`${title} · ${f.name} · 어제까지`} name={f.name} format={format} tick={tick} atLeast={top}
         points={past.map(r => ({ label: String(r.dt).slice(5), name: String(r.dt), value: typeof r[f.key] === "number" ? r[f.key] as number : null }))} />
     </div>)}</div>
     <div role="group" aria-label="오늘 (진행 중)" className={d.runningValues}>
