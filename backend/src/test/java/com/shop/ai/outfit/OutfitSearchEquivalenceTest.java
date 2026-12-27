@@ -20,6 +20,8 @@ class OutfitSearchEquivalenceTest {
     private static final class Shelf extends ProductQueryService {
         final List<ProductCard> cards = new ArrayList<>();
         int reads;
+        /** 묶음을 만든 뒤 화면에 보일 색을 읽을 때 */
+        @Override public List<ProductCard> cards(com.shop.common.web.SalesChannel ch, List<String> nos) { return cards.stream().filter(c -> nos.contains(c.styleNo)).toList(); }
         Shelf() {
             super(null, null, null, null);
             Random r = new Random(162005L);

@@ -78,7 +78,7 @@ class OutfitSentDbTest {
         }
     }
 
-    private Map<String, Object> ask(SalesChannel channel, String conv, String question, String... replies) {
+    Map<String, Object> ask(SalesChannel channel, String conv, String question, String... replies) {
         vendor.replies.addAll(List.of(replies));
         String no = (String) as(me, () -> runs.accept(me, channel, "key-outfit-sent-" + System.nanoTime() + "-" + n++, new Start(AGENT, conv, question, new Context("STYLIST", null)))).run().get("runNo");
         AiHostileBase.waitUntil(() -> runs.get(me, no).get("finishedAt") != null && engine.load().runs() == 0);
@@ -88,14 +88,14 @@ class OutfitSentDbTest {
 
     private String sent() { return String.join("\n", vendor.bodies); }
 
-    private void log(String what) { for (int i = 0; i < vendor.bodies.size(); i++) System.out.println("보낸글 | " + what + " | " + (i + 1) + "/" + vendor.bodies.size() + " | " + vendor.bodies.get(i)); }
+    void log(String what) { for (int i = 0; i < vendor.bodies.size(); i++) System.out.println("보낸글 | " + what + " | " + (i + 1) + "/" + vendor.bodies.size() + " | " + vendor.bodies.get(i)); }
 
     private static JsonNode outfit(Map<String, Object> run) { return AiRunStore.JSON.valueToTree(run.get("answer")).path("outfit"); }
 
     private static List<String> styles(Map<String, Object> run) { return outfit(run).path("items").valueStream().map(x -> x.path("styleNo").asString()).toList(); }
 
-    private static final Map<String, Object> FIRST = Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES", "maxTotal", 9_000_000);
-    private static final String GUEST = "결혼식 하객으로 갈 남자 겨울 코디를 총 900만 원 이하로 골라 줘";
+    static final Map<String, Object> FIRST = Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES", "maxTotal", 9_000_000);
+    static final String GUEST = "결혼식 하객으로 갈 남자 겨울 코디를 총 900만 원 이하로 골라 줘";
 
     @Test
     @DisplayName("하객, 예산, 계절을 한 문장으로 묻고 '더 싸게', '신발만 바꿔 줘'로 잇는다: 값은 서버가 지키고, 나간 글에는 회원의 번호, 이름, 생일, 연락처, 주소, 주문번호가 없다")
