@@ -14,6 +14,7 @@ import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
+import voice from "./VoiceDock.module.css";
 
 const MAX_QUESTION = 1000;
 
@@ -179,12 +180,12 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
-    <article className={styles.answer} aria-label={numbered ? "AI의 답" : "AI answer"}>
+    <article className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label={numbered ? "AI의 답" : "AI answer"}>
       <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
-      {a.text && <p>{a.text}</p>}
+      {a.text && (numbered && a.products.length ? <details className={voice.reply}><summary>{a.text}</summary><p>{a.text}</p></details> : <p>{a.text}</p>)}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (
-        <ul className={styles.products}>
+        <ul className={`${styles.products} ${numbered ? voice.products : ""}`} aria-label={numbered ? "음성 상품 결과" : undefined}>
           {a.products.map((p, i) => (
             <li key={p.styleNo}>
               {numbered && <span className={styles.badge}>No. {i + 1}</span>}

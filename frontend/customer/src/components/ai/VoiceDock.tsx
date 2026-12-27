@@ -71,6 +71,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [speaking, setSpeaking] = useState(false);
   const [readAloud, setReadAloud] = useState(mode === "voice");
   const [showAll, setShowAll] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ sku: Sku; qty: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -461,7 +462,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const turns = showAll ? c.turns : c.turns.slice(-1);
   const state = listening ? interim || "듣고 있어요…" : speaking ? "읽고 있어요…" : mode === "voice" ? "마이크 꺼짐" : "";
   return (
-    <section className={styles.dock} aria-label="음성 쇼핑" lang="ko" data-voice-dock="full">
+    <section className={`${styles.dock} ${cards.length && !compact ? styles.results : ""} ${compact ? styles.compact : ""}`} aria-label="음성 쇼핑" lang="ko" data-voice-dock="full">
       <div className={styles.row}>
         <h2 ref={heading} tabIndex={-1}>
           음성 쇼핑
@@ -482,7 +483,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           />
           <span>답을 소리로 읽기</span>
         </label>
-        {endButton}
+        <button type="button" className={form.textLink} aria-expanded={!compact} aria-controls="voice-log" onClick={() => setCompact(!compact)}>
+          {compact ? "크게" : "작게"}
+        </button>
       </div>
       <div id="voice-log" className={styles.log} role="log" aria-label="질문과 답" tabIndex={0}>
         {c.turns.length === 0 && <p>“검은색 코트 보여 줘”, “30만 원 이하 가방 찾아 줘”처럼 말해 보세요.</p>}
@@ -579,6 +582,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         <button type="submit" className={styles.small} disabled={c.busy || !text.trim()}>
           보내기
         </button>
+        {endButton}
       </form>
       {state && (
         <p className={styles.state} role="status">

@@ -34,6 +34,7 @@ export function VoiceStart() {
 
   return (
     <section className={styles.conversation} aria-label="Shop by voice">
+      <p>Products open in a full-width panel after you start. You can make it smaller to see the page behind it.</p>
       <p>Find products, pick a size and fill your bag by speaking in Korean. You always confirm and pay yourself.</p>
       <p className={form.notice}>We ask your browser to turn your voice into text on this device. We don&apos;t record or upload audio.</p>
       {support === null && <p role="status">Checking this browser…</p>}

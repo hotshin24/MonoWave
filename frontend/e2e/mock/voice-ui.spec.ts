@@ -489,3 +489,47 @@ test("다른 검색 뒤 추가 요청은 앞서 담은 상품으로 이어지지
   expect(await bagQty(page)).toBe(1);
   expect(log.starts).toHaveLength(2);
 });
+
+
+test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 조절을 유지한다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const thumbnailUrl = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="120" height="180" fill="tan"/></svg>');
+  await fakeAi(page, "members", [ok({ text: "상품 안내 ".repeat(120), products: Array.from({ length: 8 }, (_, i) => ({ ...card, styleId: i + 1, styleNo: `MOCK00${i + 1}`, thumbnailUrl })) })]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "상품 보여 줘");
+  const products = dock(page).getByRole("list", { name: "음성 상품 결과" });
+  await expect(products.locator(":scope > li")).toHaveCount(8);
+  for (const [width, height, columns] of [[390, 844, 2], [768, 1024, 3], [1440, 900, 4]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => products.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
+    await expect.poll(() => products.locator(":scope > li").evaluateAll((items) => {
+      const log = document.getElementById("voice-log")!.getBoundingClientRect();
+      return items.filter((item) => { const r = item.getBoundingClientRect(); return r.top >= log.top && r.bottom <= log.bottom; }).length;
+    })).toBeGreaterThanOrEqual(columns);
+    for (const image of await products.locator(":scope > li").first().locator("img").all()) {
+      await expect(image).toHaveJSProperty("complete", true);
+      expect(await image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect(image).toHaveCSS("object-fit", "contain");
+    }
+    const inputY = (await dock(page).getByRole("textbox").boundingBox())!.y;
+    expect((await dock(page).getByRole("button", { name: "말하기", exact: true }).boundingBox())!.y).toBe(inputY);
+    expect((await dock(page).getByRole("button", { name: "끝내기", exact: true }).boundingBox())!.y).toBe(inputY);
+    for (const control of [dock(page).getByRole("textbox", { name: "찾는 것이나 부탁" }), dock(page).getByRole("button", { name: "말하기", exact: true }), dock(page).getByRole("button", { name: "끝내기", exact: true })]) {
+      const r = (await control.boundingBox())!;
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width).toBeLessThanOrEqual(width);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height).toBeLessThanOrEqual(height);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await dock(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const before = (await dock(page).boundingBox())!.height;
+    await dock(page).getByRole("button", { name: "작게", exact: true }).click();
+    expect((await dock(page).boundingBox())!.height).toBeLessThan(before);
+    await expect(dock(page).getByRole("textbox")).toBeVisible();
+    await dock(page).getByRole("button", { name: "크게", exact: true }).click();
+  }
+});
