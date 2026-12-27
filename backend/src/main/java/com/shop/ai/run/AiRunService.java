@@ -181,7 +181,8 @@ public class AiRunService {
 
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
-        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && stops(props, d).isEmpty() && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
+        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && stops(props, d).isEmpty() && versions.usable(d) != null).flatMap(d -> java.util.stream.Stream.concat(java.util.stream.Stream.of(new Agent(d.code(), d.name(), d.examples())),
+                com.shop.ai.agent.AiCatalog.QUESTIONS.entrySet().stream().filter(q -> d.question() != null && q.getValue().equals(d.code())).map(q -> new Agent(q.getKey(), d.question().name(), d.question().examples())))).toList();
     }
 
     /** 사진 도우미가 실제 업체에 이어져 있고 사진을 보내도 된다는 설정이 없다 */
@@ -239,7 +240,8 @@ public class AiRunService {
         if (question.isEmpty() && req.choice() == null || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
         Context c = req.context() == null ? new Context(null, null) : req.context();
         if (!c.valid()) throw invalid("화면 값이 맞지 않습니다.");
-        AiDefinition def = engine.definitions().get(req.agentCd());
+        AiDefinition whole = req.agentCd() == null ? null : engine.definitions().get(com.shop.ai.agent.AiCatalog.QUESTIONS.getOrDefault(req.agentCd(), req.agentCd()));
+        AiDefinition def = whole != null && com.shop.ai.agent.AiCatalog.QUESTIONS.containsKey(req.agentCd()) ? whole.question() : whole;   // 설정 버전은 하나라 whole로 본다
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (!stops(props, def).isEmpty()) throw unavailable();   // 사진을 읽기 전에 막는다
@@ -312,7 +314,7 @@ public class AiRunService {
     private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
         names.lock(List.of("AI_ACCEPT"));
         Long memberId = memberId(subject), adminId = adminId(subject);
-        String content = String.join("\n", def.code(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
+        String content = String.join("\n", req.agentCd(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
         if (photo != null) content += "\n" + java.util.HexFormat.of().formatHex(Hasher.sha256(req.image()));
         if (req.follows()) content += "\n" + String.join("\n", text(req.stateToken()), String.valueOf(req.choice()), String.valueOf(req.selected()));
         Run old = mapper.findByRequestKey(memberId, adminId, key);
@@ -323,7 +325,7 @@ public class AiRunService {
             return new Accepted(view(subject, old, def), false);
         }
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), today = now.toLocalDate().atStartOfDay();
-        Long versionId = versions.usable(def);
+        Long versionId = versions.usable(whole);
         if (versionId == null) throw unavailable();
         if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");

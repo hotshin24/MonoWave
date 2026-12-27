@@ -23,7 +23,12 @@ class AiToolPermissionTest {
     @DisplayName("등록 목록이 검토한 권한표와 같다: 시작 권한, 도구, 메뉴 권한, 담당 범위, 읽기 전용, 인자, 돌려주는 칸, 상한")
     void sameAsReviewed() throws Exception {
         List<String> now = new ArrayList<>();
-        for (AiDefinition d : new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values()) {
+        List<AiDefinition> all = new ArrayList<>();
+        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
+            all.add(d);
+            if (d.question() != null) all.add(d.question());   // 같은 도우미에게 글로 물을 때의 도구와 상한
+        });
+        for (AiDefinition d : all) {
             now.add(String.join("\t", "AGENT", d.code(), d.forAdmin() ? "관리자" : "회원", d.startPermissions().isEmpty() ? "로그인" : String.join(" 또는 ", d.startPermissions()),
                     "모델 " + d.caps().modelCalls() + ", 도구 " + d.caps().toolCalls() + ", 자식 " + d.childLimit(), "입력 " + d.caps().inputTokens() + ", 출력 " + d.caps().outputTokens() + ", 요청 출력 " + d.caps().requestOutputTokens(),
                     "$" + d.caps().cost().toPlainString(), "호출 " + d.timing().modelTimeout().toSeconds() + "초, 전체 " + d.timing().total().toSeconds() + "초", "초안 " + new TreeSet<>(d.drafts().keySet())));

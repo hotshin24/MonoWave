@@ -57,8 +57,11 @@ class AiRunStore {
 
     private final boolean finderServerText;
     private final boolean voiceServerText;
+    /** 모델의 의견을 따로 보이는가. 끄면 거른 글도 저장하지 않는다 */
+    private final boolean note;
 
-    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText, boolean voiceServerText) {
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText, boolean voiceServerText, boolean note) {
+        this.note = note;
         this.voiceServerText = voiceServerText;
         this.finderServerText = finderServerText;
         this.subjects = subjects;
@@ -218,9 +221,10 @@ class AiRunStore {
     }
 
     /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다  */
-    private static AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
+    private AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
         AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+        if (a != null && !note) a = a.withNote(null);
         return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
     }
 

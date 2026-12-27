@@ -48,7 +48,7 @@ public class AiVersionService {
         v.aiAgentCd = d.code();
         v.agentVer = last == null ? 1 : last.agentVer + 1;
         v.changeReasonCn = last == null ? "첫 등록" : "배포한 코드의 설정이 바뀜";
-        v.instructionCn = d.instruction();
+        v.instructionCn = d.question() == null ? d.instruction() : d.instruction() + "\n\n[글로 물을 때]\n" + d.question().instruction();
         v.modelVendorCd = d.vendor();
         v.modelNm = d.model();
         v.modelOptionJson = d.optionsJson();

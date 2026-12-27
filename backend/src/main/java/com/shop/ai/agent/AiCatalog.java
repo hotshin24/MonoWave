@@ -65,7 +65,11 @@ public class AiCatalog {
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("outfit_sets", "Outfit sets"), Map.entry("choose_item", "Item to add"));
 
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표. 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
-    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases());
+    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases(), "AD_LABEL_REVIEW", new AdPhrases());
+    /** 화면이 부르는 이름 → 그 도우미. 글로 묻는 것은 도우미 하나의 다른 쓰임이라 새 코드(DB의 값)를 만들지 않는다 */
+    public static final Map<String, String> QUESTIONS = Map.of("AD_LABEL_ASK", "AD_LABEL_REVIEW");
+    /** 고르는 답에 의견 칸을 둘 때만 붙인다 */
+    private static final String NOTE_FORMAT = "공개용 응답 형식 예시입니다. 응답 스키마와 일치하는 JSON을 출력하고, 근거가 없는 배열은 비워 두세요. Response keys: action actions additionalProperties afterApplyEndAt afterCostAmt afterCostDiffAmt afterCostFromFirstAmt ageDays allStyleCnt allocatedQty among amount anyOf appliedAt applyEndAt applyFailedAt applyStartAt approval approvalBasis approvalDecidedAt approvalRequired approvalStatus approvalStatusCd area array askToRemove assumedCostAmt assumedCostRt assumedNetSalesAmt assumedProfitAmt assumedProfitDiffAmt assumedProfitRt assumedProfitRtDiff assumed_profit assumption attribution_stat avoidColors baseAfterCostAmt baseAmt baseDt baseFee basePrice basis batch_run batch_runs beforeApplyEndAt beforeEndAt bestDate bestNetSales bookQty breakEvenAfterCostRt breakEvenRt campaignNm cancelPart cancelStalled canceled canceledAmt canceledDiff canceledQty canceledRt canceledShareRt candidateCount cannotFilterBy care categories category cause changeCnt changedBy channel channels checkPoints check_notice check_price_display checkedRuleCnt checks checksOnly choices choose_item cm code color colorNm colorOptions colors columns compare compareFrom compareNote compareTo compare_products comparedCnt comparedQty content copy_sentences costRt count countOnlyRuleCnt couponDiscountAmt coverageNote currentPrice cutAmt cutoffMissed cutoffPassed cutoffTime dailyNetSales data_checks date dayCnt days decidedAt deliveryFee deliveryFeeAmt description designerNote detail detectedAt differenceCm differenceCnt differenceQty differences discount discountDiff discountGivenAmt discountRt discountShareRt dispatchStalled domain domains drafts dropped dueDt dueTodayCnt employeeDiscountAmt emptyField emptyNote endAt endChanges endedAt enum errorSummary exceptionId exclude failed failedCnt false field fields find_products firstDetectedAt firstSoldOut firstSoldOutDt firstStyleNo fit flagged found freeFrom from fromFirstPlanAmt gender gradeDiscountAmt group groupBy guestNetSalesAmt guestPaidOrderCnt heightCm hold_reasons id imageFeatures inStock inquiry_status integer item items jobCd jobNm joinCnt joinRt keyCd keyId keyNm keyVal keyword kind knownExceptionCnt lastAt lastDetectedAt lateCnt leftAmt limit limitRt line links listPrice liveDate look looks low lowestIn20Days materials maxDiscountRt maxPrice maxRequestedDiscountRt maxRows meaning measurements mediumNm member_stat menu metaDescription metaTitle minPrice missing missingCnt missingDates modelInfo more moreThanCounted movers name names neededQty neededQtyChangeRt needs netQty netSales netSalesAmt netSalesDiff netSalesDiffRt netSalesShareRt new newExceptionCnt newPrice newPrices noFilter noResultAreas normalQty notApplied notBuiltCnt note notice null object ok oldestDueDt oldestResultAt onSale openExceptionCnt open_refunds open_shipments options order orderAmt orderCnt orderCntDiff orderCntDiffRt orderNo orderPart orderQty order_status orderableQty otherPlannedCnt outfitSet outfit_sets overLimit overLimitStyleCnt overRuleCnt overdueCnt overdueDays page paidAmt paidDiff paidOrderCnt paidShareRt params part partNm passedCnt pastPassedCnt pattern paymentAmt paymentCnt paymentMethodDiscountAmt paymentNo payment_exceptions perOrderAmt perOrderDiff perOrderPart period picks piece plan plannedCnt prefer previousCanceled previousCount previousDailyNetSales previousFrom previousNetSales previousNote previousOrderCnt previousPaidAmt previousPerOrderAmt previousSalesAmt previousTo price priceBelow priceChangeAmt priceChangeReasonCd priceHistId priceRowTypeCd price_request price_requests price_requests_review problem productSalesAmt product_info product_stat products projectedQty projectedSalesAmt promotionDiscountAmt properties qty qtyChangeRt question raisedAt rank rankNote readStyleCnt read_doc ready reason recon_runs recons ref refundAmt refundCnt refundTotalAmt relaxed remainingCount remainingQty removedByShopper requestDefaultDiscountLimitRt requestNo requestedAt required reservedQty resultAt returnAt returnNote returnPrice returnedQty returnedRt revokedAt row rowVer rows rule ruleCd ruleCnt rules runId salePriceAmt saleStatus salesAmt salesAmtDiff salesAmtDiffRt salesChannelCd salesDiffAmt salesDiffRt salesDt sales_stat sameQtyAfterCostAmt sameQtyAfterCostDiffAmt sameQtyDiffAmt sameQtyDiffRt sameQtySalesAmt scan_copy scope screen search_docs section sections security_check security_compare security_daily segment sellOutAmt sellOutQty selling_short sentence sentenceCnt setPriceAmt shipment_stalls shownPrice signals simulate_product simulate_sales size sizeNm sizeOptions sizes sizesInStock skipped sku skuCnt skuId skuNo snippet soldOut soldOutCnt soldOutCount soldPeriod soldQty sort sortBy sortNote source sourceNm sources stage stalledCnt startAt startedAt statDt state status statusCd stockExceptions stockLimitedAmt stock_exceptions stock_search string style styleCnt styleColorId styleId styleLimitRt styleMaxDiscountRt styleNm styleNo styleNos style_facts style_info style_prices styles stylingTip summary summaryDesc supply_deadlines tables target targetAmt targetCnt targetSalesManwon targetSalesRt targetStyleCnt text timing title to today_todo todo topBy topByQty topBySales topRank total totalCount true type unchecked uncheckedAreaCnt unconfirmedDays unit unknown unread unsaidNote unverifiedCnt urgency value verdict violatedCnt violations waitingForMe warehouse warehouse_stock why withdrawalConfirmedCnt withdrawn withdrawnCnt withheldNote withinRuleCnt withoutColors word words";
 
     /** 회의실의 규칙이 직접 읽는 것 : 상품 하나의 재고 모두, 가격 변경 요청 하나, 오늘의 검사 실행. 모델에는 주지 않는다 */
     public Map<String, AiTool> meetingReads() {
@@ -146,7 +150,16 @@ public class AiCatalog {
     public AdReviewChecks review() { return review; }
 
     /** @param vendor ANTHROPIC 또는 FAKE */
-    public Map<String, AiDefinition> definitions(String vendor) {
+    public Map<String, AiDefinition> definitions(String vendor) { return definitions(vendor, false); }
+
+    /** @param note 고르기만 하는 도우미에게 의견 한두 문장을 쓰게 한다. 서버가 문장마다 거른 것만 "AI 의견"으로 따로 보인다 */
+    public Map<String, AiDefinition> definitions(String vendor, boolean note) {
+        Map<String, AiDefinition> all = base(vendor);
+        if (note) all.replaceAll((code, d) -> d.question() != null ? d.withQuestion(more(d.question(), NOTE_FORMAT, "note", MAYBE)) : phrases(code) != null ? more(d, NOTE_FORMAT, "note", MAYBE) : d);
+        return all;
+    }
+
+    private Map<String, AiDefinition> base(String vendor) {
         List<AiTool> forOperations = new ArrayList<>(operations.all());
         forOperations.add(stats.all().stream().filter(t -> t.name().equals("sales_stat")).findFirst().orElseThrow());
         List<AiTool> forDraft = styles.all(), forStats = stats.all(), forSimulation = simulation.all();
@@ -160,7 +173,8 @@ public class AiCatalog {
                 admin("BUSINESS_SIMULATOR", "경영 시뮬레이터", List.of("세 안을 견줘 주세요.", "빠뜨린 점이 있나요?"), withNames, readMenus(forSimulation), Map.of(), 64_000, 8_000, vendor),
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), java.util.stream.Stream.concat(prices.all().stream(), java.util.stream.Stream.of(facts.facts())).toList(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 64_000, 8_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 64_000, 8_000, vendor),
-                review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
+                review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor)
+                        .withQuestion(questions("AD_LABEL_REVIEW", "표시·광고 질문", "AD_LABEL_ASK", review.asks(), 64_000, 8_000, vendor)),
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 64_000, 4_000, vendor),
                 define("SIZE_HELPER", "Size Helper", List.of(), false, "CUSTOMER", List.of(sizes.info()), List.of(), Map.of(), 64_000, 4_000, vendor).asking(SIZE_TOPICS),
                 more(define("VOICE_SHOPPING", "Voice Shopping", List.of("검은색 코트 보여 줘", "M으로 하나 담아 줘"), false, "CUSTOMER", List.of(find.find(), sizes.info(), bag.choose()), List.of(), Map.of(), 64_000, 4_000, vendor), VOICE_FORMAT,
@@ -211,6 +225,12 @@ public class AiCatalog {
         Caps full = new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
         return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + ReviewLooks.FORMAT, tools, List.of("PRD_STYLE:READ"), LABELS, UNITS, Map.of(),
                 new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 3, vendor, MODEL, Options.DEFAULT, ReviewLooks.result(), AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+    }
+
+    /** 점검 도우미에게 글로 묻는 쓰임. 지시문의 파일만 다르고 고르는 답은 가격 심사와 같다 */
+    private static AiDefinition questions(String code, String name, String text, List<AiTool> tools, long input, long output, String vendor) {
+        AiDefinition d = define(code, name, List.of(), true, "ADMIN", tools, List.of("PRD_STYLE:READ"), Map.of(), input, output, vendor);
+        return new AiDefinition(code, name, List.of(), true, d.lane(), d.budgetType(), AgentTexts.system(text) + pickFormat(phrases(code)), d.tools(), d.startPermissions(), d.labels(), d.units(), d.drafts(), d.caps(), 0, vendor, d.model(), d.options(), d.resultSchema(), d.timing(), d.priceVerified());
     }
 
     /** 운영 회의실 (켜기-회의 A): 도구가 없는 총괄 하나와 자식 넷까지. 한 부분이라도 볼 수 있으면 시작할 수 있고, 볼 수 없는 부분은 실행하지 않는다. 모델은 다시 부르는 것까지 */

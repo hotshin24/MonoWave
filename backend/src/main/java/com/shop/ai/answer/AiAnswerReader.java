@@ -198,7 +198,14 @@ public class AiAnswerReader {
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
-        Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
+        if (outfits != null) {   // 코디의 사실은 서버가 이번 조건과 고른 옷으로 쓴다. 모델의 글은 맞는 문장만 note로 간다
+            boolean unknown = chosen == null && !a.path("outfitSet").asString("").isEmpty();   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
+            String wrote = outfits.said() == null ? given : outfits.said();
+            return new AiAnswer(unknown ? "We couldn't put that outfit together. Please try again." : OutfitWords.text(chosen, outfits, wrote, evidence.values()), List.of(), List.of(), List.of(), List.of(), List.of(), sources,
+                    unknown ? List.of("Outfit") : List.of(), null, chosen == null ? outfits.offer() : null, null, null, null, chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, null)
+                    .withNote(unknown ? null : OutfitWords.note(a.path("text").asString(), chosen, wrote, evidence.values()));
+        }
+        Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
         if (choices != null && (rules.voice() ? VoiceClaims.claims(choices.question()) : over(choices.question(), evidence, rules))) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
@@ -228,14 +235,6 @@ public class AiAnswerReader {
             text = VoiceClaims.known(text, given, evidence.values(), ok::text);
             text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
         }
-        if (chosen != null) {
-            products.clear();   // 코디가 곧 상품이다
-            if (!onlyAbout(chosen, text, given, evidence)) text = "Here is an outfit picked from what we have in stock.";
-        }
-        else if (outfits != null && !a.path("outfitSet").asString("").isEmpty()) {   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
-            missing.add("Outfit");
-            text = "We couldn't put that outfit together. Please try again.";
-        }
         // 도우미가 할 수 있는 말이 아닌 문장, 기록과 이어지지 않는 끝난 일은 문장마다 뺀다. 사진 도우미의 글은 이미 서버의 문장이다
         if (rules.forAdmin() && !text.isEmpty()) {   // 관리자 답은 우리말 문장만
             String kept = Foreign.strip(text, evidence.values());
@@ -244,7 +243,7 @@ public class AiAnswerReader {
             else text = kept;
         }
         // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
-        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && chosen == null && outfits == null && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
+        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
             String about = CardFacts.kept(text, evidence.values(), found, products.stream().map(Product::styleNo).toList());
             String kept = about.isEmpty() && found != null ? ShopTalk.result(found) : ShopTalk.kept(about, given, evidence.values(), found);
             text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
@@ -271,8 +270,8 @@ public class AiAnswerReader {
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
         if (claimed && text.isEmpty()) {
-            boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null;
-            text = chosen != null ? "Here is an outfit picked from what we have in stock." : nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+            boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null;
+            text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         if (claimed) missing.add(rules.say("설명", "Explanation"));
         // 자료에 없는 수가 한 문장에 있다고 답 전체를 버리지 않는다. 표와 서버가 쓴 문장은 그대로 남고, 다 빠지면 아래에서 서버의 문장으로 바꾼다
@@ -287,7 +286,7 @@ public class AiAnswerReader {
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
-            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
@@ -297,7 +296,7 @@ public class AiAnswerReader {
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
         if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
-        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
+        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, null, null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
 
     /** 답이 JSON으로 읽히지 않는가 (중간에 끊긴 답) */
@@ -416,7 +415,7 @@ public class AiAnswerReader {
         return false;
     }
 
-    private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref", "row"), PICK_TABLE = Set.of("ref", "columns", "rows");
+    private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links", "note"), PICK = Set.of("item", "styleNo", "ref", "row"), PICK_TABLE = Set.of("ref", "columns", "rows");
 
     /**
      * 글을 쓰지 않는 도우미의 답. 정해 둔 모양이 아니면 null이고 그 실행은 형식 오류로 끝난다: 글이 든 칸이 하나라도 있으면 모양이 다른 것이다.
@@ -438,6 +437,7 @@ public class AiAnswerReader {
         }
         for (JsonNode t : a.path("tables")) if (!t.isObject() || !only(t, PICK_TABLE)) return null;
         for (JsonNode l : a.path("links")) if (!l.isString()) return null;
+        if (a.has("note") && !a.path("note").isNull() && !a.path("note").isString()) return null;
 
         Map<String, AiPhrases.Item> items = new java.util.LinkedHashMap<>();
         phrases.items().forEach(i -> items.put(i.code(), i));
@@ -489,7 +489,7 @@ public class AiAnswerReader {
         if (said.isEmpty()) said.add(AiPhrases.CANNOT);
         said.remove(AiPhrases.HUMAN);
         said.add(AiPhrases.HUMAN);
-        return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written);
+        return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written).withNote(written.isEmpty() || !a.path("note").isString() ? null : com.shop.ai.agent.AdminNote.kept(a.path("note").asString(), evidence.values()));
     }
 
     private static boolean only(JsonNode o, Set<String> keys) { return o.properties().stream().allMatch(e -> keys.contains(e.getKey())); }
@@ -549,18 +549,6 @@ public class AiAnswerReader {
             if (out.stream().noneMatch(y -> y.type().equals(type))) out.add(x);
         }
         return out;
-    }
-
-    /** 고른 코디의 설명은 그 상품들의 줄만 근거로 한다. 다른 묶음의 소재, 숫자, 상품 이름이 섞이면 거짓이다 */
-    private static boolean onlyAbout(List<Item> chosen, String text, String given, Map<String, Outcome> evidence) {
-        Set<String> nos = new HashSet<>(chosen.stream().map(Item::styleNo).toList()), mine = new HashSet<>(), others = new HashSet<>();
-        for (Outcome o : evidence.values()) if (o.ok()) for (Map<String, Object> r : o.rows())
-            if (r.get("styleNm") instanceof String n && n.length() > 3 && r.get("styleNo") instanceof String) (nos.contains(r.get("styleNo")) ? mine : others).add(n.toLowerCase(java.util.Locale.ROOT));
-        String t = text.toLowerCase(java.util.Locale.ROOT);
-        for (String n : mine) t = t.replace(n, " ");   // 이름이 서로를 품는 상품("Wool Coat", "Long Wool Coat")
-        if (others.stream().anyMatch(t::contains)) return false;
-        List<Outcome> own = about(nos, evidence);
-        return new Allowed(given, own).text(text) && Materials.supported(text, given + " " + own.stream().map(Outcome::rows).toList());
     }
 
     /** 그 상품들의 줄만 남긴 자료 */

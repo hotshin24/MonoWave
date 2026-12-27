@@ -83,13 +83,14 @@ public class AiEngine implements DisposableBean {
         this.permits = new AiCallPermits(limits, tx);
         this.catalog = catalog;
         this.executor = new AiRunExecutor(limits);
+        boolean note = env.getProperty("shop.ai.model-note", Boolean.class, false);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
-        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText(), props.voiceServerText());
+        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText(), props.voiceServerText(), note);
         this.gate = new AiToolGate(permits, authz, subjects, clock);
         this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
-        Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor));
+        Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor, note));
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;

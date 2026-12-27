@@ -28,7 +28,10 @@ class AiAnswerAccess {
         this.mapper = mapper;
         this.authz = authz;
         this.definitions = definitions;
-        for (AiDefinition d : definitions.values()) for (AiTool t : d.tools()) tools.put(t.name(), t);
+        for (AiDefinition d : definitions.values()) {
+            for (AiTool t : d.tools()) tools.put(t.name(), t);
+            if (d.question() != null) for (AiTool t : d.question().tools()) tools.put(t.name(), t);
+        }
     }
 
     /** 한 번의 요청 안에서 여러 답을 볼 때 권한을 한 번만 읽는다 */
