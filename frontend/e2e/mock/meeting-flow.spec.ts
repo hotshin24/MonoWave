@@ -31,8 +31,9 @@ test("앞 결과를 받은 에이전트가 다음 차례로 보이고, 재시도
   await expect(row(flow, "2차 분석")).toContainText("매출 분석 에이전트의 결과를 받아 시작했습니다.");
   await expect(row(flow, "2차 분석")).toContainText("모델 재시도 1번");
   await expect(row(flow, "종합")).toContainText("서버가 비교에 필요한 자료를 1번 더 조회했습니다. 매출 분석 에이전트, 재고·운영 에이전트의 결과를 넘겨 총괄 에이전트의 종합 답을 받았습니다.");
-  await expect(flow).toContainText("실행 기록이 없는 에이전트: 가격 심사 에이전트, 시스템 검증 에이전트, 경영 시뮬레이션 에이전트.");
+  await expect(flow).toContainText("총괄 에이전트가 이번 질문에 고르지 않은 에이전트(권한과는 상관없음): 가격 심사 에이전트, 시스템 검증 에이전트, 경영 시뮬레이션 에이전트.");
   await expect(flow).toContainText("고른 이유는 저장하지 않습니다");
+  await expect(page.getByText("참여하지 않은 에이전트는"), "모두 부를 수 있었으면 권한 이야기를 하지 않는다").toHaveCount(0);
   expect((await new AxeBuilder({ page }).include("section[aria-labelledby=run-flow]").analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
@@ -56,6 +57,8 @@ test("앞 결과가 없어 부르지 않은 것, 권한이 없는 것, 회의 �
   let flow = await open(page, node({ status: "PARTIALLY_SUCCEEDED", calls: [model(0, 2)] }), [failed, left, price, no]);
   await expect(row(flow, "시작하지 않음")).toContainText("필요한 앞 결과가 나오지 않아 부르지 않음");
   await expect(row(flow, "참여하지 않음")).toContainText("권한 없음");
+  await expect(page.getByText("참여하지 않은 에이전트는 총괄 에이전트가 골랐지만")).toBeVisible();
+  await expect(flow).toContainText("실행 기록이 없는 에이전트(고르지 않았거나 시작하지 못함): 경영 시뮬레이션 에이전트.");
   await expect(row(flow, "종합")).toContainText("종합을 위한 모델 호출 기록이 없습니다.");
   await expect(flow).toContainText("다시 한 모델 호출은 없습니다.");
   await page.unrouteAll({ behavior: "ignoreErrors" });
