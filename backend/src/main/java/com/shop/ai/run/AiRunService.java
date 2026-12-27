@@ -230,6 +230,15 @@ public class AiRunService {
         return accepted(subject, channel, key, new Start(agentCd, null, question, new Context("PRODUCT_DETAIL", styleNo)));
     }
 
+    
+
+
+
+    public Accepted askSize(AiSubject.Member subject, SalesChannel channel, String key, String styleNo, String conversationNo, String question, java.util.Collection<String> sizes) {
+        if (com.shop.ai.size.SizeWords.read(question, sizes).kind() != com.shop.ai.size.SizeWords.Kind.SEND) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");
+        return accepted(subject, channel, key, new Start("SIZE_HELPER", conversationNo, question, new Context("PRODUCT_DETAIL", styleNo)));
+    }
+
     private Accepted accepted(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
         String text = req.question() == null ? "" : req.question().strip();
@@ -542,7 +551,7 @@ public class AiRunService {
     }
 
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
-        if (def.noFreeText()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
+        if (def.noFreeText() && before.isEmpty()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
         java.util.Collections.reverse(old);

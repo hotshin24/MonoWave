@@ -34,7 +34,10 @@ public class MemberAiController {
 
     private final OutfitDesk outfits;
 
-    public MemberAiController(AiRunService runs, ProductSearchDesk desk, OutfitDesk outfits) {
+    private final com.shop.ai.size.SizeQuestionService sizes;
+
+    public MemberAiController(AiRunService runs, ProductSearchDesk desk, OutfitDesk outfits, com.shop.ai.size.SizeQuestionService sizes) {
+        this.sizes = sizes;
         this.runs = runs;
         this.desk = desk;
         this.outfits = outfits;
@@ -73,6 +76,23 @@ public class MemberAiController {
         // 요청 키는 그대로 저장되므로 화면이 만드는 UUID만 받는다
         if (key == null || !key.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please try again.");
         return respond(runs.ask(subject(jwt), channel, key, "SIZE_HELPER", styleNo, topic));
+    }
+
+    /** 사이즈를 글로 묻는다 (A안). 수나 몸 이야기가 있으면 모델을 부르지 않고 서버가 실측으로 답한다. 접속 기록에 남지 않게 본문으로만 받고 캐시하지 않는다 */
+    @PostMapping("/products/{styleNo}/size-questions")
+    public ResponseEntity<Map<String, Object>> sizeQuestion(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                                            @PathVariable String styleNo, @RequestBody com.shop.ai.size.SizeQuestionService.Question body, jakarta.servlet.http.HttpServletRequest http) {
+        if (key == null || !key.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please try again.");
+        var a = sizes.ask(subject(jwt), channel, key, styleNo, body, http.getRemoteAddr());
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("kind", a.kind());
+        if (a.message() != null) out.put("message", a.message());
+        if (a.run() != null) out.put("run", a.run().run());
+        else {
+            out.put("results", a.results());
+            out.put("parts", a.parts());
+        }
+        return ResponseEntity.status(a.run() != null && a.run().created() ? HttpStatus.ACCEPTED : HttpStatus.OK).cacheControl(org.springframework.http.CacheControl.noStore()).body(out);
     }
 
     /** 상태와 답 (본인 것만) */

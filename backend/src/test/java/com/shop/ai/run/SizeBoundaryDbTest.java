@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 고객의 치수가 AI로 가지 않는다 (치수-한계 B). 가리는지가 아니라 가는 길이 없는지를 본다:
  * 가짜 모델이 받은 요청 전체, AI 테이블 전체, 앱 로그를 뒤진다. 실제 HTTP 주소로 부른다
  */
-@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE", "shop.ai.size-typed=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
@@ -205,6 +205,41 @@ class SizeBoundaryDbTest {
         finder(token, "ok-2", Map.of("agentCd", "PRODUCT_FINDER", "question", "Anything cheaper?", "conversationNo", first.path("conversationNo").asString()));
         assertThat(model.requests().subList(from, model.requests().size()).toString()).contains("Anything cheaper?").doesNotContain("97.3");
         assertThat(logged(log)).doesNotContain("97.3", "174에", "Zanzibar");
+    }
+
+    private JsonNode typed(String token, String key, String question, String conversationNo, int status) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>(Map.of("question", question));
+        if (conversationNo != null) body.put("conversationNo", conversationNo);
+        return json(send(post("/api/members/ai/products/" + COAT + "/size-questions").header("Authorization", token).header("Idempotency-Key", uuid(key)).contentType("application/json").content(JSON.writeValueAsString(body))), status);
+    }
+
+    @Test
+    @DisplayName("글로 묻기(A안): 수나 몸 이야기가 든 글은 모델 호출, 저장, 로그가 0이고 서버가 실측으로 답한다. 나머지는 그 글이 모델에 가고 이어 물을 수 있다")
+    void typedQuestions(CapturedOutput log) throws Exception {
+        String token = member(1);
+        int from = model.requests().size(), n = 0;
+        JsonNode one = typed(token, "typed-" + n++, "My chest is 97.3 cm. Is M roomy, and is it warm?", null, 200);
+        assertThat(one.path("kind").asString()).isEqualTo("COMPARED");
+        assertThat(one.at("/results/0/rows/0/roomCm").decimalValue()).isEqualByComparingTo("18.7");
+        assertThat(one.path("message").asString()).doesNotContain("97");
+        for (String q : List.of("가슴둘레가 97.3인데 M이면 넉넉해요?", "I am 174, which size?", "waist ninety, hips a hundred", "저는 어깨가 넓은 편이에요", "I'm a big guy, will it fit?", "I'm pregnant. Does it button up?"))
+            assertThat(typed(token, "typed-" + n++, q, null, 200).path("kind").asString()).as(q).isIn("MEASURE", "BODY");
+        assertThat(model.requests()).hasSize(from);
+        assertThat(rows()).isEqualTo("0/0/0/0");
+        assertThat(logged(log)).doesNotContain("97.3", "18.7", "pregnant", "어깨가 넓은", "big guy");
+
+        answer("The coat measures 58 cm across the chest in M.");
+        JsonNode sent = typed(token, "typed-" + n++, "Can I layer a thick knit under it?", null, 202);
+        String no = sent.at("/run/conversationNo").asString();
+        assertThat(finished(token, sent.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
+        answer("The sleeves are part of the listed measurements.");
+        JsonNode next = typed(token, "typed-" + n++, "And how long are the sleeves?", no, 202);
+        assertThat(finished(token, next.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
+        assertThat(model.requests().getLast().toString()).contains("Can I layer a thick knit under it?", "And how long are the sleeves?", COAT).doesNotContain("97.3", "18.7");
+        // 같은 대화를 이어도 치수가 든 글은 나가지 않는다
+        String before = rows();
+        assertThat(typed(token, "typed-" + n++, "chest 97.3 cm", no, 200).path("kind").asString()).isEqualTo("COMPARED");
+        assertThat(rows()).isEqualTo(before);
     }
 
     private JsonNode finder(String token, String key, Map<String, Object> body) throws Exception {
