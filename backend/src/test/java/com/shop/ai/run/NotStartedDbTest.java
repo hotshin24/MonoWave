@@ -138,7 +138,6 @@ class NotStartedDbTest {
     private Start question(String agent, String style) {
         return switch (agent) {
             case "IMAGE_PRODUCT_FINDER" -> new Start(agent, null, "", new Context("IMAGE_SEARCH", null), Base64.getEncoder().encodeToString(jpeg()), null, null, null, true);
-            case "SIZE_HELPER" -> new Start(agent, null, engine.definitions().get(agent).topics().values().iterator().next(), new Context("PRODUCT_DETAIL", style));
             case "AD_LABEL_REVIEW", "AD_LABEL_ASK" -> new Start(agent, null, "이 상품의 할인 표시에 걸리는 것이 있나요?", new Context("STYLE_DETAIL", style));
             case "PRODUCT_FINDER", "STYLIST" -> new Start(agent, null, "Show me a black coat.", new Context(null, null));
             case "VOICE_SHOPPING" -> new Start(agent, null, "검은색 코트 보여 줘", new Context(null, null));
@@ -174,9 +173,12 @@ class NotStartedDbTest {
             assertThat(s.reasons()).as(s.agentCd() + ": 막는 것은 사용 시작뿐이다").containsExactly("VERSION_NOT_STARTED");
         });
         for (String a : agents) {
+            if (a.equals("SIZE_HELPER")) continue;   // 이 길로는 원래 글을 받지 않는다. 아래의 두 길로 묻는다
             AiSubject who = AiServiceStatus.CUSTOMER.contains(a) ? me : root;
             assertThat(refusal(who, question(a, style))).as(a).isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         }
+        for (String topic : engine.definitions().get("SIZE_HELPER").topics().keySet())
+            assertThat(refused(() -> runs.ask(me, SalesChannel.PC, "not-started-topic-" + topic, "SIZE_HELPER", style, topic))).as("사이즈의 정해 둔 물음").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         assertThat(refused(() -> runs.askSize(me, SalesChannel.PC, "not-started-size", style, null, "Is this coat lined?"))).as("사이즈의 글").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM SYS_AI_RUN WHERE CREATED_AT IS NOT NULL AND REQUEST_KEY_VAL LIKE 'not-started%')", Integer.class)).as("질문을 저장하지 않는다").isZero();
         assertThat(BODIES).as("업체로 나간 글").isEmpty();
