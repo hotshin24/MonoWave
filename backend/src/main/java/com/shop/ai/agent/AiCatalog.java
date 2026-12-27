@@ -236,6 +236,7 @@ public class AiCatalog {
     /** 운영 회의실 (켜기-회의 A): 도구가 없는 총괄 하나와 자식 넷까지. 한 부분이라도 볼 수 있으면 시작할 수 있고, 볼 수 없는 부분은 실행하지 않는다. 모델은 다시 부르는 것까지 */
     private static AiDefinition meeting(Map<String, AiDefinition> all, String vendor) {
         List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
+         
         Caps full = new Caps(24, 16, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
                 true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
