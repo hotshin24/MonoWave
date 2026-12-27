@@ -14,7 +14,7 @@ import { BarChart } from "../../components/ui/BarChart";
 import { HistoryTrend } from "../dashboards/HistoryTrend";
 import { LineChart } from "../../components/ui/LineChart";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { Loading } from "../../components/ui/Loading";
+import { LoadingPlaceholder } from "../../components/ui/LoadingPlaceholder";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
@@ -55,7 +55,7 @@ function TodoPanel() {
         <small>{today} ({weekday})</small>
       </div>
       {data && groups.length > 0 && <UrgentAi />}
-      {isLoading && <Loading />}
+      {isLoading && <LoadingPlaceholder />}
       {error && <PanelFailed retry={refetch} />}
       {data && groups.length > 0 && <p className={page.muted}>각 묶음에서 공급 기한 지남·오늘 환불 기한을 먼저, 나머지는 미처리 건수가 많은 순서입니다.</p>}
       {data && groups.length === 0 && <p className={page.muted}>볼 수 있는 할 일이 없습니다.</p>}
@@ -149,8 +149,8 @@ function FlowPanel({ me }: { me: Me }) {
           </button>
         ))}
       </div>
-      <div id="flow-panel" role="tabpanel" aria-labelledby={`flow-tab-${tab.id}`}>
-        {tab.loading && <Loading />}
+      <div id="flow-panel" className={h.flowReserved} role="tabpanel" aria-labelledby={`flow-tab-${tab.id}`}>
+        {tab.loading && !tab.rows && <LoadingPlaceholder chart />}
         {current.error && <PanelFailed retry={current.refetch} />}
         {tab.rows && (
           <div className={h.flow}>
@@ -191,6 +191,10 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           <li>담당 창고 <small>{scopes}</small></li>
         </ul>
       </SectionCard>
+      {[supply, stall, runs, sends].map((query, i) => {
+        const allowed = [can(me, "ORD_ORDER"), can(me, "DLV_SHIPMENT"), can(me, "SYS_BATCH"), can(me, "SYS_NOTIFICATION")][i];
+        return allowed && query.isLoading && !query.data ? <SectionCard key={`pending-${i}`} title={["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}><LoadingPlaceholder slots={1} /></SectionCard> : null;
+      })}
       {[supply, stall, runs, sends].map((query, i) => query.error && (
         <SectionCard key={i} title={["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}><PanelFailed retry={query.refetch} /></SectionCard>
       ))}

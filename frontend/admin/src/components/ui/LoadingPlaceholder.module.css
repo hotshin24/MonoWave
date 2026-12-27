@@ -1,0 +1,32 @@
+.placeholder {
+  min-width: 0;
+  width: 100%;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+.slots span {
+  min-height: 96px;
+  background: var(--c-surface-alt);
+  border-radius: var(--radius-sm, 4px);
+}
+
+.chart {
+  min-height: 300px;
+  background: var(--c-surface-alt);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.chart span { display: none; }
+
+@media (min-width: 768px) {
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+  .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

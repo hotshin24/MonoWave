@@ -12,7 +12,7 @@ import { useAgents } from "../lib/ai";
 import { useReviewScreens } from "../lib/designReview";
 import styles from "./Pages.module.css";
 import tabs from "../components/ui/LinkTabs.module.css";
-import { Loading } from "../components/ui/Loading";
+import { LoadingPlaceholder } from "../components/ui/LoadingPlaceholder";
 import { HomeTab } from "./home/HomeTab";
 
 // 관리자 홈 : [홈] 탭은 오늘 요약 · 오늘의 할 일 · 현황 + 오른쪽 칸(pages/home/HomeTab),
@@ -25,7 +25,7 @@ function StatCards() {
   const { data: me } = useMe();
   const supply = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), enabled: can(me, "ORD_ORDER"), staleTime: 60_000 });
   const failure = error && <PanelFailed retry={refetch} />;
-  if (!data) return <section aria-label="오늘 요약">{failure}{isLoading && <Loading />}</section>;
+  if (!data) return <section aria-labelledby="today-summary"><h2 id="today-summary" className={styles.groupTitle}>오늘 요약</h2>{failure}{isLoading && <LoadingPlaceholder />}</section>;
   if (!data.sales && !data.members) return <>{failure}</>;
   const d = data.today;
   const diff = (a: number | undefined, b: number | undefined) => a == null || b == null ? null : a - b;
