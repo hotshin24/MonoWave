@@ -24,6 +24,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const [text, setText] = useState("");
   const [empty, setEmpty] = useState(false);
   const [ours, setOurs] = useState<Record<string, Ours>>({});
+  const [topic, setTopic] = useState<Record<string, string>>({});   // AI에 무엇을 물었는지 서버가 알려 준 말
   const api = useMemo<AiApi>(
     () => ({
       ...aiApi,
@@ -39,7 +40,10 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
           if ((e as AiError).code !== MEASUREMENT_BLOCKED) throw e;
           return done({ message: "Your question looks like it includes a measurement, so we didn't send it to AI.", results: [], canMeasure: true });
         }
-        if (r.kind === "AI" && r.run) return r.run;
+        if (r.kind === "AI" && r.run) {
+          setTopic(r.message ? { [key]: r.message } : {});
+          return r.run;
+        }
         if (!r.message || !["COMPARED", "MEASURE", "BODY"].includes(r.kind)) throw { status: 502 };
         return done({ message: r.message, results: (r.results ?? []).map(readSize), canMeasure: !!r.parts?.length });
       },
@@ -49,7 +53,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const c = useAiConversation(api, AGENT.size, `${AGENT.size}.talk.${styleNo}`, memoryOnly);
   const { reset } = c;
   useEffect(() => {
-    const clear = () => (setText(""), setOurs({}), reset());
+    const clear = () => (setText(""), setOurs({}), setTopic({}), reset());
     window.addEventListener("pagehide", clear);
     return () => window.removeEventListener("pagehide", clear);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset은 그릴 때마다 새로 만들어지지만 하는 일은 같다
@@ -85,6 +89,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
         t && (
           <div className={styles.result}>
             <p className={styles.small}>You asked: {t.question}</p>
+            {topic[t.key] && <p className={styles.small}>{topic[t.key]}</p>}
             <TurnState key={t.key} turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
           </div>
         )

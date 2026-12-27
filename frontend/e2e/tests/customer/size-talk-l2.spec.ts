@@ -37,14 +37,18 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
     for (const [q, answer] of [
       ["Is size 27 in stock?", "We don't send questions with numbers to AI."],
       ["My shoulders are broad", "We don't send anything about your body to AI."],
-      ["Would a corpulent build suit it?", "We couldn't be sure this is only about the garment"],
+      ["Would a corpulent build suit it?", "We don't send anything about your body to AI."],
     ]) {
       await ask(page, q);
       await expect(d.getByRole("status").getByText(answer)).toBeVisible();
       await expect(d.getByRole("button", { name: "Go to Compare measurements" })).toBeVisible();
     }
     // 막혀도 막다른 길이 아니다: 정해 둔 질문 넷이 같은 자리에 그대로 있다
+    await ask(page, "tell me a joke");
     await expect(d.getByRole("status")).toContainText("Choose one of the questions above");
+    // 세탁은 상품의 기호로 서버가 답한다
+    await ask(page, "Can I machine wash it?");
+    await expect(d.getByRole("status")).toContainText("This comes from the product's care labels, not from AI.");
     await expect(d.getByRole("group", { name: "Ask about this item" }).getByRole("button")).toHaveCount(4);
     expect(runs()).toBe(before);
     expect(calls()).toBe(called);
@@ -53,12 +57,14 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
     // 옷 질문: AI의 답, 테스트 모델 표시, 이어 묻기는 같은 대화
     await ask(page, "Is it warm enough for winter?");
     await expect(d.getByText("You asked: Is it warm enough for winter?")).toBeVisible();
+    await expect(d.getByText("Your words weren't sent to AI. We asked it only about: warmth and thickness.")).toBeVisible();
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     await expect(d.getByText("Test model answer (no external AI is called)")).toBeVisible();
     await ask(page, "How long are the sleeves?");
     await expect(d.getByText("You asked: How long are the sleeves?")).toBeVisible();
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     expect(runs()).toBe(before + 2);
+    expect(log()).not.toMatch(/enough for winter|long are the sleeves|tell me a joke/);
     expect(sql("SELECT COUNT(DISTINCT AI_CONVERSATION_ID) FROM (SELECT AI_CONVERSATION_ID FROM SYS_AI_RUN ORDER BY AI_RUN_ID DESC LIMIT 2) x")[0][0]).toBe("1");
     await page.screenshot({ path: test.info().outputPath(`size_talk_${page.viewportSize()!.width}.png`) });
   });

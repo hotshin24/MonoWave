@@ -27,7 +27,7 @@ export function FitNotes({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
       <h3 id="fit-notes-h" className={styles.title}>
         About this item
       </h3>
-      <p className={styles.small}>{typed ? "Written by AI. We don't send AI the numbers you entered above, or any question with a measurement or about your body." : "Written by AI for everyone looking at this item. It doesn't know the numbers you entered above."}</p>
+      <p className={styles.small}>{typed ? "Written by AI. Only our server reads what you type. We ask AI only about the topic of your question. Your words and measurements are never sent." : "Written by AI for everyone looking at this item. It doesn't know the numbers you entered above."}</p>
       {open ? (
         <>
           <Notes styleNo={styleNo} />

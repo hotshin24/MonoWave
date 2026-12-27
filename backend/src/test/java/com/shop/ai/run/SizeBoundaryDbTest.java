@@ -223,7 +223,7 @@ class SizeBoundaryDbTest {
     }
 
     @Test
-    @DisplayName("글로 묻기(A안): 수나 몸 이야기가 든 글은 모델 호출, 저장, 로그가 0이고 서버가 실측으로 답한다. 나머지는 그 글이 모델에 가고 이어 물을 수 있다")
+    @DisplayName("글로 묻기(A안): 수나 몸 이야기가 든 글은 모델 호출, 저장, 로그가 0이고 서버가 실측으로 답한다. 나머지도 글은 가지 않고 서버가 고른 주제의 문장만 가며 이어 물을 수 있다")
     void typedQuestions(CapturedOutput log) throws Exception {
         String token = member(1);
         int from = model.requests().size(), n = 0;
@@ -251,13 +251,25 @@ class SizeBoundaryDbTest {
         answer("The sleeves are part of the listed measurements.");
         JsonNode next = typed(token, "typed-" + n++, "And how long are the sleeves?", no, 202);
         assertThat(finished(token, next.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
-        assertThat(model.requests().getLast().toString()).contains("Can I layer a thick knit under it?", "And how long are the sleeves?", COAT).doesNotContain("97.3", "18.7");
+        assertThat(sent.path("message").asString()).isEqualTo("Your words weren't sent to AI. We asked it only about: fit.");
+        assertThat(model.requests().getLast().toString()).contains(com.shop.ai.size.SizeTopics.Topic.FIT.sentence(), com.shop.ai.size.SizeTopics.Topic.MEASUREMENTS.sentence(), COAT).doesNotContain("97.3", "18.7", "thick knit", "how long are");
+        assertThat(everythingStored()).as("고객이 쓴 글은 저장하지도 않는다").doesNotContain("thick knit", "how long are");
+        String stored = rows();
+        int asked = model.requests().size();
+        for (String q : List.of("Can I machine wash it?", "집에서 세탁해도 돼요?")) {   // 세탁은 상품의 기호로 서버가 답한다
+            JsonNode care = typed(token, "typed-" + n++, q, null, 200);
+            assertThat(care.path("kind").asString()).isEqualTo("MEASURE");
+            assertThat(care.path("message").asString()).containsAnyOf("not from AI", "AI에 묻지 않았어요");
+        }
+        assertThat(typed(token, "typed-" + n++, "Tell me a joke", null, 200).path("message").asString()).contains("we didn't ask AI");
+        assertThat(model.requests()).hasSize(asked);
+        assertThat(rows()).isEqualTo(stored);
         // 문지기가 느슨하던 때 받아 둔 글은 이어 물어도 다시 나가지 않는다
         jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = ? WHERE RUN_NO = ?", cipher.encrypt("복부가 두툼한 편인데 맞을까요?"), sent.at("/run/runNo").asString());
         answer("Wool.");
         JsonNode third = typed(token, "typed-" + n++, "Is it warm enough for winter?", no, 202);
         assertThat(finished(token, third.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
-        assertThat(model.requests().getLast().toString()).contains("Is it warm enough for winter?", "And how long are the sleeves?").doesNotContain("복부", "두툼");
+        assertThat(model.requests().getLast().toString()).contains(com.shop.ai.size.SizeTopics.Topic.WARMTH.sentence(), com.shop.ai.size.SizeTopics.Topic.MEASUREMENTS.sentence()).doesNotContain("복부", "두툼", "winter?", "sleeves?");
         // 같은 대화를 이어도 치수가 든 글은 나가지 않는다
         String before = rows();
         assertThat(typed(token, "typed-" + n++, "chest 97.3 cm", no, 200).path("kind").asString()).isEqualTo("COMPARED");

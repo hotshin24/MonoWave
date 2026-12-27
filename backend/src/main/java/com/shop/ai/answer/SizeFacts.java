@@ -1,6 +1,7 @@
 package com.shop.ai.answer;
 
 import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.size.SizeTopics;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,7 +9,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
  */
 final class SizeFacts {
 
-    private static final Pattern HOW = Pattern.compile("(?i)how to measure|how (?:do|should|can) i measure|laid flat"), MODEL = Pattern.compile("(?i)\\bmodel"), FABRIC = Pattern.compile("(?i)\\b(?:materials?|fabrics?)\\b");
     private static final List<String> LETTERS = List.of("XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL");
 
     private SizeFacts() {}
@@ -37,13 +36,18 @@ final class SizeFacts {
 
     /** @param given 모델에 준 글. 마지막 줄이 이번 물음이다 */
     static String text(Map<String, Object> info, String given) {
-        String asked = given.strip().substring(given.strip().lastIndexOf('\n') + 1);
         List<String> said = new ArrayList<>();
-        if (HOW.matcher(asked).find()) said.add(how(info));
-        else if (MODEL.matcher(asked).find()) said.add(model(info));
-        else if (FABRIC.matcher(asked).find()) said.add(materials(info));
-        for (String s : List.of(fit(info), measurements(info), materials(info), model(info))) if (!said.contains(s)) said.add(s);
-        return String.join("\n", said);
+        for (SizeTopics.Topic t : SizeTopics.asked(given)) said.add(switch (t) {
+            case HOW_TO_MEASURE -> how(info);
+            case MODEL -> model(info);
+            case FABRIC, WARMTH, STRETCH -> materials(info);
+            case MEASUREMENTS -> measurements(info);
+            case STOCK -> stock(info);
+            case DETAILS -> "The product information we checked has no separate entry for lining, pockets or closures.";
+            default -> fit(info);
+        });
+        for (String s : List.of(fit(info), measurements(info), materials(info), model(info))) said.add(s);
+        return String.join("\n", new java.util.LinkedHashSet<>(said));
     }
 
     private static String fit(Map<String, Object> info) {
@@ -70,6 +74,15 @@ final class SizeFacts {
         Map<String, Map<String, BigDecimal>> parts = parts(info);
         return parts.isEmpty() ? "No garment measurements are listed for this product, so there are no parts to compare."
                 : "Lay a similar garment flat and measure the same parts as in the table: " + parts.keySet().stream().map(p -> p.toLowerCase(java.util.Locale.ROOT)).collect(Collectors.joining(", ")) + ".";
+    }
+
+    private static String stock(Map<String, Object> info) {
+        List<String> all = new ArrayList<>();
+        for (Map<?, ?> c : maps(info.get("colors"))) {
+            List<String> in = maps(c.get("sizes")).stream().filter(s -> Boolean.TRUE.equals(s.get("inStock"))).map(s -> String.valueOf(s.get("size"))).sorted(BY_SIZE).toList();
+            all.add(c.get("color") + ": " + (in.isEmpty() ? "sold out" : String.join(", ", in)));
+        }
+        return all.isEmpty() ? "No colors are listed for this product." : "In stock now. " + String.join("; ", all) + ".";
     }
 
     private static String model(Map<String, Object> info) {

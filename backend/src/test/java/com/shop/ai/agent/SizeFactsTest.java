@@ -94,6 +94,7 @@ class SizeFactsTest {
     void askedFirst() {
         Map<String, String> first = Map.of("FIT", "Listed fit: Regular.", "FABRIC", "Listed materials: 90% Wool, 10% Cashmere.", "HOW_TO_MEASURE", "Lay a similar garment flat and measure the same parts as in the table: chest width, total length, sleeve length, shoulder width.", "MODEL", "In Black, the model is 175 cm tall and wears M. In Beige, the model is 180 cm tall and wears M.");
         assertThat(first.keySet()).isEqualTo(AiCatalog.SIZE_TOPICS.keySet());
+        AiCatalog.SIZE_TOPICS.forEach((k, v) -> assertThat(com.shop.ai.size.SizeTopics.Topic.valueOf(k).sentence()).as("단추와 글로 묻기가 같은 문장").isEqualTo(v));
         first.forEach((topic, start) -> {
             String text = answer("Choose size M.", topic, coat()).text();
             assertThat(text).as(topic).startsWith(start);

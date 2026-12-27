@@ -24,6 +24,7 @@ java/com/shop/ai/outfit/OutfitTools.java	STYLIST
 java/com/shop/ai/outfit/OutfitSaid.java	STYLIST
 java/com/shop/ai/answer/OutfitWords.java	STYLIST
 java/com/shop/ai/size/SizeWords.java	SIZE_HELPER
+java/com/shop/ai/size/SizeTopics.java	SIZE_HELPER
 java/com/shop/ai/size/SizeQuestionService.java	SIZE_HELPER
 java/com/shop/ai/run/AiMeeting.java	OPERATIONS_MEETING
 java/com/shop/ai/run/MeetingFacts.java	OPERATIONS_MEETING
