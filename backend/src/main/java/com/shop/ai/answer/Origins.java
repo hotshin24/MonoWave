@@ -24,6 +24,7 @@ public final class Origins {
         return a.withOrigin(new AiAnswer.Origin(lookup.name(), own ? "MODEL" : "SERVER", switch (lookup) {
             case MODEL, MODEL_AGAIN -> "AI가 도구를 골라 찾았습니다." + (lookup == Lookup.MODEL_AGAIN ? " 처음에는 부르지 않아 서버가 한 번 다시 물었습니다." : "") + (own ? "" : " 보이는 글은 서버가 조회한 값으로 썼습니다.");
             case SERVER -> "AI가 도구를 부르지 않아 서버가 대신 찾았습니다.";
+            case SERVER_ONLY -> "몸 이야기가 있어 AI에 보내지 않고 서버가 상품 조건으로 찾았습니다.";
             case NONE -> own ? "자료를 찾지 않고 AI가 답했습니다." : "자료를 찾지 않았고 보이는 글은 서버가 썼습니다.";
         }));
     }
