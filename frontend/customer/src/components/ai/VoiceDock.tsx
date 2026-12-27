@@ -72,6 +72,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [readAloud, setReadAloud] = useState(mode === "voice");
   const [showAll, setShowAll] = useState(false);
   const [compact, setCompact] = useState(false);
+  const shrunk = useRef(false);   // 도우미가 쪽을 열거나 고르느라 줄였는지. 고객이 줄인 것은 다음 답에서도 그대로 둔다
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ sku: Sku; qty: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -146,12 +147,18 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     return () => clearInterval(t);
   }, [focus, path]);
 
+  /** 도우미가 뒤 화면에서 열거나 고른 것을 막대가 가리지 않게 줄인다 */
+  const showPage = useCallback(() => setCompact((small) => {
+    if (!small) shrunk.current = true;
+    return true;
+  }), []);
   const go = useCallback(
     (href: string) => {
+      showPage();
       goingTo.current = href.split("?")[0];
       router.push(href);
     },
-    [router],
+    [router, showPage],
   );
 
   const checkedQty = useCallback((skuId: number): number | null => {
@@ -208,6 +215,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         } else if (a.type === "SELECT_COLOR" || a.type === "SELECT_SIZE") {
           setAiFocus(a.type === "SELECT_COLOR" ? { styleNo: a.styleNo, colorCd: a.colorCd } : { styleNo: a.styleNo, skuId: a.skuId });
           if (!window.location.pathname.endsWith(`/products/${a.styleNo}`)) go(productHref(a.styleNo));
+          else showPage();
         } else if (a.type === "ADD_TO_BAG") {
           const sku = await readSku(a.skuId);
           const before = checkedQty(a.skuId);
@@ -228,7 +236,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         }
       }
     },
-    [go, add, read, checkedQty],
+    [go, showPage, add, read, checkedQty],
   );
 
   // 끝난 답: 읽어 주고, 동작은 한 번만 (createActionGate)
@@ -357,6 +365,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     spoken.current ??= "";
     const key = c.ask(q, context, follow);
     if (key) {
+      if (shrunk.current) setCompact(false);
+      shrunk.current = false;
       gate.arm(key);
       setText("");
     }
@@ -462,7 +472,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const turns = showAll ? c.turns : c.turns.slice(-1);
   const state = listening ? interim || "듣고 있어요…" : speaking ? "읽고 있어요…" : mode === "voice" ? "마이크 꺼짐" : "";
   return (
-    <section className={`${styles.dock} ${cards.length && !compact ? styles.results : ""} ${compact ? styles.compact : ""}`} aria-label="음성 쇼핑" lang="ko" data-voice-dock="full">
+    <section className={`${styles.dock} ${cards.length && !compact ? styles.results : ""} ${compact ? styles.compact : ""}`} aria-label="음성 쇼핑" lang="ko" data-voice-dock="full" data-voice-tall={(cards.length > 0 && !compact) || undefined}>
       <div className={styles.row}>
         <h2 ref={heading} tabIndex={-1}>
           음성 쇼핑
@@ -483,7 +493,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           />
           <span>답을 소리로 읽기</span>
         </label>
-        <button type="button" className={form.textLink} aria-expanded={!compact} aria-controls="voice-log" onClick={() => setCompact(!compact)}>
+        <button type="button" className={form.textLink} aria-expanded={!compact} aria-controls="voice-log" onClick={() => (shrunk.current = false, setCompact(!compact))}>
           {compact ? "크게" : "작게"}
         </button>
       </div>

@@ -97,6 +97,11 @@ body:has([data-voice-dock="full"]) {
   padding-bottom: 50dvh;
 }
 
+/* 상품 결과를 크게 보일 때의 높이 (VoiceDock.module.css.results) */
+body:has([data-voice-tall]) {
+  padding-bottom: 85dvh;
+}
+
 body:has([data-voice-dock="small"]) {
   padding-bottom: 80px;
 }

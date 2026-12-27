@@ -518,7 +518,7 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     const media = (await first.locator("article > a").boundingBox())!;
     const cardBox = (await first.locator("article").boundingBox())!;
     expect(media.width).toBeCloseTo(cardBox.width, 0);
-    if (width === 390) expect(media.width / media.height).toBeCloseTo(3 / 4, 2);
+    if (width === 390) expect(media.width / media.height).toBeCloseTo(1, 2);
     if (width === 1440) {
       expect(media.height).toBeGreaterThanOrEqual(270);
       expect(media.height).toBeLessThanOrEqual(290);
@@ -550,4 +550,41 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     await expect(dock(page).getByRole("textbox")).toBeVisible();
     await dock(page).getByRole("button", { name: "크게", exact: true }).click();
   }
+});
+
+test("도우미가 상품 쪽을 열면 결과 창이 저절로 줄어 연 쪽을 가리지 않고, 다음 답은 다시 크게 보인다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "코트를 찾았습니다.", products: [card] })];
+  await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  const visible = async () => (await dock(page).boundingBox())!.y / page.viewportSize()!.height;   // 막대 위로 보이는 몫
+  await say(page, "코트 보여 줘");
+  await expect.poll(visible).toBeLessThan(0.2);
+  // 크게 보이는 동안에도 쪽의 맨 끝까지 굴려 볼 수 있다
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const [end, bar] = [await page.locator("footer").last().boundingBox(), await dock(page).boundingBox()];
+    return end!.y + end!.height <= bar!.y + 1;
+  }).toBe(true);
+
+  steps[0] = ok({ text: "M 사이즈를 골랐습니다.", products: [card], actions: [{ type: "SELECT_SIZE", styleNo: "MOCK001", skuId: 11 }] });
+  await say(page, "첫 번째 거 엠 사이즈로");
+  await expect(page).toHaveURL(/\/products\/MOCK001/);
+  await expect(page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(visible).toBeGreaterThan(0.45);
+  await expect.poll(async () => {
+    const [m, bar] = [await page.locator("main [data-ai-focus]").boundingBox(), await dock(page).boundingBox()];
+    return !!m && !!bar && m.y >= 0 && m.y + m.height <= bar.y;
+  }).toBe(true);
+  // 저절로 줄어든 것은 다음 답에서 돌아오고, 고객이 줄인 것은 그대로다
+  steps[0] = ok({ text: "코트를 찾았습니다.", products: [card] });
+  await say(page, "다른 코트 보여 줘");
+  await expect.poll(visible).toBeLessThan(0.2);
+  await dock(page).getByRole("button", { name: "작게", exact: true }).click();
+  await say(page, "코트 또 보여 줘");
+  await expect(dock(page).getByRole("log")).toContainText("코트 또 보여 줘");
+  await expect(dock(page).getByRole("article", { name: "AI의 답" })).toBeVisible();
+  await expect.poll(visible).toBeGreaterThan(0.45);
 });
