@@ -17,7 +17,7 @@ export function ContestListPage() {
     <>
       <h1 className={styles.title}>AI 쇼핑 대회</h1>
       <AiTabs />
-      <p className={form.small}>가상 고객이 격리된 시험 쇼핑몰에서 저마다 다른 과제를 하는 기록입니다. 이 사이트의 주문과 재고는 바뀌지 않습니다.</p>
+      <p className={form.small}>가상 고객이 격리된 시험 쇼핑몰에서 저마다 다른 과제를 하는 기록입니다. 이 사이트의 주문과 재고는 바뀌지 않습니다. 회차마다 과제 글과 도구가 다를 수 있어, 회차끼리 성적을 견주는 표가 아닙니다.</p>
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!!data?.unreadableCnt && <p className={form.alert} role="alert">읽지 못한 대회 기록이 {num(data.unreadableCnt)}개 있습니다. 나머지만 보입니다.</p>}
       <div className={`${table.wrap} ${styles.gapTop}`}>

@@ -16,6 +16,7 @@ async function open(page: Page, body: object) {
   await page.goto(`${ADMIN}/ai/contests`);
   await expect(page.getByRole("alert")).toContainText("읽지 못한 대회 기록이 1개");
   await expect(page.getByRole("row", { name: /r97/ })).toContainText("테스트 모델");
+  await expect(page.getByText("회차끼리 성적을 견주는 표가 아닙니다")).toBeVisible();
   await page.getByRole("link", { name: "r97" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("테스트 모델 · 실제 AI 결과가 아님");
 }
