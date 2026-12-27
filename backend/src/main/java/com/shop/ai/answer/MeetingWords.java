@@ -136,7 +136,7 @@ public final class MeetingWords {
 
     /** 가장 많은 상태 하나. 상태마다의 건수는 표에 있다 */
     private static String most(Outcome o) {
-        return o.rows().stream().filter(r -> r.get("status") != null && Ko.num(r.get("count")) > 0).max(java.util.Comparator.comparingLong(r -> Ko.num(r.get("count")))).map(r -> " 가장 많은 상태는 " + r.get("status") + "(" + Ko.n(r.get("count")) + "건)입니다.").orElse("");
+        return o.rows().stream().filter(r -> r.get("status") != null).max(java.util.Comparator.comparingLong(r -> Ko.num(r.get("count")))).map(r -> " 가장 많은 상태는 " + r.get("status") + "(" + Ko.n(r.get("count")) + "건)입니다.").orElse("");
     }
 
     /** 한 창고가 0이어도 다른 창고에 남아 있으면 품절이 아니다: 합계와 창고별 수를 함께 쓴다 */

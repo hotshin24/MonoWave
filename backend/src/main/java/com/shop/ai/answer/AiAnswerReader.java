@@ -1162,11 +1162,10 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
-            s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
+            s = typed ? ZeroStatus.known(NumberWords.digits(s), seen) : ShopTalk.digits(s);
             if (general && (PERSONAL.matcher(s).find() || SOMEONE.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
-            if (typed && ZeroStatus.wrong(s, seen)) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000
             // 기간의 끝날은 이번에 조회한 날이어야 한다. 자료를 읽은 날(27일)이 우연히 맞아 "12월 14일부터 27일까지"가 지나가지 않게
             if (typed && NEXT_DAY.matcher(rest).results().anyMatch(m -> m.group(3).matches(".*(?:부터|에서|[~∼〜–—-]).*") && !read.contains(two(m.group(1)) + "-" + two(m.group(4).replace("일", ""))))) return false;

@@ -260,18 +260,21 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("0건으로 센 상태는 0건이라고 답할 수 있다. 다른 수로 바꾸면 빠진다 (시험대 운영-3)")
+    @DisplayName("세어 보니 없는 상태는 0건이라고 답할 수 있다. 건이 있는 상태, 기한이 지난 것, 남은 일을 0건이나 없다고 하면 전처럼 빠진다 ")
     void zeroIsAnAnswer() {
-        Outcome o = new Outcome("order_status", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 28, 0, 40), List.of(Map.of("status", "완료", "count", 1202), Map.of("status", "결제 만료", "count", 4), Map.of("status", "결제 대기", "count", 0L)),
-                Map.of("total", 1206), Map.of("period", "전체"), 3, false);
+        LocalDateTime at = LocalDateTime.of(2026, 12, 28, 0, 40);
+        Outcome o = new Outcome("order_status", null, Map.of(), null, null, null, at, List.of(Map.of("status", "완료", "count", 1202), Map.of("status", "결제 만료", "count", 4), Map.of("status", "배송 중", "count", 14)),
+                Map.of("total", 1220), Map.of("period", "전체", "note", "상태는 지금 상태다. 세었지만 건이 없는 것: 결제 대기, 배송 완료, 출고 준비."), 3, false);
+        Outcome late = new Outcome("open_refunds", null, Map.of(), null, null, null, at, List.of(Map.of("status", "처리 중", "count", 5, "lateCnt", 3)), Map.of("total", 5, "lateCnt", 3), Map.of("note", "세었지만 건이 없는 것: 요청, 보류."), 1, false);
         Rules rules = new Rules(List.of("ORD_ORDER:READ"), Map.of("count", "건수"), Map.of(), Map.of("order_status", "주문 상태"), true);
-        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "지금 결제를 기다리는 주문은 몇 건이야?", Map.of("r1", o), rules).text();
-        assertThat(said.apply("지금 결제 대기인 주문은 0건입니다.")).contains("결제 대기인 주문은 0건입니다");
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "지금 결제를 기다리는 주문은 몇 건이야?", Map.of("r1", o), rules).text(),
+                refund = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "끝나지 않은 환불은?", Map.of("r1", late), rules).text();
+        for (String ok : List.of("지금 결제 대기인 주문은 0건입니다.", "결제 대기 주문은 0건입니다.", "결제 만료는 4건, 결제 대기는 0건입니다.")) assertThat(said.apply(ok)).as(ok).contains("0건");
         assertThat(said.apply("지금 결제를 기다리는 주문은 없습니다.")).contains("없습니다");
-        assertThat(said.apply("지금 결제 대기인 주문은 7건입니다.")).doesNotContain("7건");
-        assertThat(said.apply("결제 만료된 주문은 0건입니다.")).as("4건이 있다").doesNotContain("0건");
-        assertThat(said.apply("완료 주문은 1,202건이고 결제 대기는 0건입니다.")).contains("0건");
-        assertThat(said.apply("결제 만료는 4건, 결제 대기는 0건입니다.")).contains("0건");
+        for (String no : List.of("배송 중인 주문은 0건입니다.", "결제 만료된 주문은 0건입니다.", "만료된 주문은 0건입니다.", "주문은 모두 12건입니다.", "주문 1건의 배송이 완료되었습니다.", "처리할 주문이 없습니다.", "남은 주문이 없습니다.", "결제 대기인 주문은 7건입니다."))
+            assertThat(said.apply(no)).as(no).doesNotContain(no.replaceAll("[.]$", ""));
+        assertThat(refund.apply("보류인 환불은 0건입니다.")).contains("0건");
+        assertThat(refund.apply("기한이 지난 환불은 0건입니다.")).doesNotContain("0건");
     }
 
     @Test

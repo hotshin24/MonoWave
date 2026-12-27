@@ -4,6 +4,7 @@ import com.shop.admin.home.AdminHomeService;
 import com.shop.admin.query.AdminPaymentQueryService;
 import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.query.AdminStockQueryService;
+import com.shop.ai.answer.ZeroStatus;
 import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Param;
@@ -188,12 +189,10 @@ public class OperationsTools {
                 "ORD_ORDER", Scope.NONE, true, Set.of("status", "count", "total"), MAX_ROWS, c -> {
             boolean all = c.code("period") == null && c.date("from") == null && c.date("to") == null;
             ToolKit.Period p = all ? null : c.code("period") != null ? StatTools.asked(c, home.today(), 366) : ToolKit.period(c, home.today(), 366);
-            List<Map<String, Object>> rows = new java.util.ArrayList<>(home.orderStatuses(all ? null : p.from(), all ? null : p.to()).stream()
-                    .map(m -> row("status", ToolKit.name(codes, "ORDER_STATUS", m.get("ORDER_STATUS_CD")), "count", ToolKit.num(m.get("CNT")))).toList());
-            // 한 건도 없는 상태를 빼면 "그런 상태가 없다"로 읽는다. 0건도 센 결과라 줄로 준다 (시험대 운영-3)
-            missing(rows, "status", "ORDER_STATUS", codes.values("ORDER_STATUS").keySet()).forEach(n -> rows.add(row("status", n, "count", 0L)));
+            List<Map<String, Object>> rows = home.orderStatuses(all ? null : p.from(), all ? null : p.to()).stream()
+                    .map(m -> row("status", ToolKit.name(codes, "ORDER_STATUS", m.get("ORDER_STATUS_CD")), "count", ToolKit.num(m.get("CNT")))).toList();
             Map<String, Object> cond = all ? row("period", "전체") : row("from", p.from(), "to", p.to());
-            cond.put("note", "상태는 지금 상태다. 들어온 날의 상태가 아니다.");
+            cond.put("note", "상태는 지금 상태다. 들어온 날의 상태가 아니다." + zeros(rows, "status", "ORDER_STATUS", codes.values("ORDER_STATUS").keySet()));
             return new Rows(rows, rows.size(), row("total", total(rows, "count")), cond);
         });
     }
@@ -255,15 +254,10 @@ public class OperationsTools {
     /** 끝나지 않은 출고의 상태. 조회(countOpenShipments)의 조건과 같다. 끝난 상태를 0건이라고 하지 않으려고 따로 둔다 */
     static final List<String> OPEN_SHIPMENT = List.of("AWAITING_DISPATCH", "SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED", "COURIER_RETURNING");
 
-    /** 세었는데 한 건도 없어 줄이 없는 상태의 이름 */
-    private List<String> missing(List<Map<String, Object>> rows, String key, String group, java.util.Collection<String> counted) {
-        return counted.stream().map(x -> ToolKit.name(codes, group, x)).filter(n -> rows.stream().noneMatch(r -> n.equals(r.get(key)))).toList();
-    }
-
-    /** 줄에 없는 것은 0건이라는 말. 줄이 비었는지로 "없다"를 판단하는 곳이 있어 0건의 줄은 더하지 않는다 */
+    /** 세었는데 한 건도 없는 것의 이름. 빼고 주면 "그런 상태가 없다"로 읽는다 (시험대 운영-3). 0의 줄이나 수를 주면 답의 검사가 느슨해지므로 이름만 준다 */
     private String zeros(List<Map<String, Object>> rows, String key, String group, java.util.Collection<String> counted) {
-        List<String> none = missing(rows, key, group, counted);
-        return none.isEmpty() ? "" : " 0건인 것: " + String.join(", ", none) + ".";
+        List<String> none = counted.stream().map(x -> ToolKit.name(codes, group, x)).filter(n -> rows.stream().noneMatch(r -> n.equals(r.get(key)))).toList();
+        return none.isEmpty() ? "" : " 세었지만 " + ZeroStatus.NONE + String.join(", ", none) + ".";
     }
 
     private static long total(List<Map<String, Object>> rows, String key) { return rows.stream().mapToLong(m -> ToolKit.num(m.get(key))).sum(); }

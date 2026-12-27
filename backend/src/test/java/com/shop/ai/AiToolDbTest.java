@@ -383,24 +383,27 @@ class AiToolDbTest {
     }
 
     @Test
-    @DisplayName("한 건도 없는 상태도 0건으로 알린다: 주문 상태는 줄로, 나머지는 안내 글로. 끝난 출고와 끝난 환불은 세지 않은 것이라 0건이라고 하지 않는다 (시험대 운영-3)")
+    @DisplayName("한 건도 없는 상태의 이름을 안내에 적는다. 줄 수와 합계는 그대로다. 끝난 출고와 끝난 환불은 세지 않은 것이라 없다고 하지 않는다 (시험대 운영-3)")
     void zeroStatuses() {
-        List<Map<String, Object>> before = jdbc.queryForList("SELECT ORDER_ID, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_STATUS_CD = 'PAYMENT_PENDING'");
         Outcome o = call(root, tools, "order_status", Map.of("from", "2026-01-01", "to", "2026-01-02"));
-        assertThat(o.rows()).hasSize(codes.values("ORDER_STATUS").size()).allSatisfy(r -> assertThat(((Number) r.get("count")).longValue()).isZero()).anySatisfy(r -> assertThat(r).containsEntry("status", "결제 대기"));
+        assertThat(o.rows()).isEmpty();
         assertThat(sum(o, "total")).isZero();
+        assertThat(o.conditions().get("note").toString()).contains("건이 없는 것: ", "결제 대기", "배송 중").doesNotContainPattern("[0-9]");
         Outcome all = call(root, "order_status");
-        assertThat(all.rows()).hasSize(codes.values("ORDER_STATUS").size()).filteredOn(r -> "결제 대기".equals(r.get("status"))).singleElement().satisfies(r -> assertThat(((Number) r.get("count")).longValue()).isEqualTo(before.size()));
-        assertThat(all.rows().stream().mapToLong(r -> ((Number) r.get("count")).longValue()).sum()).isEqualTo(n("SELECT COUNT(*) FROM ORD_ORDER"));
+        String told = all.conditions().get("note").toString();
+        java.util.Set<String> has = new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT ORDER_STATUS_CD FROM ORD_ORDER", String.class));
+        assertThat(all.rows()).hasSize(has.size());
+        String list = told.contains("건이 없는 것: ") ? told.substring(told.indexOf("건이 없는 것: ") + 9).replaceAll("[.]$", "") : "";
+        assertThat(List.of(list.split(", "))).containsExactlyInAnyOrderElementsOf(codes.values("ORDER_STATUS").entrySet().stream().filter(e -> !has.contains(e.getKey())).map(e -> e.getValue().codeNm).toList());
 
         for (var t : Map.of("open_shipments", "SHIPMENT_STATUS_CD FROM DLV_SHIPMENT", "open_refunds", "REFUND_REQUEST_STATUS_CD FROM PAY_REFUND_REQUEST", "inquiry_status", "INQUIRY_STATUS_CD FROM CLM_INQUIRY", "hold_reasons", "HOLD_REASON_CD FROM ORD_ORDER").entrySet()) {
             Outcome x = call(root, t.getKey());
             String note = x.conditions().get("note").toString(), group = Map.of("open_shipments", "SHIPMENT_STATUS", "open_refunds", "REFUND_REQUEST_STATUS", "inquiry_status", "INQUIRY_STATUS", "hold_reasons", "ORDER_HOLD_REASON").get(t.getKey());
             java.util.Set<String> used = new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT " + t.getValue(), String.class));
-            String zero = note.contains("0건인 것: ") ? note.substring(note.indexOf("0건인 것: ") + 7).replaceAll("[.]$", "") : "";
+            String zero = note.contains("건이 없는 것: ") ? note.substring(note.indexOf("건이 없는 것: ") + 9).replaceAll("[.]$", "") : "";
             for (String nm : zero.isEmpty() ? List.<String>of() : List.of(zero.split(", "))) {
                 String cd = codes.values(group).entrySet().stream().filter(e -> nm.strip().equals(e.getValue().codeNm)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new AssertionError(t.getKey() + " " + nm));
-                if (!t.getKey().equals("hold_reasons")) assertThat(used).as(t.getKey() + "가 0건이라고 한 상태").doesNotContain(cd);
+                if (!t.getKey().equals("hold_reasons")) assertThat(used).as(t.getKey() + "가 없다고 한 상태").doesNotContain(cd);
                 assertThat(List.of("DELIVERED", "LOST", "CANCELED_BEFORE_DISPATCH", "COMPLETED", "DISPATCH_VOIDED", "CLOSED_MIXED", "COURIER_RETURNED")).as("세지 않은 상태").doesNotContain(cd);
             }
         }
