@@ -34,7 +34,11 @@ export function cause(c: ContestCustomer): string | null {
 }
 /** 모델에 보내지 않으려고 바꾼 자리표시를 사람이 읽을 말로 */
 export const goal = (s: string) => s.replace(/\{\{email\}\}/g, "(가린 이메일)").replace(/\{\{phone\}\}/g, "(가린 전화번호)");
-export const seconds = (ms: number | null | undefined) => (typeof ms !== "number" ? "-" : ms < 60_000 ? `${(ms / 1000).toFixed(1)}초` : `${Math.floor(ms / 60_000)}분 ${Math.round((ms % 60_000) / 1000)}초`);
+export const seconds = (ms: number | null | undefined) => {
+  if (typeof ms !== "number") return "-";
+  const s = Math.round(ms / 1000);   // 분과 초를 나누기 전에 반올림한다 (4분 60초가 나오지 않게)
+  return ms < 59_950 ? `${(ms / 1000).toFixed(1)}초` : `${Math.floor(s / 60)}분 ${s % 60}초`;
+};
 export function stuck(c: ContestCustomer): string {
   if (!c.started) return "-";
   const s = c.steps.find((x) => x.error);
