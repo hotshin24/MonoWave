@@ -757,6 +757,21 @@ public class AiAnswerReader {
         for (JsonNode n : t.path("rows")) if (n.isInt() && n.asInt() >= 0 && n.asInt() < o.rows().size()) picked.add(n.asInt());
         if (picked.isEmpty() && fill) for (int i = 0; i < Math.min(TABLE_ROWS, o.rows().size()); i++) picked.add(i);
         if (picked.isEmpty()) return null;
+        if (!rules.meeting()) {
+            String said = Periods.honest(t.path("title").asString("").strip(), evidence.values());
+            Table two = PeriodTable.instead(o, cols, picked.size(), ok.text(said) && !Completion.unsupported(said, evidence.values(), rules.labels()) ? said : "", rules.labels());
+            if (two != null) {
+                ok.numbers.add(BigDecimal.valueOf(two.rows().size()));
+                return two;
+            }
+        }
+        if (o.tool().equals("sales_stat")) for (String k : List.of("segment", "date")) if (!cols.contains(k) && plain(o, k)) {   // 무엇의 줄인지 없는 표는 읽을 수 없다
+            List<String> all = new ArrayList<>(cols);
+            all.addFirst(k);
+            cols.clear();
+            cols.addAll(all);
+            break;
+        }
         List<List<String>> rows = new ArrayList<>();
         List<String> paths = new ArrayList<>();
         for (int i : picked) {
