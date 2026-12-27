@@ -102,10 +102,10 @@ test("관제 권한이 없으면 앞 회차에도 실행 내역이 없다", asyn
 
 test("[시연] 앞 에이전트가 넘긴 자료: 넘긴 표의 줄 수, 기간, 상품을 보이고, 기록이 없던 답과 읽지 못한 답에는 구역이 없다", async ({ page }) => {
   await adminSession(page, ["SYS_AI:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["아침 회의"] }], 200, true);
-  const cds = ["SALES_ANALYST", "OPERATIONS_ASSISTANT"], base = answer(cds) as { answer: { meeting: object } };
+  const cds = ["SALES_ANALYST", "OPERATIONS_ASSISTANT"], base = answer(cds) as unknown as { answer: { meeting: object } };
   const line = { from: "SALES_ANALYST", to: "OPERATIONS_ASSISTANT", tables: [{ title: "판매 순위", rows: 5, leftOut: 2 }], styleNos: ["A1", "A2", "A3", "A4", "A5", "A6"], periods: ["2026-12-21 ~ 2026-12-27"] };
   let handed: unknown = [line];
-  await fakeAi(page, "admin", [base]);
+  await fakeAi(page, "admin", [answer(cds)]);
   await page.route(/\/api\/admin\/ai\/runs\/[^/]+$/, (r) => json(r, { runNo: r.request().url().split("/").pop(), conversationNo: "C1", ...base, answer: { ...base.answer, meeting: { ...base.answer.meeting, ...(handed === undefined ? {} : { handed }) } } }));
   const ask = async () => { await page.goto(`${ADMIN}/ai/meeting`); await send(page, "잘 팔린 상품의 재고를 확인해 주세요."); await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible(); };
   const part = page.getByRole("region", { name: "앞 에이전트가 넘긴 자료" });
