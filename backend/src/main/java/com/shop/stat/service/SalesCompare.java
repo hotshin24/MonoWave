@@ -61,6 +61,22 @@ public final class SalesCompare {
         return new Parts(order, now.paidAmt() - before.paidAmt() - order, before.canceledAmt() - now.canceledAmt());
     }
 
+    /** 물은 사람이 말한 원가율로 계산한 값. 실제 원가가 아니다. 부가세를 뺀 금액 */
+    public record Assumed(long netSalesExVat, long cost, long profit, BigDecimal profitRt) {}
+
+    /**
+     * 매출총이익의 가정 계산. 원가율은 할인 전 상품 판매가에서 원가가 차지하는 몫이고 두 기간에 똑같이 쓴다.
+     * 남은 상품의 판매가 = 상품 판매가 × (순매출 ÷ 결제 금액): 취소·환불된 만큼 상품이 돌아와 원가도 빠진다고 본다. 판매가와 순매출은 부가세 10%가 든 값이라 1.1로 나눈다.
+     * 순매출이 0 이하면 남은 상품을 알 수 없어 계산하지 않는다(null). 자료가 바뀌지 않으면 같은 값이다.
+     */
+    public static Assumed assume(long productSalesAmt, Totals t, int costRt) {
+        if (t.paidAmt() <= 0 || t.netSales() <= 0) return null;
+        BigDecimal vat = new BigDecimal("1.1"), net = BigDecimal.valueOf(t.netSales());
+        long exVat = net.divide(vat, 0, RoundingMode.HALF_UP).longValue();
+        long cost = BigDecimal.valueOf(productSalesAmt).multiply(net).multiply(BigDecimal.valueOf(costRt)).divide(BigDecimal.valueOf(t.paidAmt()).multiply(vat).multiply(BigDecimal.valueOf(100)), 0, RoundingMode.HALF_UP).longValue();
+        return new Assumed(exVat, cost, exVat - cost, BigDecimal.valueOf(exVat - cost).multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(exVat), 1, RoundingMode.HALF_UP));
+    }
+
     public static boolean few(Totals before, Totals now) { return Math.min(before.orderCnt(), now.orderCnt()) < FEW_ORDERS; }
 
     /** 기간마다의 상품(또는 묶음) 하나 */

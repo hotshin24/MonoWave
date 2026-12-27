@@ -51,7 +51,7 @@ class AiToolPermissionTest {
     @DisplayName("DB가 쓰기를 막아 주지 못하는(읽기 전용이 아닌) 도구는 임시 테이블을 만들 수 있는 매출·상품·가입 통계와 전체 매출 시뮬레이션뿐이다")
     void onlyThreeAreNotReadOnly() {
         assertThat(catalog().definitions("FAKE").values().stream().flatMap(d -> d.tools().stream())
-                .filter(t -> !t.readOnly()).map(AiTool::name).collect(Collectors.toSet())).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "simulate_sales");
+                .filter(t -> !t.readOnly()).map(AiTool::name).collect(Collectors.toSet())).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "assumed_profit", "simulate_sales");
     }
 
     private static String line(String agent, AiTool t) {

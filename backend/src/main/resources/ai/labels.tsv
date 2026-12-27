@@ -175,6 +175,13 @@ previousRefundCnt	앞 기간에 끝난 환불	건
 canceledShareRt	취소·환불 비중	%
 returnedRt	판매 수량 대비 반품	%
 canceledRt	판매 수량 대비 취소	%
+assumedCostRt	가정한 원가율	%
+assumedNetSalesAmt	부가세를 뺀 순매출 (가정 계산)	원
+assumedCostAmt	원가 (가정)	원
+assumedProfitAmt	매출총이익 (가정)	원
+assumedProfitRt	매출총이익률 (가정)	%
+assumedProfitDiffAmt	매출총이익 차이 (가정)	원
+assumedProfitRtDiff	매출총이익률 차이 (가정)	%p
 decidedAt	결재 시각	
 withdrawn	철회함	
 state	적용 상태	

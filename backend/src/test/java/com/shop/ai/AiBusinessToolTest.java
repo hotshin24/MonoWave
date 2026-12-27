@@ -496,6 +496,25 @@ class AiBusinessToolTest {
         assertThat(cond(r).get("compareNote").toString()).contains("순매출이 아니다");
     }
 
+    @Test
+    @DisplayName("원가율 가정: 말한 원가율로만 계산하고 실제 값과 이름을 나눈다. 할인이 없으면 이익률은 100에서 원가율을 뺀 값이고, 할인이 크면 그만큼 낮다. DB의 원가를 읽지 않는다")
+    void assumedProfit() {
+        when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(List.of(with(sale("2026-12-05", "PC", 1_100_000, 10, 0), "productSalesAmt", 1_100_000L)));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(List.of(with(sale("2026-11-28", "PC", 440_000, 8, 440_000), "productSalesAmt", 1_100_000L)));   // 20% 할인해 880,000원을 받고 절반을 돌려줌
+        Rows r = run(stat(500), "assumed_profit", "costRt", 40, "from", day("2026-12-05"), "compare", "Y");
+        assertUnits(r);
+        assertThat(r.rows().get(0)).containsEntry("netSales", 1_100_000L).containsEntry("assumedNetSalesAmt", 1_000_000L).containsEntry("assumedCostAmt", 400_000L).containsEntry("assumedProfitAmt", 600_000L).containsEntry("assumedProfitRt", new BigDecimal("60.0"));
+        // 남은 상품의 판매가 550,000원 → 부가세를 빼고 500,000원 → 원가 200,000원. 순매출 400,000원
+        assertThat(r.rows().get(1)).containsEntry("assumedCostAmt", 200_000L).containsEntry("assumedProfitAmt", 200_000L).containsEntry("assumedProfitRt", new BigDecimal("50.0"));
+        assertThat(r.summary()).containsEntry("assumedCostRt", 40).containsEntry("assumedProfitDiffAmt", 400_000L).containsEntry("assumedProfitRtDiff", new BigDecimal("10.0"));
+        assertThat(cond(r).get("note").toString()).contains("가정").contains("실제 원가가 달라졌는지는 알 수 없다").contains("영업이익이 아니다");
+        assertThat(cond(r)).containsEntry("assumption", "원가율 40%");
+        for (Rows x : List.of(r)) x.rows().forEach(m -> m.keySet().stream().filter(k -> !List.of("segment", "netSales").contains(k)).forEach(k -> assertThat(AgentTexts.labels().get(k).name()).as(k).contains("가정")));
+        // 팔린 것이 없으면 0원의 이익이라고 하지 않는다
+        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(full("2026-12-04", 1));
+        assertThat(run(stat(500), "assumed_profit", "costRt", 40, "from", day("2026-12-04"), "to", day("2026-12-04")).rows()).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("assumedProfitAmt", "assumedProfitRt"));
+    }
+
     private static Map<String, Object> goods(long id, long qty, long amt, long canceled, long returned) {
         return row("rank", id, "keyId", id, "keyCd", "MW26FWCT00" + id, "keyNm", "상품" + id, "orderQty", qty, "orderAmt", amt, "canceledQty", canceled, "canceledAmt", 0L, "returnedQty", returned);
     }
@@ -769,7 +788,7 @@ class AiBusinessToolTest {
         }
         assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "compare_products");
         assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(10).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
-        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "simulate_sales");
+        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "assumed_profit", "simulate_sales");
     }
 
     @Test

@@ -57,7 +57,7 @@ public class StatTools {
         this.clock = clock;
     }
 
-    public List<AiTool> all() { return List.of(sales(), products(), members(), attribution()); }
+    public List<AiTool> all() { return List.of(sales(), products(), members(), attribution(), assumedProfit()); }
 
     /** 무엇과 비교할지 사용자가 정한 기간. 말하지 않으면 서버가 정한다 */
     private static List<Param> against() {
@@ -210,7 +210,7 @@ public class StatTools {
                 sum.put("bestNetSales", b.get("netSales"));
             });
             Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch),
-                    "note", today(p, "테스트 계정 주문은 빠져 있다. 원가 자료가 없어 이익은 알 수 없다."));
+                    "note", today(p, "테스트 계정 주문은 빠져 있다. 원가 자료가 없어 이익은 알 수 없다. 원가율을 말하면 그 값으로 가정해 계산할 수 있다."));
             coverage(cond, asked(() -> stats.salesCoverage(p.from(), p.to())));
             Map<String, Sum> now = byChannel(raw), before = null;
             List<Map<String, Object>> rawNow = raw, rawBefore = null;
@@ -255,6 +255,50 @@ public class StatTools {
             List<Map<String, Object>> parts = split.equals("REFUND_REASON") ? refundParts(p, pNow, pBefore, ch, cond) : raws ? paidParts(split, p, pNow, pBefore, ch, cond) : split.equals("DISCOUNT") ? discountParts(raw, rawNow, rawBefore) : split.equals("CUSTOMER") ? customerParts(raw, rawNow, rawBefore) : parts(split, raw, rawNow, rawBefore, cond);
             return new Found(parts, parts.size(), sum, cond);
         });
+    }
+
+    private static final String ASSUMPTION = "실제 자료는 netSales뿐이고 assumed로 시작하는 값은 모두 물은 사람이 말한 원가율로 계산한 가정이다. 회사의 원가 자료가 아니다."
+            + " 원가율은 할인 전 상품 판매가에서 원가가 차지하는 몫으로 보고 모든 상품과 두 기간에 똑같이 썼다. 취소·환불된 상품은 원가도 돌아온 것으로 보았고 부가세를 뺐다."
+            + " 결제 수수료, 배송비, 광고비, 인건비는 빼지 않아 영업이익이 아니다. 원가율이 같다고 보았으므로 이익률의 차이는 할인과 배송비의 비중이 달라진 것에서만 나온다. 실제 원가가 달라졌는지는 알 수 없다.";
+
+     
+    private AiTool assumedProfit() {
+        List<Param> params = new ArrayList<>(List.of(Param.number("costRt", "원가율(%). 사용자가 말한 값만. 말하지 않았으면 이 도구를 부르지 말고 원가율을 묻는다", true, 1, 99).notKept()));
+        params.addAll(period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
+        params.addAll(against());
+        return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 매출총이익을 계산한 가정. 회사의 실제 원가나 이익이 아니다. 비교하면 두 기간을 같은 원가율로 계산한다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
+                Set.of("segment", "netSales", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
+            Period p = asked(c, MAX_GROUPED_DAYS);
+            String ch = c.code("channel");
+            int rt = c.number("costRt", 0);
+            Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch), "assumption", "원가율 " + rt + "%", "note", today(p, ASSUMPTION));
+            String unsaid = SimulationTools.unsaid(c);
+            if (unsaid != null) cond.put("unsaidNote", unsaid);
+            coverage(cond, asked(() -> stats.salesCoverage(p.from(), p.to())));
+            Period now = p, before = null;
+            if (compared(c)) {
+                Compare q = compare(c, p, MAX_GROUPED_DAYS, cond, "매출", x -> asked(() -> stats.salesCoverage(x.from(), x.to())).missingDates().size());
+                if (q.ok()) {
+                    now = q.now();   // 오늘이 들었으면 오늘을 뺀 기간끼리
+                    before = q.before();
+                }
+            }
+            List<Map<String, Object>> rows = new ArrayList<>();
+            SalesCompare.Assumed a = profitRow(rows, now, ch, rt), b = before == null ? null : profitRow(rows, before, ch, rt);
+            Map<String, Object> sum = row("assumedCostRt", rt);
+            if (a != null && b != null) sum.putAll(row("assumedProfitDiffAmt", a.profit() - b.profit(), "assumedProfitRtDiff", a.profitRt().subtract(b.profitRt())));
+            return new Found(rows, rows.size(), sum, cond);
+        });
+    }
+
+    private SalesCompare.Assumed profitRow(List<Map<String, Object>> rows, Period p, String ch, int rt) {
+        List<Map<String, Object>> raw = asked(() -> stats.sales(p.from(), p.to(), ch));
+        Sum s = Sum.of(raw);
+        SalesCompare.Assumed x = SalesCompare.assume(add(raw, "productSalesAmt"), s.totals(), rt);
+        Map<String, Object> m = row("segment", p.from().equals(p.to()) ? p.from().toString() : p.from() + " ~ " + p.to(), "netSales", s.netSales());
+        if (x != null) m.putAll(row("assumedNetSalesAmt", x.netSalesExVat(), "assumedCostAmt", x.cost(), "assumedProfitAmt", x.profit(), "assumedProfitRt", x.profitRt()));
+        rows.add(m);
+        return x;
     }
 
     private static final List<String> WEEKDAYS = List.of("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일");
