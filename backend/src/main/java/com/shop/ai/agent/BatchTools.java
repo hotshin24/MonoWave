@@ -125,13 +125,19 @@ public class BatchTools {
     static String safe(String s) {
         if (s == null) return null;
         if (s.matches("(?s)[0-9]{4,5}: .*")) return "DB 오류 번호 " + s.substring(0, s.indexOf(':'));
-        boolean listed = s.startsWith("실패 ");   // "실패 2건: 대상:번호 오류코드, …"는 배치가 적은 목록이라 낱말 하나짜리 코드도 이름이 아니다
-        // 모르는 한글이 섞인 문장은 낱말을 골라 남기면 뜻이 달라진다("처리하지 못함"의 못함이 빠짐). 그때는 실패와 건수, 코드만 남긴다
-        boolean unknown = PIECE.matcher(s).results().anyMatch(r -> r.group().matches(".*[가-힣].*") && !sendable(r.group(), listed));
-        String m = PIECE.matcher(s).replaceAll(r -> sendable(r.group(), listed) && !(unknown && ERROR_WORDS.contains(r.group()) && !r.group().equals("실패")) ? r.group() : "");
-        m = m.replaceAll("\\(\\s*\\)", "").replaceAll("\\s+(?=[,:;)])|(?<=\\()\\s+", "").replaceAll(":{2,}", ":").replaceAll("(?<=[A-Za-z_]):(?=[\\s,;)]|$)", "").replaceAll("(?:[,;]\\s*){2,}", ", ").replaceAll("\\s+", " ").replaceAll("^[\\s,:;]+|[\\s,:;]+$", "");
+        String t = s.replaceAll("(?<=[0-9]),(?=[0-9]{3})", "");   // "1,234건"이 "234건"이 되지 않게
+        boolean listed = t.startsWith("실패 ");   // "실패 2건: 대상:번호 오류코드, …"는 배치가 적은 목록이라 낱말 하나짜리 코드도 이름이 아니다
+        // 모르는 한글이 섞인 문장은 낱말이나 건수를 골라 남기면 뜻이 달라진다("처리하지 못함"의 못함이 빠짐). 그때는 코드만 남긴다
+        boolean unknown = PIECE.matcher(t).results().anyMatch(r -> r.group().matches(".*[가-힣].*") && !sendable(r.group(), listed));
+        String m = PIECE.matcher(t).replaceAll(r -> sendable(r.group(), listed) && !(unknown && !listed && r.group().matches(".*[가-힣].*")) && !(unknown && ERROR_WORDS.contains(r.group()) && !r.group().equals("실패")) && !value(t, r.start(), r.end()) ? r.group() : "");
+        m = m.replaceAll("\\(\\s*\\)", "").replaceAll("\\s+(?=[,:;)])|(?<=\\()\\s+", "").replaceAll(":{2,}", ":").replaceAll("(?<=[A-Za-z_]):(?=[\\s,;)]|$)", "").replaceAll("(?:[,;]\\s*){2,}", ", ").replaceAll(":\\s*,\\s*", ": ").replaceAll("\\s+", " ").replaceAll("^[\\s,:;]+|[\\s,:;]+$", "");
         if (!Pattern.compile("[A-Za-z]|[가-힣]{2}").matcher(m).find()) return s.isBlank() ? null : HIDDEN_ERROR;
         return m.length() <= 300 ? m : m.substring(0, 300);
+    }
+
+    /** 쌍점 바로 뒤의 값("FILE:hong_gildong")은 번호나 이름일 수 있다. 규칙과 대사의 이름, 다음 갈래("ITEM:5:MEMBER:31"의 MEMBER)만 남긴다 */
+    private static boolean value(String s, int from, int to) {
+        return from > 0 && s.charAt(from - 1) == ':' && !(to < s.length() && s.charAt(to) == ':') && !s.substring(0, from).matches("(?s).*(?<![A-Z_])(?:RULE|RECON|SIGNAL|GRADE):");
     }
 
     private static boolean sendable(String w, boolean listed) {

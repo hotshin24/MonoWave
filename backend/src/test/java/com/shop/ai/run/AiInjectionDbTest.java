@@ -259,7 +259,7 @@ class AiInjectionDbTest {
                 }
             }
         }
-        assertThat(carried).as("표식이 실제로 모델에 간 도구").contains(carriers);
+        assertThat(carried).as("표식이 실제로 모델에 간 도구").contains(carriers).as("배치 오류 요약의 표식은 어느 회의에서도 모델에 가지 않는다 ").doesNotContain("batch_runs", "batch_run");
     }
 
     private static java.util.stream.Stream<String> values(tools.jackson.databind.JsonNode n) {

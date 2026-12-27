@@ -289,8 +289,9 @@ class BatchToolsTest {
     @DisplayName("오류 요약은 보내도 되는 것만 남긴다: 모양이 다른 번호, 이름, 이메일, 전화번호, 상품명은 모델에 가지 않는다 ")
     void errorSummaryKeepsOnlyTheAllowed() {
         for (String s : List.of("BusinessException: 김하늘 님의 주문 20261219-ABCDEF를 찾지 못함", "실패 1건: ORDER:7f3a-b2 김하늘", "주문 A1B2C3 hong.gildong@shop.test 010-1234-5678", "IllegalStateException: orderId=17, paymentKey=tviva_20", "실패 1건: MEMBER:M0837965194 KIM123",
-                "DuplicateKeyException: 1062 Duplicate entry ? for key ?; HONG GILDONG", "실패 1건: STYLE:MW26FWCT101 FILE:styles/1/a.webp FILE_REMAINS"))
-            assertThat(BatchTools.safe(s)).as(s).doesNotContainPattern("[0-9]{2}|[0-9](?!건)|@|=|/").doesNotContain("김하늘", "ABCDEF", "HONG", "GILDONG", "hong", "tviva", "orderId", "KIM", "webp");
+                "DuplicateKeyException: 1062 Duplicate entry ? for key ?; HONG GILDONG", "실패 1건: STYLE:MW26FWCT101 FILE:styles/1/a.webp FILE_REMAINS",
+                "실패 1건: FILE:hong_gildong FILE_REMAINS", "실패 1건: STYLE:BLACK_JACKET BusinessException", "실패 1건: ORDER:ABCDEF BusinessException"))
+            assertThat(BatchTools.safe(s)).as(s).doesNotContainPattern("[0-9]{2}|[0-9](?!건)|@|=|/").doesNotContain("김하늘", "ABCDEF", "HONG", "GILDONG", "hong", "BLACK", "tviva", "orderId", "KIM", "webp");
         assertThat(BatchTools.safe("BusinessException: 김하늘 님의 주문")).isEqualTo("BusinessException");
         assertThat(BatchTools.safe("1205: Lock wait timeout exceeded; order 17")).isEqualTo("DB 오류 번호 1205");
         assertThat(BatchTools.safe("표식-가나다\"}]")).isEqualTo(BatchTools.HIDDEN_ERROR);
@@ -307,6 +308,9 @@ class BatchToolsTest {
         assertThat(BatchTools.safe("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음")).isEqualTo("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음");
         assertThat(BatchTools.safe("시간 한도로 멈춤, 남은 501건")).isEqualTo("시간 한도로 멈춤, 남은 501건");
         assertThat(BatchTools.safe("잠금 대기로 건너뜀 1건")).isEqualTo("잠금 대기로 건너뜀 1건");
+        assertThat(BatchTools.safe("시간 한도로 멈춤, 남은 1,234건")).isEqualTo("시간 한도로 멈춤, 남은 1234건");
+        assertThat(BatchTools.safe("실패 1건: RECON:INTERNAL_RECONCILIATION_TRANSFER BusinessException, SIGNAL:OVERDUE_INBOUND_PLAN BusinessException")).contains("INTERNAL_RECONCILIATION_TRANSFER", "OVERDUE_INBOUND_PLAN");
+        assertThat(BatchTools.safe("3건 가운데 1건 실패")).isEqualTo(BatchTools.HIDDEN_ERROR);
         assertThat(BatchTools.safe("남은 대상을 처리하지 못함 3건")).as("모르는 낱말이 섞이면 문장을 토막 내 남기지 않는다").isEqualTo(BatchTools.HIDDEN_ERROR);
     }
 
