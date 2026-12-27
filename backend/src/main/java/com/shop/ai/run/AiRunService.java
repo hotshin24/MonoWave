@@ -572,7 +572,7 @@ public class AiRunService {
             boolean asked = m.path("ask").isObject(), again = !asked && s.isObject() && m.path("basis").isEmpty();
             if (last != null && again) last = ((ObjectNode) last.deepCopy()).set("synthesis", s);   // 앞 제안만 다시 정리한 회차
             else if (last != null && asked && !s.isObject() && last.path("synthesis").isObject()) last = ((ObjectNode) m.deepCopy()).set("synthesis", last.path("synthesis"));   // 어느 요청인지 되물은 회차: 앞의 상품은 잇지 않는다. 그 가운데서 고르게 한 것이다
-            else last = m;
+            else last = m.path("lineup").isObject() || last == null || !last.path("lineup").isObject() || !m.path("conflicts").isEmpty() || !m.path("rankings").isEmpty() ? m : ((ObjectNode) m.deepCopy()).set("lineup", last.path("lineup"));   // 상품이 나오지 않은 회차가 사이에 있어도 "그중"은 앞의 목록이다
         }
         return last;
     }

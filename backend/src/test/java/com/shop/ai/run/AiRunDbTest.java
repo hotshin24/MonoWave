@@ -1046,6 +1046,39 @@ class AiRunDbTest {
         model.clear();
     }
 
+    @Test
+    @DisplayName("첫 블라인드: 잘 팔린 상품과 재고를 상품마다 나란히 놓고, '그중 재고 N개 이하'는 총괄이 되물으려 해도 서버가 앞 목록에서 고른다. 담당 창고가 줄면 고른 답도 가려진다")
+    void sideBySideThenNarrowed() {
+        model.clear();
+        long id = newAdmin(9613);
+        duty(id, "SUPER_ADMIN", -1, -1);
+        AiSubject me = login(id);
+        model.thenText(MEETING, scoped("ALL", SALES, OPS)).thenTools(SALES, new ToolCall("s", "product_stat", Map.of("from", "2026-11-10", "to", "2026-12-05"))).thenText(SALES, said("읽음"))
+                .thenTools(OPS, new ToolCall("k", "stock_search", Map.of("limit", 1))).thenText(OPS, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        Map<String, Object> r = done(me, no(as(me, () -> runs.accept(me, null, "key-side-1", new AiRunService.Start(MEETING, null, "잘 팔린 상품과 재고를 같이 보여 주세요", null)))));
+        List<Map<?, ?>> lines = lines(r);
+        assertThat(lines).as(String.valueOf(meetingOf(r))).isNotEmpty().allSatisfy(l -> assertThat(l.get("soldQty")).isNotNull());
+        for (Map<?, ?> l : lines) if (l.get("stockQty") != null)
+            assertThat(((Number) l.get("stockQty")).longValue()).isEqualTo(jdbc.queryForObject("SELECT SUM(t.GENERAL_ORDERABLE_QTY) FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", Long.class, l.get("styleNo")));
+        long most = lines.stream().filter(l -> l.get("stockQty") != null).mapToLong(l -> ((Number) l.get("stockQty")).longValue()).min().orElseThrow();
+
+        model.clear();
+        model.thenText(MEETING, "{\"scope\":\"UNKNOWN\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"어느 상품인가요?\",\"parts\":[]}");
+        Object talk = r.get("conversationNo");
+        String no = no(as(me, () -> runs.accept(me, null, "key-side-2", new AiRunService.Start(MEETING, talk.toString(), "그중에서 재고가 " + most + "개 이하인 것만 보여 주세요", null))));
+        Map<String, Object> n = done(me, no);
+        assertThat(n).containsEntry("status", "SUCCEEDED");
+        assertThat(lines(n)).isNotEmpty().allSatisfy(l -> assertThat(((Number) l.get("stockQty")).longValue()).isLessThanOrEqualTo(most));
+        assertThat(lines(n).stream().map(l -> l.get("styleNo").toString()).toList()).isSubsetOf(lines.stream().map(l -> l.get("styleNo").toString()).toList());
+        assertThat(((Map<?, ?>) n.get("answer")).get("text").toString()).contains("적용한 조건: 모든 옵션을 더한 재고 ", "2026-11-10 ~ 2026-12-05").doesNotContain("어느 상품인가요");
+        duty(id, "SUPER_ADMIN", 1, -1);
+        assertThat(seen(me, no)).as("담당 창고가 줄면 고른 답도 가린다").isFalse();
+        model.clear();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<?, ?>> lines(Map<String, Object> r) { return (List<Map<?, ?>>) ((Map<?, ?>) meetingOf(r).get("lineup")).get("lines"); }
+
     private static void assertStockOf(Map<String, Object> r, String styleNo, long qty) {
         List<?> products = (List<?>) meetingOf(r).get("products");
         assertThat(products).as(String.valueOf(meetingOf(r))).hasSize(1);

@@ -101,21 +101,33 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Ranking> rankings,
                           @JsonInclude(JsonInclude.Include.NON_NULL) Subject subject, @JsonInclude(JsonInclude.Include.NON_NULL) Ask ask, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ProductFacts> products, @JsonInclude(JsonInclude.Include.NON_NULL) String compareText,
                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<KeyLine> keyLines, @JsonInclude(JsonInclude.Include.NON_NULL) Synthesis synthesis, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Handed> handed,
-                          @JsonInclude(JsonInclude.Include.NON_NULL) FollowUp followUp) {
+                          @JsonInclude(JsonInclude.Include.NON_NULL) FollowUp followUp, @JsonInclude(JsonInclude.Include.NON_NULL) Lineup lineup) {
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, AskedPeriod asked, SystemCheck systemCheck, Boolean compared, List<Ranking> rankings, Subject subject, Ask ask, List<ProductFacts> products, String compareText) {
-            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null, List.of(), null);
+            this(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, List.of(), null, List.of(), null, null);
         }
 
-        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis, handed, followUp); }
+        public Meeting withKeyLines(List<KeyLine> l) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, l, synthesis, handed, followUp, lineup); }
 
-        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s, handed, followUp); }
+        public Meeting withSynthesis(Synthesis s) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, s, handed, followUp, lineup); }
 
-        public Meeting withHanded(List<Handed> h) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, h, followUp); }
+        public Meeting withHanded(List<Handed> h) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, h, followUp, lineup); }
 
-        public Meeting withFollowUp(FollowUp f) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, handed, f); }
+        public Meeting withFollowUp(FollowUp f) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, handed, f, lineup); }
+
+        public Meeting withLineup(Lineup u) { return new Meeting(conflicts, notCompared, basis, order, asked, systemCheck, compared, rankings, subject, ask, products, compareText, keyLines, synthesis, handed, followUp, u); }
 
         public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null, List.of(), null, null, List.of(), null); }
     }
+
+    /**
+     * 상품마다의 판매와 재고를 나란히 놓은 목록. 다음 회차가 "그중"이라고 하면 이 목록을 좁힌다
+     * @param text 서버가 쓴 설명. null이면 판매와 재고 가운데 하나뿐이라 화면에 보이지 않고 다음 회차만 읽는다
+     * @param from 판매를 집계한 기간 @param rankBy 순위의 기준 @param stockReadAt 재고를 읽은 시각
+     */
+    public record Lineup(@JsonInclude(JsonInclude.Include.NON_NULL) String text, List<Line> lines, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy, @JsonInclude(JsonInclude.Include.NON_NULL) String stockReadAt) {}
+
+    /** @param stockQty 모든 옵션을 더한 주문 가능 재고 @param low 재고가 가장 적은 옵션 */
+    public record Line(String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String name, @JsonInclude(JsonInclude.Include.NON_NULL) Long rank, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt, @JsonInclude(JsonInclude.Include.NON_NULL) Long stockQty, @JsonInclude(JsonInclude.Include.NON_NULL) Option low) {}
 
     /**
      * 앞 도우미가 뒤의 도우미에게 실제로 넘긴 것. 넘긴 글에서 그대로 읽어 적는다. 총괄이 맡긴 글은 적지 않는다

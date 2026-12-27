@@ -119,7 +119,7 @@ class MeetingSynthesisTest {
     @DisplayName("갈린 판단의 재고와 순위도 근거다")
     void conflictFacts() {
         AiAnswer.Conflict x = AiRunStore.JSON.readValue("{\"styleNo\":\"MW26FWCT101\",\"pair\":\"잘 팔리는데 재고가 적음\",\"styleNm\":\"Coat\",\"sides\":[{\"agent\":\"매출 분석\",\"fact\":\"1위\",\"ranks\":[{\"rank\":1,\"soldQty\":39,\"salesAmt\":77610000,\"from\":\"2026-12-14\",\"to\":\"2026-12-20\",\"readAt\":\"2026-12-27T15:05:10\"}]},{\"agent\":\"운영 도우미\",\"fact\":\"재고\",\"stock\":{\"options\":[{\"color\":\"Cumin\",\"size\":\"XS\",\"qty\":0}],\"totalQty\":181,\"optionCnt\":10,\"readAt\":\"2026-12-27T15:05:15\"}}]}", AiAnswer.Conflict.class);
-        Outcome o = MeetingSynthesis.facts(List.of(x), AT);
+        Outcome o = MeetingSynthesis.facts(List.of(x), null, AT);
         assertThat(MeetingSynthesis.kept("MW26FWCT101은 39장 팔렸고 재고는 모두 181장입니다.", "", Map.of("r1", o), RULES)).isNotNull();
         assertThat(MeetingSynthesis.kept("MW26FWCT101은 40장 팔렸습니다.", "", Map.of("r1", o), RULES)).isNull();
     }

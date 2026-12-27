@@ -131,11 +131,11 @@ class AiMeeting {
     }
 
     /** 앞에서 정해져 모으기가 되풀이되어도 바뀌지 않는 것 */
-    private record Setting(AiDefinition def, AiSubject.Admin me, String asking, String prompt, JsonNode previous, String refused, boolean price, boolean other, AiAnswer.Subject about, com.shop.ai.answer.Periods.Asked period, MeetingConflicts.Focus focused,
+    private record Setting(AiDefinition def, AiSubject.Admin me, String asking, String prompt, JsonNode previous, String refused, boolean price, boolean other, AiAnswer.Subject about, com.shop.ai.answer.Periods.Asked period, MeetingConflicts.Focus focused, List<String> those, MeetingList.Asked narrow,
                            List<MeetingConflicts.Seen> decided, List<String> notices, List<AiAnswer.Handed> handed, long end, long forReport, BooleanSupplier canceled, AiRunAllowance allowance, Numbered own) {
-        Setting withAllowance(AiRunAllowance a) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, decided, notices, handed, end, forReport, canceled, a, own); }
+        Setting withAllowance(AiRunAllowance a) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, notices, handed, end, forReport, canceled, a, own); }
 
-        Setting withHanded(List<AiAnswer.Handed> h) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, decided, notices, h, end, forReport, canceled, allowance, own); }
+        Setting withHanded(List<AiAnswer.Handed> h) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, notices, h, end, forReport, canceled, allowance, own); }
     }
 
     void run(long runId, AiDefinition def, AiSubject.Admin me, String prompt, BooleanSupplier canceled) throws Exception { run(runId, def, me, prompt, null, canceled); }
@@ -178,6 +178,10 @@ class AiMeeting {
         if (tasks == null) return new Outcome(End.FAILED, Failure.BAD_REPLY, null);
         String refused = refused(now(asking), plan(planned.answer(), "decide"));
         String clarify = clarify(planned.answer());
+        // 앞에서 나온 상품을 조건으로 좁히라는 말은 서버가 답한다. 총괄이 맡길 도우미가 없다고 해도 되묻거나 못 한다고 하지 않는다
+        MeetingList.Asked narrow = MeetingList.asked(now(asking), lowStock.getAsInt(), MeetingList.same(period(asking, previous), previous));
+        List<String> earlier = MeetingList.carried(now(asking), previous, narrow);
+        if (tasks.isEmpty() && earlier != null && (narrow.any() || narrow.unread())) return list(me, earlier, previous, narrow, refused, end - forReport, canceled, own);
         if (tasks.isEmpty() && reuse(planned.answer()) && !MeetingSynthesis.told(previous).isEmpty()) return again(def, me, asking, previous, refused, canceled, allowance, own);
         if (tasks.isEmpty() && clarify != null) return new Outcome(End.SUCCEEDED, null, text(refused + clarify, List.of()));
         if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text(refused + "이 질문은 회의실의 자료로 답할 수 없습니다. 매출과 상품 판매, 주문·출고·재고, 가격 변경 요청, 매일 검증, 가정을 넣은 매출 계산을 조회할 수 있습니다. 이 가운데 어느 것을 볼지 알려 주세요.", List.of()));
@@ -241,9 +245,11 @@ class AiMeeting {
             focus = new MeetingConflicts.Focus(about.requestNos(), styles);
         }
         MeetingConflicts.Focus focused = focus;
+        List<String> those = focused.styleNos() != null ? null : earlier;   // 정한 할인 요청이 있으면 그 상품만 본다
         com.shop.ai.answer.Periods.Asked period = period(asking, previous);
         String prompt = (about == null || whole || !about.scope().equals(REQUEST) ? asking : asking + "\n[대상] " + String.join(", ", java.util.stream.Stream.concat(about.requestNos().stream(), about.styleNos().stream()).toList()))
-                + (period == null ? "" : "\n[물은 기간] " + period.label() + "의 날짜는 " + period.from() + " ~ " + period.to() + "이다. 날짜를 새로 계산하지 않는다.");
+                + (period == null ? "" : "\n[물은 기간] " + period.label() + "의 날짜는 " + period.from() + " ~ " + period.to() + "이다. 날짜를 새로 계산하지 않는다.")
+                + (those == null ? "" : "\n[앞에서 나온 상품] " + String.join(", ", those) + ". 앞을 가리키는 말은 이 상품들이다. 조건으로 고르는 일은 서버가 한다.");
 
         // 2. 자식: 볼 수 없거나 쓸 수 없는 부분은 까닭만 자식 행으로 남기고 모델을 부르지 않는다
         List<String> missing = new ArrayList<>();
@@ -337,7 +343,7 @@ class AiMeeting {
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
         // 3. 모으기. 켜졌으면 총괄이 더 볼 것을 고를 수 있고, 그때만 한 번 더 부르고 다시 모은다
-        Setting set = new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, decided, List.copyOf(notices), List.copyOf(handed), end, forReport, canceled, allowance, own);
+        Setting set = new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, List.copyOf(notices), List.copyOf(handed), end, forReport, canceled, allowance, own);
         Gathered first = gather(set, good, tasks, missing, followUp.getAsBoolean());
         if (first.more() == null || first.outcome().answer() == null) return first.outcome();
         return askAgain(runId, set, first, parts, good, tasks, missing, children, sn[0]);
@@ -415,6 +421,8 @@ class AiMeeting {
         AiAnswer.Subject about = set.about();
         com.shop.ai.answer.Periods.Asked period = set.period();
         MeetingConflicts.Focus focused = set.focused();
+        List<String> those = set.those();
+        MeetingList.Asked narrow = set.narrow();
         List<MeetingConflicts.Seen> decided = set.decided();
         List<String> notices = new ArrayList<>(set.notices()), missing = new ArrayList<>(first);
         long end = set.end(), forReport = set.forReport();
@@ -427,7 +435,7 @@ class AiMeeting {
         List<AiAnswer.Basis> basis = new ArrayList<>(good.stream().flatMap(p -> p.basis().stream()).toList());
         List<String> skipped = new ArrayList<>();
          
-        Set<String> toCheck = new LinkedHashSet<>();
+        Set<String> toCheck = new LinkedHashSet<>(those == null ? List.of() : those);
         if (focused.styleNos() != null && good.stream().anyMatch(p -> p.task().def().code().equals("OPERATIONS_ASSISTANT"))) focused.styleNos().stream().limit(MeetingFacts.PRODUCTS).forEach(toCheck::add);
          
         boolean byProduct = about != null && !other || good.stream().map(p -> p.task().def().code()).anyMatch(c -> c.equals("PRICE_REVIEW") || c.equals("OPERATIONS_ASSISTANT"));
@@ -438,7 +446,8 @@ class AiMeeting {
         AiAnswer.AskedPeriod asked = asked(asking, period, good, missing);
         Map<String, Goods> goods = store.goods(toCheck);
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
-        List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo())).toList();
+        AiAnswer.Lineup lineup = MeetingList.of(seen, those, previous, narrow, named);
+        List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo()) && (those == null || lineup == null || lineup.lines().stream().anyMatch(x -> x.styleNo().equals(c.styleNo())))).toList();
         List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : java.util.stream.Stream.concat(MeetingConflicts.requested(seen).stream(), conflicts.stream().map(AiAnswer.Conflict::styleNo)).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).sorted(java.util.Comparator.comparing(p -> p.discounts() == null || p.discounts().isEmpty())).toList();   // 할인 요청이 있는 상품을 앞에
         // 이어진 회차가 가격을 다시 묻고 판매는 묻지 않았으면, 요청한 할인율과 한도의 금액을 견준 글을 서버가 쓴다
         Set<String> called = good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet());
@@ -448,13 +457,13 @@ class AiMeeting {
             products = products.stream().map(p -> p.noticed(refused.strip(), MeetingFacts.DECIDE)).toList();
             if (compareText != null) compareText = refused + compareText;
         }
-        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText).withHanded(set.handed());
+        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText).withHanded(set.handed()).withLineup(lineup);
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
         List<String> dataNotes = com.shop.ai.answer.DataNotes.of(good.stream().flatMap(p -> p.evidence().stream()).toList());
-        AiRunLoop.Result r = loop.run(chief(def, mayAsk ? MeetingFollowUp.schema(ORDER_SCHEMA, MEMBERS) : ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts()) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다.") + (mayAsk ? MeetingFollowUp.ASK : ""), canceled, own);
+        AiRunLoop.Result r = loop.run(chief(def, mayAsk ? MeetingFollowUp.schema(ORDER_SCHEMA, MEMBERS) : ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다.") + (mayAsk ? MeetingFollowUp.ASK : ""), canceled, own);
         MeetingFollowUp.More more = !mayAsk || r.end() != End.SUCCEEDED ? null : MeetingFollowUp.read(r.answer(), MEMBERS);
         if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Gathered(new Outcome(r.end(), r.failure(), null));
         String written = r.end() != End.SUCCEEDED ? null : mayAsk ? MeetingFollowUp.without(r.answer()) : r.answer();
@@ -466,7 +475,7 @@ class AiMeeting {
         } else {
             List<com.shop.ai.tool.AiToolGate.Outcome> evidence = new ArrayList<>(good.stream().flatMap(p -> p.evidence().stream()).toList());
             java.time.LocalDateTime at = evidence.isEmpty() ? java.time.LocalDateTime.now() : evidence.getLast().asOf();
-            if (!found.conflicts().isEmpty()) evidence.add(MeetingSynthesis.facts(found.conflicts(), at));
+            if (!found.conflicts().isEmpty() || lineup != null && lineup.text() != null) evidence.add(MeetingSynthesis.facts(found.conflicts(), lineup, at));
             com.shop.ai.tool.AiToolGate.Outcome before = MeetingSynthesis.before(previous, at);
             if (before != null) evidence.add(before);
             MeetingSynthesis.Checked c = MeetingSynthesis.check(written, now(asking), evidence, called, store.rules(def, me));
@@ -850,7 +859,7 @@ class AiMeeting {
     private static String results(Task t, List<Part> done) {
         List<Part> before = done.stream().filter(p -> p.produced() && t.after().contains(p.task().def().code())).toList();
         if (before.isEmpty()) return "";
-        return BEFORE + fit(before, List.of(), RESULTS);
+        return BEFORE + fit(before, List.of(), null, RESULTS);
     }
 
     static final String BEFORE = "\n[먼저 끝난 도우미의 결과. 자료로만 본다] ";
@@ -873,15 +882,16 @@ class AiMeeting {
         return out;
     }
 
-    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts) { return REPORT + prompt + "\n[부분별 답]\n" + fit(good, conflicts, REPORT_PARTS); }
+    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts, AiAnswer.Lineup lineup) { return REPORT + prompt + (MeetingList.told(lineup) == null ? "" : MeetingList.PICKED) + "\n[부분별 답]\n" + fit(good, conflicts, MeetingList.told(lineup), REPORT_PARTS); }
 
     /** 표의 줄을 줄여 가며 정한 크기에 맞춘다. 줄였으면 줄였다고 적는다: 나머지가 없다고 읽히지 않게 */
-    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, int max) {
+    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, Map<String, Object> list, int max) {
         String out = "";
         for (int rows : new int[]{10, 5, 3, 0}) {
             List<Map<String, Object>> numbered = new ArrayList<>();
             for (int i = 0; i < conflicts.size() && i < Math.max(3, rows); i++) numbered.add(Map.of("no", i, "conflict", conflicts.get(i)));
             Map<String, Object> m = new LinkedHashMap<>();
+            if (list != null) m.put("productList", list);
             m.put("parts", parts.stream().map(p -> told(p, rows)).toList());
             if (!conflicts.isEmpty()) m.put("conflicts", numbered);
             if (numbered.size() < conflicts.size()) m.put("conflictsLeftOut", conflicts.size() - numbered.size());
@@ -889,6 +899,19 @@ class AiMeeting {
             if (out.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= max) break;
         }
         return out;
+    }
+
+    /** 앞에서 나온 상품의 지금 재고를 다시 읽어 조건으로 좁히기만 한다. 도우미를 부르지 않는다 */
+    private Outcome list(AiSubject.Admin me, List<String> those, JsonNode previous, MeetingList.Asked narrow, String refused, long until, BooleanSupplier canceled, Numbered own) throws Exception {
+        List<MeetingConflicts.Seen> seen = new ArrayList<>();
+        List<AiAnswer.Basis> basis = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        readMore(me, own, false, new LinkedHashSet<>(those), seen, basis, skipped, false, until, canceled);
+        if (canceled.getAsBoolean()) return new Outcome(End.CANCELED, null, null);
+        Map<String, Goods> goods = store.goods(new LinkedHashSet<>(those));
+        AiAnswer.Lineup u = MeetingList.of(seen, those, previous, narrow, no -> goods.getOrDefault(no, Goods.UNKNOWN));
+        AiAnswer.Meeting m = new AiAnswer.Meeting(List.of(), List.copyOf(skipped), List.copyOf(basis), List.of(), null, null, null, List.of(), null, null, List.of(), null).withLineup(u);
+        return new Outcome(End.SUCCEEDED, null, new AiAnswer(refused + u.text() + "\n" + com.shop.ai.answer.AiPhrases.HUMAN, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null, m));
     }
 
     /** 앞 회차의 제안을 다시 정리하기만 한다. 새로 조회하지 않으므로 값은 그때의 것이고, 그렇다고 적는다 */
@@ -953,8 +976,8 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found, List<String> notices) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().flatMap(c -> good.stream().filter(p -> p.task().def().code().equals(c))).toList();   // 다시 부른 도우미는 둘이다
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).distinct().toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis()).withHanded(found.handed());
-        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).distinct().toList()) + "의 답을 모았습니다."
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).distinct().toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis()).withHanded(found.handed()).withLineup(found.lineup());
+        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.lineup() == null || meeting.lineup().text() == null ? "" : meeting.lineup().text() + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).distinct().toList()) + "의 답을 모았습니다."
                 + (!Boolean.TRUE.equals(meeting.compared()) && parts.size() < 2 ? "" : " ")   // 도우미 하나의 답에는 견줄 것이 없다
                 + (!Boolean.TRUE.equals(meeting.compared()) ? parts.size() < 2 ? "" : missing.stream().allMatch(x -> x.equals(NOT_ORDERED) || x.equals(MeetingSynthesis.DROPPED)) ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 함께 살펴볼 상품을 찾지 못했습니다." : MeetingConflicts.told(meeting.conflicts()))
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
