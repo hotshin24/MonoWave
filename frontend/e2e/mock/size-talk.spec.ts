@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
 
  
-// 실행: MOCK_SIZE_TALK=on MOCK_ONLY=customer npx playwright test -c playwright.mock.config.ts mock/size-talk.spec.ts
-test.skip(process.env.MOCK_SIZE_TALK !== "on", "MOCK_SIZE_TALK=on일 때만 (글로 묻는 칸을 켜서 빌드)");
+// 글 칸은 서버의 도우미 목록에 typed: true가 있을 때만 보인다
 
 const MARK = "57.3";   // 눈에 띄는 치수: 묻는 요청의 본문 말고는 어디에도 나오면 안 된다
 const parts = [{ code: "CHEST_WIDTH", name: "Chest" }];
@@ -16,7 +15,7 @@ async function open(page: Page, reply: (body: { question: string; conversationNo
   const asked: { body: { question: string; conversationNo?: string }; key: string; url: string }[] = [], others: string[] = [];
   page.on("request", (r) => { if (!r.url().includes("/size-questions")) others.push(`${r.url()} ${r.postData() ?? ""}`); });
   await memberSession(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "SIZE_HELPER" }]));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "SIZE_HELPER", typed: true }]));
   await fakeAi(page, "members", [ok({ text: "It has a relaxed fit.", fake: true })]);
   await page.route("**/api/products/MOCK001", (r) => json(r, { styleNo: "MOCK001", styleNm: "Mock Wool Coat", colors: [], sizeMeasurementJson: JSON.stringify({ M: { CHEST_WIDTH: 57 } }) }));
   await page.route("**/api/members/ai/products/MOCK001/size-questions", (r) => {
@@ -32,6 +31,19 @@ async function open(page: Page, reply: (body: { question: string; conversationNo
   return { d, box, asked, others, ask: async (q: string) => (await box.fill(q), await d.getByRole("button", { name: "Ask", exact: true }).click()) };
 }
 const left = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href + document.title);
+
+for (const [name, agent] of [["꺼짐", { agentCd: "SIZE_HELPER", typed: false }], ["값이 없음", { agentCd: "SIZE_HELPER" }]] as const)
+  test(`서버가 글로 묻기를 열지 않았으면(${name}) 칸과 그 안내가 없고, 나머지 설명은 그대로다`, async ({ page }) => {
+    await memberSession(page);
+    await page.route("**/api/members/ai/agents", (r) => json(r, [agent]));
+    await page.route("**/api/products/MOCK001", (r) => json(r, { styleNo: "MOCK001", styleNm: "Mock Wool Coat", colors: [], sizeMeasurementJson: JSON.stringify({ M: { CHEST_WIDTH: 57 } }) }));
+    await page.goto(`${CUSTOMER}/products/MOCK001`);
+    await page.getByRole("button", { name: "Find my size" }).click();
+    const d = page.getByRole("dialog", { name: "AI Studio" });
+    await expect(d.getByText(/^Written by AI/)).toBeVisible();
+    await expect(d.getByLabel("Or ask in your own words")).toHaveCount(0);
+    await expect(d.getByText(/any question with a measurement/)).toHaveCount(0);
+  });
 
 test("AI에게 간 물음: 답을 보이고, 이어 물으면 같은 대화로, 글은 브라우저에 남지 않는다", async ({ page }) => {
   const { d, box, asked, ask } = await open(page, (_, n) => run(n));

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
-import { AGENT, aiApi, SIZE_TALK_ENABLED, useAgents } from "@/lib/ai";
+import { AGENT, aiApi, useAgents, useSizeTyped } from "@/lib/ai";
 import { useAiConversation, type AiApi } from "@/lib/aiRun";
 import { memberCall } from "@/lib/order";
 import { TurnState } from "./AiConversation";
@@ -19,6 +19,7 @@ export function FitNotes({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const { status } = useSession();
   const { openAuth } = useShell();
   const agents = useAgents();
+  const typed = useSizeTyped();
   const open = agents.includes(AGENT.size);
   if (status !== "signedOut" && !open) return null;
   return (
@@ -26,11 +27,11 @@ export function FitNotes({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
       <h3 id="fit-notes-h" className={styles.title}>
         About this item
       </h3>
-      <p className={styles.small}>{SIZE_TALK_ENABLED ? "Written by AI. We don't send AI the numbers you entered above, or any question with a measurement or about your body." : "Written by AI for everyone looking at this item. It doesn't know the numbers you entered above."}</p>
+      <p className={styles.small}>{typed ? "Written by AI. We don't send AI the numbers you entered above, or any question with a measurement or about your body." : "Written by AI for everyone looking at this item. It doesn't know the numbers you entered above."}</p>
       {open ? (
         <>
           <Notes styleNo={styleNo} />
-          {SIZE_TALK_ENABLED && <SizeTalk styleNo={styleNo} onMeasure={onMeasure} />}
+          {typed && <SizeTalk styleNo={styleNo} onMeasure={onMeasure} />}
         </>
       ) : (
         <p>

@@ -20,7 +20,6 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_AI_VOICE: process.env.NEXT_PUBLIC_AI_VOICE || "off",
       NEXT_PUBLIC_AI_STUDIO: process.env.NEXT_PUBLIC_AI_STUDIO || "off",
       NEXT_PUBLIC_AI_SIZE: process.env.NEXT_PUBLIC_AI_SIZE || "off",
-      NEXT_PUBLIC_AI_SIZE_TALK: process.env.NEXT_PUBLIC_AI_SIZE_TALK || "off", // Find my size에서 글로 묻기 (안)
       // 상품평 스위치 : 위와 같은 까닭으로 언제나 박는다
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
       NEXT_PUBLIC_PAYMENT_DISCOUNT: process.env.NEXT_PUBLIC_PAYMENT_DISCOUNT || "off", // 결제 수단 할인

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { accessToken, useSession } from "@/components/layout/session";
 import { photoSpent, type AiApi, type AiError, type AiTurn } from "./aiRun";
 import { memberCall } from "./order";
@@ -20,9 +20,6 @@ export const VOICE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_VOICE === 
 /** Find my size. 배포 판에서는 꺼 둔다: 빌드할 때 NEXT_PUBLIC_AI_SIZE=on이고 AI Studio에서도 열었을 때만(음성과 같음) 단추와 탭이 보임 */
 export const SIZE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_SIZE === "on" && !!aiServiceModes.size;
 
- 
-export const SIZE_TALK_ENABLED = SIZE_ENABLED && process.env.NEXT_PUBLIC_AI_SIZE_TALK === "on";
-
 export type AiTab = "find" | "size" | "style" | "voice";
  
 export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER", style: "STYLIST", voice: "VOICE_SHOPPING" };   // #1, #2, #9
@@ -31,27 +28,40 @@ export const PHOTO_AGENT = "IMAGE_PRODUCT_FINDER";
 export const SERVICE_AGENT: Record<AiServiceId, string> = { ...AGENT, photo: PHOTO_AGENT };
 const openHere = new Set((Object.keys(aiServiceModes) as AiServiceId[]).map((id) => SERVICE_AGENT[id]));
 
-let asked: { token: string; list: Promise<string[]> } | undefined;
+type Agent = { agentCd: string; typed: boolean };
+let asked: { token: string; list: Promise<Agent[]> } | undefined;
 /** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다.
  * AI Studio 설정(config/aiStudio.ts)에서 열지 않은 도우미도 뺀다. undefined: 읽는 중, null: 읽지 못함 */
-export function useAgentList(): string[] | null | undefined {
+function useOpenAgents(): Agent[] | null | undefined {
   const { status } = useSession();
-  const [list, setList] = useState<string[] | null>();
+  const [list, setList] = useState<Agent[] | null>();
   useEffect(() => {
     const token = accessToken();
     if (!AI_ENABLED || status !== "signedIn" || !token) return;
     if (asked?.token !== token) {
-      const list = memberCall<{ agentCd?: string }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => a.agentCd ?? []) : []));
+      const list = memberCall<{ agentCd?: string; typed?: boolean }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => (a.agentCd ? [{ agentCd: a.agentCd, typed: a.typed === true }] : [])) : []));
       asked = { token, list };
       list.catch(() => (asked = undefined));
     }
     let alive = true;
-    asked.list.then((l) => alive && setList(l.filter((a) => openHere.has(a))), () => alive && setList(null));
+    asked.list.then((l) => alive && setList(l.filter((a) => openHere.has(a.agentCd))), () => alive && setList(null));
     return () => {
       alive = false;
     };
   }, [status]);
-  return status === "signedIn" ? list : [];
+  return status === "signedIn" ? list : NO_AGENTS;
+}
+const NO_AGENTS: Agent[] = [];
+
+export function useAgentList(): string[] | null | undefined {
+  const list = useOpenAgents();
+  return useMemo(() => list && list.map((a) => a.agentCd), [list]);
+}
+
+ 
+export function useSizeTyped(): boolean {
+  const list = useOpenAgents();
+  return SIZE_ENABLED && !!list?.some((a) => a.agentCd === AGENT.size && a.typed);
 }
 
 /** 열린 도우미. 읽는 중이거나 읽지 못했으면 비어 있다 */
