@@ -141,6 +141,72 @@ class AiRunLoopTest {
         return model.requests().getLast().messages().stream().map(Message::results).flatMap(List::stream).map(r -> r.json()).reduce("", String::concat);
     }
 
+    private static final Map<String, Object> FORM = Map.of("type", "object", "properties", Map.of("text", Map.of("type", "string")));
+
+    /** 답 형식이 있는 도우미: 앱의 도우미는 모두 이렇다 */
+    private Result askFormed(Budget b, List<AiTool> tools) {
+        used = new AiRunAllowance(b.caps());
+        return ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", tools, b.timing(), com.shop.ai.model.AiModelClient.Options.DEFAULT, FORM, Map.of()), used, ME, "재고 보여줘", () -> false, recorder));
+    }
+
+    @Test
+    @DisplayName("도구가 있는 도우미의 첫 호출에는 답 형식을 주지 않고, 결과를 받은 뒤에는 준다. 모델이 스스로 찾았다고 남긴다")
+    void formOnlyAfterLooking() {
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "stock", Map.of())).thenText(A, "{\"text\":\"S1이 3개입니다.\"}");
+        Result r = askFormed(budget(5, 5, 0), List.of(stock));
+        assertThat(model.everyRequest()).extracting(AiModelClient.Request::toolFirst).containsExactly(true, false);
+        assertThat(r.lookup()).isEqualTo(AiRunLoop.Lookup.MODEL);
+        assertThat(r.evidence()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("도구 없이 끝내려 하면 한 번만 다시 묻는다. 그때 도구를 부르면 그 결과로 답하고, 다시 물어서 찾았다고 남긴다")
+    void askedOnceMore() {
+        allow(List.of(1L));
+        model.thenText(A, "{\"text\":\"\"}").thenAgain(A, q -> new AiModelClient.Reply(null, List.of(call("c1", "stock", Map.of())), AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "fake", "fake")).thenText(A, "{\"text\":\"S1이 3개입니다.\"}");
+        Result r = askFormed(budget(5, 5, 0), List.of(stock));
+        assertThat(r.answer()).contains("S1이 3개");
+        assertThat(r.lookup()).isEqualTo(AiRunLoop.Lookup.MODEL_AGAIN);
+        assertThat(model.everyRequest()).hasSize(3).extracting(AiModelClient.Request::toolFirst).containsExactly(true, false, false);
+        assertThat(model.everyRequest().get(1).messages()).as("앞의 말은 그대로 두고 뒤에만 잇는다").startsWith(model.everyRequest().get(0).messages().toArray(Message[]::new));
+    }
+
+    @Test
+    @DisplayName("다시 물어도 부르지 않으면 두 번 묻지 않고 그 답으로 끝낸다. 도구가 없는 도우미는 다시 묻지 않고 처음부터 형식을 준다")
+    void notTwice() {
+        model.thenText(A, "{\"text\":\"안녕하세요\"}");
+        Result r = askFormed(budget(5, 5, 0), List.of(stock));
+        assertThat(r.lookup()).isEqualTo(AiRunLoop.Lookup.NONE);
+        assertThat(model.everyRequest()).hasSize(2);
+        model.thenText(A, "{\"text\":\"모았습니다\"}");
+        askFormed(budget(5, 5, 0), List.of());
+        assertThat(model.everyRequest()).hasSize(3);
+        assertThat(model.everyRequest().getLast().toolFirst()).isFalse();
+    }
+
+    @Test
+    @DisplayName("다시 묻는 것도 이 질문의 몫 안에서만 한다: 호출이 하나뿐이면 다시 묻지 않고 앞의 답으로 끝낸다")
+    void askedAgainWithinTheCap() {
+        model.thenText(A, "{\"text\":\"안녕하세요\"}");
+        Result r = askFormed(budget(1, 5, 0), List.of(stock));
+        assertThat(r.end()).isEqualTo(AiRunLoop.End.SUCCEEDED);
+        assertThat(r.answer()).contains("안녕하세요");
+        assertThat(model.everyRequest()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("다시 물어도 부르지 않았는데 도구 없이 답할 수 없는 말이면 서버가 한 번 찾고, 모델이 찾은 것이 아니라고 남긴다")
+    void serverLooksLast() {
+        allow(List.of(1L));
+        model.thenText(A, "{\"text\":\"\"}");
+        Result r = askFormed(budget(5, 5, 0), List.of(stock.withDue(t -> true)));
+        assertThat(r.lookup()).isEqualTo(AiRunLoop.Lookup.SERVER);
+        assertThat(r.evidence()).hasSize(1);
+        assertThat(model.everyRequest()).hasSize(2);
+        assertThat(asked).hasSize(1);
+    }
+
     @Test
     @DisplayName("도구를 함께 부르고 답한다: 허용한 칸과 건수 상한까지만 모델에 가고, 도구 스레드의 행위자는 접수한 사람")
     void answers() {
