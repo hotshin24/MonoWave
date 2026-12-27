@@ -277,6 +277,8 @@ class AiMeeting {
         }
         AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText);
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
+        boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
+        for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
             List<Map<String, Object>> numbered = new ArrayList<>();
@@ -368,6 +370,27 @@ class AiMeeting {
     }
 
     private static String notDone(String what) { return com.shop.ai.answer.Ko.topic(what) + " 하지 않았습니다. 결정은 가격 결재 화면에서 관리자가 합니다. "; }
+
+    static final String NOT_CALLED = " (질문에 있지만 총괄이 부르지 않아 답이 없음. 이어서 물으면 조사함)";
+    private static final String LEFT_OUT = "(?![^.?!,\\n]{0,8}(?:빼|말고|제외|없이|필요 ?없))";
+    private static final Map<String, java.util.regex.Pattern> NAMED_PARTS = namedParts();
+
+    private static Map<String, java.util.regex.Pattern> namedParts() {
+        Map<String, java.util.regex.Pattern> m = new LinkedHashMap<>();
+        m.put("SALES_ANALYST", java.util.regex.Pattern.compile("(?:매출|판매 ?(?:순위|량|실적|금액))" + LEFT_OUT));
+        m.put("OPERATIONS_ASSISTANT", java.util.regex.Pattern.compile("(?:재고|급한 ?일|공급 ?기한)" + LEFT_OUT));
+        m.put("PRICE_REVIEW", java.util.regex.Pattern.compile("(?:(?:가격|할인)(?: ?변경)? ?요청|결재할)" + LEFT_OUT));
+        m.put("DAILY_CHECK_EXPLAINER", java.util.regex.Pattern.compile("(?:검증|재고 ?대사)" + LEFT_OUT));
+        return m;
+    }
+
+    /**
+     * 질문이 이름을 부른 부분 가운데 총괄이 부르지 않은 것. 매출을 물었는데 매출을 읽지 않고 "성공"으로 끝나지 않게 한다.
+     * 업무의 이름을 그대로 적은 것만 본다. 부를지는 총괄이 정하고, 서버는 답이 없는 부분을 숨기지 않을 뿐이다
+     */
+    static List<String> notCalled(String now, Set<String> called, boolean stockRead) {
+        return NAMED_PARTS.entrySet().stream().filter(e -> !called.contains(e.getKey()) && e.getValue().matcher(e.getKey().equals("OPERATIONS_ASSISTANT") ? (stockRead ? now.replace("재고", "") : now.replaceAll("재고 ?대사", "")) : now).find()).map(Map.Entry::getKey).toList();
+    }
 
     /** 앞 회차를 뺀 이번 질문의 글 */
     static String now(String asking) {

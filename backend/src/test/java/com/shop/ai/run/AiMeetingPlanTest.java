@@ -28,4 +28,19 @@ class AiMeetingPlanTest {
         assertThat(AiMeeting.carried("ALL", "이 할인을 승인해도 될까요?", AiRunStore.JSON.readTree("{\"products\":[]}"))).isEqualTo("ALL");
         assertThat(AiMeeting.carried("ALL", "정리해 주세요.", null)).isEqualTo("ALL");
     }
+
+    @Test
+    @DisplayName(" 질문이 이름을 부른 부분을 총괄이 부르지 않으면 답이 없다고 알린다. 부른 부분, 빼라고 한 부분, 규칙이 이미 읽은 재고는 알리지 않는다")
+    void notCalled() {
+        String s = "SALES_ANALYST", o = "OPERATIONS_ASSISTANT", p = "PRICE_REVIEW", d = "DAILY_CHECK_EXPLAINER";
+        java.util.Set<String> none = java.util.Set.of();
+        assertThat(AiMeeting.notCalled("지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", java.util.Set.of(p, o), true)).as("실제로 있던 일").containsExactly(s);
+        assertThat(AiMeeting.notCalled("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", java.util.Set.of(o, d, s), false)).isEmpty();
+        assertThat(AiMeeting.notCalled("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", none, false)).containsExactly(s, o, d);
+        assertThat(AiMeeting.notCalled("결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요.", java.util.Set.of(p), false)).containsExactly(s, o);
+        assertThat(AiMeeting.notCalled("결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요.", java.util.Set.of(p, s), true)).as("재고는 규칙이 읽음").isEmpty();
+        assertThat(AiMeeting.notCalled("매출은 빼고 재고만 보여 주세요.", java.util.Set.of(o), false)).isEmpty();
+        assertThat(AiMeeting.notCalled("어젯밤 재고 대사 결과를 알려 주세요.", java.util.Set.of(d), false)).isEmpty();
+        for (String q : java.util.List.of("할인율을 낮추거나 유지하는 경우를 비교해 주세요.", "두 번째 요청이요", "이 상품을 60% 할인해도 될까요?", "그중 급한 것은요?")) assertThat(AiMeeting.notCalled(q, none, false)).as(q).isEmpty();
+    }
 }
