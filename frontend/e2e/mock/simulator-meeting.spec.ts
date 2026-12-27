@@ -939,23 +939,20 @@ test("회의실: AI의 종합과 개선안을 결론 맨 위에 보인다. 드�
   await noOverflow(page);
 });
 
-test("회의실: 종합의 줄을 하나라도 읽지 못하면 일부만 보이지 않고 지금 화면 그대로다. 상품의 결론이 있으면 그 위에 놓인다", async ({ page }) => {
-  await adminSession(page, ["INV_STOCK:READ", "PRD_PRICE_CHANGE:READ"], ROOM);
-  const say = async (synthesis: unknown) => {
+for (const [name, synthesis] of [["한 줄을 읽지 못함", { findings: [{ text: "읽히는 줄", agents: [] }, { agents: [] }], actions: [] }], ["모두 읽음", SYNTHESIS]] as const) {
+  test(`회의실: 종합은 상품의 결론 위에 놓이고, 한 줄이라도 읽지 못하면 지금 화면 그대로다: ${name}`, async ({ page }) => {
+    await adminSession(page, ["INV_STOCK:READ", "PRD_PRICE_CHANGE:READ"], ROOM);
     await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...REPORT.meeting, synthesis } }, MEETING)]);
     await page.goto(`${ADMIN}/ai/meeting`);
-    if (await page.getByRole("button", { name: "새 회의" }).isVisible()) { await page.getByRole("button", { name: "새 회의" }).click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     await page.getByRole("button", { name: "아침 회의" }).click();
     await page.getByRole("button", { name: "회의 시작" }).click();
     await expect(page.locator("#insight-h")).toBeVisible();
-  };
-  await say({ findings: [{ text: "읽히는 줄", agents: [] }, { agents: [] }], actions: [] });
-  await expect(page.getByText("읽히는 줄")).toHaveCount(0);
-  await say(SYNTHESIS);
-  const card = page.getByRole("region", { name: "종합 결론" });
-  expect((await card.boundingBox())!.y).toBeLessThan((await page.locator("#insight-h").boundingBox())!.y);
-  await expect(card).toContainText("시스템 검증 에이전트: 조회 실패");   // 마치지 못한 에이전트를 숨기지 않는다
-});
+    const card = page.getByRole("region", { name: "종합 결론" });
+    if (synthesis !== SYNTHESIS) { await expect(card).toHaveCount(0); await expect(page.getByText("읽히는 줄")).toHaveCount(0); return; }
+    expect((await card.boundingBox())!.y).toBeLessThan((await page.locator("#insight-h").boundingBox())!.y);
+    await expect(card).toContainText("시스템 검증 에이전트: 조회 실패");   // 마치지 못한 에이전트를 숨기지 않는다
+  });
+}
 
 test("회의실: 앞 에이전트를 기다리는 에이전트는 멈춤도 분석 중도 아니고 차례를 기다리는 중이다", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ"], ROOM);
