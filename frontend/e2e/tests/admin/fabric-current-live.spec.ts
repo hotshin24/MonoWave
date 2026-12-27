@@ -4,6 +4,7 @@ import { memoryState } from "./c34-057-support";
 import { readFileSync } from "node:fs";
 import { CUSTOMER } from "../../lib/env";
 import { H } from "../../lib/member";
+import { expectStyleSelfApproval } from "../../lib/selfApproval";
 
 type Row = { styleFabricId: number; rowVersion: number; state: string; part: string; piece: number; colorId: number | null };
 type View = { rows: Row[]; textNow: string | null; textAfter: string | null };
@@ -81,7 +82,14 @@ test("원단 연결: 타인 확인→CURRENT→고객 소재→연결 끝내기"
     expect(notYet.ok()).toBe(true);
     expect((await notYet.json()).itemNotice).toEqual(oldNotice);
     try {
-      await expect(admin.call("POST", `${base}/verify`, { slot, seen })).rejects.toThrow(/: 4\d\d/);
+      const denialBefore = await other.call<View>("GET", base);
+      const targetBefore = denialBefore.rows.find(r => r.styleFabricId === pending[0].styleFabricId);
+      expect(targetBefore).toMatchObject({ state: "PENDING", rowVersion: seen[0].rowVersion });
+      await expectStyleSelfApproval(admin.call("POST", `${base}/verify`, { slot, seen }));
+      const denialAfter = await other.call<View>("GET", base);
+      expect(denialAfter.rows.find(r => r.styleFabricId === pending[0].styleFabricId)).toEqual(targetBefore);
+      expect(denialAfter.textNow).toBe(denialBefore.textNow);
+      expect(denialAfter.textAfter).toBe(denialBefore.textAfter);
       await other.call("POST", `${base}/verify`, { slot, seen });
       view = await admin.call<View>("GET", base);
       expect(view.rows.find(r => r.styleFabricId === pending[0].styleFabricId)?.state).toBe("CURRENT");
