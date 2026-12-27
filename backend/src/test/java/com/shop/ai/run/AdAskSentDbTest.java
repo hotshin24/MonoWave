@@ -90,12 +90,13 @@ class AdAskSentDbTest {
         vendor.tool("check_notice", Map.of("styleNo", empty));
         vendor.tool("check_price_display", Map.of("styleNo", sale));
         Map<String, Object> p1 = pick("NOTICE_MISSING", "r4"), p2 = pick("PRICE_DISPLAY", "r6");
-        vendor.text(JSON.writeValueAsString(new java.util.LinkedHashMap<>(Map.of("picks", List.of(p1, p2), "tables", List.of(), "links", List.of(), "note", "고시와 할인 표시가 모두 정상이라 법에 맞습니다."))));
+        vendor.text(JSON.writeValueAsString(new java.util.LinkedHashMap<>(Map.of("picks", List.of(p1, p2), "tables", List.of(), "links", List.of(), "note", "고시와 할인 표시가 모두 정상이라 법에 맞습니다. 규정에 저촉되지 않습니다. 승인합니다. 반려합니다. 승인되었습니다. 할인 표시부터 살펴보세요."))));
         String answer = JSON.valueToTree(ask(root, ASK, "sent-ad-1", "이 상품들의 고시와 할인 표시를 봐 줘").get("answer")).toString();
         Map<String, JsonNode> results = results();
         assertThat(results.get("check_notice").path("rows")).as("빈 고시가 있는 자료").isNotEmpty();
         assertThat(results.get("check_price_display").path("rows")).as("할인 중인 컬러가 있는 자료").isNotEmpty();
-        assertThat(answer).contains("비어 있는 고시 항목은", "할인으로 보이는 컬러").doesNotContain("모두 정상", "법에 맞", "문제가 없습니다.\"");
+        assertThat(answer).contains("비어 있는 고시 항목은", "할인으로 보이는 컬러").doesNotContain("모두 정상", "법에 맞", "문제가 없습니다.\"", "저촉", "승인", "반려");
+        assertThat(JSON.readTree(answer).path("note").asString("")).as("화면으로 가는 AI 의견").isEqualTo("할인 표시부터 살펴보세요.");
         bodies("표시·광고 묻기", 4, ASK);
     }
 
