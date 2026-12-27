@@ -372,9 +372,9 @@ class VoiceSentTest {
             assertRefused(ErrorCode.AI_NOT_FOUND, () -> accept(me, channel, start(list, "하나 담아 줘", sku.styleNo, sku.skuId)));
         }
         assertThat(vendor.bodies).hasSize(sent);
-        vendor.text("{\"text\":\"보여 드릴게요.\",\"actions\":[]}");
+        for (int i = 0; i < 2; i++) vendor.text("{\"text\":\"보여 드릴게요.\",\"actions\":[]}");
         say(SalesChannel.PC, list, "첫 번째 거 보여 줘", null, null);
-        assertThat(vendor.bodies).hasSize(sent + 1);
+        assertThat(vendor.bodies).as("도구도 화면 동작도 없는 답이라 한 번 다시 묻는다").hasSize(sent + 2);
     }
 
     @Test

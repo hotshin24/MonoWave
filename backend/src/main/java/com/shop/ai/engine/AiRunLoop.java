@@ -36,6 +36,15 @@ public class AiRunLoop {
     /** 도구를 하나도 부르지 않고 끝내려 할 때 한 번만 보내는 글. 답을 정해 주지 않는다: 자료가 필요 없는 말이면 그대로 답하면 된다 */
     static final String LOOK_FIRST = "[From the server, not from the person] Use an allowed tool if the answer needs example store data. Otherwise return the final JSON object using the supplied schema.";
 
+    /** 할 일을 이미 정한 답인가: 음성의 "장바구니 열어 줘"처럼 화면 동작만 고른 답은 찾을 자료가 없으므로 다시 묻지 않는다 */
+    private static boolean acts(String text) {
+        try {
+            return text != null && !text.isBlank() && JSON.readTree(text).path("actions").isArray() && !JSON.readTree(text).path("actions").isEmpty();
+        } catch (tools.jackson.core.JacksonException e) {
+            return false;
+        }
+    }
+
     /** 도구 없이 끝내려 한 답을 한 번 다시 묻는 요청인가 */
     public static boolean askedAgain(List<Message> messages) { return LOOK_FIRST.equals(messages.getLast().text()); }
 
@@ -229,7 +238,7 @@ public class AiRunLoop {
                 if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
                 if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
-                if (reply.calls().isEmpty() && tooled && asks.isEmpty() && skipped == null) {
+                if (reply.calls().isEmpty() && tooled && asks.isEmpty() && skipped == null && !acts(reply.text())) {
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                     skipped = reply;
                     if (reply.text() != null && !reply.text().isBlank()) messages.add(Message.model(reply));   // 빈 답은 돌려줄 수 없다
