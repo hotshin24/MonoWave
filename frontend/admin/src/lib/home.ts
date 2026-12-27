@@ -25,7 +25,7 @@ export const TODO_GROUPS: { name: string; items: { key: string; label: string; t
     { key: "SHIPMENT_HOLD", label: "출고 보류", to: () => "/shipments?holdOnly=true&openOnly=true" },
   ] },
   { name: "결제·환불", items: [
-    { key: "REFUND_DUE", label: "환불 기한 오늘까지", to: (d) => `/refund-requests?dueBy=${d}` },
+    { key: "REFUND_DUE", label: "환불 기한이 오늘이거나 지남", to: (d) => `/refund-requests?dueBy=${d}` },
     { key: "PAYMENT_EXCEPTION", label: "결제 예외 미처리", to: () => "/payment-exceptions" },
   ] },
   { name: "재고·상품", items: [
