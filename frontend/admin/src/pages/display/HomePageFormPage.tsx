@@ -48,7 +48,7 @@ function View({ saved }: { saved: HomePage }) {
     setKept(sent);
     setVer(r.rowVersion);
     setNotice(text);
-    if (close) navigate(back, { state: { notice: text, saved: true } });
+    if (close) return navigate(back, { state: { notice: text, saved: true } });
   });
   if (!open) return <><Link to={back} className={styles.back}>← {saved.name}</Link><h1 className={styles.title}>판 고치기</h1><p className={form.notice}>작성 중인 판만 고칠 수 있습니다. 승인한 판은 베껴서 새 판을 만드세요.</p></>;
   const changed = saved.rowVersion !== ver;

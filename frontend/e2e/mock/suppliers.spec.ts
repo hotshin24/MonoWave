@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, adminSession, json } from "./lib";
+import { ADMIN, adminSession, json, hammer } from "./lib";
 
 // 협력사 화면 (4차). 가짜 응답이라 여기서 통과해도 실제 연동이 된 것이 아니다. 권한·상태의 길·거래 종료 판정은 서버 시험의 몫이다.
 const READ = ["SCM_SUPPLIER:READ"], WRITE = [...READ, "SCM_SUPPLIER:WRITE"], ALL = [...WRITE, "SCM_SUPPLIER:PII_UNMASK", "SCM_PURCHASE_ORDER:READ"];
@@ -98,7 +98,7 @@ test("등록: 필수 칸이 차야 보내고, 빈 숫자는 0이 아니라 null�
   await page.getByLabel("약정 납기 일수").fill("열흘");
   await expect(btn(page, "등록")).toBeDisabled();
   await page.getByLabel("약정 납기 일수").fill("");
-  await btn(page, "등록").dblclick();
+  await hammer(btn(page, "등록"));   // 저장 뒤 상세로 넘어가기 전의 누름까지
   await expect(page).toHaveURL(/\/suppliers\/81$/);
   expect(sent).toHaveLength(1);
   const b = sent[0].body as { externalVendorId: null; terms: Record<string, unknown>; contacts: unknown[] };

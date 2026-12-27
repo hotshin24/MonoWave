@@ -1,7 +1,7 @@
 import { evidencePdf } from "../evidence";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { ADMIN, adminSession, json } from "./lib";
+import { ADMIN, adminSession, json, hammer } from "./lib";
 
 // 협력사 대금 (4차, 30번). 서버 없이 정해 둔 응답으로 화면만 본다. 금액은 태그 트리 1장의 예와 같다.
 const M = "SCM_SUPPLIER_PAYMENT", WRITER = [`${M}:READ`, `${M}:WRITE`], APPROVER = [`${M}:READ`, `${M}:APPROVE`];
@@ -71,9 +71,10 @@ test("작성: 검수를 마친 대금과 승인된 차감만 미리 고르고, �
   await expect(save).toBeDisabled();
   await box(page, /-114,000원 담기/).check();
   await page.getByRole("button", { name: "금액 확인" }).click();
-  await save.click();
+  await hammer(save);
   await expect(page).toHaveURL(/\/supplier-payments\/SP2612-0001$/);
   await expect(page.getByRole("status").first()).toContainText("지급을 작성했습니다.");
+  expect(sent.filter((s) => !s.url.endsWith("/quote"))).toHaveLength(1);
   expect(sent.at(-1)!.body).toMatchObject({ supplierVendorId: 7, supplierPaymentTypeCd: "MONTHLY", agreedPaymentDt: "2027-01-31", seenSupplyAmt: 3686000 });
   expect((sent.at(-1)!.body.purchaseLedgerIds as number[]).sort()).toEqual([1, 3]);
 });
