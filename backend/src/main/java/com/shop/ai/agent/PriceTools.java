@@ -98,9 +98,9 @@ public class PriceTools {
             var p = prices.list(ToolKit.admin(c), "ACTIVE", c.code("approval"), "Y".equals(c.code("waitingForMe")), from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay(),
                     c.code("styleNo"), 1, c.number("limit", REVIEWED));
             List<Map<String, Object>> rows = new ArrayList<>();
-            Map<String, String> sale = new HashMap<>();   // 같은 상품을 요청마다 다시 읽지 않게
+            Map<String, String> onSale = new HashMap<>();   // 같은 상품을 요청마다 다시 읽지 않게
             for (Map<String, Object> m : p.items()) {
-                Found one = read((String) m.get("requestNo"), row(), ToolKit.admin(c), sale);
+                Found one = read((String) m.get("requestNo"), row(), ToolKit.admin(c), onSale);
                 Map<String, Object> s = one.summary();
                 List<Object> checks = new ArrayList<>((List<?>) s.get("checks"));
                 if (one.totalCnt() > one.rows().size()) checks.add("줄이 많아 앞의 " + one.rows().size() + "줄만 읽음");
@@ -115,8 +115,8 @@ public class PriceTools {
         });
     }
 
-    /** 요청 하나의 줄과 확인할 점. 담당 브랜드는 부르는 쪽이 먼저 본다. sale은 이미 읽은 상품의 판매 상태 */
-    private Found read(String no, Map<String, Object> cond, long adminId, Map<String, String> sale) {
+    /** 요청 하나의 줄과 확인할 점. 담당 브랜드는 부르는 쪽이 먼저 본다. onSale은 이미 읽은 상품의 판매 상태 */
+    private Found read(String no, Map<String, Object> cond, long adminId, Map<String, String> onSale) {
         Map<String, Object> d = prices.detail(no);
         Map<Long, JsonNode> basis = new HashMap<>();
         if (d.get("approvalBasis") instanceof JsonNode n) for (JsonNode e : n) basis.put(e.path("스타일 ID").asLong(), e);
@@ -152,7 +152,7 @@ public class PriceTools {
         nos.forEach((style, styleNo) -> { if (basis.containsKey(style)) special(styleNo, basis.get(style)).ifPresent(checks::add); });
         checks.addAll(crossed(no, shown, all));
         nos.values().stream().filter(Objects::nonNull).limit(STATUS_STYLES).forEach(s -> {
-            String cd = sale.computeIfAbsent(s, k -> Objects.requireNonNullElse(lookup.saleStatus(adminId, k), ""));
+            String cd = onSale.computeIfAbsent(s, k -> Objects.requireNonNullElse(lookup.saleStatus(adminId, k), ""));
             if (!cd.isEmpty() && !"ON_SALE".equals(cd)) checks.add(s + ": 지금 판매 상태가 \"" + name(codes, "PRODUCT_SALE_STATUS", cd) + "\"");
         });
         sum.put("checks", checks.stream().distinct().toList());
