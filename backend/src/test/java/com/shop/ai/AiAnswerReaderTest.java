@@ -247,6 +247,19 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("조회한 날을 달 없이 말한 문장이 빠져도 '조회한 자료에 없는 수'라고 적지 않는다. 조회하지 않은 날과 다른 수에는 그대로 적는다 (실제 매출-6)")
+    void readDayIsNotAPremise() {
+        Outcome joined = new Outcome("member_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 28, 0, 17, 58), List.of(Map.of("date", "2026-12-19", "joinCnt", 359), Map.of("date", "2026-12-20", "joinCnt", 132)),
+                Map.of("joinCnt", 2421, "withdrawnCnt", 0), Map.of("from", "2026-12-14", "to", "2026-12-20", "channel", "전체"), 7, false);
+        Rules rules = new Rules(List.of("SYS_STAT_MEMBER:READ"), Map.of("joinCnt", "가입"), Map.of(), Map.of("member_stat", "가입 통계"), true);
+        java.util.function.BiFunction<String, String, String> said = (q, t) -> AiAnswerReader.read("{\"text\":\"2026-12-14부터 2026-12-20까지 새로 가입한 회원은 총 2,421명입니다. " + t + "\"}", q, Map.of("r1", joined), rules).text();
+        assertThat(said.apply("12월 14일부터 20일까지 새로 가입한 회원은 몇 명이야?", "20일은 132명으로 가장 적습니다.")).contains("2,421명", "확인하지 못한 문장을 뺐습니다").doesNotContain("조회한 자료에 없는 수", "132명");
+        assertThat(said.apply("12월 14일부터 20일까지 새로 가입한 회원은 몇 명이야?", "탈퇴는 0명입니다.")).doesNotContain("뺐습니다", "없는 수");
+        assertThat(said.apply("12월 14일부터 25일까지 새로 가입한 회원은 몇 명이야?", "25일은 132명입니다.")).contains("질문에 적힌 25일은 조회한 자료에 없는 수입니다");
+        assertThat(said.apply("가입한 회원이 987명 맞아?", "가입은 987명입니다.")).contains("질문에 적힌 987명은 조회한 자료에 없는 수입니다");
+    }
+
+    @Test
     @DisplayName("이름표에 단위를 적은 칸은 검사의 갈래와 어긋나지 않는다: 어긋나면 맞는 문장이 빠진다")
     void kindsMatchUnits() throws Exception {
         List<String> wrong = new java.util.ArrayList<>();

@@ -357,7 +357,9 @@ public class AiAnswerReader {
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
         if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
         if (rules.assumes() && unsaidSameQty(text, evidence.values())) text = text + "\n주문이 그대로라고 가정한 금액이고 예측이 아닙니다.";
-        if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
+        // 조회한 날인데 "조회한 자료에 없는 수"라고 적지 않는다. 문장은 전처럼 빠졌으므로 뺐다고만 한다 (12-28 시험대 매출-6)
+        if (echoed != null && !ok.readDay(echoed)) text = text + "\n" + Premise.note(echoed, evidence.values());
+        else if (echoed != null && partly == null) text = text + "\n확인하지 못한 문장을 뺐습니다.";
         if (rules.forAdmin() && tables.isEmpty() && !noFacts) {
             // 글이 다 빠져 "아래 자료를"만 남았으면 볼 것이 있어야 한다: 조회한 줄을 표로 붙인다 (12-27 시험대 매출-3)
             boolean bare = text.startsWith(SEE_BELOW);
@@ -1081,6 +1083,9 @@ public class AiAnswerReader {
             }
             return s;
         }
+
+        /** echoed가 찾은 "20일"이 이번에 조회한 날인가. 달을 적지 않아 문장이 맞는지는 알 수 없다 */
+        boolean readDay(String said) { return said.matches("[0-9]{1,2}일") && read.stream().anyMatch(d -> d.endsWith("-" + two(said.replace("일", "")))); }
 
         /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
         String echoed(String s) {
