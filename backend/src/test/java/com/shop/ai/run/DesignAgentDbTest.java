@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 설계·아키텍처 검토 도우미를 접수부터 저장까지 실제 DB로. 모델은 가짜라 어떤 질문을 얼마나 알아듣는지는 알 수 없다 */
-@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE", "shop.design-review.agent-tools=ALL"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class DesignAgentDbTest {

@@ -65,14 +65,14 @@ public class DesignAgentTools {
     private final List<AiTool> tools;
 
     public DesignAgentTools(AdminAuthorization authz, JdbcTemplate jdbc, ObjectProvider<ReviewFiles> files, ObjectProvider<DesignReviewProperties> props, Environment env,
-                            @Value("${shop.design-review.docs-file:}") String docsFile, @Value("${shop.design-review.code-dir:}") String codeDir) {
+                            @Value("${shop.design-review.docs-file:}") String docsFile, @Value("${shop.design-review.code-dir:}") String codeDir, @Value("${shop.design-review.agent-tools:DOCS}") String agentTools) {
         this.authz = authz;
         this.jdbc = jdbc;
         this.files = files.getIfAvailable();
         DesignReviewProperties p = props.getIfAvailable();
         this.hidden = hidden(p == null || p.dir() == null ? null : p.dir().resolve("hidden.txt"));
         this.code = codeDir.isBlank() ? null : Path.of(codeDir).toAbsolutePath().normalize();
-        this.tools = ShopEnvironment.of(env) == ShopEnvironment.PRODUCTION || docsFile.isBlank() ? List.of() : open(Path.of(docsFile));
+        this.tools = ShopEnvironment.of(env) == ShopEnvironment.PRODUCTION || docsFile.isBlank() ? List.of() : open(Path.of(docsFile), agentTools.equals("ALL"));
     }
 
     /** 이 서버에서 도우미를 둘 수 있는가 */
@@ -80,7 +80,8 @@ public class DesignAgentTools {
 
     public List<AiTool> all() { return tools; }
 
-    private List<AiTool> open(Path docs) {
+     
+    private List<AiTool> open(Path docs, boolean all) {
         List<AiTool> out = new ArrayList<>();
         try {
             out.addAll(new DocTools(docs, MENU).all());
@@ -88,9 +89,9 @@ public class DesignAgentTools {
             log.error("설계 기록 색인을 읽지 못해 설계 검토 도우미를 두지 않음: {}", e.getClass().getSimpleName());
             return List.of();
         }
-        out.add(tableFacts());
+        if (all) out.add(tableFacts());
         // 공개하지 않는 결함의 목록이 없으면 무엇을 빼야 하는지 모르므로 결함과 코드의 자리를 내지 않는다
-        if (files != null && hidden != null) {
+        if (all && files != null && hidden != null) {
             out.add(findings());
             out.add(usages());
             if (code != null && Files.isDirectory(code)) out.add(readCode());

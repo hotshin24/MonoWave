@@ -70,9 +70,10 @@ class DesignAgentToolsTest {
     @DisplayName("색인이 없거나 깨졌거나 운영 환경이면 도우미가 없고 서버는 뜬다. 공개하지 않는 결함의 목록이 없으면 결함과 코드의 자리를 내지 않는다")
     void closedByDefault() throws Exception {
         assertThat(tools(false, true).ready()).isFalse();
-        assertThat(new DesignAgentTools(authz, null, none(), none(), new MockEnvironment(), dir.resolve("docs.jsonl").toString(), "").ready()).isFalse();
+        assertThat(new DesignAgentTools(authz, null, none(), none(), new MockEnvironment(), dir.resolve("docs.jsonl").toString(), "", "ALL").ready()).isFalse();
         Files.writeString(dir.resolve("docs2.jsonl"), "{깨짐");
-        assertThat(new DesignAgentTools(authz, null, none(), none(), env(), dir.resolve("docs2.jsonl").toString(), "").ready()).isFalse();
+        assertThat(new DesignAgentTools(authz, null, none(), none(), env(), dir.resolve("docs2.jsonl").toString(), "", "ALL").ready()).isFalse();
+        for (String v : List.of("DOCS", "", "all", "TRUE")) assertThat(tools(true, true, v).all()).as("승인한 것은 설계 문서뿐: " + v).extracting(AiTool::name).containsExactly("search_docs", "read_doc");
         Files.delete(dir.resolve("hidden.txt"));
         assertThat(tools(true, true).all()).extracting(AiTool::name).containsExactly("search_docs", "read_doc", "table_facts");
         Files.writeString(dir.resolve("hidden.txt"), "");
@@ -137,9 +138,11 @@ class DesignAgentToolsTest {
 
     private static AiTool.Talk talk() { return new AiTool.Talk("", null); }
 
-    private DesignAgentTools tools(boolean docs, boolean code) {
+    private DesignAgentTools tools(boolean docs, boolean code) { return tools(docs, code, "ALL"); }
+
+    private DesignAgentTools tools(boolean docs, boolean code, String open) {
         DesignReviewProperties p = new DesignReviewProperties(true, dir, "", Map.of());
-        return new DesignAgentTools(authz, null, one(new ReviewFiles(p)), one(p), env(), docs ? dir.resolve("docs.jsonl").toString() : "", code ? dir.resolve("code").toString() : "");
+        return new DesignAgentTools(authz, null, one(new ReviewFiles(p)), one(p), env(), docs ? dir.resolve("docs.jsonl").toString() : "", code ? dir.resolve("code").toString() : "", open);
     }
 
     private static MockEnvironment env() { return new MockEnvironment().withProperty("shop.environment", "test"); }
