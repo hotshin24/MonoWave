@@ -228,7 +228,7 @@ test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도
   await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
   await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
   await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "예전 설명" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
-  await fakeAi(page, "admin", [ok({ drafts: [{ field: "summaryDesc", label: "요약 설명", value: "가벼운 울 코트", toCheck: ["cashmere", "waterproof"] }] })]);
+  await fakeAi(page, "admin", [ok({ drafts: [{ styleNo: "MOCK001", field: "summaryDesc", label: "요약 설명", value: "가벼운 울 코트", toCheck: ["cashmere", "waterproof"] }] })]);
   const writes: string[] = [];
   let saved: Record<string, unknown> | undefined;
   await page.route("**/api/admin/styles/1/content", (r) => ((saved = r.request().postDataJSON()), json(r, { id: 1, rowVer: 4 })));
@@ -249,6 +249,23 @@ test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도
   await d.getByRole("button", { name: "저장" }).click();
   await expect.poll(() => saved?.summaryDesc).toBe("가벼운 울 코트");
   expect(writes).toHaveLength(1);
+});
+
+test("상품 초안: 다른 상품이나 품번을 모르는 초안에는 넣기 단추가 없고, AI 의견은 사실과 나누어 보인다 ", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], [{ agentCd: "PRODUCT_DRAFT", agentNm: "상품 등록 도우미" }]);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "예전 설명" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  const draft = (label: string, styleNo?: string) => ({ field: "summaryDesc", label, value: `${label} 초안`, styleNo });
+  await fakeAi(page, "admin", [ok({ text: "초안을 썼습니다.", note: "소재를 먼저 말하는 편이 읽기 쉬워 보입니다.", drafts: [draft("이 상품", "MOCK001"), draft("다른 상품", "MOCK002"), draft("모르는 상품")] })]);
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("button", { name: "요약 설명과 검색엔진 문구 초안을 만들어 주세요." }).click();
+  const a = page.getByRole("article", { name: "AI 답" });
+  await expect(a.getByRole("button", { name: "이 칸에 넣기" })).toHaveCount(1);
+  await expect(a).toContainText("다른 상품의 초안이라 이 화면의 칸에 넣을 수 없습니다.");
+  await expect(a).toContainText("어느 상품의 초안인지 알 수 없어 이 화면의 칸에 넣을 수 없습니다.");
+  await expect(a.getByRole("heading", { name: "AI 의견" })).toBeVisible();
+  await expect(a).toContainText("모델이 쓴 생각입니다.");
 });
 
 test("상세 콘텐츠: 디자이너 노트와 스타일링 팁은 DB 칸 길이(667자)까지만 들어가고, 넘으면 알린다 ", async ({ page }) => {

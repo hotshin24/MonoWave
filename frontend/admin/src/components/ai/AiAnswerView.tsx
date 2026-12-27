@@ -31,7 +31,7 @@ export function AiAnswerView({ answer, missing, drafts, agentCd, asOf }: { /** �
               <dd>
                 {d.value}
                 {!!d.toCheck?.length && <p className={form.notice}><b>확인 필요:</b> {d.toCheck.join(", ")}. 등록된 상품 정보에서 근거를 찾지 못했습니다.</p>}
-                {drafts && (!d.styleNo || !drafts.styleNo || d.styleNo === drafts.styleNo) && <PutDraft draft={d} target={drafts} />}
+                {drafts && (!drafts.styleNo || d.styleNo === drafts.styleNo ? <PutDraft draft={d} target={drafts} /> : <p className={form.small}>{d.styleNo ? "다른 상품의 초안이라" : "어느 상품의 초안인지 알 수 없어"} 이 화면의 칸에 넣을 수 없습니다.</p>)}
               </dd>
             </div>
           ))}
