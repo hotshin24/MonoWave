@@ -338,12 +338,19 @@ public class AiAnswerReader {
             if (!o.ok()) continue;
             if (LIMIT_KEPT.matcher(s).find() && java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).anyMatch(r -> over(r))) return true;
             if (o.tool().startsWith("simulate") && ACTUAL.matcher(s).find() && MEASURED.matcher(CODE.matcher(s).replaceAll(" ")).results().map(m -> Allowed.number(m.group(1))).anyMatch(n -> o.rows().stream().anyMatch(r -> r.entrySet().stream().anyMatch(e -> e.getKey().matches("projected.*|salesDiff.*|afterCost.*|stockLimited.*") && e.getValue() instanceof Number v && Allowed.number(new BigDecimal(v.toString()).abs().toPlainString()).equals(n))))) return true;
-            for (Map<String, Object> r : o.rows()) if (r.get("jobNm") instanceof String job && s.contains(job)) {
+            for (Map<String, Object> r : o.rows()) if (about(s, r, evidence)) {
                 if (NORMAL.matcher(s).find() && !s.matches(".*(?:정상(?:이|은|으로)? ?(?:아니|아닙|볼 수 없)|않).*") && !"정상".equals(r.get("verdict"))) return true;
                 if (VIOLATED.matcher(s).find() && !s.matches(".*(?:없|않|0 ?건).*") && (r.get("violatedCnt") != null ? r.get("violatedCnt") : r.get("violationCnt")) instanceof Number v && v.longValue() == 0) return true;
             }
         }
         return false;
+    }
+
+    /** 이 문장이 그 줄의 작업이나 자료 영역을 말하는가. 작업 이름을 말한 문장("재고 대사는")은 영역("재고")의 말로 보지 않는다 */
+    private static boolean about(String s, Map<String, Object> r, Collection<Outcome> evidence) {
+        if (r.get("jobNm") instanceof String job) return s.contains(job);
+        return r.get("area") instanceof String area && r.get("verdict") != null && java.util.Arrays.stream(area.split("[과와] ")).anyMatch(s::contains)
+                && evidence.stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).noneMatch(x -> x.get("jobNm") instanceof String job && s.contains(job));
     }
 
     private static boolean over(Map<String, Object> r) {
@@ -398,7 +405,7 @@ public class AiAnswerReader {
         return false;
     }
 
-    private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref"), PICK_TABLE = Set.of("ref", "columns", "rows");
+    private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref", "row"), PICK_TABLE = Set.of("ref", "columns", "rows");
 
     /**
      * 글을 쓰지 않는 도우미의 답. 정해 둔 모양이 아니면 null이고 그 실행은 형식 오류로 끝난다: 글이 든 칸이 하나라도 있으면 모양이 다른 것이다.
@@ -416,6 +423,7 @@ public class AiAnswerReader {
         for (JsonNode p : a.path("picks")) {
             if (!p.isObject() || !only(p, PICK) || !p.path("item").isString()) return null;
             for (String k : List.of("styleNo", "ref")) if (p.has(k) && !p.path(k).isNull() && !p.path(k).isString()) return null;
+            if (p.has("row") && !p.path("row").isNull() && !p.path("row").isIntegralNumber()) return null;
         }
         for (JsonNode t : a.path("tables")) if (!t.isObject() || !only(t, PICK_TABLE)) return null;
         for (JsonNode l : a.path("links")) if (!l.isString()) return null;
@@ -428,15 +436,17 @@ public class AiAnswerReader {
             AiPhrases.Item i = items.get(p.path("item").asString());
             String no = p.path("styleNo").asString(null), ref = p.path("ref").asString(null);
             Outcome o = ref == null ? null : evidence.get(ref);
-            if (i == null || i.needsData() && (o == null || !o.ok() || no != null && !holds(o, no))) {
+            Integer row = p.path("row").isIntegralNumber() && p.path("row").canConvertToInt() ? Integer.valueOf(p.path("row").asInt()) : null;
+            boolean stray = p.path("row").isIntegralNumber() && (row == null || o == null || row < 0 || row >= o.rows().size() || no != null && !o.rows().get(row).containsValue(no));   // 없는 줄이거나 다른 상품의 줄
+            if (i == null || i.needsData() && (o == null || !o.ok() || stray || no != null && !holds(o, no))) {
                 unknown++;
                 continue;
             }
-            AiPhrases.Pick x = i.needsData() ? new AiPhrases.Pick(i.code(), no, ref) : new AiPhrases.Pick(i.code(), null, null);
-            if (picks.size() < AiPhrases.MAX && picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()))) picks.add(x);
+            AiPhrases.Pick x = i.needsData() ? new AiPhrases.Pick(i.code(), no, ref, row) : new AiPhrases.Pick(i.code(), null, null);
+            if (picks.size() < AiPhrases.MAX && picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()) && java.util.Objects.equals(y.row(), x.row()))) picks.add(x);
         }
         // 서버가 더하는 것은 개수의 한도를 받지 않는다: 많이 골라서 상태를 밀어내지 못하게
-        for (AiPhrases.Pick x : phrases.along(List.copyOf(picks), evidence)) if (picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()) && java.util.Objects.equals(y.ref(), x.ref()))) picks.add(x);
+        for (AiPhrases.Pick x : phrases.along(List.copyOf(picks), evidence)) if (picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()) && java.util.Objects.equals(y.ref(), x.ref()) && (x.row() == null || java.util.Objects.equals(y.row(), x.row())))) picks.add(x);
         List<String> order = List.copyOf(items.keySet()), said = new ArrayList<>(), missing = new ArrayList<>();
         picks.sort(java.util.Comparator.comparingInt(x -> order.indexOf(x.item())));
         List<AiPhrases.Pick> written = new ArrayList<>();
