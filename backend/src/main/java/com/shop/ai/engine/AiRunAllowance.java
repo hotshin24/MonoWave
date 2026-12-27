@@ -21,6 +21,7 @@ public class AiRunAllowance {
     private static final long RUN_INPUT_MAX = 120_000;
     /** 끊긴 뒤 남은 답 몫이 이보다 작으면 다시 부르지 않는다: 답이 중간에 잘려 돈만 나간다 */
     private static final int LEAST_REPLY_AFTER_LOSS = 500;
+    private static final long WAIT_AT_ONCE = 200;
 
     /** 100만 토큰당 단가 (USD). 호출 하나의 비용마다 6자리로 올린다: 실행의 비용이 호출 비용의 합과 같아야 한다 */
     public record Prices(BigDecimal input, BigDecimal output, BigDecimal cacheRead, BigDecimal cacheWrite) {
@@ -68,6 +69,7 @@ public class AiRunAllowance {
         private final Usage max;
         private final BigDecimal cost;
         private Charge charge;
+        private boolean landed;
 
         private Hold(Usage max, BigDecimal cost) {
             this.max = max;
@@ -79,10 +81,20 @@ public class AiRunAllowance {
         /** 부르기 전에 적어 둘 상한값. 답이 오지 않으면 이 값이 그대로 남는다 */
         public Charge upper() { return new Charge(max, cost, false); }
 
+        /** 더 기다릴 답이 없다. 빼 둔 몫은 여기서 바꾸지 않는다: 사용량을 모른 채 버린 호출은 최대치가 그대로 남는다 */
+        void land() {
+            synchronized (AiRunAllowance.this) {
+                if (landed) return;
+                landed = true;
+                fly(this, -1);
+            }
+        }
+
         /** 답이 왔거나, 업체가 처리하지 않은 것이 확실한 오류(사용량 0) */
         public Charge settle(Usage actual) {
             synchronized (AiRunAllowance.this) {
                 if (charge != null) return charge;
+                land();
                 if (closed) return charge = upper();   // 이미 상한으로 정산이 끝남
                 BigDecimal real = caps.prices().of(actual);
                 input += inputOf(actual) - max.input();
@@ -97,6 +109,7 @@ public class AiRunAllowance {
         public Charge settleUnknown() {
             synchronized (AiRunAllowance.this) {
                 if (charge != null) return charge;
+                land();
                 if (lostInput == 0) lostInput = max.input();   // 처음 끊긴 하나만. 비용과 호출 수에는 그대로 남는다
                 return charge = upper();
             }
@@ -119,6 +132,10 @@ public class AiRunAllowance {
     /** 답을 못 받은 첫 호출의 입력 상한. 끊긴 것 때문에 다시 부르기가 도우미의 입력 한도에 막히지 않게 이만큼만 더 준다  */
     private long lostInput;
     private BigDecimal spent = BigDecimal.ZERO;
+    /** 답을 기다리는 호출들이 최대치로 잡아 둔 몫. 위의 input, output, spent 안에 이미 들어 있다 */
+    private Usage flying = new Usage(0, 0, 0, 0);
+    private BigDecimal flyingCost = BigDecimal.ZERO;
+    private int flyingCalls;
     private long deadline;
     private boolean closed;
 
@@ -138,7 +155,10 @@ public class AiRunAllowance {
     }
 
     /** 실행이 끝났다. 남은 갈래는 모델도 도구도 새로 부르지 못하고, 늦게 온 답은 금액을 바꾸지 못한다 (P0 D11·D12) */
-    public synchronized void close() { closed = true; }
+    public synchronized void close() {
+        closed = true;
+        notifyAll();
+    }
 
     private void requireOpen() {
         if (closed) throw new AiRunLoop.StoppedException();
@@ -146,7 +166,10 @@ public class AiRunAllowance {
     }
 
     /** @param inputUpper 입력 토큰의 상한. 보낼 요청의 바이트 수를 넣는다 (토큰 하나는 적어도 1바이트) */
-    public Hold reserveModel(long inputUpper) { return reserveModel(inputUpper, Keep.NONE); }
+    public Hold reserveModel(long inputUpper) { return reserveModel(inputUpper, () -> false); }
+
+    /** @param canceled 자리가 나기를 기다리는 동안에도 취소를 본다 */
+    public Hold reserveModel(long inputUpper, java.util.function.BooleanSupplier canceled) { return reserveModel(inputUpper, Keep.NONE, canceled); }
 
     /** 이만큼은 다른 갈래가 쓰게 남긴다 */
     public record Keep(int modelCalls, long input, long output) {
@@ -165,37 +188,77 @@ public class AiRunAllowance {
             @Override public String tag() { return whole.tag(); }
             @Override public void reserveTools(int count) { whole.reserveTools(count); }
 
-            @Override public synchronized Hold reserveModel(long inputUpper) {
+            @Override public synchronized Hold reserveModel(long inputUpper, java.util.function.BooleanSupplier canceled) {
                 if (left <= 0) throw new ExhaustedException(Failure.CALL_LIMIT);
-                Hold h = whole.reserveModel(inputUpper, keep);
+                Hold h = whole.reserveModel(inputUpper, keep, canceled);
                 left--;
                 return h;
             }
         };
     }
 
-    private synchronized Hold reserveModel(long inputUpper, Keep keep) {
-        requireOpen();
-         
-        if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(lostInput > 0 ? Failure.MODEL_ERROR : Failure.CALL_LIMIT);
-        long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - keep.output() - output);
+    /**
+     * 지금 답을 기다리는 호출이 최대치로 잡아 둔 몫 때문에만 모자라면, 정산될 때까지 기다린다. 정산하면 바이트 수로 잡은 몫이 실제 토큰(대략 3분의 1)으로 줄어 자리가 난다.
+     * 넷이 함께 묻는 회의는 실제 모델에서 거의 늘 겹친다. 상한은 그대로다: 기다린 뒤에도 같은 검사를 지나야 부른다.
+     * 떠 있는 호출을 빼고 보아도 모자라면 기다리지 않고 바로 끝낸다. 마감, 취소, 실행의 끝에서는 기다림을 그만둔다
+     */
+    private synchronized Hold reserveModel(long inputUpper, Keep keep, java.util.function.BooleanSupplier canceled) {
+        while (true) {
+            requireOpen();
+             
+            if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(lostInput > 0 ? Failure.MODEL_ERROR : Failure.CALL_LIMIT);
+            Plan now = plan(inputUpper, keep, input, output, spent);
+            boolean little = now.failure() == null && now.out() < caps.requestOutputTokens();   // 부를 수는 있지만 답의 자리가 온전하지 않다. 생각도 답의 몫에 들어 짧으면 잘린다 (12-27 첫 실제 호출)
+            if (now.failure() != null || little) {
+                Plan alone = plan(inputUpper, keep, input - flying.input(), output - flying.output(), spent.subtract(flyingCost));
+                boolean worth = flyingCalls > 0 && deadline != 0 && alone.failure() == null && alone.out() > now.out();
+                if (worth) {
+                    if (canceled.getAsBoolean()) throw new AiRunLoop.StoppedException();
+                    try {
+                        wait(WAIT_AT_ONCE);   // 정산이 깨운다. 취소는 깨우지 않으므로 잠깐씩 끊어 본다
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("몫을 기다리는 동안 끊김");
+                    }
+                    continue;
+                }
+                if (now.failure() != null) throw new ExhaustedException(now.failure());
+            }
+            modelCalls++;
+            input += inputUpper;
+            output += now.out();
+            spent = spent.add(now.cost());
+            Hold h = new Hold(new Usage(inputUpper, now.out(), 0, 0), now.cost());
+            fly(h, 1);
+            return h;
+        }
+    }
+
+    /** 이만큼 쓴 상태에서 부를 수 있는가. 못 부르면 까닭, 부를 수 있으면 답의 길이와 최대 비용 */
+    private record Plan(Failure failure, long out, BigDecimal cost) {}
+
+    private Plan plan(long inputUpper, Keep keep, long usedInput, long usedOutput, BigDecimal usedCost) {
+        long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - keep.output() - usedOutput);
         BigDecimal inputCost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper));
         if (lostInput > 0) {   // 비용 상한은 그대로다. 남은 돈이 모자라면 답의 길이를 줄여 부르고, 너무 짧아지면 부르지 않는다
-            BigDecimal left = caps.cost().subtract(spent).multiply(MILLION).subtract(inputCost);
+            BigDecimal left = caps.cost().subtract(usedCost).multiply(MILLION).subtract(inputCost);
             out = Math.min(out, left.signum() <= 0 ? 0 : left.divide(caps.prices().output(), 0, RoundingMode.DOWN).longValue());
             if (out < Math.min(LEAST_REPLY_AFTER_LOSS, caps.requestOutputTokens())) out = 0;
         }
         long inputCap = Math.min(caps.inputTokens() + lostInput, Math.max(caps.inputTokens(), RUN_INPUT_MAX));
-        if (inputUpper > caps.requestInputTokens()) throw new ExhaustedException(Failure.TOKEN_LIMIT);
+        if (inputUpper > caps.requestInputTokens()) return new Plan(Failure.TOKEN_LIMIT, 0, null);
         // 끊긴 호출이 있었으면 질문이 길어서가 아니라 모델과의 연결 때문에 몫이 모자란 것이다
-        if (input + inputUpper > inputCap - keep.input() || out <= 0) throw new ExhaustedException(lostInput > 0 ? Failure.MODEL_ERROR : Failure.TOKEN_LIMIT);
+        if (usedInput + inputUpper > inputCap - keep.input() || out <= 0) return new Plan(lostInput > 0 ? Failure.MODEL_ERROR : Failure.TOKEN_LIMIT, 0, null);
         BigDecimal cost = inputCost.add(caps.prices().output().multiply(BigDecimal.valueOf(out))).divide(MILLION).setScale(6, RoundingMode.CEILING);
-        if (spent.add(cost).compareTo(caps.cost()) > 0) throw new ExhaustedException(Failure.COST_LIMIT);
-        modelCalls++;
-        input += inputUpper;
-        output += out;
-        spent = spent.add(cost);
-        return new Hold(new Usage(inputUpper, out, 0, 0), cost);
+        return usedCost.add(cost).compareTo(caps.cost()) > 0 ? new Plan(Failure.COST_LIMIT, 0, null) : new Plan(null, out, cost);
+    }
+
+    /** 답을 기다리는 호출을 더하거나(1) 뺀다(-1). 뺄 때는 기다리는 갈래를 깨운다 */
+    private void fly(Hold h, int sign) {
+        flyingCalls += sign;
+        flying = new Usage(flying.input() + sign * h.max.input(), flying.output() + sign * h.max.output(), 0, 0);
+        flyingCost = flyingCost.add(h.cost.multiply(BigDecimal.valueOf(sign)));
+        if (sign < 0) notifyAll();
     }
 
     /** 답 하나가 부른 도구를 한꺼번에. 넘으면 하나도 부르지 않는다 */

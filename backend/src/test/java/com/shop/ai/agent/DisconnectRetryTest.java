@@ -91,9 +91,6 @@ class DisconnectRetryTest {
         }
     }
 
-    /** 답의 상한이 한 번 몫뿐이라, 끊기면 다시 부를 몫이 처음부터 없다 */
-    private static final String ONE_REPLY = "BUSINESS_SIMULATOR";
-
     @Test
     @DisplayName(" 첫 호출이 끊기면 한 번만 다시 부른다. 끊긴 호출은 최악의 값으로 비용과 호출 수에 남고, 실행의 비용 상한은 어떤 순서로 끊겨도 넘지 않는다")
     void measure() throws Exception {
@@ -114,8 +111,8 @@ class DisconnectRetryTest {
                 assertThat(w.modelCalls()).as(at).isEqualTo(up.size()).isLessThanOrEqualTo(d.caps().modelCalls());
                 assertThat(w.inputTokens()).as(at).isLessThanOrEqualTo(Math.min(120_000, d.caps().inputTokens() + up.getFirst()));
                 assertThat(ok || r.failure() == AiRunLoop.Failure.MODEL_ERROR).as(at + " " + r.failure()).isTrue();
-                if (s.equals("ta") || s.equals("xta") && !d.code().equals(ONE_REPLY)) assertThat(ok).as(at + " " + r.failure()).isTrue();
-                if (s.equals("xx")) assertThat(up).as(at).hasSize(d.code().equals(ONE_REPLY) ? 1 : 2);
+                if (s.equals("ta") || s.equals("xta")) assertThat(ok).as(at + " " + r.failure()).isTrue();
+                if (s.equals("xx")) assertThat(up).as(at).hasSize(2);
                 if (s.startsWith("x")) assertThat(w.spent()).as(at).isGreaterThanOrEqualTo(d.caps().prices().cacheWrite().multiply(BigDecimal.valueOf(up.getFirst())).movePointLeft(6));
                 line.append(String.format(" | %s %s %s 호출 %d 입력상한 %s 쓴입력 %d 비용 %s", s, r.end() == AiRunLoop.End.SUCCEEDED ? "성공" : "실패", r.failure() == null ? "" : r.failure(), w.modelCalls(), up, w.inputTokens(), w.spent()));
             }

@@ -208,7 +208,7 @@ public class AiCatalog {
         AiRunLoop.Timing t = AiRunLoop.Timing.initial();
         String says = AgentTexts.system("VIRTUAL_CUSTOMER").replace("this customer: {persona}. Your task: {task}.", "the customer described in the input, to do the task given there.");
         return new AiDefinition("VIRTUAL_CUSTOMER", "가상 고객 시험", List.of(), true, Lane.BACKGROUND, "TEST", says, List.of(), List.of("SYS_AI:READ"), Map.of(), Map.of(), Map.of(),
-                new Caps(48, 0, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, STEP,
+                new Caps(48, 0, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 4, vendor, MODEL, new Options(null, true), STEP,
                 new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofMinutes(10)), PRICE_VERIFIED);
     }
 
@@ -224,7 +224,7 @@ public class AiCatalog {
     private static AiDefinition review(String code, String name, List<String> examples, List<AiTool> tools, String vendor) {
         Caps full = new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
         return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + ReviewLooks.FORMAT, tools, List.of("PRD_STYLE:READ"), LABELS, UNITS, Map.of(),
-                new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 3, vendor, MODEL, Options.DEFAULT, ReviewLooks.result(), AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+                new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 3, vendor, MODEL, new Options("low", false), ReviewLooks.result(), AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     /** 점검 도우미에게 글로 묻는 쓰임. 지시문의 파일만 다르고 고르는 답은 가격 심사와 같다 */
@@ -239,18 +239,19 @@ public class AiCatalog {
         Caps full = new Caps(24, 16, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
                 true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
-                new Caps(24, 16, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+                new Caps(24, 16, 96_000, 8_000, 32_000, 2_400, full.fullCost(), PRICES), 4, vendor, MODEL, new Options(null, true), RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
-        int reply = (int) Math.min(output, 3_000);
+        // 모델이 생각하는 데 쓴 토큰도 답의 몫에 든다. 12-27의 첫 실제 호출에서 1,200으로는 답이 모두 잘렸다. 실행의 합계 8,000은 DB의 제약이다
+        int reply = (int) Math.min(output, 4_000);
         // 끊긴 호출은 요금이 나갔을 수 있어 답 몫이 그대로 묶인다. 고객 도우미는 답 하나가 몫을 다 잡으므로 한 번 더 둔다: 끊기면 한 번 다시 부른다 (결정 대기 52번)
         long total = forAdmin ? output : output + reply;
         int publicModelCalls = "SECURITY_ANALYST".equals(code) ? 10 : 6;
         Caps full = new Caps(publicModelCalls, 10, input, total, input, reply, BigDecimal.ZERO, PRICES);
         Caps caps = new Caps(publicModelCalls, 10, input, total, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
         return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (phrases(code) != null ? pickFormat(phrases(code)) : forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, forAdmin ? LABELS : CUSTOMER_LABELS, UNITS, drafts, caps, 0,
-                vendor, MODEL, Options.DEFAULT, phrases(code) != null ? pickResult(phrases(code)) : !drafts.isEmpty() ? DRAFT_RESULT : forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+                vendor, MODEL, new Options("low", false), phrases(code) != null ? pickResult(phrases(code)) : !drafts.isEmpty() ? DRAFT_RESULT : forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     /** 조회만 하는 도우미는 도구의 메뉴를 하나라도 볼 수 있으면 시작할 수 있다 */

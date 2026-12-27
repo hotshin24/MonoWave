@@ -146,14 +146,19 @@ public class AiRunLoop {
                     List<Message> soFar = List.copyOf(messages);
                     AiRunAllowance.Hold hold;
                     try {
-                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
+                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs), canceled);
                     } catch (AiRunAllowance.ExhaustedException e) {
                         // 끊긴 호출은 요금이 나갔을 수 있어 상한만큼 쓴 것으로 남는다. 다시 부를 몫이 모자라면 질문이 길어서가 아니라 모델 오류로 끝낸다
                         if (attempt > 1) return Result.failed(Failure.MODEL_ERROR);
                         throw e;
                     }
                     modelSeq = ++seq;
-                    recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
+                    try {
+                        recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
+                    } catch (RuntimeException e) {
+                        hold.land();   // 함께 도는 갈래가 오지 않을 답을 기다리지 않게. 몫은 최대치 그대로 둔다
+                        throw e;
+                    }
                     long asked = System.nanoTime();
                     long[] waited = {-1};   // 허가를 받아 부르기 시작했으면 기다린 시간
                     try {
@@ -195,7 +200,7 @@ public class AiRunLoop {
                         if (waited[0] < 0) {
                             hold.cancel();
                             recorder.modelNotCalled(modelSeq);
-                        }
+                        } else hold.land();
                         throw e;
                     }
                     // try 밖에서 적는다: 끝 기록을 저장하지 못한 것을 "부르지 않음"으로 읽고 과금된 호출의 행을 지우지 않게. 저장에 실패하면 상한 비용의 행이 남는다
