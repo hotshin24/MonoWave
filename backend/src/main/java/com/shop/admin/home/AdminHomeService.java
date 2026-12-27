@@ -20,10 +20,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 /**
  * 관리자 홈.
@@ -74,45 +76,80 @@ public class AdminHomeService {
 
     @Transactional(readOnly = true)
     public Todo todo(long adminUserId) {
+        Map<String, Long> c = new LinkedHashMap<>();
+        counters(adminUserId).forEach((k, v) -> c.put(k, v.getAsLong()));
+        return new Todo(LocalDate.now(clock), mapper.roleNames(adminUserId), c);
+    }
+
+    /** @param counts 읽은 칸 @param unread 볼 권한은 있으나 시간 안에 읽지 못한 칸. 0건이라는 뜻이 아니다 */
+    public record TodoPart(Map<String, Long> counts, List<String> unread) {}
+
+    /**
+     * 급한 칸부터 읽고, budget이 지나면 남은 칸은 읽지 않고 이름만 돌려준다. 칸 하나를 읽는 도중에 멈추지는 않는다.
+     * 부르는 쪽의 시간 제한보다 짧아야 한다: 제한을 넘기면 이미 읽은 칸까지 모두 잃는다
+     * @param first 먼저 읽을 칸의 차례. 여기에 없는 칸은 그 뒤에 화면의 차례로
+     */
+    @Transactional(readOnly = true)
+    public TodoPart todoWithin(long adminUserId, List<String> first, java.time.Duration budget) {
+        long started = nanos.getAsLong();
+        Map<String, LongSupplier> all = counters(adminUserId);
+        List<String> order = new ArrayList<>(first.stream().filter(all::containsKey).toList());
+        all.keySet().stream().filter(k -> !order.contains(k)).forEach(order::add);
+        Map<String, Long> c = new LinkedHashMap<>();
+        List<String> unread = new ArrayList<>();
+        for (String k : order) {
+            if (nanos.getAsLong() - started >= budget.toNanos()) unread.add(k);
+            else c.put(k, all.get(k).getAsLong());
+        }
+        return new TodoPart(c, List.copyOf(unread));
+    }
+
+    /** 흐른 시간. 시험에서 바꾼다 */
+    LongSupplier nanos = System::nanoTime;
+
+    /** 칸마다 세는 방법. 순서는 화면 순서이고, 권한이 없는 칸은 없다 */
+    private Map<String, LongSupplier> counters(long adminUserId) {
         Set<String> perms = Set.copyOf(authz.permissions(adminUserId));
         LocalDate today = LocalDate.now(clock);
-        Map<String, Long> c = new LinkedHashMap<>();
+        Map<String, LongSupplier> c = new LinkedHashMap<>();
         if (perms.contains("ORD_ORDER:READ")) {
-            c.put("PAYMENT_PENDING", queries.countOrders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null)));
-            c.put("SUPPLY_OVERDUE", mapper.countSupplyOverdue(today));
-            c.put("ORDER_SHIPPED", queries.countOrders(new OrderSearch(null, null, "SHIPPED", null, null, null, null)));
+            c.put("PAYMENT_PENDING", () -> queries.countOrders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null)));
+            c.put("SUPPLY_OVERDUE", () -> mapper.countSupplyOverdue(today));
+            c.put("ORDER_SHIPPED", () -> queries.countOrders(new OrderSearch(null, null, "SHIPPED", null, null, null, null)));
         }
         // 반품 도착 대기 : 주문 조회면 전부, 출고 조회만이면 담당 창고에서 나간 상품만 (반품 목록과 같은 범위)
-        if (perms.contains("ORD_ORDER:READ")) c.put("RETURN_WAITING", returns.waitingCount(null));
+        if (perms.contains("ORD_ORDER:READ")) c.put("RETURN_WAITING", () -> returns.waitingCount(null));
         else if (perms.contains("DLV_SHIPMENT:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
-            c.put("RETURN_WAITING", returns.waitingCount(scopes.contains(-1L) ? null : scopes));
+            c.put("RETURN_WAITING", () -> returns.waitingCount(scopes.contains(-1L) ? null : scopes));
         }
         // 창고 이동에서 모자라 취소할지 정해야 하는 이동
-        if (perms.contains("ORD_ORDER:READ")) c.put("TRANSFER_SHORTAGE", moves.countTransfers(new com.shop.admin.query.AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, false, true), List.of(-1L)));
+        if (perms.contains("ORD_ORDER:READ")) c.put("TRANSFER_SHORTAGE", () -> moves.countTransfers(new com.shop.admin.query.AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, false, true), List.of(-1L)));
         if (perms.contains("DLV_SHIPMENT:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
             List<Long> ws = scopes.contains(-1L) ? null : scopes;
             for (String st : List.of("READY", "WAITING_STOCK", "WAREHOUSE_WORKING"))
-                c.put("SHIPMENT_" + st, shipments(new ShipmentSearch(null, null, st, null, null, null, null, null, null, false, true, false, false, false, false, false, null), ws));
-            c.put("SHIPMENT_HOLD", shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null, true, true, false, false, false, false, false, null), ws));
+                c.put("SHIPMENT_" + st, () -> shipments(new ShipmentSearch(null, null, st, null, null, null, null, null, null, false, true, false, false, false, false, false, null), ws));
+            c.put("SHIPMENT_HOLD", () -> shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null, true, true, false, false, false, false, false, null), ws));
         }
         if (perms.contains("PAY_PAYMENT:READ")) {
-            c.put("REFUND_DUE", mapper.countRefundsDue(today));
-            Map<String, Object> ex = payments.exceptions(false);
-            c.put("PAYMENT_EXCEPTION", (long) (((List<?>) ex.get("payments")).size() + ((List<?>) ex.get("cancels")).size()));
+            c.put("REFUND_DUE", () -> mapper.countRefundsDue(today));
+            c.put("PAYMENT_EXCEPTION", () -> {
+                Map<String, Object> ex = payments.exceptions(false);
+                return ((List<?>) ex.get("payments")).size() + ((List<?>) ex.get("cancels")).size();
+            });
         }
         if (perms.contains("INV_STOCK:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
-            c.put("STOCK_EXCEPTION", mapper.countCheckingExceptionsCapped(scopes.contains(-1L) ? null : scopes));
+            c.put("STOCK_EXCEPTION", () -> mapper.countCheckingExceptionsCapped(scopes.contains(-1L) ? null : scopes));
         }
         if (perms.contains("PRD_STYLE:READ")) {
-            c.put("STYLE_INSPECTION", styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null)));
-            c.put("STYLE_REVISION", styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "MODIFICATION_REQUESTED", null, null, null)));
+            c.put("STYLE_INSPECTION", () -> styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null)));
+            c.put("STYLE_REVISION", () -> styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "MODIFICATION_REQUESTED", null, null, null)));
         }
         if (perms.contains("PRD_PRICE_CHANGE:READ"))
-            c.put("PRICE_APPROVAL", prices.count(adminUserId, "ACTIVE", null, true, null, null, null));
-        return new Todo(today, mapper.roleNames(adminUserId), c);
+            c.put("PRICE_APPROVAL", () -> prices.count(adminUserId, "ACTIVE", null, true, null, null, null));
+        return c;
     }
 
     private long shipments(ShipmentSearch s, List<Long> scopes) {

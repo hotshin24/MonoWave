@@ -52,6 +52,7 @@ public final class MeetingWords {
             return (o.brands() == null || o.brands().all() ? "" : "담당 브랜드에 ") + (o.totalCnt() == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 " + Ko.n(o.totalCnt()) + "건 있습니다.");
         String all = line(o, goods);
         if (o.tool().equals("payment_exceptions")) return all;   // 더 있을 수 있다는 말과 조회하지 않은 것까지 한 뜻이다 (HX-51)
+        if (o.tool().equals("today_todo") && o.summary().get("unread") != null) return all;
         String[] said = all.split("(?<=다\\.) ");
         return said.length > 1 && (o.tool().equals("today_todo") || o.tool().equals("stock_search")) ? said[0] + " " + said[1] : said[0] + (o.tool().equals("sales_stat") || o.tool().equals("product_stat") ? today(o) : "");   // 오늘이 든 기간은 아직 늘어난다 (HX-51)
     }
@@ -154,9 +155,10 @@ public final class MeetingWords {
 
     private static String todo(Outcome o) {
         List<Map<String, Object>> left = o.rows().stream().filter(r -> Ko.num(r.get("count")) > 0).sorted(Comparator.comparingLong(r -> r.get("order") == null ? Long.MAX_VALUE : Ko.num(r.get("order")))).toList();
-        if (left.isEmpty()) return "조회한 할 일 " + o.rows().size() + "가지에 남은 건이 없습니다.";
+        String unread = o.summary().get("unread") == null ? "" : " 이번에 읽지 못한 항목: " + o.summary().get("unread") + ". 건수는 모릅니다.";   // 0건으로 들리지 않게
+        if (left.isEmpty()) return "조회한 할 일 " + o.rows().size() + "가지에 남은 건이 없습니다." + unread;
         Map<String, Object> first = left.getFirst();
-        return "오늘 처리할 일이 남은 항목은 " + left.size() + "가지입니다. 가장 먼저 볼 것은 " + first.get("code") + " " + Ko.n(first.get("count")) + "건입니다.";
+        return "오늘 처리할 일이 남은 항목은 " + left.size() + "가지입니다. 가장 먼저 볼 것은 " + first.get("code") + " " + Ko.n(first.get("count")) + "건입니다." + unread;
     }
 
     private static String deadlines(Outcome o) {

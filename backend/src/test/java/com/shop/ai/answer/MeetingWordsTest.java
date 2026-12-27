@@ -154,4 +154,14 @@ class MeetingWordsTest {
         });
         assertThat(AiAnswerReader.readRows("말만 함", Map.of("r1", o), rules, "서버의 글")).as("정해 둔 모양이 아님").isNull();
     }
+
+    @Test
+    @DisplayName("할 일을 일부만 읽었으면 카드와 종합 모두 읽지 못한 항목을 말하고, 남은 건이 없다고 끝내지 않는다 ")
+    void todoPartlyRead() {
+        Outcome some = out("today_todo", row("unread", "출고 보류, 결제 대기"), row(), 2, List.of(row("order", 1, "code", "공급 기한 지남", "count", 3), row("order", null, "code", "환불 기한 오늘까지", "count", 0)));
+        String said = "오늘 처리할 일이 남은 항목은 1가지입니다. 가장 먼저 볼 것은 공급 기한 지남 3건입니다. 이번에 읽지 못한 항목: 출고 보류, 결제 대기. 건수는 모릅니다.";
+        assertThat(text(some)).isEqualTo(said);
+        assertThat(MeetingWords.key(List.of(some), GOODS)).contains("이번에 읽지 못한 항목: 출고 보류, 결제 대기");
+        assertThat(text(out("today_todo", row("unread", "출고 보류"), row(), 1, List.of(row("order", null, "code", "환불 기한 오늘까지", "count", 0))))).isEqualTo("조회한 할 일 1가지에 남은 건이 없습니다. 이번에 읽지 못한 항목: 출고 보류. 건수는 모릅니다.");
+    }
 }
