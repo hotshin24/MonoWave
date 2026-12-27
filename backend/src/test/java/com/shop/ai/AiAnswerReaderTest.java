@@ -228,6 +228,9 @@ class AiAnswerReaderTest {
             AiAnswer a = discounts(t);
             assertThat(a == null ? "" : a.text()).as(t).doesNotContain(t);
         }
+        // 물은 기간을 물은 모양대로 옮긴 것은 질문의 수를 사실이라고 한 것이 아니다. 날수로 쓰거나 조회하지 않은 날이면 그대로 뺀다
+        assertThat(discounts("쿠폰 할인은 0원입니다. 이 할인은 20일 동안의 값입니다.").text()).contains("쿠폰 할인은 0원입니다.").doesNotContain("20일 동안");
+        assertThat(discounts("쿠폰 할인은 0원입니다. 12월 14일부터 23일까지의 값입니다.").text()).contains("쿠폰 할인은 0원입니다.").doesNotContain("23일까지");
         AiAnswer part = discounts("쿠폰 할인은 0원입니다. 할인 합계는 999,999원입니다.");
         assertThat(part.text()).contains("쿠폰 할인은 0원입니다.").doesNotContain("999,999");
     }

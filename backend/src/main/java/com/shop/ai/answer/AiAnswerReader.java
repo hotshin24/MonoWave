@@ -1051,10 +1051,14 @@ public class AiAnswerReader {
         /** 질문이나 자료에 똑같이 있는 긴 번호를 지운 글. 없는 번호는 남아 아래의 수 검사에 걸린다 */
         private String knownNo(String s) { return LONG_NO.matcher(s).replaceAll(x -> longNos.contains(x.group()) ? " " : x.group()); }
 
+        private static final Pattern PERIOD_DAY = Pattern.compile("(?<![0-9.,])([0-9]{1,2})일(?=까지|부터| ?[~∼])");
+
         /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
         String echoed(String s) {
             String rest = CODE.matcher(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("")).replaceAll(" ");
             for (Pattern p : List.of(ISO_DATE, DATE, CLOCK)) rest = p.matcher(rest).replaceAll(" ");
+            // "12월 14일부터 20일까지"의 20일: 물은 기간을 그대로 옮긴 것이고 조회한 기간의 날이다. "20일 지났습니다"는 그대로 본다
+            rest = PERIOD_DAY.matcher(rest).replaceAll(x -> days.contains(Integer.valueOf(x.group(1))) ? " " : x.group());
             rest = knownNo(rest);
             if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
             Matcher m = NUMBER.matcher(rest);
