@@ -128,7 +128,10 @@ class SizeBoundaryDbTest {
             int from = model.requests().size();
             answer("It is a relaxed cut.");
             finished(member(m), note(member(m), "same-key-" + m, COAT, "FIT"));
-            seen.add(model.requests().subList(from, model.requests().size()).toString());
+            List<AiModelClient.Request> sent = model.requests().subList(from, model.requests().size());
+            // 실행마다 새로 만드는 무작위 표시만 다르다. 비용의 문이 실행 수를 세는 머리글이고 업체에는 보내지 않는다
+            assertThat(sent).allSatisfy(r -> assertThat(java.util.UUID.fromString(r.runTag()).version()).as("회원에게서 온 값이 아닌 무작위").isEqualTo(4));
+            seen.add(sent.toString().replaceAll("runTag=[0-9a-f-]{36}", "runTag"));
         }
         assertThat(seen.get(0)).isNotEmpty().isEqualTo(seen.get(1));
     }

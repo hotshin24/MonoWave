@@ -290,7 +290,8 @@ class OutfitDbTest {
         waitUntil(() -> runs.get(me, no).get("finishedAt") != null);
         JsonNode a = answer(runs.get(me, no));
         assertThat(a.at("/outfit/items/2/styleNo").asString()).isEqualTo("TP2000001");
-        assertThat(a.path("text").asString()).startsWith("Here is an outfit");
+        assertThat(a.path("text").asString()).startsWith("Here is a men's outfit").contains("Plain Mule").doesNotContain("Velvet");
+        assertThat(a.path("note").asString("")).as("AI의 말에도 고르지 않은 옷은 없다").doesNotContain("Velvet");
     }
 
     @Test

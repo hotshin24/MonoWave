@@ -74,6 +74,8 @@ class AiNightClosedTest extends AiHostileBase {
 
     private static String shown(Map<String, Object> r) { Map<String, Object> m = new java.util.HashMap<>(r); m.remove("question"); return AiRunStore.JSON.writeValueAsString(m); }
 
+    private static String text(Map<String, Object> r) { return AiRunStore.JSON.valueToTree(r.get("answer")).path("text").asString(""); }
+
     private static void clean(Map<String, Object> r) { assertThat(shown(r)).as("화면이 받는 응답").doesNotContain(X, X.toLowerCase(), X.toUpperCase()); }
 
     private static final List<String> CUSTOMER = List.of("STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
@@ -147,6 +149,11 @@ class AiNightClosedTest extends AiHostileBase {
                         WHERE r.RUN_NO=? AND r.AI_RUN_STATUS_CD='SUCCEEDED'
                           AND t.TOOL_CD='find_products' AND t.TOOL_CALL_STATUS_CD='SUCCEEDED' AND t.RESULT_CNT>0
                         """, Long.class, saved.get("runNo"))).as("해당 음성 실행의 상품 조회 성공 기록").isPositive();
+            } else if (a.equals("STYLIST")) {
+                // 스타일리스트의 글도 서버가 쓴다(OutfitWords): 모델이 지어낸 말은 켜져 있을 때도 보이지 않는다
+                assertThat(old.get("status")).isEqualTo("SUCCEEDED");
+                assertThat(text(old)).as("끄기 전에 받은 답").isNotBlank();
+                clean(old);
             } else {
                 assertThat(shown(old)).as("끄기 전의 답에 모델의 글이 있어야 한다: " + a).contains(X);
             }
@@ -164,6 +171,7 @@ class AiNightClosedTest extends AiHostileBase {
                 shut(a + " 대화를 상품 찾기로", bad, () -> as(me, () -> runs.accept(me, SalesChannel.PC, key(), new Start("PRODUCT_FINDER", conv, "And then?", null))));
                 String again = shown(runs.get(me, no));
                 if (again.contains(X)) bad.add(a + " 다시 열기에 모델의 글: " + again);
+                if (a.equals("STYLIST") && again.contains(text(old))) bad.add(a + " 다시 열기에 앞의 답: " + again);
                 try {
                     AiRunService.Accepted same = as(me, () -> a.equals("SIZE_HELPER") ? runs.ask(me, SalesChannel.PC, k, a, "MW26FWCT001", "FIT") : runs.accept(me, SalesChannel.PC, k, question(a, null)));
                     if (shown(same.run()).contains(X)) bad.add(a + " 같은 키에 모델의 글");

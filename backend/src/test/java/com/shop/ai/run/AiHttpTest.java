@@ -91,7 +91,7 @@ class AiHttpTest {
         assertThat(services.path("modelMode").asString()).isEqualTo("FAKE");
         assertThat(services.toString()).as("지시문과 키는 없다").doesNotContain("instruction", "Key", "apiKey");
         JsonNode agents = call(root, get("/api/admin/ai/agents")).body();
-        assertThat(agents).hasSize(8);
+        assertThat(agents).as("표시·광고의 질문 카드(AD_LABEL_ASK)까지").hasSize(9);
         assertThat(agents.get(0).path("examples").size()).isPositive();
         assertThat(call(ich, get("/api/admin/ai/agents")).body()).as("물류도 출고·재고 도구를 쓸 수 있다").isNotEmpty();
 

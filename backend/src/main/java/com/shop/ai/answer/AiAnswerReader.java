@@ -180,22 +180,23 @@ public class AiAnswerReader {
         List<Product> products = new ArrayList<>();
         Result found = found(evidence);
         SearchAnswer.Turn turn = last(evidence, SearchAnswer.Turn.class);
-        String wrote = turn == null || turn.said() == null ? given : turn.said();   // 고객이 이번에 쓴 글. 서버의 문장을 그 언어로 쓴다
+        String wrote = turn == null || turn.said() == null ? given : turn.said();   // 고객이 이번에 쓴 글. 단추만 눌렀으면 빈 글
+        String tongue = ShopKo.tongue(given, turn == null ? null : turn.said());   // 서버의 문장을 쓸 언어. 단추만 누른 답은 마지막으로 쓴 글의 언어를 따른다
         for (JsonNode p : a.path("products")) {
             String no = p.path("styleNo").asString(), why = p.path("why").asString();
             if (!ok.has("styleNo", no) || products.stream().anyMatch(x -> x.styleNo().equals(no))) continue;
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found, wrote) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found, tongue) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         if (rules.finder()) {
             String why = turn == null ? null : turn.noFilter();
             boolean unclear = Browsing.unclear(wrote, why, found);   // 무엇을 찾는지 모르면 상품, 건수, 단추를 함께 뺀다. 대화의 조건은 ProductSearchConversation이 이어 적는다
-            products = unclear ? List.of() : FinderWords.cards(products, found, wrote);
+            products = unclear ? List.of() : FinderWords.cards(products, found, tongue);
             Search search = found == null || unclear ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
-            FinderWords.Said said = FinderWords.say(found == null ? given : wrote, why, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
-            Choices choices = unclear ? null : ShopKo.say(wrote, found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search)));
+            FinderWords.Said said = FinderWords.say(found == null ? given : wrote, tongue, why, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
+            Choices choices = unclear ? null : ShopKo.say(tongue, found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search)));
             return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
@@ -216,7 +217,7 @@ public class AiAnswerReader {
                     .withNote(unknown ? null : OutfitWords.note(a.path("text").asString(), chosen, asked, evidence.values()));
         }
         Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
-        if (rules.photo()) choices = ShopKo.say(wrote, choices);
+        if (rules.photo()) choices = ShopKo.say(tongue, choices);
         if (choices != null && (rules.voice() ? VoiceClaims.claims(choices.question()) : over(choices.question(), evidence, rules))) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
@@ -235,12 +236,12 @@ public class AiAnswerReader {
         }
         if (unclear) tables.clear();
         if (unclear) {   // 다시 찍어 달라는 말 아래에 조건 줄과 단추를 두지 않는다
-            text = ShopKo.say(wrote, PhotoWords.UNCLEAR);
+            text = ShopKo.say(tongue, PhotoWords.UNCLEAR);
             search = null;
             choices = null;
         }
         else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
-            text = products.isEmpty() ? ShopKo.say(wrote, tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE) : rules.photoSent() ? PhotoWords.line(features, found, wrote) : PhotoWords.found(found, wrote);
+            text = products.isEmpty() ? ShopKo.say(tongue, tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE) : rules.photoSent() ? PhotoWords.line(features, found, tongue) : PhotoWords.found(found, tongue);
         }
         if (rules.voice() && !text.isEmpty()) {
             text = VoiceClaims.known(text, given, evidence.values(), ok::text);
