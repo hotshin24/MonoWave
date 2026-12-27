@@ -81,6 +81,15 @@ class IntegrityServiceTest {
         assertThat(missing.why()).as("일부 실패한 실행에 결과가 없으면 실패").isEqualTo(Why.RUN_FAILED);
         assertThat(rule(job("SUCCEEDED", today, "[{\"rule\":\"A\",\"violations\":0}]"), "B").why()).isEqualTo(Why.RULE_NOT_RUN);
         assertThat(missing.violations()).isNull();
+        CheckJob some = job("PARTIALLY_FAILED", today, "[{\"rule\":\"A\",\"violations\":0}]");
+        some.failureCnt = 1;
+        some.failedItemJson = "[{\"key\":\"RULE:B\",\"error\":\"QueryTimeoutException\"}]";
+        assertThat(rule(some, "B").why()).as("실패한 규칙으로 적혀 있음").isEqualTo(Why.RUN_FAILED);
+        some.failedItemJson = "[{\"key\":\"RULE:OTHER\",\"error\":\"QueryTimeoutException\"}]";
+        assertThat(rule(some, "B").why()).as("다른 규칙만 실패: 이 규칙은 그 뒤에 만들어져 돌지 않음").isEqualTo(Why.RULE_NOT_RUN);
+        assertThat(rule(some, "B").status()).as("까닭이 달라도 정상은 아니다").isEqualTo(Status.UNVERIFIED);
+        some.failureCnt = 2;
+        assertThat(rule(some, "B").why()).as("실패한 규칙의 이름이 다 남지 않았으면 실패로 둔다").isEqualTo(Why.RUN_FAILED);
         assertThat(rule(job("FAILED", today, null), "A").why()).isEqualTo(Why.RUN_FAILED);
         CheckJob never = job(null, today, null);
         never.batchRunId = null;
