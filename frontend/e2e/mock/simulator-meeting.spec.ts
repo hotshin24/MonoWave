@@ -115,7 +115,7 @@ test("회의실: 도우미 목록에 없으면 메뉴도 쪽도 열리지 않고
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
-  await expect(page.getByText("교차 분석 결과를 읽지 못했습니다.")).toBeVisible();
+  await expect(page.getByText("자료를 함께 견준 결과를 읽지 못했습니다.")).toBeVisible();
   await expect(page.getByText("확인된 상품이 없습니다")).toHaveCount(0);
 });
 
@@ -317,6 +317,21 @@ test("회의실: 질문과 다른 기간, 매일 검증의 수는 서버가 준 
   const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
   for (const x of ["대상 검사 작업 11개 중 9개만 끝남", "위반이 나온 검사 0개", "확인하지 못한 검사 2개"]) await expect(card).toContainText(x);
   await expect(page.getByText("매일 검증 대상 검사 작업 11개 중 9개만 끝남")).toBeAttached();
+  await noOverflow(page);
+});
+
+test("회의실: 오늘의 검사가 하나도 끝나지 않았으면 위반 0개가 아니라 확인하지 못함으로 보인다 ", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))), r = cross("MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-19 ~ 2026-12-25");
+  const meeting = { ...r.meeting, systemCheck: { finished: false, jobCnt: 8, doneCnt: 0, violatedCnt: 0, unverifiedCnt: 0, readAt: "2026-12-25T10:00:00" } };
+  await fakeAi(page, "admin", [{ ...ok({ ...r, meeting }, { children: all }), status: "SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const kpi = page.getByRole("region", { name: "핵심 지표" }).getByRole("listitem").filter({ hasText: "위반이 나온 검사" });
+  await expect(kpi).toContainText("확인하지 못함");
+  await expect(kpi).toContainText("검사 작업 8개 중 끝난 것 0개");
+  await expect(page.getByRole("main")).not.toContainText("위반이 나온 검사 0개");
   await noOverflow(page);
 });
 

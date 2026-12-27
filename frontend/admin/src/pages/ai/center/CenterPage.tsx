@@ -46,7 +46,7 @@ export function CenterPage() {
   const active = now.data?.runs.value?.active.filter((x) => !x.parentRunNo).length;
   const tiles: { key: string; color: ColorKpiItem["color"]; name: string; value: number | undefined; icon: ServiceIconName; sub: string; to: string }[] = [
     { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: mix ?? "최근 7일 접수 기준", to: "/ai/runs" },
-    { key: "ok", color: "green", name: "성공", value: r?.succeededCnt, icon: "done", sub: split("succeededCnt") ?? "모든 단계 완료", to: "/ai/runs?status=SUCCEEDED" },
+    { key: "ok", color: "green", name: "성공", value: r?.succeededCnt, icon: "done", sub: split("succeededCnt") ?? "실행이 끝남 · 정확도는 아님", to: "/ai/runs?status=SUCCEEDED" },
     { key: "part", color: "amber", name: "부분 성공", value: r?.partialCnt, icon: "check", sub: "일부 단계만 완료", to: "/ai/runs?status=PARTIALLY_SUCCEEDED" },
     { key: "fail", color: "orange", name: "실패", value: r?.failedCnt, icon: "label", sub: split("failedCnt") ?? "오류 또는 한도 도달", to: "/ai/runs?status=FAILED" },
     { key: "cancel", color: "gray", name: "취소", value: r?.canceledCnt, icon: "doc", sub: "사용자 요청으로 중단", to: "/ai/runs?status=CANCELED" },

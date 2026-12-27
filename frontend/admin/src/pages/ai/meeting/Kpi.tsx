@@ -19,7 +19,7 @@ function Card({ agentCd, name, value, unit, sub, before, children }: { agentCd: 
     <li className={styles.card} data-agent={agentCd} style={{ "--ink": faceOf(agentCd, "").ink, "--c": faceOf(agentCd, "").color, order: before?.changed ? 0 : 1 } as CSSProperties}>
       <div className={styles.top}>
         <h3>{name}</h3>
-        <p className={styles.num} data-fly={agentCd}>{value}<small>{unit}</small></p>
+        <p className={styles.num} data-word={/[가-힣]/.test(value) || undefined} data-fly={agentCd}>{value}<small>{unit}</small></p>
         <p className={styles.sub} data-late>{sub}</p>
         {before && <p className={styles.before} data-late>{before.text}</p>}
       </div>
@@ -160,7 +160,7 @@ export function Kpis({ m, at, facts, check, waiting, rankings, unit, before, spo
         {slot("OPERATIONS_ASSISTANT")}
         {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}${late ? ` (${shortDateTime(facts.readAt)} 조회)` : ""}`, / 외 \d+개$/.test(m.stock.what)) + when(at)} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
         {slot("DAILY_CHECK_EXPLAINER")}
-        {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={String(check.violatedCnt)} unit="개" sub={(check.finished ? "매일 검증" : check.doneCnt < check.jobCnt ? "아직 끝나지 않은 검증이 있음" : "확인하지 못한 검사가 있음") + when(check.readAt ?? at)}><CheckCells c={check} /></Card>}
+        {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={check.doneCnt ? String(check.violatedCnt) : "확인하지 못함"} unit={check.doneCnt ? "개" : ""} sub={(!check.doneCnt ? `검사 작업 ${check.jobCnt}개 중 끝난 것 0개` : check.finished ? "매일 검증" : check.doneCnt < check.jobCnt ? "아직 끝나지 않은 검증이 있음" : "확인하지 못한 검사가 있음") + when(check.readAt ?? at)}><CheckCells c={check} /></Card>}
         {pace && m?.stock && m.rank && total !== null && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} at={when(late ? facts.readAt : at).replace(" · ", ", ")} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
         {children}
       </ul>

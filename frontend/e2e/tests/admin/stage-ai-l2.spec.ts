@@ -190,7 +190,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await s.media("meeting");
     await s.shot("9_전체", page, true);
     s.note(`보고서 글: ${(await main.innerText()).replace(/\s+/g, " ")}`);
-    const split = page.getByRole("heading", { name: /^업무 규칙 기반 교차 분석/ });
+    const split = page.getByRole("heading", { name: /^정해 둔 규칙으로 견줌/ });
     if (await split.count()) { await split.evaluate((e) => e.scrollIntoView({ block: "start" })); await s.shot("9_갈린판단"); }
     const cards = main.getByText(/^분석 내용 및 근거/);
     if (await cards.count()) { await cards.first().click(); await s.shot("9_카드펼침"); s.note(`첫 카드를 펼친 글: ${(await main.innerText()).replace(/\s+/g, " ").slice(0, 900)}`); }

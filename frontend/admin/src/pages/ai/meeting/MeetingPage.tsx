@@ -267,7 +267,7 @@ function Report({ run }: { run: AiRun }) {
         {unordered && <p className={form.notice} role="note">{unordered.startsWith(NO_ORDER[0]) ? TEXT.noSynthesis : TEXT.noOrder}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(withoutSynthesis(answer.text, found?.synthesis ?? null)))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
-        {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        {!found && all.some((c) => c.answer.text) && <p className={form.alert}>자료를 함께 견준 결과를 읽지 못했습니다.</p>}
         <details>
         <summary>상세 보고서</summary>
         <div className={styles.body}>

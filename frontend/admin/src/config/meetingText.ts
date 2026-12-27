@@ -20,7 +20,7 @@ const TOOL_NAME: Record<string, string> = {
 };
 
 export const TEXT = {
-  title: "AI 운영 회의실",
+  title: "HACDS 운영 회의실",
   note: "전문 에이전트가 자료를 나누어 조회하고 하나의 보고서로 정리합니다. 조회만 하며 승인이나 재실행은 하지 않습니다.",
   person: "회의 진행자", checkName: "위반이 나온 검사",
   agents: "전문 에이전트",
@@ -56,7 +56,7 @@ export const TEXT = {
   violated: (n: number) => `위반이 나온 검사 ${n}개`, unverified: (n: number) => `확인하지 못한 검사 ${n}개`, runFailed: (n: number) => `실행 실패 ${n}건`,
   notNormal: "해당 항목은 정상으로 판정되지 않았습니다.",
   rule: "서버가 확인한 결과",
-  ruleLong: "업무 규칙 기반 교차 분석",
+  ruleLong: "정해 둔 규칙으로 견줌",
   incomplete: "종합 분석 미완료",
   // 모델이 자료의 줄을 빠뜨려도 비어 보인다. "없다"고 단정하지 않는다
   none: "교차 분석에서 확인된 상품이 없습니다.",
