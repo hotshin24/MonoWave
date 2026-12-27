@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** 화면에 줄 조건 줄, 건수, 선택 단추 (검토서 01의 5-5, 5-7). 글자와 건수는 서버가 만든다. 화면의 말은 영어다 */
 public final class SearchAnswer {
@@ -83,10 +84,13 @@ public final class SearchAnswer {
         return new Choices(r.total() == 0 ? "Nothing matches all of that. What would you like to change?" : "Would you like to change one of these?", out, r.state().conditionHash());
     }
 
+    /** 상품이 쓰는 사이즈 값의 모양: 공통코드 TOP_SIZE·BOTTOM_SIZE, FREE_SIZE, WAIST_SIZE, SHOE_SIZE. 모델이 값 대신 "SIZE"나 "250"을 적으면 맞는 상품이 없는 단추가 된다 */
+    private static final Pattern SIZE_CODE = Pattern.compile("XXS|XS|S|M|L|XL|XXL|3XL|FREE|W[0-9]{2}|S[0-9]{3}");
+
     /** 모델이 낸 질문의 단추 하나. 우리 값이 아니면 null이라 단추가 되지 않는다 */
     public static Button proposed(int no, String kind, String value, Map<String, String> categories) {
         if (kind.equals("TEXT")) return value.isBlank() || value.length() > 40 ? null : new Button(no, "SET", "TEXT", value.strip(), value.strip(), null);
-        for (Kind k : Kind.values()) if (k.name().equals(kind)) return !k.accepts(value) || k == Kind.CATEGORY && !categories.containsKey(value) ? null : new Button(no, "SET", kind, value, label(k, value, categories), null);
+        for (Kind k : Kind.values()) if (k.name().equals(kind)) return !k.accepts(value) || k == Kind.CATEGORY && !categories.containsKey(value) || k == Kind.SIZE && !SIZE_CODE.matcher(value).matches() ? null : new Button(no, "SET", kind, value, label(k, value, categories), null);
         return null;
     }
 

@@ -88,6 +88,21 @@ class FinderWordsTest {
     }
 
     @Test
+    @DisplayName("모델이 낸 단추: 사이즈는 상품이 쓰는 값일 때만 남는다. 값 자리에 'SIZE'라고 적으면 단추가 되지 않는다 (12-28 실제 모델, 넓1)")
+    void onlyRealSizesBecomeButtons() {
+        for (String v : List.of("XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "FREE", "W30", "S250")) assertThat(SearchAnswer.proposed(1, "SIZE", v, Map.of()).label()).isEqualTo("Size " + v);
+        for (String v : List.of("SIZE", "SIZES", "ANY", "250", "30", "W", "S2500", "m", "")) assertThat(SearchAnswer.proposed(1, "SIZE", v, Map.of())).as(v).isNull();
+        for (String k : List.of("COLOR", "MATERIAL", "GENDER", "ON_SALE", "MIN_PRICE", "MAX_PRICE", "PRICE_BELOW", "CATEGORY")) assertThat(SearchAnswer.proposed(1, k, k, Map.of("OUTER/COAT", "Coats"))).as(k + "의 값 자리에 종류의 이름").isNull();
+        Outcome knits = found(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 12, COAT, KNIT));
+        assertThat(asking("[{\"kind\":\"COLOR\",\"value\":\"BLACK\"},{\"kind\":\"SIZE\",\"value\":\"SIZE\"},{\"kind\":\"SIZE\",\"value\":\"M\"}]", knits).choices().options()).extracting(SearchAnswer.Button::label).containsExactly("Black", "Size M");
+        assertThat(asking("[{\"kind\":\"COLOR\",\"value\":\"BLACK\"},{\"kind\":\"SIZE\",\"value\":\"SIZE\"}]", knits).choices()).as("하나만 남으면 묻지 않는다").isNull();
+    }
+
+    private static AiAnswer asking(String options, Outcome o) {
+        return AiAnswerReader.read("{\"text\":\"\",\"checkPoints\":[],\"tables\":[],\"products\":[],\"choices\":{\"question\":\"What would you like to change?\",\"options\":" + options + "}}", "navy knit", Map.of("r1", o), FINDER);
+    }
+
+    @Test
     @DisplayName("음성: 맞는 상품이 없을 때 바꿀 조건을 묻는 글도 우리말이다 (12-28 실제 모델, 음4)")
     void voiceAsksInKorean() {
         List<Condition> on = List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.PRICE_BELOW, "200000"));
