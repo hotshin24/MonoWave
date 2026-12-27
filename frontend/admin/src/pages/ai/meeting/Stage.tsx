@@ -80,7 +80,7 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
 
 /** 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로. 소리로 읽는 글도 이것이다 */
 export const conclusion = (m: Metrics, unit: string) =>
-  [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : m.discount ? TEXT.onlyDiscount(m.discount) : m.rank ? TEXT.onlyRank(m.rank.period, m.rank.rank, m.rank.qty, unit) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(optionOf(m.stock.what), m.stock.qty, unit)].filter(Boolean).join(" ");
+  [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.by, m.rank.rank, m.discount) : m.discount ? TEXT.onlyDiscount(m.discount) : m.rank ? TEXT.onlyRank(m.rank.period, m.rank.by, m.rank.rank, m.rank.qty, unit) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(optionOf(m.stock.what), m.stock.qty, unit)].filter(Boolean).join(" ");
 
 /** 결론: 같은 품번의 값을 서버의 규칙이 모은 문장. 수는 아래 지표 카드에 있다. fake: 테스트 모델이면 표지를 함께 */
 export function Insight({ lead, m, card, others, told, answer, fake, request }: { /** 조회한 할인 요청이 있는가. 없으면 승인이나 요청 상세를 말하지 않는다 */ request: boolean; /** 결론보다 먼저 볼 말 */ lead?: ReactNode; m: Metrics; /** 서버가 쓴 결론. 없으면 값으로 만든 문장 */ told?: string; card: StyleCard; others: Metrics[]; /** 이어 물은 회차의 끝: 물음에 답하는 고정 문장 */ answer: boolean; fake: boolean }) {
@@ -99,7 +99,7 @@ export function Insight({ lead, m, card, others, told, answer, fake, request }: 
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {request && can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
-        <span>{TEXT.basis(card.unit)}</span>
+        <span>{TEXT.basis(card.unit, m.rank?.by)}</span>
       </div>
       {others.length > 0 && <details className={styles.others}><summary>{TEXT.others} {others.length}개</summary><ul>{others.map((o) => <li key={o.styleNo}>{o.styleNo} · {o.pairs.join(" · ")}</li>)}</ul></details>}
     </section>

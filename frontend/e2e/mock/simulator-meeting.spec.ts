@@ -185,6 +185,35 @@ for (const [name, args, want] of [
     await noOverflow(page);
   });
 
+// 순위를 세운 기준은 서버가 준다. 수량 순위를 금액 순위라고 하지 않고, 모르는 기준이면 순위를 보이지 않는다
+const NEUTRAL = "기준: 판매 순위 10위 이내", QTY_BARS = [["Quilted Coat", "MW26FWCT109", 41, 9_100_000], ["Messenger Loafer Bag", "MW26FWSB103", 23, 8_200_000]].map(([name, styleNo, soldQty, salesAmt], i) => ({ rank: i + 1, styleNo, name, soldQty, salesAmt }));
+for (const [name, rankBy, tail, say, basis] of [
+  ["칸이 판매 수량", "SOLD_QTY", ", 판매 수량 기준", "최근 7일간 판매 수량 2위인 상품에 60% 할인 요청이 접수되었습니다.", "기준: 판매 수량 10위 이내"],
+  ["칸 없이 글이 판매 수량", undefined, ", 판매 수량 기준", "최근 7일간 판매 수량 2위인 상품에 60% 할인 요청이 접수되었습니다.", "기준: 판매 수량 10위 이내"],
+  ["칸 없는 옛 기록", undefined, ", 판매 금액 기준", "최근 7일간 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다.", "기준: 판매 금액 10위 이내"],
+  ["모르는 기준", "MARGIN", "", "이 상품에 60% 할인 요청이 접수되었습니다.", NEUTRAL],
+] as [string, string | undefined, string, string, string][])
+  test(`회의실: 순위의 기준을 서버가 준 대로 말한다: ${name}`, async ({ page }) => {
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
+    const r = cross("MW26FWSB103", "60", 2, null, "2026-12-18 ~ 2026-12-24"), days = { from: "2026-12-18", to: "2026-12-24", readAt: "2026-12-25T10:00:00" };
+    r.meeting.conflicts.forEach((c) => c && c.sides.forEach((s) => { if (s && s.fact.startsWith("판매 순위")) Object.assign(s, { fact: s.fact + tail, ...(rankBy && { ranks: [{ rank: 2, soldQty: 7, ...days, rankBy }] }) }); }));
+    // 같은 상품이 금액의 순위에도 있다. 그 막대를 수량 순위의 카드에 섞지 않는다
+    Object.assign(r.meeting, { rankings: [{ ...days, rows: [{ rank: 1, styleNo: "MW26FWSB103", name: "Messenger Loafer Bag", soldQty: 7, salesAmt: 32_400_000 }] }, ...(rankBy ? [{ ...days, rankBy, rows: QTY_BARS }] : [])] });
+    await fakeAi(page, "admin", [{ ...ok(r, { children: FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))) }), status: "SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const card = page.getByRole("region", { name: "MW26FWSB103", exact: true }), kpi = page.getByRole("region", { name: "핵심 지표" });
+    await expect(card.getByRole("status")).toHaveText(say);
+    await expect(card).toContainText(basis);
+    if (rankBy === "MARGIN") return expect(page.locator("main")).not.toContainText(/판매 (금액|수량) (순위|\d+위)/);
+    const qty = tail.includes("수량");
+    await expect(kpi).toContainText(`최근 7일 판매 ${qty ? "수량" : "금액"} 순위`);
+    await expect(page.locator("main")).not.toContainText(new RegExp(`판매 ${qty ? "금액" : "수량"} (순위|\\d+위)`));
+    if (rankBy) { await expect(kpi).toContainText("23개"); await expect(kpi).not.toContainText("3,240만"); }
+    await noOverflow(page);
+  });
+
 for (const [name, tables, want, not] of [
   ["위반", [{ title: "", columns: ["작업", "상태", "위반이 나온 검사(개)", "확인하지 못한 검사(개)"], rows: [["재고 대사", "성공", "2", "0"], ["주문 매일 검증", "실패", "-", "-"]] }], "위반이 나온 검사 2개 · 실행 실패 1건", "정상"],
   ["미검증", [{ title: "", columns: ["작업", "확인하지 못한 검사(개)"], rows: [["재고 대사", "3"]] }], "확인하지 못한 검사 3개", "정상"],

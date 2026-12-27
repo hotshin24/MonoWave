@@ -1,5 +1,10 @@
 // 운영 회의실의 글과 에이전트의 모양 한곳. 색과 글을 바꾸려면 여기만 고친다.
 // 서버의 규칙이 찾은 것을 "AI 분석 결과"라고 하지 않는다. 값은 서버가 준 것만 넣고, 재고가 적다고 "부족"이라 단정하지 않는다.
+import type { RankBy } from "../lib/meeting";
+
+/** 순위를 세운 기준의 말. 기준은 서버가 주고 화면은 짐작하지 않는다 */
+const RANK_BY: Record<RankBy, string> = { SALES_AMT: "판매 금액", SOLD_QTY: "판매 수량" };
+
 export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "stock" | "check" | "sim"; color: string; ink: string; onNavy: string; target: string; done: string };
 
 /** color: 막대와 아이콘, ink: 흰 바탕의 글자(대비 5 이상), onNavy: 남색 위의 큰 수(대비 6 이상) */
@@ -63,14 +68,14 @@ export const TEXT = {
   // 모델이 자료의 줄을 빠뜨려도 비어 보인다. "없다"고 단정하지 않는다
   none: "교차 분석에서 확인된 상품이 없습니다.",
   noneNote: "답에 나온 품번끼리만 비교한 결과입니다. 답에서 빠진 상품이 있을 수 있으며, 문제가 없다는 뜻은 아닙니다.",
-  discount: "요청 할인율", rank: (period: string) => `${period.replace(/간$/, "")} 판매 금액 순위`, stock: "주문 가능 재고", stockOf: (option: string) => `${option} 주문 가능 재고`,
+  discount: "요청 할인율", rank: (period: string, by: RankBy) => `${period.replace(/간$/, "")} ${RANK_BY[by]} 순위`, stock: "주문 가능 재고", stockOf: (option: string) => `${option} 주문 가능 재고`,
   discountSub: "결재 대기", /** 조회한 기간을 늘 함께: 질문의 기간과 다르면 위의 질문과 나란히 보여 알 수 있다 */
   rankSub: (qty: string, unit: string, asked: string) => `${qty}${unit} 판매 · 조회 기간 ${asked}`, stockSub: (total: string | null, more: boolean) => ["안전 재고 제외", more && "다른 옵션도 적음", total && `모든 옵션 ${total}`].filter(Boolean).join(" · "),
   /** unit: 상품의 대분류로 정한 세는 말 (장, 켤레, 개) */
-  basis: (unit: string) => `기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5${unit} 이하`,
+  basis: (unit: string, by: RankBy | undefined) => `기준: ${by ? RANK_BY[by] : "판매 순위"} 10위 이내, 사이즈별 주문 가능 재고 5${unit} 이하`,
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
-  rankAndDiscount: (period: string, rank: string, rt: string) => `${period} 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
-  onlyRank: (period: string, rank: string, qty: string, unit: string) => `${period} 판매 금액 ${rank}위이며 ${qty}${unit}${unit === "장" ? "이" : "가"} 팔렸습니다.`,
+  rankAndDiscount: (period: string, by: RankBy, rank: string, rt: string) => `${period} ${RANK_BY[by]} ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
+  onlyRank: (period: string, by: RankBy, rank: string, qty: string, unit: string) => `${period} ${RANK_BY[by]} ${rank}위이며 ${qty}${unit}${unit === "장" ? "이" : "가"} 팔렸습니다.`,
   onlyDiscount: (rt: string) => `이 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
   /** 재고는 그 옵션 하나의 것이다. 상품 전체로 읽히지 않게 옵션을 문장에 넣는다 */
   stockNow: (option: string, qty: string, unit: string) => `${option}의 주문 가능 재고는 ${qty}${unit}입니다.`,
