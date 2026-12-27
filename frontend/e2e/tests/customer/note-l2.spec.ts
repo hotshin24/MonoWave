@@ -23,8 +23,9 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER") && process.env.SHOP_AI_MODEL_N
     const note = (a: Awaited<ReturnType<typeof ask>>) => a.getByRole("note", { name: "AI's note" });
     const shown = (a: Awaited<ReturnType<typeof ask>>) => a.locator("ol h3 a").evaluateAll((l) => l.map((x) => x.getAttribute("href")!.split(/[/?]/)[2]));
 
+    // 고른 둘은 코트다: 서버가 준 분류가 받쳐 주는 "코트"는 남고, 종류가 틀린 "니트"와 값은 빠진다
     const first = await ask("가을 산책할 때 걸칠 옷을 골라 줘", 0);
-    await expect(note(first).locator("p")).toHaveText("산책할 때 걸치기 좋은 분위기라 골랐어요.");
+    await expect(note(first).locator("p")).toHaveText("산책할 때 걸치기 좋은 분위기라 골랐어요. 단정한 코트예요.");
     await expect(first.locator('p[lang="ko"]').first()).toBeVisible();
     const seen = await shown(first);
     expect(seen.length).toBeGreaterThan(1);
