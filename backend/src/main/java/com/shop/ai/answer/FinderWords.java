@@ -42,20 +42,23 @@ final class FinderWords {
     static Said say(String asked, Result found, Outcome compared, Outcome info, Map<String, String> labels) { return say(asked, null, found, compared, info, labels); }
 
     /** @param noFilter 조건 없이 찾은 까닭 (SearchAnswer.Turn) */
-    static Said say(String asked, String noFilter, Result found, Outcome compared, Outcome info, Map<String, String> labels) {
-        boolean ko = ShopKo.korean(asked);
+    static Said say(String asked, String noFilter, Result found, Outcome compared, Outcome info, Map<String, String> labels) { return say(asked, asked, noFilter, found, compared, info, labels); }
+
+    /** @param tongue 답의 언어를 정할 글 ({@link ShopKo#tongue}). 단추만 누른 답에서는 asked가 비어 있다 */
+    static Said say(String asked, String tongue, String noFilter, Result found, Outcome compared, Outcome info, Map<String, String> labels) {
+        boolean ko = ShopKo.korean(tongue);
         if (ko) labels = ShopKo.LABELS;
         List<Map<String, Object>> two = compared == null ? List.of() : compared.rows(), one = info == null ? List.of() : info.rows();
         if (found != null) {
             Said c = two.size() < 2 ? new Said("", null) : compare(two, labels, ko);
             String missing = found.notApplied().isEmpty() ? "" : ko ? " 적용하지 못한 조건: " + String.join(", ", found.notApplied().stream().map(n -> ShopKo.note(n, found.categories())).toList()) + "." : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
-            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : ShopKo.say(asked, "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP)) + missing).strip(), c.table());
+            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : ShopKo.say(tongue, "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP)) + missing).strip(), c.table());
             return new Said((ShopTalk.result(found, ko) + missing + " " + c.text()).strip(), c.table());
         }
         if (two.size() > 1) return compare(two, labels, ko);
         if (two.size() == 1) return new Said(about(name(two.getFirst(), two), ko), table(two, labels, ko));
         if (!one.isEmpty()) return details(ShopKo.asked(asked), one.getFirst(), labels, ko);
-        return new Said(ShopKo.say(asked, compared != null || info != null ? FAILED : HELP), null);
+        return new Said(ShopKo.say(tongue, compared != null || info != null ? FAILED : HELP), null);
     }
 
     private static String about(String names, boolean ko) { return ko ? names + "의 상품 정보입니다." : "Here are the details we have for " + names + "."; }
@@ -94,7 +97,7 @@ final class FinderWords {
             String in = maps(c.get("sizes")).stream().filter(z -> Boolean.TRUE.equals(z.get("inStock"))).map(z -> z.get("size").toString()).collect(Collectors.joining(", "));
             rows.add(List.of(labels.getOrDefault("sizesInStock", "sizesInStock") + " (" + c.get("color") + ")", in.isEmpty() ? ko ? "품절" : "Sold out" : in));
         }
-        if (rows.isEmpty()) return new Said(missing.isEmpty() ? ShopKo.say(asked, FAILED) : missing, null);
+        if (rows.isEmpty()) return new Said(missing.isEmpty() ? ShopKo.say(ko ? "가" : "", FAILED) : missing, null);
         return new Said((missing + " " + about(nm, ko)).strip(), new Table("", List.of(labels.getOrDefault("styleNm", "styleNm"), nm), rows));
     }
 

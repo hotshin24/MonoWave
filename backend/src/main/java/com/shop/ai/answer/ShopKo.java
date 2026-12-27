@@ -62,6 +62,26 @@ final class ShopKo {
         return s;
     }
 
+    private static final Pattern EARLIER = Pattern.compile("(?m)^\\[앞선 질문] ((?:(?!^\\[)[^\\n]*\\n?)*)");
+    /** 단추의 글자 (SearchAnswer.label). 고객이 쓴 글이 아니라 언어를 알 수 없다 */
+    private static final Pattern BUTTON = Pattern.compile("(?:Any (?:category|price|color|size|material)|Men, women and unisex|Include full price|On sale|(?:From|Up to|Under) ₩[0-9,]+|Size \\S+|[A-Z][A-Za-z'-]*(?: (?:& )?[A-Z][A-Za-z'-]*){0,3})");
+
+    /**
+     * 답의 언어를 정할 글. 이번에 쓴 글이 있으면 그것이고, 단추만 눌렀으면 이 대화에서 마지막으로 쓴 글이다. 앞선 질문은 서버가 붙인 것(최근 셋)만 본다
+     * @param said 고객이 이번에 직접 쓴 글. 단추면 빈 글, 모르면 null
+     */
+    static String tongue(String given, String said) {
+        if (said == null) return asked(given);
+        if (!said.isBlank() || given == null) return said;
+        int at = given.lastIndexOf(NOW);
+        String last = "";
+        for (var m = EARLIER.matcher(at < 0 ? "" : given.substring(0, at)); m.find(); ) {
+            String q = m.group(1).strip();
+            if (!q.isEmpty() && !BUTTON.matcher(q).matches()) last = q;
+        }
+        return last;
+    }
+
     /** 고객이 우리말로 물었는가 */
     static boolean korean(String given) { return HANGUL.matcher(asked(given)).find(); }
 

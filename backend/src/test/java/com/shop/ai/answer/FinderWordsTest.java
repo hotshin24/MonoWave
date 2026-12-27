@@ -177,4 +177,20 @@ class FinderWordsTest {
         assertThat(ShopKo.korean(null)).isFalse();
         assertThat(ShopKo.korean("")).isFalse();
     }
+
+    @Test
+    @DisplayName("글 없이 단추만 눌렀으면 이 대화에서 마지막으로 쓴 글의 언어를 따른다. 단추의 글자와 서버의 답은 고객이 쓴 글이 아니다")
+    void languageAfterButton() {
+        String now = "[지금 2026-12-27 09:00 KST]\n[Current filters: COLOR=NAVY]\nUnder ₩200,000", ko = "[앞선 질문] 네이비 코트\n[앞선 답] 조건에 맞는 상품입니다.\n", en = "[앞선 질문] navy coat please\n[앞선 답] 조건에 맞는 상품입니다.\n";
+        assertThat(ShopKo.tongue(ko + now, "")).isEqualTo("네이비 코트");
+        assertThat(ShopKo.tongue(ko + "[앞선 질문] Size M\n[앞선 답] x\n[앞선 질문] Any color\n[앞선 답] x\n" + now, "")).isEqualTo("네이비 코트");
+        assertThat(ShopKo.korean(ShopKo.tongue(ko + en + now, ""))).as("영어로 바꾼 뒤의 단추").isFalse();
+        assertThat(ShopKo.korean(ShopKo.tongue(en + ko + now, ""))).isTrue();
+        assertThat(ShopKo.tongue(ko + now, "in black")).as("이번에 쓴 글이 먼저다").isEqualTo("in black");
+        assertThat(ShopKo.tongue(now, "")).isEmpty();
+        assertThat(ShopKo.tongue(ko + "[지금 2026-12-27 09:00 KST]\nHow much?", null)).as("모르면 지금의 글").isEqualTo("How much?");
+        Result r = result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 1, COAT);
+        assertThat(FinderWords.say("", ShopKo.tongue(ko + now, ""), null, r, null, null, Map.of()).text()).isEqualTo("조건에 맞는 상품이 하나 있습니다.");
+        assertThat(FinderWords.say("", "", null, r, null, null, Map.of()).text()).isEqualTo("Here is the one style that matches.");
+    }
 }

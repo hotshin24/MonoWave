@@ -23,8 +23,8 @@ class AiNoteTest {
     }
 
     private static final List<Outcome> READ = List.of(rows(List.of(
-            Map.of("styleNo", COAT, "styleNm", "Belted Coat", "summary", "A warm coat with a relaxed shape", "materials", "Main: 90% Wool; Lining: 100% Cupro", "price", 199_000, "note", "waterproof silk"),
-            Map.of("styleNo", KNIT, "styleNm", "Ribbed Top", "summary", "A soft layer", "materials", "Main: 100% Cotton", "price", 99_000))));
+            Map.of("styleNo", COAT, "styleNm", "Belted Coat", "summary", "A warm coat with a relaxed shape", "materials", "Main: 90% Wool; Lining: 100% Cupro", "colors", List.of("Navy", "Washed Black"), "category", "OUTER/COAT Coat", "price", 199_000, "note", "waterproof silk"),
+            Map.of("styleNo", KNIT, "styleNm", "Ribbed Top", "summary", "A soft layer", "materials", "Main: 100% Cotton", "colors", List.of("Off White and Blue"), "category", "TOP/KNIT Knitwear", "price", 99_000))));
 
     private static String coat(String s) { return AiNote.kept(s, READ, COAT); }
 
@@ -93,5 +93,34 @@ class AiNoteTest {
         assertThat(AiNote.kept("It is a warm wool coat.", List.of(Outcome.denied("find_products", Denial.FAILED)))).isEmpty();
         assertThat(coat("It is wa\u200Bterproof.")).isEmpty();
         assertThat(coat("재\u200B고가 넉넉해요.")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"The navy shade feels right for work.", "A black coat like this is easy to wear with jeans.", "This coat goes with beige knits and white sneakers.", "The dark tone suits a formal dinner.", "Layer it over a cream sweater.", "Would you prefer red or green?",
+            "네이비 색이라 단정해요.", "이 코트는 흰 티셔츠와 잘 어울려요.", "검정 바지와 함께 입으면 단정해요.", "베이지 니트 위에 걸치기 좋아요.", "차분한 색이에요.", "빨간색을 찾으세요?", "외투로 입기 좋은 코트예요."})
+    @DisplayName("그 상품의 색과 종류, 함께 입을 다른 것의 색과 종류, 상품을 가리키지 않는 물음은 남는다")
+    void colorsAndKindsStay(String s) { assertThat(coat(s)).isEqualTo(s); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"The red shade feels right for work.", "A beige coat for the office.", "This jacket suits a dinner.", "A nice pair of trousers.", "The bright color stands out.", "It has a striped look.", "A coat with a red collar.", "It goes over jeans, and the green is lovely.", "This red one pairs with black jeans.", "Do you like this red coat?", "These sneakers feel sporty.",
+            "빨간색이라 눈에 띄어요.", "베이지 코트예요.", "이 재킷은 단정해요.", "바지라 활동하기 좋아요.", "화사한 색이에요.", "스트라이프라 경쾌해요.", "초록색이라 청바지와 잘 어울려요.", "이 빨간 코트 어떠세요?", "운동화라 가볍게 신어요."})
+    @DisplayName("상품에 없는 색, 다른 종류, 없는 무늬는 빠진다. 함께 입을 것을 섞어 말해도 이 상품을 말한 자리는 본다")
+    void wrongColorsAndKinds(String s) { assertThat(coat(s)).isEmpty(); }
+
+    @Test
+    @DisplayName("색과 종류도 이름을 댄 상품으로, 이름이 없으면 보인 상품 모두로 본다. 색이나 분류를 읽지 못했으면 말하지 못한다")
+    void whoseColor() {
+        assertThat(AiNote.kept("The Belted Coat in navy feels formal.", READ)).isNotEmpty();
+        assertThat(AiNote.kept("The Ribbed Top in navy feels formal.", READ)).isEmpty();
+        assertThat(AiNote.kept("The navy shade feels formal.", READ)).as("둘 가운데 하나만 네이비").isEmpty();
+        assertThat(AiNote.kept("These coats feel formal.", READ)).as("하나는 니트").isEmpty();
+        assertThat(AiNote.kept("A simple knit for the weekend.", READ, KNIT)).as("이름이 아니라 분류가 받쳐 준다").isNotEmpty();
+        List<Outcome> bare = List.of(rows(List.of(Map.of("styleNo", COAT, "styleNm", "Belted One"))));
+        assertThat(AiNote.kept("The navy shade feels formal.", bare)).isEmpty();
+        assertThat(AiNote.kept("A simple coat for work.", bare)).isEmpty();
+        List<Outcome> info = List.of(rows(List.of(Map.of("styleNo", COAT, "styleNm", "Belted One", "category", "Coat", "colors", List.of(Map.of("color", "Navy", "sizes", List.of(Map.of("size", "RED", "inStock", true))))))));
+        assertThat(AiNote.kept("The navy shade feels formal.", info)).isNotEmpty();
+        assertThat(AiNote.kept("The red shade feels formal.", info)).as("색이 아닌 칸은 근거가 아니다").isEmpty();
+        assertThat(AiNote.kept("A simple coat for work.", info)).isNotEmpty();
     }
 }
