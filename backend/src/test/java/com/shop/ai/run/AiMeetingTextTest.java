@@ -23,6 +23,8 @@ class AiMeetingTextTest {
         assertThat(run.apply(both, of.apply(List.of(java.util.Map.of("styleNm", "Mules", "color", "Black", "size", "S240"))))).isEqualTo(both);
         String bare = only.replace("[\"styleNm\",\"size\"]", "[\"color\",\"size\",\"soldQty\"]");
         assertThat(run.apply(bare, of.apply(List.of(java.util.Map.of("styleNo", "MW26FWDP106", "styleNm", "Jeans", "color", "Indigo", "size", "W30", "soldQty", 15, "orderableQty", 11))))).as("회의12: 품번과 상품명과 남은 수가 없던 표").contains("[\"styleNo\",\"styleNm\",\"color\",\"size\",\"soldQty\",\"orderableQty\"]");
+        var stat = java.util.Map.of("r1", new com.shop.ai.tool.AiToolGate.Outcome("product_stat", null, java.util.Map.of(), null, null, null, null, List.of(java.util.Map.of("rank", 5, "styleNo", "MW26SSBT101", "name", "Boots", "soldQty", 254)), java.util.Map.of(), java.util.Map.of(), 1, false));
+        assertThat(run.apply(only.replace("[\"styleNm\",\"size\"]", "[\"name\",\"soldQty\"]"), stat)).as("회의13: 줄을 골라 담아도 순위와 품번이 남는다").contains("[\"rank\",\"styleNo\",\"name\",\"soldQty\"]");
         assertThat(run.apply("{잘린 글", of.apply(List.of()))).isEqualTo("{잘린 글");
     }
 

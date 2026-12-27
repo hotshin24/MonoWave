@@ -75,7 +75,7 @@ final class MeetingSynthesis {
             String t = kept(x.path("text").asString(""), given, all, rules), by = x.path("agent").asString(""), effort = x.path("effort").asString("");
             if (t != null && agents.contains(by) && EFFORT.contains(effort) && actions.size() < ACTIONS) actions.add(new AiAnswer.Proposal(actions.size() + 1, t, by, effort));
         }
-        boolean dropped = findings.size() + actions.size() < Math.min(wrote, FINDINGS + ACTIONS) || java.util.stream.Stream.of("findings", "actions").flatMap(l -> a.path(l).valueStream()).anyMatch(x -> MOST.matcher(x.path("text").asString("")).find());
+        boolean dropped = findings.size() + actions.size() < Math.min(wrote, FINDINGS + ACTIONS) || java.util.stream.Stream.of("findings", "actions").flatMap(l -> a.path(l).valueStream()).map(x -> x.path("text").asString("").strip().replaceAll("\\s+", " ")).anyMatch(x -> !MeetingRanks.kept(counted(x), evidence).equals(x));
         return new Checked(findings.isEmpty() && actions.isEmpty() ? null : new AiAnswer.Synthesis(List.copyOf(findings), List.copyOf(actions)), dropped);
     }
 
@@ -130,7 +130,7 @@ final class MeetingSynthesis {
 
     /** 문장 그대로 통과했으면 그 글, 하나라도 걸리면 null. 고쳐 쓰지 않는다: 일부만 남은 문장은 뜻이 달라질 수 있다 */
     static String kept(String text, String given, Map<String, Outcome> evidence, AiAnswerReader.Rules rules) {
-        String t = NO_SCREEN.matcher(counted(text.strip().replaceAll("\\s+", " "))).replaceAll("");
+        String t = NO_SCREEN.matcher(MeetingRanks.kept(counted(text.strip().replaceAll("\\s+", " ")), evidence.values())).replaceAll("");
         if (runsAsJobs(t, evidence.values()) || saysNone(t, evidence.values())) return null;
         if (t.isEmpty() || t.length() > LENGTH || DECIDES.matcher(t).find() || CALMS.matcher(t).find()) return null;
         if (PLENTY.matcher(t).find() && !t.matches(".*[0-9].*")) return null;
