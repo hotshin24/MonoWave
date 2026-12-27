@@ -94,7 +94,7 @@ test.describe("보안: 화면 출력", () => {
     await safe(page, "고객 문의");
 
     const root = await Admin.open();
-    const list = await root.call<{ items: { INQUIRY_ID: number }[] }>("GET", `/api/admin/inquiries?inquiryNo=${inquiryNo}`, undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" });
+    const list = await root.call<{ items: { inquiryId: number }[] }>("GET", `/api/admin/inquiries?inquiryNo=${inquiryNo}`, undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" });
     expect(list.items).toHaveLength(1);
     const desk = await browser.newContext({ storageState: ADMIN_STATE, baseURL: ADMIN, viewport: { width: 1280, height: 800 } });
     try {
@@ -103,7 +103,7 @@ test.describe("보안: 화면 출력", () => {
       await seedAccessReason(a, me.adminUserId, "CUSTOMER_INQUIRY");
       await a.goto("/inquiries");
       await adminSafe(a, "관리자 문의 목록");
-      await a.goto(`/inquiries/${list.items[0].INQUIRY_ID}`);
+      await a.goto(`/inquiries/${list.items[0].inquiryId}`);
       await expect(a.getByText("S23BODY</script>").first()).toBeVisible();
       await adminSafe(a, "관리자 문의 상세");
       await a.goto(`/orders/${orderNo}`);

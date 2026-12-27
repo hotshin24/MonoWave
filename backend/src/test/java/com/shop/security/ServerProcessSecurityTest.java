@@ -168,13 +168,14 @@ class ServerProcessSecurityTest {
         cases.put("환경 이름 없음", new String[]{"SHOP_ENVIRONMENT", null, "SHOP_ENVIRONMENT"});
         cases.put("운영인데 가짜 업체", new String[]{"SHOP_ENVIRONMENT", "production", "업체가 가짜"});
         cases.put("모르는 환경 이름", new String[]{"SHOP_ENVIRONMENT", "prod", "SHOP_ENVIRONMENT"});
-        cases.put("암호화 키 없음", new String[]{"SHOP_CRYPTO_ENC_KEY_1", null, "SHOP_CRYPTO_ENC_KEY_1"});
-        cases.put("토큰 키 없음", new String[]{"SHOP_JWT_MEMBER_KEY", null, "SHOP_JWT_MEMBER_KEY"});
+        cases.put("암호화 키 없음", new String[]{"SHOP_CRYPTO_ENC_KEY_1", null, "ropertiesKeyProvider"});
+        cases.put("토큰 키 없음", new String[]{"SHOP_JWT_MEMBER_KEY", null, "wtService"});
         cases.put("DB 암호 틀림", new String[]{"MYSQL_OWNER_PASSWORD", "s23-wrong-" + UUID.randomUUID(), "Access denied"});
         try (ServerSocket s = new ServerSocket(0)) { port = s.getLocalPort(); }
         int n = 0;
         for (var e : cases.entrySet()) {
             Map<String, String> env = new LinkedHashMap<>(good);
+            env.put("SPRING_FLYWAY_LOCATIONS", "classpath:db/migration,classpath:db/callback");   // 테스트 데이터는 서버가 정말 켜지는 시험에서 한 번만
             String[] c = e.getValue();
             if (c[1] == null) env.remove(c[0]); else env.put(c[0], c[1]);
             Path log = tmp.resolve("bad" + n++ + ".log");

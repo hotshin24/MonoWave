@@ -168,6 +168,8 @@ class AdminPiiDownloadTest {
         AdminAuditService.Page sp = audit.accessSubjects(id, new AdminAuditService.Paging(1, 1));
         assertThat(sp.totalCnt()).isEqualTo(want.size());
         assertThat(sp.items()).hasSize(1).allSatisfy(m -> assertThat(m).containsOnlyKeys("subjectTypeCd", "subjectRefVal", "memberId", "memberNo", "memberStatusCd"));
+        // 목록은 조회 시각 전까지의 기록이다. 멈춘 시계라 내려받은 때와 조회하는 때가 같으므로 1초 전에 받은 것으로 옮긴다
+        for (String t : List.of("SYS_PII_ACCESS_LOG", "SYS_PII_ACCESS_LOG_SUBJECT")) jdbc.update("UPDATE " + t + " SET ACCESSED_AT = ACCESSED_AT - INTERVAL 1 SECOND WHERE PII_ACCESS_LOG_ID = ?", id);
         String one = want.get(0).get("MEMBER_ID").toString();
         assertThat(audit.accessLogs(null, null, null, null, "MEMBER", one, null, null).typeCounts()).containsEntry("DOWNLOAD", 1L);
         assertThat(audit.accessLogs(null, null, null, null, "MEMBER", "999999", null, null).page().totalCnt()).isZero();
