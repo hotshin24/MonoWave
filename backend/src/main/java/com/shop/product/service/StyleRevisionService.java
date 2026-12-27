@@ -41,6 +41,14 @@ public class StyleRevisionService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> CONTENT_COLS = columns(StyleAdminRows.Content.class);
     private static final Set<String> SALE_COLS = columns(StyleAdminRows.SaleDetail.class);
+    /** 글자로 적는 칸의 이름과 최대 글자 수 = DB 칸 길이. 넘는 값은 승인 때가 아니라 요청할 때 막는다 */
+    public record TextLimit(String label, int max) {}
+    public static final Map<String, TextLimit> TEXT_LIMITS = Map.of(
+            "STYLE_NM", new TextLimit("상품명", 67), "MANUFACTURER_NM", new TextLimit("제조자", 67), "IMPORTER_NM", new TextLimit("수입자", 67),
+            "CERTIFICATION_NO", new TextLimit("인증번호", 50), "SUMMARY_DESC", new TextLimit("요약 설명", 334),
+            "DESIGNER_NOTE_CN", new TextLimit("디자이너 노트", 667), "STYLING_TIP_CN", new TextLimit("스타일링 팁", 667),
+            "META_TITLE_NM", new TextLimit("검색 노출 제목", 67), "META_DESC", new TextLimit("검색 노출 설명", 167),
+            "CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN", new TextLimit("청약철회 제한 고지 문구", 334));
 
     private final StyleAdminMapper mapper;
     private final StyleAdminService styles;
@@ -85,6 +93,7 @@ public class StyleRevisionService {
         Map<String, Object> content = changed(in.content(), mapper.findContent(styleId), CONTENT_COLS, "상세 콘텐츠");
         Map<String, Object> sale = changed(in.saleDetail(), mapper.findSaleDetail(styleId), SALE_COLS, "판매 상세");
         if (style.isEmpty() && content.isEmpty() && sale.isEmpty()) throw invalid("바뀐 칸이 없습니다.");
+        requireTextLimits(style, content, sale);
         if (!style.isEmpty()) rev.put("style", style);
         if (!content.isEmpty()) {
             if (in.contentRowVersionNo() == null) throw invalid("상세 콘텐츠 행 버전은 필수입니다.");
@@ -193,6 +202,22 @@ public class StyleRevisionService {
             if (!same) out.put(col, v);
         }
         return out;
+    }
+
+    @SafeVarargs
+    private static void requireTextLimits(Map<String, Object>... parts) {
+        List<String> over = new ArrayList<>(), cols = new ArrayList<>();
+        for (Map<String, Object> part : parts) part.forEach((col, v) -> {
+            TextLimit limit = TEXT_LIMITS.get(col);
+            if (limit == null || v == null) return;
+            String text = v.toString();
+            int length = text.codePointCount(0, text.length());   // DB와 같이 글자 단위
+            if (length <= limit.max()) return;
+            over.add(limit.label() + " " + limit.max() + "자 (지금 " + length + "자)");
+            cols.add(col);
+        });
+        if (!over.isEmpty())
+            throw new BusinessException(ErrorCode.STYLE_REVISION_INVALID, "글자 수를 넘었습니다. 최대 " + String.join(", ", over), Map.of("columns", cols));
     }
 
     /** 필수 조건 검사용: 지금 상태에 상세 콘텐츠 수정안을 덮은 사본 */

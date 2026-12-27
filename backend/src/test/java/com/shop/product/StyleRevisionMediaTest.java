@@ -244,6 +244,27 @@ class StyleRevisionMediaTest {
     }
 
     @Test
+    @DisplayName("수정 요청의 글자 수: 한도를 넘으면 요청할 때 400과 칸 이름(상태 그대로), 한도까지는 받고 승인된다. 한도는 DB 칸 길이와 같다")
+    void revisionTextLimits() {
+        StyleRevisionService.TEXT_LIMITS.forEach((col, limit) -> assertThat(jdbc.queryForList("SELECT DISTINCT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS"
+                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL') AND COLUMN_NAME = ?", Integer.class, col))
+                .as(col).containsExactly(limit.max()));
+
+        long id = publishedStyle();
+        BusinessException over = assertError(() -> as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput("가".repeat(68),
+                Map.of("SUMMARY_DESC", "나".repeat(335)), null, contentRv(id), null))), ErrorCode.STYLE_REVISION_INVALID);
+        assertThat(over.getMessage()).contains("상품명 67자 (지금 68자)", "요약 설명 334자 (지금 335자)");
+        assertThat((Collection<?>) over.properties().get("columns")).hasToString("[STYLE_NM, SUMMARY_DESC]");
+        assertThat(style(id).get("REGISTRATION_STATUS_CD")).isEqualTo("APPROVED");
+
+        // 이모지도 한 글자로 센다
+        String name = "가".repeat(66) + "\uD83E\uDDE5";
+        as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput(name, Map.of("SUMMARY_DESC", "나".repeat(334)), null, contentRv(id), null)));
+        as(LEAD, () -> revisions.approve(LEAD, id, null));
+        assertThat(style(id).get("STYLE_NM")).isEqualTo(name);
+    }
+
+    @Test
     @DisplayName("공개한 뒤 스타일 실측을 고치면 : 실측표 새 버전에 공통 값과 컬러별 값이 함께 남고, 지난 기록은 글자와 해시가 그대로다")
     void measurementRevision() {
         long id = publishedStyle();
