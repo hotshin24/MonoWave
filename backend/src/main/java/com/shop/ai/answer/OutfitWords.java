@@ -4,6 +4,7 @@ import com.shop.ai.outfit.OutfitState;
 import com.shop.ai.outfit.OutfitState.Item;
 import com.shop.ai.outfit.OutfitTurn;
 import com.shop.ai.search.Materials;
+import com.shop.ai.search.SearchAnswer.Choices;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.tool.AiToolGate.Outcome;
 
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
 /**
  * 스타일리스트의 글. text는 서버가 이번 조건과 고른 옷으로 쓰고, note("AI의 말" 칸)는 모델의 글을 문장마다 고른 옷의 자료와 맞대어 맞는 것만 남긴다.
  * 문장 하나가 틀려도 나머지는 남는다. 낱말은 고른 옷의 자료, 고객이 물은 말, 안내하는 말, 입는 법을 말하는 의견의 말 가운데 하나여야 한다: 막을 거짓말을 모으는 방식이 아니다.
- * 우리말 문장은 낱말을 맞댈 수 없어 모두 뺀다. 그때는 text만 우리말로 보인다.
+ * 우리말 문장은 낱말을 맞댈 수 없어 {@link AiNote}로 본다. 색과 소재는 옷마다 나누어 그 옷의 자료하고만 맞댄다.
  */
 final class OutfitWords {
 
@@ -52,11 +53,28 @@ final class OutfitWords {
         NOUN.put("BAG", "bags?|totes?|backpacks?");
     }
 
-    private record Piece(String part, String name, String text) {}
+    private static final Map<String, String> KO_NOUN = new LinkedHashMap<>();
+    static {
+        KO_NOUN.put("OUTER", "코트|재킷|자켓|블레이저|점퍼|패딩|파카|아우터|겉옷|외투");
+        KO_NOUN.put("TOP", "티셔츠|니트|스웨터|셔츠|블라우스|맨투맨|후드티|가디건|카디건|상의");
+        KO_NOUN.put("BOTTOM", "청바지|바지|팬츠|슬랙스|데님|스커트|치마|하의");
+        KO_NOUN.put("DRESS", "원피스|드레스");
+        KO_NOUN.put("SHOES", "신발|운동화|부츠|로퍼|스니커즈|구두|샌들");
+        KO_NOUN.put("HAT", "모자|비니");
+        KO_NOUN.put("SCARF", "스카프|머플러|목도리");
+        KO_NOUN.put("BAG", "가방|토트백|숄더백|백팩");
+    }
+    /** "니트는 아이보리고..."처럼 앞의 옷을 이어 말하는 토막. 이어 주는 말이 있을 때만 나눈다 */
+    private static final Pattern KO_LAST = Pattern.compile("^((?:은|는|이|가|도) .*?(?:고|며|지만|라서|라|서|니|,))(?= )");
+    /** 상품 이름이 있던 자리. 이름은 모델의 말이 아니라 낱말로 보지 않는다 */
+    private static final char NAME = '\uE010';
 
-    /** 서버가 쓰는 사실. 모델의 글을 받지 않는다 @param chosen 고른 코디. 못 골랐으면 null @param given 고객이 물은 말 */
-    static String text(List<Item> chosen, OutfitTurn turn, String given, Collection<Outcome> evidence) {
-        boolean korean = HANGUL.matcher(given).find();
+    /** @param row 근거로 보는 자료. 색은 화면에 보이는 것 하나만 둔다 */
+    private record Piece(String part, String name, String text, Map<String, Object> row) {}
+
+    /** 서버가 쓰는 사실. 모델의 글을 받지 않는다 @param chosen 고른 코디. 못 골랐으면 null @param tongue 답의 언어를 정할 글 ({@link ShopKo#tongue}) */
+    static String text(List<Item> chosen, OutfitTurn turn, String tongue, Collection<Outcome> evidence) {
+        boolean korean = HANGUL.matcher(tongue).find();
         Map<String, Object> summary = evidence.stream().filter(o -> o.ok() && o.state() == turn).map(Outcome::summary).findFirst().orElse(Map.of());
         if (chosen == null) return none(String.valueOf(summary.getOrDefault("problem", "")), korean);
         return lead(pieces(chosen, evidence, new ArrayList<>()), turn.state(), summary, korean);
@@ -64,10 +82,10 @@ final class OutfitWords {
 
     /** "AI의 말" 칸: 모델의 글에서 고른 옷의 자료와 맞는 문장만, 셋까지. 남는 것이 없으면 null */
     static String note(String model, List<Item> chosen, String given, Collection<Outcome> evidence) {
-        if (chosen == null || model == null || HANGUL.matcher(model).find()) return null;
+        if (chosen == null || model == null) return null;
         List<String> others = new ArrayList<>();
         List<Piece> pieces = pieces(chosen, evidence, others);
-        String kept = Arrays.stream(SENTENCE.split(model)).map(String::strip).filter(s -> !s.isEmpty() && says(s, pieces, others, given)).limit(3).collect(Collectors.joining(" "));
+        String kept = Arrays.stream(SENTENCE.split(model)).map(String::strip).filter(s -> !s.isEmpty() && (HANGUL.matcher(s).find() ? saysKo(s, pieces, others) : says(s, pieces, others, given))).limit(3).collect(Collectors.joining(" "));
         return kept.isEmpty() ? null : kept;
     }
 
@@ -80,9 +98,49 @@ final class OutfitWords {
             else if (r.get("styleNm") instanceof String n && n.length() > 3) others.add(n.toLowerCase(Locale.ROOT));
         }
         return chosen.stream().map(i -> {
-            Map<String, Object> r = rows.getOrDefault(i.styleNo(), Map.of());
-            return new Piece(i.part(), r.get("styleNm") instanceof String n ? n : null, String.valueOf(r));
+            Map<String, Object> r = new LinkedHashMap<>(rows.getOrDefault(i.styleNo(), Map.of()));
+            // 자료의 색은 살 수 있는 색 모두다. 고른 색이 있으면 그 색(맨 앞), 색을 정하지 않았고 여럿이면 화면에 무엇이 보일지 여기서는 모르므로 색을 말하지 않는다
+            if (r.get("colors") instanceof List<?> l) r.put("colors", l.isEmpty() || i.colorCd() == null && l.size() > 1 ? List.of() : List.of(l.getFirst()));
+            r.putIfAbsent("category", i.part());
+            return new Piece(i.part(), r.get("styleNm") instanceof String n ? n : null, String.valueOf(r), r);
         }).toList();
+    }
+
+    /** 우리말 문장 하나. 옷을 말한 자리마다 나누어 그 옷의 자료로만 보고, 문장 끝의 말은 말한 옷 모두에 맞아야 한다. 고르지 않은 부위를 말하면 뺀다 */
+    static boolean saysKo(String s, List<Piece> pieces, List<String> others) {
+        if (s.endsWith("?") || VoiceClaims.claims(s)) return false;
+        String rest = s;
+        for (Piece p : pieces.stream().filter(p -> p.name != null).sorted((a, b) -> b.name.length() - a.name.length()).toList())
+            rest = rest.replaceAll("(?i)" + Pattern.quote(p.name), String.valueOf((char) (NAME + pieces.indexOf(p))));
+        String low = rest.toLowerCase(Locale.ROOT);
+        for (String n : others) if (low.contains(n)) return false;
+        for (Map.Entry<String, String> n : KO_NOUN.entrySet()) {
+            boolean here = pieces.stream().anyMatch(p -> p.part.equals(n.getKey()));
+            if (Pattern.compile(here ? "(?:" + n.getValue() + ") ?소재" : n.getValue()).matcher(rest).find()) return false;
+        }
+        Matcher m = Pattern.compile("[" + NAME + "-" + (char) (NAME + 15) + "]|" + pieces.stream().map(p -> KO_NOUN.get(p.part)).distinct().collect(Collectors.joining("|"))).matcher(rest);
+        List<Piece> said = new ArrayList<>();
+        int start = 0;
+        while (m.find()) {
+            char c = m.group().charAt(0);
+            Piece p = c >= NAME && c < NAME + pieces.size() ? pieces.get(c - NAME) : pieces.stream().filter(x -> Pattern.matches(KO_NOUN.get(x.part), m.group())).findFirst().orElseThrow();
+            String between = rest.substring(start, m.end());
+            Matcher of = said.isEmpty() ? null : KO_LAST.matcher(between);
+            if (of != null && of.find()) {
+                if (!fine(of.group(1), List.of(said.getLast()))) return false;
+                between = between.substring(of.end(1));
+            }
+            if (!fine(between, List.of(p))) return false;
+            said.add(p);
+            start = m.end();
+        }
+        return fine(rest.substring(start), said.isEmpty() ? pieces : said);
+    }
+
+    private static boolean fine(String part, List<Piece> about) {
+        String t = part.replaceAll("[" + NAME + "-" + (char) (NAME + 15) + "]", " ").strip();
+        if (t.isEmpty() || !HANGUL.matcher(t).find() && t.matches("[\\p{Punct}\\s]*")) return true;
+        return about.stream().allMatch(p -> AiNote.kept(t, List.of(new Outcome("outfit_sets", null, Map.of(), null, null, null, java.time.LocalDateTime.MIN, List.of(p.row), Map.of(), Map.of(), 1, false))).equals(t));
     }
 
     static boolean says(String s, List<Piece> pieces, List<String> others, String given) {
@@ -149,8 +207,8 @@ final class OutfitWords {
     private static String lead(List<Piece> pieces, OutfitState s, Map<String, Object> summary, boolean korean) {
         List<String> names = pieces.stream().map(p -> p.name != null ? p.name : p.part.toLowerCase(Locale.ROOT)).toList();
         String won = s.maxTotal() == null ? null : "₩" + NumberFormat.getIntegerInstance(Locale.US).format(s.below() ? s.maxTotal() + 1 : s.maxTotal());
-        List<String> asked = s.wants().stream().filter(w -> w.must()).map(w -> word(w.value(), w.kind()) + " " + part(w.part(), korean)).distinct().toList();
-        List<String> no = s.refused().stream().map(r -> r.substring(r.indexOf('=') + 1).toLowerCase(Locale.ROOT)).distinct().toList();
+        List<String> asked = s.wants().stream().filter(w -> w.must()).map(w -> (korean ? ShopKo.spoken(w.kind(), w.value(), Map.of()) : word(w.value(), w.kind())) + " " + part(w.part(), korean)).distinct().toList();
+        List<String> no = s.refused().stream().map(r -> r.substring(r.indexOf('=') + 1)).map(v -> korean ? ShopKo.note(v, Map.of()) : v.toLowerCase(Locale.ROOT)).distinct().toList();
         boolean relaxed = summary.get("relaxed") instanceof List<?> l && !l.isEmpty(), gone = summary.get("soldOutParts") instanceof List<?> g && !g.isEmpty();
         if (korean) {
             return (s.gender() == null ? "" : s.gender().equals("MALE") ? "남성 " : "여성 ") + "코디를 " + (won == null ? "" : won + (s.below() ? " 미만으로 " : " 이하로 ")) + "골랐어요: " + String.join(", ", names) + "."
@@ -160,6 +218,18 @@ final class OutfitWords {
         return "Here is " + (s.gender() == null ? "an" : s.gender().equals("MALE") ? "a men's" : "a women's") + " outfit" + (won == null ? "" : (s.below() ? " under " : " up to ") + won) + ": " + join(names) + "."
                 + (asked.isEmpty() ? "" : " It keeps what you asked for: " + join(asked) + ".") + (no.isEmpty() ? "" : " It leaves out " + join(no) + ", as you asked.")
                 + (relaxed ? " We couldn't keep every color or material we had in mind, so we chose another." : "") + (gone ? " A piece you wanted to keep can't be bought now, so we changed it." : "");
+    }
+
+    /** 없는 묶음 번호를 골랐을 때 */
+    static String unknown(String tongue) { return HANGUL.matcher(tongue).find() ? "그 코디를 만들지 못했어요. 다시 물어봐 주세요." : "We couldn't put that outfit together. Please try again."; }
+
+    private static final Pattern LOWEST = Pattern.compile("The lowest total for these pieces is (₩[0-9,]+)\\..*");
+
+    /** 도구가 만든 되묻는 말을 고객의 언어로. 단추의 글자는 화면의 말이라 그대로 둔다 */
+    static Choices offer(Choices c, String tongue) {
+        if (c == null || !HANGUL.matcher(tongue).find()) return c;
+        Matcher low = LOWEST.matcher(c.question());
+        return new Choices(low.matches() ? "이 부위들로 만들 수 있는 가장 낮은 합계는 " + low.group(1) + "이에요. 무엇을 바꿔 볼까요?" : c.question().startsWith("Is this for") ? "남성용인가요, 여성용인가요?" : "무엇을 바꿔 볼까요?", c.options(), c.conditionHash());
     }
 
     static String none(String problem, boolean korean) {

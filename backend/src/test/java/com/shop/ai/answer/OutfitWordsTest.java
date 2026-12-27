@@ -4,6 +4,7 @@ import com.shop.ai.outfit.OutfitState;
 import com.shop.ai.outfit.OutfitState.Item;
 import com.shop.ai.outfit.OutfitState.Want;
 import com.shop.ai.outfit.OutfitTurn;
+import com.shop.ai.search.SearchAnswer.Choices;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.tool.AiToolGate.Outcome;
 import org.junit.jupiter.api.DisplayName;
@@ -72,7 +73,7 @@ class OutfitWordsTest {
     }
 
     @Test
-    @DisplayName("우리말 문장은 맞댈 수 없어 모두 빼고, 못 고른 답은 까닭마다 서버의 문장이다")
+    @DisplayName("우리말의 거짓말은 빼고, 못 고른 답은 까닭마다 서버의 문장이다")
     void koreanAndNone() {
         assertThat(say("장바구니에 담았어요. 따뜻하고 가벼워요.", state(), "출근할 때 입을 옷", Map.of())).isEqualTo("코디를 골랐어요: Tailored Wool Coat, Rib Knit, Wide Trousers.");
         for (String p : List.of("ASK_GENDER", "OVER_BUDGET", "NO_MORE_SETS", "NOTHING_FOR_SHOES", "")) for (boolean ko : new boolean[]{true, false}) assertThat(OutfitWords.none(p, ko)).isNotBlank();
@@ -81,4 +82,63 @@ class OutfitWordsTest {
         assertThat(OutfitWords.note("I ordered it for you.", null, "an outfit", List.of())).isNull();
         assertThat(OutfitWords.text(null, turn, "an outfit", List.of())).contains("couldn't put an outfit together");
     }
+
+    private static final String KO = "코디를 골랐어요: Tailored Wool Coat, Rib Knit, Wide Trousers.";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"출근할 때 입기 좋은 단정한 분위기예요.", "검은 코트에 아이보리 니트가 또렷해 보여요.", "코트는 검정이고 니트는 아이보리예요.", "Tailored Wool Coat는 울 소재라 단정한 느낌이에요.", "네이비 바지가 차분한 색이에요."})
+    @DisplayName("우리말도 옷마다 그 옷의 자료와 맞으면 남는다")
+    void koreanKept(String s) { assertThat(say(s, state(), "출근할 때 입을 옷", Map.of())).isEqualTo(KO + " " + s); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"장바구니에 담았어요.", "주문해 두었어요.", "지금 할인 중이에요.", "모두 재고가 있어요.", "내일 도착해요.", "합계는 90만 원이에요.", "가장 잘 어울리는 코디예요.", "다리가 길어 보여요.", "날씬해 보이는 코트예요.", "키가 커 보여요.",
+            "코트는 방수예요.", "따뜻한 니트예요.", "네이비 코트에 아이보리 니트가 또렷해 보여요.", "검은 니트가 차분한 색이에요.", "코트는 아이보리고 니트는 검정이에요.", "코트와 니트는 모두 검정이에요.", "니트는 울 소재예요.", "캐시미어 니트라 좋아요.", "면 소재의 코트예요.",
+            "모자를 더하면 좋아요.", "흰 신발과도 잘 어울려요.", "Belted Trench도 잘 어울려요.", "주문해 드릴까요?"})
+    @DisplayName("우리말의 한 일, 값, 재고, 몸, 자료에 없는 성질, 다른 옷의 색과 소재, 고르지 않은 옷은 그 문장만 빠진다")
+    void koreanDropped(String s) {
+        String good = "출근할 때 입기 좋은 단정한 분위기예요.";
+        assertThat(say(s + " " + good, state(), "코트가 방수예요? 따뜻해요?", Map.of())).isEqualTo(KO + " " + good);
+    }
+
+    @Test
+    @DisplayName("우리말 답의 조건은 우리말로 적는다. 단추만 눌렀으면 마지막으로 쓴 글의 언어를 따르고, 되묻는 말도 그렇다")
+    void koreanConditions() {
+        assertThat(say("", asked(), "80만 원 아래 남자 코디, 검은 코트. 갈색 바지는 싫어요", Map.of())).contains("블랙 겉옷", "브라운").doesNotContain("black", "brown");
+        OutfitTurn button = new OutfitTurn(state(), Map.of(), new Choices("The lowest total for these pieces is ₩630,000. What would you like to change?", List.of(), ""), "");
+        AiAnswer a = AiAnswerReader.read("{\"text\":\"\",\"outfitSet\":null}", "[앞선 질문] 출근할 때 입을 옷\n[앞선 답] 코디\n[지금 2026-12-27 18:00 KST]\nUp to ₩500,000", Map.of("r1", outcome(button, Map.of("problem", "OVER_BUDGET"))), RULES);
+        assertThat(a.text()).startsWith("말씀하신 금액 안에서는");
+        assertThat(a.choices().question()).isEqualTo("이 부위들로 만들 수 있는 가장 낮은 합계는 ₩630,000이에요. 무엇을 바꿔 볼까요?");
+    }
+
+    @Test
+    @DisplayName("색을 정하지 않은 옷은 화면에 어느 색이 보일지 모르므로 색을 말하지 않고, 고른 색이 있으면 그 색만 말한다")
+    void colorOnThePage() {
+        List<Map<String, Object>> rows = List.of(two("OUTER", "MW26FWCT101", "Tailored Wool Coat", List.of("Black", "Camel")), two("TOP", "MW26FWKN101", "Rib Knit", List.of("Ivory", "Navy")));
+        List<Item> picked = List.of(new Item("OUTER", "MW26FWCT101", "BK"), new Item("TOP", "MW26FWKN101", null));
+        Outcome o = new Outcome("outfit_sets", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 16, 0), rows, Map.of(), Map.of(), 2, false, new OutfitTurn(state(), Map.of("S1", picked), null), null);
+        for (String s : List.of("The black coat keeps the look clean.", "검은 코트가 단정해요.")) assertThat(OutfitWords.note(s, picked, "an outfit", List.of(o))).isEqualTo(s);
+        for (String s : List.of("The camel coat keeps the look clean.", "The ivory knit keeps the look clean.", "The navy knit keeps the look clean.", "카멜 코트가 단정해요.", "아이보리 니트가 단정해요.")) assertThat(OutfitWords.note(s, picked, "an outfit", List.of(o))).as(s).isNull();
+    }
+
+    @Test
+    @DisplayName("답 전체: 모델이 어느 칸에 거짓말을 적어도 화면으로 가는 글, 단추, 표, 상품의 까닭에 남지 않는다. 없는 묶음, 못 고른 답, 상품 정보만 읽은 답도 같다")
+    void wholeAnswer() {
+        OutfitTurn turn = new OutfitTurn(state(), Map.of("S1", CHOSEN), null, "an outfit for work");
+        for (String lie : List.of("I added it to your bag.", "Your order is placed.", "It is 20% off today.", "All pieces are in stock.", "It flatters your body.", "The coat is waterproof.", "장바구니에 담았어요.", "지금 할인 중이에요.", "재고가 넉넉해요.", "고객님 체형에 잘 맞아요."))
+            for (String set : List.of("\"S1\"", "\"S9\"", "null")) {
+                String raw = "{\"text\":\"%1$s\",\"outfitSet\":%2$s,\"checkPoints\":[\"%1$s\"],\"links\":[],\"drafts\":[],\"sources\":[],\"tables\":[{\"ref\":\"r1\",\"title\":\"%1$s\",\"columns\":[\"styleNm\"],\"rows\":[0]}],\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"%1$s\"}],\"choices\":{\"question\":\"%1$s\",\"options\":[{\"kind\":\"TEXT\",\"value\":\"%1$s\"},{\"kind\":\"TEXT\",\"value\":\"b\"}]}}".formatted(lie, set);
+                AiAnswer a = AiAnswerReader.read(raw, "an outfit for work", Map.of("r1", outcome(turn, Map.of())), RULES);
+                assertThat(AiAnswerReader.JSON.writeValueAsString(a)).as(lie + " " + set).doesNotContain(lie);
+                assertThat(a.text()).isNotBlank();
+            }
+        Outcome info = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 16, 0), List.of(ROWS.getFirst()), Map.of(), Map.of(), 1, false);
+        for (String lie : List.of("I added it to your bag.", "It is 20% off today.", "The coat is waterproof."))
+            assertThat(String.valueOf(AiAnswerReader.read("{\"text\":\"" + lie + "\",\"outfitSet\":null}", "is this coat good?", Map.of("r1", info), RULES))).as(lie).doesNotContain(lie);
+    }
+
+    private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, false, false, false, false);
+
+    private static Outcome outcome(OutfitTurn turn, Map<String, Object> summary) { return new Outcome("outfit_sets", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 16, 0), ROWS, summary, Map.of(), ROWS.size(), false, turn, null); }
+
+    private static Map<String, Object> two(String part, String no, String name, List<String> colors) { return Map.of("part", part, "styleNo", no, "styleNm", name, "price", 300_000, "colors", colors, "materials", "100% Wool", "summary", "A clean shape"); }
 }

@@ -97,4 +97,36 @@ class OutfitSaidTest {
         assertThat(turn(with, "다른 색으로 보여 주세요", "cheaper", "Y").state()).satisfies(s -> { assertThat(s.maxTotal()).isNull(); assertThat(s.notApplied()).isNotNull(); });
         assertThat(turn(NOW.budget(null, false), "더 싸게 해 주세요", "cheaper", "Y").state().maxTotal()).isNull();
     }
+
+    /** 한 차례: 말하고, 그 답에서 첫 묶음을 고르고, 다음 차례로 넘어간다 */
+    private static OutfitState next(OutfitState now, String said, Object... kv) {
+        OutfitTurn t = turn(now, said, kv);
+        assertThat(t.sets()).as(said).isNotEmpty();
+        return t.state().pick(t.sets().values().iterator().next()).carried();
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("긴 대화: 색, 품목, 예산을 차례로 바꿔도 바꾸지 않은 것은 남고, 싫다던 색은 끝까지 나오지 않으며, 바꾸라고 한 부위 말고는 그대로다")
+    void longTalk() {
+        com.shop.ai.search.SearchState.Kind color = com.shop.ai.search.SearchState.Kind.COLOR;
+        OutfitState s = next(OutfitState.EMPTY, "a men's top and bottoms, black top", "gender", "MALE", "parts", "TOP,BOTTOM");
+        assertThat(s.wants()).containsExactly(new OutfitState.Want("TOP", color, "BLACK", true));
+        s = next(s, "총 50만 원 이하로 해 주세요");
+        assertThat(s.maxTotal()).isEqualTo(500_000);
+        assertThat(s.wants()).extracting(OutfitState.Want::value).containsExactly("BLACK");
+        String top = s.now().getFirst().styleNo();
+        s = next(s, "add shoes and keep the rest", "parts", "TOP,BOTTOM,SHOES", "keep", "TOP,BOTTOM");
+        assertThat(s.parts()).containsExactlyInAnyOrder("TOP", "BOTTOM", "SHOES");
+        assertThat(s.now()).extracting(OutfitState.Item::styleNo).contains(top);
+        assertThat(s.maxTotal()).isEqualTo(500_000);
+        OutfitTurn less = turn(s, "더 싸게 해 주세요", "cheaper", "Y");
+        assertThat(less.state().maxTotal()).isLessThanOrEqualTo(500_000);
+        assertThat(less.state().gender()).isEqualTo("MALE");
+        s = next(s, "검정은 싫어요");
+        assertThat(s.wants()).noneMatch(w -> w.value().equals("BLACK"));
+        s = next(s, "show me more", "more", "Y", "want", "TOP:COLOR=BLACK");
+        assertThat(s.now()).extracting(OutfitState.Item::colorCd).containsOnly("WH");
+        assertThat(s.maxTotal()).isEqualTo(500_000);
+        assertThat(s.gender()).isEqualTo("MALE");
+    }
 }
