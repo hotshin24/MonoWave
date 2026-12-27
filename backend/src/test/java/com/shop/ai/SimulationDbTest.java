@@ -243,7 +243,12 @@ class SimulationDbTest {
         for (String n : List.of("simulate_sales", "simulate_product")) assertThat(call(21, n, "styleNo", COAT, "discountRt", 20, "qtyChangeRt", 30).denial()).as(n).isIn(Denial.PERMISSION, Denial.ARGUMENT);
         assertThat(call(21, "simulate_sales", "discountRt", 20, "qtyChangeRt", 30).denial()).isEqualTo(Denial.PERMISSION);
         assertThat(call(1, "simulate_sales", "discountRt", 95, "qtyChangeRt", 30).denial()).isEqualTo(Denial.ARGUMENT);
-        assertThat(call(1, "simulate_sales", "discountRt", 20).denial()).isEqualTo(Denial.ARGUMENT);
+        // 할인율만 말해도 계산할 수 있는 것은 준다. 안 셋을 한 번에 넣은 값은 화면의 세 안과 같고, 차이는 서버가 뺀다
+        assertThat(call(1, "simulate_product", "styleNo", COAT, "discountRt", 20).rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", null).containsEntry("breakEvenRt", p.breakEvenRt()));
+        List<Scenario> three = simulation.product(1, COAT, null, null, List.of(new Assumption(20, 30), new Assumption(30, 50), new Assumption(0, -10)), null).scenarios();
+        List<Map<String, Object>> plans = call(1, "simulate_product", "styleNo", COAT, "discountRt", 20, "qtyChangeRt", 30, "discountRtB", 30, "qtyChangeRtB", 50, "qtyChangeRtC", -10).rows();
+        assertThat(plans).hasSize(3);
+        for (int i = 0; i < 3; i++) assertThat(plans.get(i)).containsEntry("projectedSalesAmt", three.get(i).projectedAmt()).containsEntry("fromFirstPlanAmt", i == 0 ? null : (Object) (three.get(i).projectedAmt() - three.getFirst().projectedAmt()));
         assertThat(call(1, "simulate_sales", "discountRt", 20, "qtyChangeRt", 30, "to", "2026-12-06").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(footprint()).isEqualTo(before);
     }
