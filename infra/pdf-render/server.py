@@ -119,5 +119,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)   # 문을 연 뒤에 준비됐다고 알린다: 먼저 알리면 바로 온 첫 요청이 거절된다
     print("ready", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    server.serve_forever()
