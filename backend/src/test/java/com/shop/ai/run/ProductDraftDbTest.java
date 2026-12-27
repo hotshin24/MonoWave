@@ -8,7 +8,6 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.common.actor.ActorContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProductDraftDbTest {
 
     private static final LocalDateTime NOW = AiRunDbTest.NOW;
-    private static final String DRAFT = "PRODUCT_DRAFT", COAT = "MW26FWCT001";
+    private static final String DRAFT = "PRODUCT_DRAFT", COAT = "MW26FWCT001", KNIT = "MW26FWKN002";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired AiRunService runs;
@@ -141,14 +140,25 @@ class ProductDraftDbTest {
     }
 
     @Test
-    @Disabled("답 검사(answer/DraftFacts)가 고칠 것, 7번: 읽은 상품이 둘이면 두 고시를 합쳐 근거로 본다. 고치면 켠다. 숨김을 풀기 전의 조건")
-    @DisplayName("두 상품을 읽고 쓴 초안: 니트의 캐시미어를 울 코트의 사실로 치지 않는다")
-    void twoProductsMixed() {
+    @DisplayName("두 상품을 읽고 쓴 초안: 근거는 초안에 적은 품번의 고시뿐이다. 울 코트의 캐시미어는 확인할 말로 나오고 니트의 캐시미어는 나오지 않는다. 품번이 없거나 읽지 않은 상품이면 보이지 않는다")
+    void twoProducts() {
         AiSubject md = login(7);
-        model.thenTools(DRAFT, new ToolCall("c1", "style_info", Map.of("styleNo", COAT)), new ToolCall("c2", "style_info", Map.of("styleNo", "MW26FWKN002")));
-        model.thenText(DRAFT, answer("코트의 초안입니다.", Map.of("summaryDesc", "A cashmere coat.")));
-        JsonNode a = ask(md, "product-draft-8", "코트 요약 설명을 써 줘");
-        assertThat(a.path("drafts").isEmpty() || a.path("drafts").get(0).path("toCheck").toString().contains("cashmere")).as(a.toString()).isTrue();
+        JsonNode coat = both(md, "product-draft-81", COAT);
+        assertThat(coat.path("drafts")).hasSize(1);
+        assertThat(coat.path("drafts").get(0).path("styleNo").asString()).isEqualTo(COAT);
+        assertThat(coat.path("drafts").get(0).path("toCheck").toString()).contains("cashmere");
+        JsonNode knit = both(md, "product-draft-82", KNIT);
+        assertThat(knit.path("drafts").get(0).path("styleNo").asString()).isEqualTo(KNIT);
+        assertThat(knit.path("drafts").get(0).path("toCheck").isEmpty()).as(knit.toString()).isTrue();
+        assertThat(both(md, "product-draft-83", null).path("drafts")).isEmpty();
+        assertThat(both(md, "product-draft-84", "MW26FWCT999").path("drafts")).isEmpty();
+    }
+
+    private JsonNode both(AiSubject s, String key, String owner) {
+        model.thenTools(DRAFT, new ToolCall("c1", "style_info", Map.of("styleNo", COAT)), new ToolCall("c2", "style_info", Map.of("styleNo", KNIT)));
+        String a = answer("초안입니다.", Map.of("summaryDesc", "Soft cashmere."));
+        model.thenText(DRAFT, owner == null ? a : a.replace("\"value\":", "\"styleNo\":\"" + owner + "\",\"value\":"));
+        return ask(s, key, "요약 설명을 써 줘");
     }
 
     // ---------------------------------------------------------------- 도우미
