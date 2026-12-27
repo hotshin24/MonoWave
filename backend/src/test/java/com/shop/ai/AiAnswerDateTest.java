@@ -22,7 +22,7 @@ class AiAnswerDateTest {
 
     private static boolean kept(String text) {
         var a = AiAnswerReader.read("{\"text\":\"" + text + "\"}", "매출 알려줘", Map.of("r1", SALES), new Rules(List.of(), Map.of(), Map.of(), Map.of(), true));
-        return a != null && a.text().equals(text);
+        return a != null && a.text().replace("450,000원", "450000원").equals(text.replace("450,000원", "450000원"));   // 단위가 붙은 큰 수에는 서버가 쉼표를 넣는다
     }
 
     @Test
