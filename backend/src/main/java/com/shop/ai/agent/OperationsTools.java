@@ -108,10 +108,11 @@ public class OperationsTools {
     }
 
     private AiTool stalls() {
-        return new AiTool("shipment_stalls", "출고가 멈춘 건수: 취소 확인 지연, 출발 대기 정체, 당일 출고 마감을 넘긴 미지시", List.of(),
-                "DLV_SHIPMENT", Scope.WAREHOUSE, true, Set.of("cancelStalled", "dispatchStalled", "cutoffMissed", "cutoffTime", "cutoffPassed"), 1, c -> {
+        return new AiTool("shipment_stalls", "출고가 멈춘 건수. stalledCnt가 전체이고 겹친 것은 한 번만 센다. 나머지는 종류별: 취소 확인 지연, 출발 대기 정체, 당일 출고 마감을 넘긴 미지시. 앞의 둘은 같은 출고일 수 있어 더하지 않는다", List.of(),
+                "DLV_SHIPMENT", Scope.WAREHOUSE, true, Set.of("stalledCnt", "cancelStalled", "dispatchStalled", "cutoffMissed", "cutoffTime", "cutoffPassed"), 1, c -> {
             AdminQueryService.StallCounts s = queries.shipmentStallCounts(c.warehouses().forService());
-            return Rows.of(List.of(row("cancelStalled", s.cancelStalledCnt(), "dispatchStalled", s.dispatchStalledCnt(), "cutoffMissed", s.cutoffMissedCnt(),
+            // 작업 지시를 하지 않은 요청에는 출고가 없어 마감을 넘긴 것은 앞의 둘과 겹치지 않는다
+            return Rows.of(List.of(row("stalledCnt", queries.stalledShipmentCount(c.warehouses().forService()) + s.cutoffMissedCnt(), "cancelStalled", s.cancelStalledCnt(), "dispatchStalled", s.dispatchStalledCnt(), "cutoffMissed", s.cutoffMissedCnt(),
                     "cutoffTime", s.cutoff().time().toString(), "cutoffPassed", s.cutoff().passed())));
         });
     }

@@ -391,6 +391,14 @@ public class AdminQueryService {
     /** 지금 보류 중인 주문의 사유별 건수 (AI 도구). 개인정보가 없어 열람 사유를 받지 않는다 */
     public List<Map<String, Object>> holdReasonCounts() { return mapper.countHoldsByReason(); }
 
+    /** 취소 확인이 늦거나 출발을 기다리며 멈춘 출고 요청. 두 가지에 함께 든 요청은 한 번만 센다 (두 건수를 더하면 겹친다) */
+    public long stalledShipmentCount(List<Long> warehouseScopes) {
+        if (warehouseScopes != null && warehouseScopes.isEmpty()) return 0;
+        AdminQueryMapper.Filter f = shipmentFilter(new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, true, true, null), warehouseScopes, new StringBuilder());
+        f.eitherStalled = true;
+        return mapper.countShipments(f);
+    }
+
     public StallCounts shipmentStallCounts(List<Long> warehouseScopes) {
         long ch = policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS), dh = policies.number(PolicyKey.DELIVERY_DISPATCH_STALLED_HOURS);
         if (warehouseScopes != null && warehouseScopes.isEmpty()) return new StallCounts(0, 0, ch, dh, 0, shipCutoff(), shipDueSoonHours(), 0);

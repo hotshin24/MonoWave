@@ -16,6 +16,7 @@ remainingQty	남은 수량	개
 reason	사유	
 overdueCnt	기한 지남	건
 dueTodayCnt	오늘까지	건
+stalledCnt	멈춘 출고 (겹친 것은 한 번)	건
 cancelStalled	취소 확인 지연	건
 dispatchStalled	출발 대기 정체	건
 cutoffMissed	당일 출고 마감 뒤 미지시	건

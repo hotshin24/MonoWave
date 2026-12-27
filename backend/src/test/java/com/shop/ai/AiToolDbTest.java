@@ -142,6 +142,7 @@ class AiToolDbTest {
         assertThat(d.rows()).isNotEmpty().allSatisfy(r -> assertThat(r.keySet()).contains("orderNo", "dueDt").doesNotContain("shipmentRequestId", "orderItemId"));
         assertThat(call(root, "today_todo").rows()).hasSize(home.todo(1).counts().size());
         assertThat(((Number) call(ich, "shipment_stalls").rows().getFirst().get("cutoffMissed")).longValue()).isEqualTo(queries.shipmentStallCounts(List.of(1L)).cutoffMissedCnt());
+        assertThat(((Number) call(ich, "shipment_stalls").rows().getFirst().get("stalledCnt")).longValue()).isEqualTo(queries.stalledShipmentCount(List.of(1L)) + queries.shipmentStallCounts(List.of(1L)).cutoffMissedCnt());
     }
 
     @Test

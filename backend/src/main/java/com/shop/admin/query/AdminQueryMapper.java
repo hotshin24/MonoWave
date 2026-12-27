@@ -123,6 +123,8 @@ public interface AdminQueryMapper {
         /** 출고 정체 : 취소 요청·출발 대기가 이 시각보다 앞 */
         public java.time.LocalDateTime cancelRequestedBefore;
         public java.time.LocalDateTime awaitingBefore;
+        /** 참이면 위의 두 정체 조건 가운데 하나만 맞아도 센다. 겹친 요청을 한 번만 세는 합계용 */
+        public boolean eitherStalled;
         public boolean sortDue;
         /** 회원 목록 추가 조건 : 이름 부분 검색, 등급 코드, 테스트 계정 빼기 */
         public String memberNamePart;

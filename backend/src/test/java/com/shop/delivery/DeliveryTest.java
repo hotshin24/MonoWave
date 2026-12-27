@@ -703,6 +703,7 @@ class DeliveryTest {
     @Test
     @DisplayName("출고 목록 정체 조건: 취소 요청 6시간·출발 대기 36시간이 지난 출고만 ")
     void stalledFilters() {
+        long baseTotal = adminQuery.stalledShipmentCount(null);
         var base = adminQuery.shipmentStallCounts(null);   // 홈 카드 건수 : 목록 조건과 같은 조회
         long[] x = readyShipment();
         assertThat(stalled(x[0], true, false)).isZero();
@@ -716,6 +717,8 @@ class DeliveryTest {
         var after = adminQuery.shipmentStallCounts(null);
         assertThat(after.cancelStalledCnt() - base.cancelStalledCnt()).isEqualTo(1);
         assertThat(after.dispatchStalledCnt() - base.dispatchStalledCnt()).isEqualTo(1);
+        assertThat(adminQuery.stalledShipmentCount(null) - baseTotal).as("두 정체에 함께 든 출고는 한 번만").isEqualTo(1);
+        assertThat(adminQuery.stalledShipmentCount(java.util.List.of())).isZero();
         assertThat(after.cancelStalledHours()).isEqualTo(6);
         assertThat(adminQuery.shipmentStallCounts(java.util.List.of()).cancelStalledCnt()).isZero();
     }

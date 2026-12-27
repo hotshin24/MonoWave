@@ -1,7 +1,7 @@
 AGENT	OPERATIONS_ASSISTANT	관리자	CLM_INQUIRY:READ 또는 DLV_SHIPMENT:READ 또는 INV_STOCK:READ 또는 ORD_ORDER:READ 또는 PAY_PAYMENT:READ 또는 SYS_STAT_SALES:READ	모델 8, 도구 12, 자식 0	입력 60000, 출력 8000, 요청 출력 4000	$0.011500	호출 60초, 전체 120초	초안 []
 TOOL	OPERATIONS_ASSISTANT	today_todo	없음	NONE	읽기 전용	50		code,count,order,unread,urgency
 TOOL	OPERATIONS_ASSISTANT	supply_deadlines	ORD_ORDER:READ	NONE	읽기 전용	20	reason [CONTRACT_NOT_ISSUED, NOT_RELEASED, NO_REQUEST, REQUEST_HELD, SHORTAGE_PENDING, WAITING_STOCK, WAREHOUSE_WORKING]; limit 1~20	colorNm,dueDt,dueTodayCnt,orderNo,overdueCnt,reason,remainingQty,sizeNm,styleNm,timing
-TOOL	OPERATIONS_ASSISTANT	shipment_stalls	DLV_SHIPMENT:READ	WAREHOUSE	읽기 전용	1		cancelStalled,cutoffMissed,cutoffPassed,cutoffTime,dispatchStalled
+TOOL	OPERATIONS_ASSISTANT	shipment_stalls	DLV_SHIPMENT:READ	WAREHOUSE	읽기 전용	1		cancelStalled,cutoffMissed,cutoffPassed,cutoffTime,dispatchStalled,stalledCnt
 TOOL	OPERATIONS_ASSISTANT	hold_reasons	ORD_ORDER:READ	NONE	읽기 전용	10		count,reason,total
 TOOL	OPERATIONS_ASSISTANT	payment_exceptions	PAY_PAYMENT:READ	NONE	읽기 전용	20	kind [PAYMENT, REFUND]; limit 1~20	amount,kind,orderNo,paymentAmt,paymentCnt,paymentNo,raisedAt,reason,refundAmt,refundCnt,status
 TOOL	OPERATIONS_ASSISTANT	stock_search	INV_STOCK:READ	WAREHOUSE	읽기 전용	20	styleNo [A-Z][A-Z0-9]{7,11}; soldOut [Y]; limit 1~20	allocatedQty,color,orderableQty,reservedQty,size,skuNo,styleNm,styleNo,warehouse

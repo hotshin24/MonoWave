@@ -293,8 +293,13 @@
                              JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
                              JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = wb.SHIPMENT_ID
                             WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH'
-                              <if test="f.cancelRequestedBefore != null"> AND s.CANCEL_REQUESTED_AT &lt;= #{f.cancelRequestedBefore}</if>
-                              <if test="f.awaitingBefore != null"> AND s.STATUS_CHANGED_AT &lt;= #{f.awaitingBefore}</if>)
+                              <choose>
+                                <when test="f.eitherStalled"> AND (s.CANCEL_REQUESTED_AT &lt;= #{f.cancelRequestedBefore} OR s.STATUS_CHANGED_AT &lt;= #{f.awaitingBefore})</when>
+                                <otherwise>
+                                  <if test="f.cancelRequestedBefore != null"> AND s.CANCEL_REQUESTED_AT &lt;= #{f.cancelRequestedBefore}</if>
+                                  <if test="f.awaitingBefore != null"> AND s.STATUS_CHANGED_AT &lt;= #{f.awaitingBefore}</if>
+                                </otherwise>
+                              </choose>)
             </if>
             <if test="f.shipmentNo != null or f.trackingNo != null">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri
