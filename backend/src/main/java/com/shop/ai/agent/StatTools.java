@@ -68,12 +68,12 @@ public class StatTools {
 
     /** 기간의 뜻은 sales_stat에만 적는다. 도구마다 되풀이하면 질문마다 보내는 글이 그만큼 늘고, 회의실에서는 네 도우미가 입력 몫을 나눠 쓴다 */
     private static List<Param> samePeriod(Param... more) {
-        List<Param> l = new ArrayList<>(List.of(Param.code("period", "기간. 뜻은 sales_stat과 같다", false, NAMED), Param.date("from", "시작일", false), Param.date("to", "끝나는 날", false)));
+        List<Param> l = new ArrayList<>(List.of(Param.code("period", "sales_stat과 같음", false, NAMED), Param.date("from", "시작일", false), Param.date("to", "끝나는 날", false)));
         l.addAll(List.of(more));
         return l;
     }
 
-    private static List<Param> sameAgainst() { return List.of(ToolKit.yes("compare", "비교하려면 Y"), Param.date("compareFrom", "사용자가 말한 비교 기간의 시작일", false), Param.date("compareTo", "그 끝나는 날", false)); }
+    private static List<Param> sameAgainst() { return List.of(ToolKit.yes("compare", "비교하려면 Y"), Param.date("compareFrom", "비교할 시작일", false), Param.date("compareTo", "비교할 끝나는 날", false)); }
 
     static List<Param> period(Param... more) {
         List<Param> l = new ArrayList<>(List.of(Param.code("period", "말로 부르는 기간. 지난주 LAST_WEEK(월~일), 이번 주 THIS_WEEK, 지난달 LAST_MONTH, 이번 달 THIS_MONTH, 최근 7일 LAST_7_DAYS. from, to와 함께 쓰지 않는다", false, NAMED),
@@ -274,10 +274,10 @@ public class StatTools {
 
      
     private AiTool assumedProfit() {
-        List<Param> params = new ArrayList<>(List.of(Param.number("costRt", "원가율(%). 사용자가 말한 값만. 말하지 않았으면 이 도구를 부르지 말고 원가율을 묻는다", true, 1, 99).notKept()));
+        List<Param> params = new ArrayList<>(List.of(Param.number("costRt", "원가율(%). 사용자가 말한 값만", true, 1, 99).notKept()));
         params.addAll(samePeriod(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL)));
         params.addAll(sameAgainst());
-        return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 매출총이익을 계산한 가정. 회사의 실제 원가나 이익이 아니다. 비교하면 두 기간을 같은 원가율로 계산한다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
+        return ToolKit.tool("assumed_profit", "사용자가 말한 원가율로 계산한 매출총이익의 가정. 원가율을 말하지 않았으면 부르지 말고 묻는다. 366일까지", params, "SYS_STAT_SALES", Scope.NONE, false,
                 Set.of("segment", "netSales", "deliveryFeeAmt", "assumedCostRt", "assumedNetSalesAmt", "assumedCostAmt", "assumedProfitAmt", "assumedProfitRt", "assumedProfitDiffAmt", "assumedProfitRtDiff"), 2, c -> {
             Period p = asked(c, MAX_GROUPED_DAYS);
             String ch = c.code("channel");
