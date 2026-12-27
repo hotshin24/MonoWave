@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
 
 public final class SizeWords {
 
-    /** SEND만 모델로 간다. COMPARE는 셈할 것을 모두 읽었고, MEASURE는 무엇을 쟀는지 모자라며, BODY는 수 없이 몸을 말했다 */
-    public enum Kind { SEND, COMPARE, MEASURE, BODY }
+    /** SEND만 모델로 간다. COMPARE는 셈할 것을 모두 읽었고, MEASURE는 무엇을 쟀는지 모자라며, BODY는 수 없이 몸을 말했고, UNSURE는 사람 이야기에 모르는 낱말이 있어 보내지 않는다 */
+    public enum Kind { SEND, COMPARE, MEASURE, BODY, UNSURE }
 
     public record Read(Kind kind, List<SizeCheckService.Request> asks) {
         @Override public String toString() { return "SizeWords." + kind; }   // 치수가 로그에 남지 않게
@@ -37,7 +37,10 @@ public final class SizeWords {
     /** 몸, 건강, 나이를 말하는 낱말. 옷의 허리나 어깨를 묻는 것은 옷 이야기지만 "my waist"는 몸이다 */
     private static final Pattern BODY = Pattern.compile("\\b(?:my|his|her|their|our|own|son['’]?s|daughter['’]?s|wife['’]?s|husband['’]?s|mom['’]?s|dad['’]?s|friend['’]?s) (?:\\w+ ){0,2}(?:body|figure|build|frame|shape|chest|bust|breasts?|waist|hips?|butt|thighs?|legs?|calves|calf|arms?|shoulders?|neck|torso|belly|stomach|tummy|back|feet|foot|height|weight|size|measurements?)\\b"
             + "|\\b(?:body|figure|physique|bmi|weigh\\w*|height|tall(?:er)?|petite|plus[- ]?size\\w*|curvy|curves|skinny|slender|chubby|overweight|obese|fat|muscular|stocky|bulky build|busty|flat[- ]chested|broad[- ]?shoulder\\w*|pregnan\\w*|maternity|postpartum|nursing|breastfeed\\w*|disab\\w*|wheelchair|surgery|scoliosis|implants?|mastectomy|eczema|allerg\\w*|diet\\w*|gained|lost weight|pear[- ]shaped?|apple[- ]shaped?|hourglass|years? old|teen\\w*|elderly|kid|child\\w*|toddler)\\b"
-            + "|체형|체격|몸매|몸무게|체중|신장|덩치|뚱뚱|통통|날씬|마른|말랐|말라|말랑한 배|배가 (?:나|많)|뱃살|살이|살찐|살쪄|다이어트|임신|임산부|출산|수유|장애|휠체어|수술|아토피|알레르기|가슴이|가슴둘레|허벅지가|종아리가|엉덩이가|어깨가|팔이|다리가|허리가|목이|키가|키는|키도|키 ?(?:큰|작은)|작은 키|큰 키|(?<![가-힣])(?:제|내|저의|나의) ?(?:몸|키|가슴|허리|어깨|엉덩이|허벅지|팔|다리|목|발|사이즈|치수)|평소 ?사이즈|usual size|normal size", CI);
+            // "I'm short", "she is wide in the hips": 옷에 쓰는 낱말도 사람에게 쓰면 몸이다. "I wear M"은 그 사람의 사이즈다
+            + "|\\b(?:i['’]?m|i am|i['’]?ve always been|he['’]?s|he is|she['’]?s|she is|we['’]?re|people who are|someone) (?:[\\w'-]+ ){0,3}(?:short|shorter|long|slim|thin|thinner|thick|thicker|wide|wider|narrow|heavy|heavier|light|lighter|small|smaller|large|larger|medium|big|bigger|regular|soft|flat)\\b"
+            + "|\\b(?:i|he|she|we)(?:['’]?m| am|['’]s| is| wear| wears| take| need| usually)? (?:[\\w'-]+ ){0,3}(?-i:XXS|XS|S|M|L|XL|XXL|XXXL)\\b"
+            + "|살집|비만|상체|하체|체구|풍채|근육|왜소|뼈대|체형|체격|몸매|몸무게|체중|신장|덩치|뚱뚱|통통|날씬|마른|말랐|말라|말랑한 배|배가 (?:나|많)|뱃살|살이|살찐|살쪄|다이어트|임신|임산부|출산|수유|장애|휠체어|수술|아토피|알레르기|가슴이|가슴둘레|허벅지가|종아리가|엉덩이가|어깨가|팔이|다리가|허리가|목이|키가|키는|키도|키 ?(?:큰|작은)|작은 키|큰 키|(?<![가-힣])(?:제|내|저의|나의) ?(?:몸|키|가슴|허리|어깨|엉덩이|허벅지|팔|다리|목|발|사이즈|치수)|평소 ?사이즈|usual size|normal size", CI);
     /** 사람을 가리키는 말. 이 말이 든 문장은 아래의 아는 낱말로만 되어 있어야 보낸다 */
     private static final Pattern PERSON = Pattern.compile("\\b(?:i|i['’]?m|i['’]?ve|i['’]?d|i['’]?ll|me|my|mine|myself|he|she|him|her|his|hers|we|us|our|they|them|their|someone|somebody|people|person|guy|guys|girl|girls|man|men|woman|women|wife|husband|son|daughter|mom|mother|dad|father|friend|boyfriend|girlfriend|sister|brother)\\b"
             + "|(?<![가-힣])(?:저|나|제|내|우리|아내|남편|아들|딸|엄마|아빠|어머니|아버지|친구|여자친구|남자친구|언니|오빠|누나|형|동생|아이|애기)(?:는|은|가|이|를|을|한테|에게|의|도|랑|하고|께)?(?![가-힣])", CI);
@@ -46,7 +49,7 @@ public final class SizeWords {
             + "this item product piece one ones thing model fit fits fitted fitting loose looser tight tighter tightly slim regular oversized relaxed boxy cropped long longer short shorter wide wider narrow length sleeve sleeves cuff collar hem pocket pockets button buttons zip zipper lining lined unlined fabric fabrics material materials wool cotton cashmere linen silk polyester nylon leather denim "
             + "warm warmer cool thick thicker thin thinner heavy light lightweight soft stretch stretchy scratchy itchy see-through sheer wrinkle wrinkles shrink pill wash washing washable dry clean cleaning iron machine hand care size sizes sizing measure measured measuring measurement measurements lay laid flat compare compares comparing check chart tell explain show know think mean means look looks feel feels feeling move moving sit sitting "
             + "drive driving walk walking work office commute travel trip winter spring summer fall autumn weekend dinner wedding interview party weather rain snow cold hot indoors outdoors all day every days easily comfortable comfortably comfy enough room same different between difference better good okay ok fine please thanks thank you your hi hello something anything everything get buy choose pick stock available color colors black white navy "
-            + "made type kind style casual formal structured drape drapes start before after first instead again sure possible own xxs xs s m l xl xxl xxxl").split(" ")));
+            + "made type kind style casual formal structured drape drapes start before after first instead again sure possible own return exchange buying bought carry bend raise lift stretchable roomy roomier boxier fall falls sit sits stay stays keep keeps cover covers show shows close closes open opens button zip up fully plane flight train commuting going go pack folded next week well too much tomorrow tonight month long-sleeved short-sleeved xxs xs s m l xl xxl xxxl").split(" ")));
     private static final Pattern KOREAN_SELF = Pattern.compile("(?<![가-힣])(?:저|나|제|내|우리)(?:는|은|가|이|를|을|도)?(?![가-힣])");
     /** 우리말에서 사람을 가리키는 문장은 이 말들이 함께 있을 때만 옷 이야기로 본다 */
     private static final Pattern KOREAN_CLOTHES = Pattern.compile("입|안에|겹쳐|세탁|소재|원단|두께|두꺼|얇|따뜻|안감|재는|재면|재야|실측|비교|핏|신축|늘어|구김|비치|관리|모델");
@@ -75,7 +78,7 @@ public final class SizeWords {
         String s = plain(question), left = s;
         for (String z : sizes) if (z.matches("[A-Z]{0,2}[0-9]{2,3}")) {
             String n = Pattern.quote(z), d = z.replaceAll("[A-Z]", "");
-            left = left.replaceAll("(?i)\\bsizes? (?:" + n + "|" + d + ")(?![0-9.])(?! ?(?:cm|mm|kg|in|inch|\"))|(?<![0-9])" + d + " ?사이즈(?![가-힣]*(?:입|신))", "size");
+            left = left.replaceAll("(?i)\\bsizes? (?:" + n + "|" + d + ")(?![0-9.])(?! ?(?:cm|mm|kg|in(?! stock)|inch|\"))|(?<![0-9])" + d + " ?사이즈(?![가-힣]*(?:입|신))", "size");
         }
         boolean number = NUMBER.matcher(left).find(), measured = AiBodyText.measured(s);
         if (number || measured) {
@@ -83,7 +86,7 @@ public final class SizeWords {
             return new Read(asks.isEmpty() ? Kind.MEASURE : Kind.COMPARE, asks);
         }
         if (BODY.matcher(left).find() || AiBodyText.named(s)) return new Read(Kind.BODY, List.of());
-        for (String one : left.split("[.!?。\\n]+")) if (PERSON.matcher(one).find() && !clothes(one)) return new Read(Kind.BODY, List.of());
+        for (String one : left.split("[.!?。\\n]+")) if (PERSON.matcher(one).find() && !clothes(one)) return new Read(Kind.UNSURE, List.of());
         return new Read(Kind.SEND, List.of());
     }
 

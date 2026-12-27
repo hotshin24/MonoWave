@@ -78,10 +78,13 @@ public class SizeQuestionService {
             if (out.size() == read.asks().size()) return new Answer("COMPARED", korean ? "말씀하신 치수를 이 옷의 실측과 견줬어요. 치수는 AI에 보내지 않았고 저장하지 않았어요. 다른 것이 궁금하면 치수 없이 따로 물어 주세요."
                     : "Here is how your measurement compares with this garment. It wasn't sent to AI or saved. For anything else, ask again without measurements.", out, parts, null);
         }
-        String message = read.kind() == SizeWords.Kind.BODY
+        String message = read.kind() == SizeWords.Kind.UNSURE
+                ? korean ? "사람 이야기가 든 질문이라 AI에 보내지 않았어요. 옷만 물어 주시면 AI가 답하고, 치수를 넣으면 이 옷의 실측과 견줘 드릴게요."
+                    : "Your question mentions someone, so we didn't send it to AI. Ask only about the item, or enter a measurement below to compare."
+                : read.kind() == SizeWords.Kind.BODY
                 ? korean ? "몸에 대한 이야기는 AI에 보내지 않아요. 부위와 치수를 넣으면 이 옷의 실측과 견줘 드릴게요." : "We don't send anything about your body to AI. Enter a measurement below, and we'll compare it with this garment."
                 : korean ? "숫자가 든 질문은 AI에 보내지 않아요. 어느 부위를 쟀는지와 단위를 골라 주시면 견줘 드릴게요." : "We don't send questions with numbers to AI. Choose what you measured and the unit below, and we'll compare it.";
-        return new Answer(read.kind().name(), message, List.of(), parts, null);
+        return new Answer(read.kind() == SizeWords.Kind.UNSURE ? "BODY" : read.kind().name(), message, List.of(), parts, null);
     }
 
     private static List<String> labels(ProductDetail d) { return d.colors.stream().flatMap(c -> c.skus.stream()).map(k -> k.sizeCd).distinct().toList(); }
