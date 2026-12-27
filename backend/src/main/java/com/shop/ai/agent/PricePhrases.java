@@ -25,8 +25,9 @@ final class PricePhrases implements AiPhrases {
             new Item("APPROVAL_BASIS", "결재가 필요한 까닭", "왜 결재가 필요한지, 할인율과 한도를 물을 때. price_request의 결과", true),
             new Item("RETURN", "돌아오는 가격과 때", "언제 얼마로 돌아오는지, 끝나는 때를 물을 때. price_request의 결과", true),
             new Item("REASON", "요청한 사유와 때", "왜, 언제 요청했는지 물을 때. price_request의 결과", true),
+            new Item("NOW_PRICES", "지금 가격", "상품이 지금 얼마인지, 컬러마다 다른지, 지금 가격이 언제까지인지 물을 때. style_prices의 결과", true),
             new Item("OTHER_PLANNED", "다른 예약", "같은 상품에 다른 가격 예약이 있는지 물을 때. price_request나 style_prices의 결과", true),
-            new Item("PAST_PRICES", "지난 가격", "상품의 지난 가격이나 지금 가격을 물을 때. style_prices의 결과", true),
+            new Item("PAST_PRICES", "지난 가격", "상품의 끝난 가격을 물을 때. style_prices의 결과", true),
             new Item("STOCK", "재고", "재고를 물을 때. 볼 권한이 없어도 고른다. style_facts의 결과", true),
             new Item("SOLD", "판매량", "얼마나 팔렸는지 물을 때. 볼 권한이 없어도 고른다. style_facts의 결과", true),
             new Item("HUMAN_DECIDES", "결정", "승인이나 반려를 해도 되는지, 어느 쪽이 나은지 물을 때", false),
@@ -46,6 +47,7 @@ final class PricePhrases implements AiPhrases {
             case "RETURN" -> request(o) ? lines(p, o, PricePhrases::back) : null;
             case "REASON" -> request(o) ? reason(p, o) : null;
             case "OTHER_PLANNED" -> request(o) ? others(p, o) : prices(o) ? planned(o) : null;
+            case "NOW_PRICES" -> prices(o) ? now(o) : null;
             case "PAST_PRICES" -> prices(o) ? past(o) : null;
             case "STOCK" -> facts(o) ? stock(o) : null;
             case "SOLD" -> facts(o) ? sold(o) : null;
@@ -53,9 +55,10 @@ final class PricePhrases implements AiPhrases {
         };
     }
 
-    /** 읽은 요청의 상태는 모델이 고르지 않아도 늘 보인다: 이미 끝난 요청을 아직 결재할 것으로 읽지 않게 */
+    /** 읽은 요청의 상태는 모델이 고르지 않아도 늘 보인다: 이미 끝난 요청을 아직 결재할 것으로 읽지 않게. 상품의 가격만 읽었으면 지금 가격을 늘 보인다: "예약이 없습니다"만 남아 물은 것에 답하지 않은 일이 있었다 (실제 답) */
     @Override public List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) {
-        return evidence.entrySet().stream().filter(e -> request(e.getValue())).map(e -> new Pick("STATUS", null, e.getKey())).toList();
+        boolean asked = evidence.values().stream().anyMatch(o -> request(o) || is(o, "price_requests_review"));   // 요청을 물은 것이면 지금 가격은 곁가지다
+        return evidence.entrySet().stream().filter(e -> request(e.getValue()) || !asked && prices(e.getValue())).map(e -> new Pick(request(e.getValue()) ? "STATUS" : "NOW_PRICES", null, e.getKey())).toList();
     }
 
     /** 요청 하나를 읽었으면 서버의 규칙이 고른 점을 늘 보인다. 걸린 것이 없어도 문제가 없다는 뜻이 아님을 밝힌다 */
@@ -178,9 +181,27 @@ final class PricePhrases implements AiPhrases {
         return String.join("\n", cut(on.stream().map(r -> no(o) + "예약된 " + price(r) + (r.get("requestNo") == null ? "" : ", 요청 " + r.get("requestNo")) + ".").toList()));
     }
 
+    /** 지금 적용 중인 가격을 대상마다. 따로 정한 컬러의 가격이 상품 전체보다 먼저 쓰인다 */
+    private static String now(Outcome o) {
+        List<Map<String, Object>> on = o.rows().stream().filter(r -> "적용 중".equals(r.get("state"))).toList();
+        List<Map<String, Object>> sale = on.stream().filter(r -> "판매가".equals(r.get("type"))).toList();
+        List<String> l = new ArrayList<>(), colors = sale.stream().filter(r -> !whole(r)).map(r -> target(r) + " " + won(r.get("amount")) + until(r)).toList();
+        sale.stream().filter(PricePhrases::whole).forEach(r -> l.add("지금 판매가는 상품 전체 " + won(r.get("amount")) + "입니다" + until(r) + "."));
+        if (!colors.isEmpty()) l.add("따로 정한 판매가: " + String.join(", ", colors) + "." + (sale.stream().anyMatch(PricePhrases::whole) ? " 나머지 컬러는 상품 전체 가격으로 팔립니다." : ""));
+        else if (!l.isEmpty() && !o.truncated()) l.add("컬러마다 따로 정한 판매가는 없습니다.");
+        on.stream().filter(r -> !"판매가".equals(r.get("type"))).forEach(r -> l.add(r.get("type") + ": " + target(r) + " " + won(r.get("amount")) + until(r) + "."));
+        if (sale.isEmpty()) l.addFirst(o.truncated() ? "읽은 줄에서는 지금 적용 중인 판매가를 찾지 못했습니다." : "지금 적용 중인 판매가가 없습니다.");
+        if (o.truncated()) l.add("가격 줄이 많아 앞의 " + o.rows().size() + "줄만 읽었습니다.");
+        return no(o) + String.join(" ", l);
+    }
+
+    private static boolean whole(Map<String, Object> r) { return "상품 전체".equals(r.get("target")); }
+
+    private static String until(Map<String, Object> r) { return r.get("endAt") == null ? " (끝나는 때 없음)" : " (" + at(r.get("endAt")) + "까지)"; }
+
     private static String past(Outcome o) {
-        List<Map<String, Object>> on = o.rows().stream().filter(r -> List.of("적용 중", "끝남").contains(Objects.toString(r.get("state"), ""))).toList();
-        return on.isEmpty() ? null : String.join("\n", cut(on.stream().map(r -> no(o) + ("끝남".equals(r.get("state")) ? "지난 " : "지금 적용 중인 ") + price(r) + ".").toList()));
+        List<Map<String, Object>> on = o.rows().stream().filter(r -> "끝남".equals(r.get("state"))).toList();
+        return on.isEmpty() ? o.truncated() ? null : no(o) + "끝난 가격이 없습니다." : String.join("\n", cut(on.stream().map(r -> no(o) + "지난 " + price(r) + ".").toList()));
     }
 
     private static String price(Map<String, Object> r) {
