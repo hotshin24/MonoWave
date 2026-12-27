@@ -99,6 +99,17 @@
   white-space: nowrap;
 }
 
+.note {
+  margin: var(--sp10) 0;
+  padding: var(--sp10) var(--sp15);
+  background: var(--c-surface);
+}
+
+.note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .badge {
   display: inline-block;
   margin-bottom: var(--sp10);

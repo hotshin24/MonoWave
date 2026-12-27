@@ -4,6 +4,20 @@ import styles from "./Ai.module.css";
 
 // 답의 공통 조각: 표, 확인할 것·링크·출처. 보통 답(AiConversation)과 상품 찾기 답(FindAnswer)이 함께 쓴다. 답은 글자로만 그린다
 
+/** 화면은 영어이고 답은 고객이 쓴 언어다: 한글이 든 답은 화면 낭독기가 한국어로 읽게 한다 */
+export const koreanLang = (text: string) => (/[가-힣]/.test(text) ? "ko" : undefined);
+
+/** AI가 고른 까닭. 서버가 확인한 사실(개수, 값, 재고)과 섞이지 않게 표지를 달아 따로 보인다. 없으면 아무것도 그리지 않는다 */
+export function AiNote({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <div role="note" aria-label="AI's note" className={styles.note}>
+      <span className={styles.badge}>AI&apos;s note</span>
+      <p lang={koreanLang(text)}>{text}</p>
+    </div>
+  );
+}
+
 export function AnswerTables({ answer: a }: { answer: AiAnswer }) {
   return (
     <>

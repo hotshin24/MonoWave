@@ -13,7 +13,7 @@ import { addOutfit, changeOutfit, partName, undoOutfit, type BagResult, type Out
 import { productHref, type ProductCardData } from "@/lib/product";
 import type { ChoiceSet } from "@/lib/productSearch";
 import type { AnswerView } from "./AiConversation";
-import { AnswerNotes } from "./AnswerParts";
+import { AiNote, AnswerNotes, koreanLang } from "./AnswerParts";
 import { NotApplied } from "./NotApplied";
 import { Choices } from "./Choices";
 import ai from "./Ai.module.css";
@@ -32,7 +32,8 @@ export function OutfitAnswer({ view: v, start, choices, notApplied = [] }: { vie
     <article data-ai-products={start?.pieces.length ? "" : undefined} className={ai.answer} aria-label="AI answer">
       <span className={ai.badge}>{v.answer.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       <NotApplied items={notApplied} />
-      {v.answer.text && <p>{v.answer.text}</p>}
+      {v.answer.text && <p lang={koreanLang(v.answer.text)}>{v.answer.text}</p>}
+      <AiNote text={v.answer.note} />
       {start && <OutfitBox view={v} start={start} />}
       {choices && <Choices set={choices} now={[]} off={!v.active} onChoose={(o) => v.ask(o.label, { choice: { runNo: v.turn.run!.runNo, optionNo: o.optionNo } })} />}
       <AnswerNotes answer={v.answer} partial={v.partial} />

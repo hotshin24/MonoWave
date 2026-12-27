@@ -10,7 +10,7 @@ import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
 import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
-import { AnswerNotes, AnswerTables } from "./AnswerParts";
+import { AiNote, AnswerNotes, AnswerTables, koreanLang } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
 import voice from "./VoiceDock.module.css";
@@ -195,7 +195,8 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
   return (
     <article data-ai-products={!numbered && a.products.length > 0 ? "" : undefined} className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label="AI answer">
       <span className={styles.badge}>{a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
-      {a.text && (numbered && a.products.length > 0 ? <VoiceReply text={a.text} /> : <p lang={numbered ? "ko" : undefined}>{a.text}</p>)}
+      {a.text && (numbered && a.products.length > 0 ? <VoiceReply text={a.text} /> : <p lang={numbered ? "ko" : koreanLang(a.text)}>{a.text}</p>)}
+      <AiNote text={a.note} />
       <AnswerTables answer={a} />
       {a.products.length > 0 && (
         <ul className={`${styles.products} ${numbered ? voice.products : ""}`} aria-label={numbered ? "Products found" : undefined}>

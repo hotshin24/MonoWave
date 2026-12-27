@@ -289,7 +289,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다
         // 바로 담을 때는 담겠다는 말이 아니라 담은 결과를 읽는다
-        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(foundText(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer), cardsOf(last)));
+        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(foundText(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer), cardsOf(last)) + (readAnswer(last.run?.answer)?.note ? ` ${readAnswer(last.run?.answer)!.note}` : ""));
       }
       return perform(actions);
     });

@@ -7,7 +7,7 @@ import type { AiAnswer } from "@/lib/aiRun";
 import { formatPrice } from "@/lib/format";
 import { appendNew, checksOf, compareProducts, notFiltered, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, sourced, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
 import type { ProductCardData } from "@/lib/product";
-import { AnswerNotes, AnswerTables } from "./AnswerParts";
+import { AiNote, AnswerNotes, AnswerTables, koreanLang } from "./AnswerParts";
 import { NotApplied } from "./NotApplied";
 import { Choices } from "./Choices";
 import { CompactCard } from "./CompactCard";
@@ -146,7 +146,8 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
         )}
       </div>
       {/* 사진 검색의 답 글은 서버가 위의 문장과 같은 뜻으로 쓴 것이라 두 번 보이지 않는다 */}
-      {fromRun && answer.text && !(side && answer.text.includes("may not be the item in your photo")) && <p>{answer.text}</p>}
+      {fromRun && answer.text && !(side && answer.text.includes("may not be the item in your photo")) && <p lang={koreanLang(answer.text)}>{answer.text}</p>}
+      {fromRun && <AiNote text={answer.note} />}
       {fromRun && <AnswerTables answer={answer} />}
       <Results found={found} fresh={fresh} tile={tile} />
       {products.length > 0 &&
