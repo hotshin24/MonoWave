@@ -37,7 +37,7 @@ test.describe("보안: 화면 출력", () => {
       await md.call("PUT", `/api/admin/styles/${s.STYLE_ID}/revision`, { styleNm, content: { SUMMARY_DESC: summary }, contentRowVersionNo: rowVer });
       await root.call("POST", `/api/admin/styles/${s.STYLE_ID}/revision/approve`, { comment: "보안 시험" });
     };
-    await change(mark("NAME").slice(0, 190), mark("DESC"), detail.content.ROW_VER);
+    await change(`S23NAME</script><img src=x onerror="window.__s23='N'">`, `<svg onload="window.__s23='D'">S23DESC`, detail.content.ROW_VER);
     try {
       const safe = watch(page.context());
       await page.goto(`/products/${s.STYLE_NO}`);
@@ -69,6 +69,13 @@ test.describe("보안: 화면 출력", () => {
     await safe(page, "주소록");
 
     const sku = await buyableSku(page.request, 3);
+    // I3: 소수 수량은 버리지 않고 거절한다
+    for (const path of ["quote", ""]) {
+      const half = await page.request.post(`/api/members/orders${path && "/" + path}`, { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
+        data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1.5 }], expectedPaymentAmt: 1, appliedTermsVer: "x", address: ADDRESS } });
+      expect(half.status(), await half.text()).toBe(400);
+      expect((await half.json()).code).toBe("INVALID_REQUEST");
+    }
     const q = await (await page.request.post("/api/members/orders/quote", { headers: auth, data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1 }] } })).json();
     const order = await page.request.post("/api/members/orders", { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
       data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1 }], expectedPaymentAmt: q.paymentAmt, appliedTermsVer: q.appliedTermsVer, address: { ...ADDRESS, recipientNm: name, detailAddress: mark("ORD").slice(0, 90) } } });
@@ -79,7 +86,7 @@ test.describe("보안: 화면 출력", () => {
     await safe(page, "고객 주문 상세");
 
     const made = await page.request.post("/api/members/me/inquiries", { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
-      multipart: { inquiry: { name: "inquiry.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "ACCOUNT", title: mark("TITLE").slice(0, 95), body: mark("BODY") })) } } });
+      multipart: { inquiry: { name: "inquiry.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "ACCOUNT", title: `S23T</script><img src=x onerror="window.__s23='T'">`, body: mark("BODY") })) } } });
     expect(made.status(), await made.text()).toBe(201);
     await page.goto(`/account/inquiries/${(await made.json()).inquiryNo}`);
     await expect(page.getByText("S23BODY</script>").first()).toBeVisible();
