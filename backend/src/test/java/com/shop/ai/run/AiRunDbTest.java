@@ -1617,7 +1617,9 @@ class AiRunDbTest {
         String asked = sent(from, OPS).getFirst().messages().toString();
         assertThat(asked).as("앞 결과와 기간을 물려받는다").contains("[먼저 끝난 도우미의 결과", "잘 팔린 상품의 재고를 확인한다", "[물은 기간]");
         Map<?, ?> f = (Map<?, ?>) meetingOf(r).get("followUp");
-        assertThat(f.toString()).contains("agent=" + OPS, "why=MISSING", "question=잘 팔린 상품의 재고를 확인한다", "result=DONE");
+        assertThat(f.toString()).contains("agent=" + OPS, "why=MISSING", "task=" + AiMeeting.ASSIGNED.get(OPS), "result=DONE");
+        assertThat(r.toString()).as("총괄이 쓴 물음은 답에 남지 않는다 ").doesNotContain("잘 팔린 상품의 재고를 확인한다");
+        assertThat(runs.get(root, (String) r.get("runNo")).toString()).contains("childSn=2").doesNotContain("잘 팔린 상품의 재고를 확인한다");
         assertThat(meetingOf(r).get("handed").toString()).as("두 번째로 넘긴 것도 남는다").contains("from=" + SALES, "to=" + OPS);
         assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출과 재고를 함께 조회했습니다.", "다시 불러 확인했습니다.").endsWith(HUMAN);
     }

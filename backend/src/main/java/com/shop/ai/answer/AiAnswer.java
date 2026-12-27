@@ -132,9 +132,9 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
 
     /**
      * 첫 답들을 본 총괄이 도우미 하나를 한 번 더 부르려 한 것. 하지 않았으면 없다
-     * @param why MISSING, MISMATCH @param reason 그 까닭의 글 (서버가 씀) @param question 더 물은 것. 조회한 값으로 확인되지 않아 보이지 않으면 null @param result DONE, FAILED, NO_BUDGET, NO_TIME, NOT_AVAILABLE @param told 그 결과의 글
+     * @param why MISSING, MISMATCH @param reason 그 까닭의 글 (서버가 씀) @param task 맡긴 일 (서버가 정해 둔 글. 총괄이 쓴 물음이 아니다) @param result DONE, FAILED, NO_BUDGET, NO_TIME, NOT_AVAILABLE @param told 그 결과의 글
      */
-    public record FollowUp(String agent, String why, String reason, @JsonInclude(JsonInclude.Include.NON_NULL) String question, String result, String told) {}
+    public record FollowUp(String agent, String why, String reason, String task, String result, String told) {}
 
     /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
     public record Synthesis(List<Finding> findings, List<Proposal> actions) {}

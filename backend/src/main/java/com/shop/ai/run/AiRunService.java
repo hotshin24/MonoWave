@@ -760,6 +760,12 @@ public class AiRunService {
         return m;
     }
 
+    /** 순번을 붙인다. 다시 부른 도우미는 같은 코드로 두 줄이라 코드로는 가를 수 없다 */
+    private static Map<String, Object> numbered(Run c, Map<String, Object> m) {
+        m.put("childSn", c.childSn);
+        return m;
+    }
+
     /** 회의실의 부분별 상태와 답. 저장하지 않고 볼 때 자식 행에서 읽는다(도는 중에도). 지금 그 부분을 볼 권한이 없으면 내용은 주지 않는다 */
     List<Map<String, Object>> children(AiSubject.Admin me, long parentId, LocalDateTime acceptedAt) {
         java.util.Collection<String> mine = authz.permissions(me.adminUserId());
@@ -771,14 +777,14 @@ public class AiRunService {
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
             if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
-                out.add(child(d.code(), d.name(), c.failureReasonCd));
+                out.add(numbered(c, child(d.code(), d.name(), c.failureReasonCd)));
                 continue;
             }
             if (d == null || !allowed(me, d) || !viewer.canSee(c.aiRunId, c.aiAgentCd)) {
-                out.add(child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED"));
+                out.add(numbered(c, child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED")));
                 continue;
             }
-            Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            Map<String, Object> m = numbered(c, child(d.code(), d.name(), c.aiRunStatusCd));
             m.put("reading", AiReading.of(c.aiRunStatusCd, calls.getOrDefault(c.aiRunId, List.of())));
             m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
             if (c.answerEnc != null) {

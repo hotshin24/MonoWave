@@ -352,22 +352,19 @@ class AiMeeting {
         MeetingFollowUp.Result no = d == null ? MeetingFollowUp.Result.NOT_AVAILABLE
                 : rows >= set.def().childLimit() ? MeetingFollowUp.Result.NO_BUDGET   // 회의 하나의 자식은 정한 수를 넘지 않는다 (매일 검증 AI_CHILD_OVER_LIMIT)
                 : MeetingFollowUp.blocked(set.def().caps(), set.allowance().modelCalls(), set.allowance().inputTokens(), set.allowance().outputTokens(), REPORT_INPUT, REPORT_REPLY, set.end() - now, set.def().timing().total().toNanos());
-        // 물음은 모델이 쓴 글이라, 조회한 값으로 확인되는 것만 화면과 기록에 보인다
-        Map<String, com.shop.ai.tool.AiToolGate.Outcome> known = new LinkedHashMap<>();
-        good.stream().flatMap(p -> p.evidence().stream()).forEach(o -> known.put("r" + (known.size() + 1), o));
-        String shown = MeetingSynthesis.kept(more.question(), now(set.asking()), known, store.rules(set.def(), set.me()));
-        if (no != null) return told(first.outcome(), more, shown, no);
+        // 총괄이 쓴 물음은 도우미에게만 가고 답과 자식 행에 남기지 않는다. 무엇을 더 물었는지는 서버가 정해 둔 글로 보인다
+        if (no != null) return told(first.outcome(), more, no);
         Task t = new Task(d, more.question(), good.stream().map(p -> p.task().def().code()).distinct().toList());
         Long[] child = {null};
         Boolean alive = store.openChildren(() -> {
             if (!store.alive(set.me())) return false;
             Long v = versions.usable(d);
             if (v == null || !d.model().equals(set.def().model()) || !d.vendor().equals(set.def().vendor()) || d.startPermissions().stream().noneMatch(p -> store.permitted(set.me(), p))) return true;
-            child[0] = store.insertChild(runId, rows + 1, v, "다시 확인: " + (shown == null ? ASSIGNED.get(d.code()) : shown), null);
+            child[0] = store.insertChild(runId, rows + 1, v, ASSIGNED.get(d.code()), null);
             return true;
         });
         if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
-        if (child[0] == null) return told(first.outcome(), more, shown, MeetingFollowUp.Result.NOT_AVAILABLE);
+        if (child[0] == null) return told(first.outcome(), more, MeetingFollowUp.Result.NOT_AVAILABLE);
         children.add(child[0]);
         Part asked = new Part(t, child[0], null, null, false);
         Keep keep = new Keep(1, REPORT_INPUT, REPORT_REPLY);
@@ -377,11 +374,11 @@ class AiMeeting {
         if (set.canceled().getAsBoolean()) return new Outcome(End.CANCELED, null, null);
         if (!done.getFirst().ok()) {
             store.endChild(child[0], End.FAILED, Failure.TIMEOUT, null);
-            return told(first.outcome(), more, shown, MeetingFollowUp.Result.FAILED);
+            return told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
         }
         Part got = done.getFirst().value();
         if (got.failure() == Failure.SUBJECT_REVOKED) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
-        if (!got.produced()) return told(first.outcome(), more, shown, MeetingFollowUp.Result.FAILED);
+        if (!got.produced()) return told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
         List<Part> all = new ArrayList<>(good);
         all.add(got);
         List<String> left = new ArrayList<>(missing);
@@ -394,12 +391,12 @@ class AiMeeting {
         handed.addAll(handed(d.code(), given, c -> good.stream().filter(p -> p.task().def().code().equals(c)).flatMap(p -> p.basis().stream()).map(AiAnswer.Basis::period).filter(Objects::nonNull).distinct().toList()));
         Gathered second = gather(set.withHanded(List.copyOf(handed)), all, asks, left, false);
         if (second.outcome().end() == End.CANCELED || second.outcome().failure() == Failure.SUBJECT_REVOKED) return second.outcome();
-        return second.ordered() ? told(second.outcome(), more, shown, MeetingFollowUp.Result.DONE) : told(first.outcome(), more, shown, MeetingFollowUp.Result.FAILED);
+        return second.ordered() ? told(second.outcome(), more, MeetingFollowUp.Result.DONE) : told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
     }
 
-    /** 다시 부른 까닭, 물은 것, 결과를 답에 남긴다 */
-    private Outcome told(Outcome o, MeetingFollowUp.More more, String shown, MeetingFollowUp.Result result) {
-        AiAnswer.FollowUp f = new AiAnswer.FollowUp(more.agent(), more.why().name(), more.why().told, shown, result.name(), result.told);
+    /** 다시 부른 까닭, 맡긴 일, 결과를 답에 남긴다 */
+    private Outcome told(Outcome o, MeetingFollowUp.More more, MeetingFollowUp.Result result) {
+        AiAnswer.FollowUp f = new AiAnswer.FollowUp(more.agent(), more.why().name(), more.why().told, ASSIGNED.get(more.agent()), result.name(), result.told);
         String said = more.why().told + " " + (definitions.containsKey(more.agent()) ? definitions.get(more.agent()).name() : "도우미") + " 쪽에 한 번 더 물으려 했습니다. " + result.told, text = o.answer().text(), end = "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         text = text.endsWith(end) ? text.substring(0, text.length() - end.length()) + "\n" + said + end : text + "\n" + said;
         return new Outcome(o.end(), o.failure(), o.answer().withText(text).withMeeting(o.answer().meeting().withFollowUp(f)));
