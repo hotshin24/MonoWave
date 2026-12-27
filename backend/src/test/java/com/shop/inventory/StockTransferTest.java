@@ -88,6 +88,8 @@ class StockTransferTest {
     @Autowired StockTransferService transfers;
     @Autowired AdminStockMoveQueryService queries;
     @Autowired AdminStockQueryService stockQueries;
+    @Autowired com.shop.inventory.mapper.StockMoveAdminMapper moveMapper;
+    @Autowired com.shop.inventory.mapper.TransferMapper transferMapper;
     @Autowired com.shop.admin.home.AdminHomeService home;
     @Autowired OrderCreateService orders;
     @Autowired com.shop.order.service.OrderCancelService cancels;
@@ -789,10 +791,34 @@ class StockTransferTest {
         assertThat(inTransit(ICH_STOCK)).isEqualTo(base);
         assertThat(queries.transfer(id).ledgers().stream().map(l -> (String) l.get("STOCK_LEDGER_REASON_CD")).toList())
                 .containsExactly("TRANSFER_OUT", "TRANSFER_IN", "TRANSFER_IN", "STOCKTAKE_ADJUSTMENT");
+        sameAsBefore();
         assertError(() -> queries.transfers(search("DONE", null, false, false), 1, 50, ALL), ErrorCode.STOCK_QUERY_INVALID);
         assertError(() -> queries.transfers(search(null, null, false, false), 0, 50, ALL), ErrorCode.STOCK_QUERY_INVALID);
         assertError(() -> queries.transfer(999_999), ErrorCode.TRANSFER_NOT_FOUND);
     }
+
+    /** 갈래를 나눠 찾는 상세 조회 셋이 OR 하나로 찾던 것과 같은 행, 같은 순서인지. 분실 정리와 확보 전환이 끝난 이동까지 모두 본다 */
+    private void sameAsBefore() {
+        int ledgers = 0, commitments = 0, events = 0;
+        for (long id : jdbc.queryForList("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_TYPE_CD = 'TRANSFER'", Long.class)) {
+            List<Long> l = jdbc.queryForList("SELECT STOCK_LEDGER_ID FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? OR TRANSFER_INBOUND_PLAN_ID = ? OR STOCK_EXCEPTION_ID IN"
+                    + " (SELECT x.STOCK_EXCEPTION_ID FROM INV_STOCK_LEDGER x WHERE x.INBOUND_PLAN_ID = ? AND x.STOCK_EXCEPTION_ID IS NOT NULL) ORDER BY STOCK_LEDGER_ID", Long.class, id, id, id);
+            List<Long> c = jdbc.queryForList("SELECT STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT WHERE INBOUND_PLAN_ID = ? OR STOCK_COMMITMENT_ID IN"
+                    + " (SELECT e.STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT_EVENT e WHERE e.FROM_INBOUND_PLAN_ID = ?) ORDER BY STOCK_COMMITMENT_ID", Long.class, id, id);
+            List<Long> e = jdbc.queryForList("SELECT e.STOCK_COMMITMENT_EVENT_ID FROM INV_STOCK_COMMITMENT_EVENT e WHERE e.FROM_INBOUND_PLAN_ID = ? OR e.RELATED_STOCK_COMMITMENT_ID IN"
+                    + " (SELECT c.STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT c WHERE c.INBOUND_PLAN_ID = ? OR EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT x"
+                    + " WHERE x.STOCK_COMMITMENT_ID = c.STOCK_COMMITMENT_ID AND x.FROM_INBOUND_PLAN_ID = ?)) ORDER BY e.STOCK_COMMITMENT_EVENT_ID", Long.class, id, id, id);
+            assertThat(numbers(moveMapper.findTransferLedgers(id), "STOCK_LEDGER_ID")).as("원장, 이동 " + id).isEqualTo(l);
+            assertThat(numbers(moveMapper.findTransferCommitments(id), "STOCK_COMMITMENT_ID")).as("확보, 이동 " + id).isEqualTo(c);
+            assertThat(numbers(transferMapper.eventsOf(id), "STOCK_COMMITMENT_EVENT_ID")).as("확보 이력, 이동 " + id).isEqualTo(e);
+            ledgers += l.size();
+            commitments += c.size();
+            events += e.size();
+        }
+        assertThat(List.of(ledgers, commitments, events)).as("견줄 행이 있어야 한다").allMatch(n -> n > 0);
+    }
+
+    private static List<Long> numbers(List<Map<String, Object>> rows, String key) { return rows.stream().map(r -> ((Number) r.get(key)).longValue()).toList(); }
 
     static final List<Long> ALL = List.of(-1L);
 

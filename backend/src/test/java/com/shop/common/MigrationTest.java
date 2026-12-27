@@ -21,9 +21,9 @@ class MigrationTest {
 
     @Test
     @DisplayName("후보판 마이그레이션이 모두 적용되고 시드 행이 들어간다")
-    void appliesAllMigrations() {
+    void appliesAllMigrations() throws Exception {
          
-        assertThat(flyway.info().applied()).hasSize(263);   // V359 관리자 출고 목록의 요청 일시 색인
+        assertThat(flyway.info().applied()).as("db/migration의 V 파일을 하나도 빠짐없이").hasSize(new org.springframework.core.io.support.PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*.sql").length);
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
         assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
