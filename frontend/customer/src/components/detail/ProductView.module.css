@@ -179,8 +179,20 @@
 .qty {
   display: inline-flex;
   align-items: center;
-  margin-bottom: var(--sp15);
+  margin: 0 var(--sp15) var(--sp15) 0;
   border: 1px solid var(--c-text); /* 선 색은 카드 사이즈 상자·아코디언과 같게 #333 */
+}
+
+/* 사이즈와 코디 도우미: 수량 옆에 띄워 둔다 */
+.helpers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+  margin-bottom: var(--sp15);
+}
+
+.helpers:empty {
+  display: none;
 }
 
 .qty button {

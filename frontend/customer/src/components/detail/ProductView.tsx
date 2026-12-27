@@ -348,16 +348,18 @@ export function ProductView({
               +
             </button>
           </div>}
-          {SIZE_ENABLED && (
-            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!, product.styleNm))}>
-              Find my size
-            </button>
-          )}
-          {agents.includes(AGENT.style) && (
-            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("style", product.styleNo!, product.styleNm))}>
-              Style this item
-            </button>
-          )}
+          <div className={styles.helpers}>
+            {SIZE_ENABLED && (
+              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!, product.styleNm))}>
+                Find my size
+              </button>
+            )}
+            {agents.includes(AGENT.style) && (
+              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("style", product.styleNo!, product.styleNm))}>
+                Style this item
+              </button>
+            )}
+          </div>
           {/* 버튼 하나 (시안 chooseBox: 사이즈 전 btnSelectSize 회색 "Select size" → 고르면 btnAddToCart, [변경]) */}
           {launch ? (
             <AlertButton key={`c${color.styleColorId}`} target={{ type: "LAUNCH", styleColorId: color.styleColorId! }} name={label} source="PRODUCT_DETAIL" onMessage={setMessage} />
