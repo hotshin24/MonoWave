@@ -325,7 +325,7 @@ public class AiAnswerReader {
         }
         if (claimed && text.isEmpty()) {
             boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null;
-            text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+            text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say(SEE_BELOW, "Please see the details below.");
         }
         if (claimed) missing.add(rules.say("설명", "Explanation"));
         // 자료에 없는 수가 한 문장에 있다고 답 전체를 버리지 않는다. 표와 서버가 쓴 문장은 그대로 남고, 다 빠지면 아래에서 서버의 문장으로 바꾼다
@@ -347,7 +347,7 @@ public class AiAnswerReader {
             }
             Dropped.step(s -> ok.text(s) ? "글 전체 (다른 문장 때문에 함께)" : "글 전체: Allowed (자료에 없는 값)", text, "");
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
-            text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+            text = rules.say(SEE_BELOW, "Please see the details below.");
         }
         if (partly != null) text = text + "\n" + partly;
         if (foreign) text = text + "\n" + Foreign.NOTICE;
@@ -357,7 +357,11 @@ public class AiAnswerReader {
         if (rules.assumes() && unsaidSameQty(text, evidence.values())) text = text + "\n주문이 그대로라고 가정한 금액이고 예측이 아닙니다.";
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
         if (rules.forAdmin() && tables.isEmpty() && !noFacts) {
+            // 글이 다 빠져 "아래 자료를"만 남았으면 볼 것이 있어야 한다: 조회한 줄을 표로 붙인다 (12-27 시험대 매출-3)
+            boolean bare = text.startsWith(SEE_BELOW);
             Table rest = owed(text + "\n" + a.path("text").asString(""), missing.contains("설명") || partly != null, evidence, rules, ok);
+            if (rest == null && bare && looked(evidence) != null) rest = adminTable(JSON.createObjectNode(), looked(evidence), true, evidence, rules, ok);
+            if (bare && !rules.meeting()) text = (rest != null ? "AI가 쓴 설명은 조회한 자료와 맞지 않는 곳이 있어 뺐습니다. 조회한 것은 아래 표에 있습니다." : "AI가 쓴 설명은 조회한 자료와 맞지 않는 곳이 있어 뺐습니다. 다시 물어봐 주세요.") + text.substring(SEE_BELOW.length());
             if (rest != null) {
                 tables.add(rest);
                 if (!SAYS_TABLE.matcher(text).find()) text = text + "\n조회한 것은 아래 표에 있습니다.";
@@ -882,6 +886,15 @@ public class AiAnswerReader {
             } else if (n == top) best = null;
         }
         return best;
+    }
+
+    private static final String SEE_BELOW = "아래 자료를 확인해 주세요.";
+
+    /** 가장 나중에 줄을 읽은 조회. 없으면 null */
+    private static Outcome looked(Map<String, Outcome> evidence) {
+        Outcome last = null;
+        for (Outcome o : evidence.values()) if (o.ok() && !o.rows().isEmpty()) last = o;
+        return last;
     }
 
     /**

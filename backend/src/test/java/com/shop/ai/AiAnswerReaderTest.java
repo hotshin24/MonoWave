@@ -30,6 +30,15 @@ class AiAnswerReaderTest {
     private static AiAnswer text(String t) { return read("{\"text\":\"" + t + "\"}"); }
 
     @Test
+    @DisplayName("글이 모두 빠지고 확인할 점만 남으면 '아래 자료를 확인해 주세요'라고만 하지 않는다: 뺐다고 말하고 조회한 줄을 표로 붙인다")
+    void nothingBelow() {
+        AiAnswer a = read("{\"text\":\"매출은 987,654,321원입니다.\",\"checkPoints\":[\"테스트 계정 주문은 빠져 있습니다.\"]}");
+        assertThat(a.text()).contains("맞지 않는 곳이 있어 뺐습니다", "아래 표에 있습니다").doesNotContain("987,654,321", "아래 자료를 확인해 주세요");
+        assertThat(a.tables()).hasSize(1);
+        assertThat(a.tables().getFirst().rows()).isNotEmpty();
+    }
+
+    @Test
     @DisplayName("시뮬레이터: 질문에 적힌 수는 가정이라 '조회한 자료에 없는 수'라고 적지 않는다. 가정을 있었던 일처럼 적은 문장만 빠진다. 다른 AI는 그대로 적는다")
     void assumptionsAreNotPremises() {
         Rules plain = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true);
