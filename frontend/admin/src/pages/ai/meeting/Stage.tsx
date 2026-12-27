@@ -99,7 +99,7 @@ export function Insight({ lead, m, card, others, told, answer, fake, request }: 
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {request && can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
-        <span>{TEXT.basis(card.unit, m.rank?.by)}</span>
+        <span>{TEXT.basis(card.unit, m.rank?.by, !!m.short && !m.stock)}</span>
       </div>
       {others.length > 0 && <details className={styles.others}><summary>{TEXT.others} {others.length}개</summary><ul>{others.map((o) => <li key={o.styleNo}>{o.styleNo} · {o.pairs.join(" · ")}</li>)}</ul></details>}
     </section>

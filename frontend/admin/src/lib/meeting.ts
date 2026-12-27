@@ -159,7 +159,7 @@ export function systemCheckText(k: SystemCheck): string[] {
 }
 
 /** 종합 카드의 값 셋. 서버의 규칙이 정해진 모양으로 쓴 근거 문장에서만 읽고, 읽지 못하면 없는 것으로 둔다 */
-export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; by: RankBy; period: string; dates: string }; stock?: { qty: string; what: string }; /** 요청 상세에서 읽은 한도. 읽지 않았으면 null */ limit?: number | null; /** 그 상품의 모든 옵션 */ options?: StockFact; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
+export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; by: RankBy; period: string; dates: string }; stock?: { qty: string; what: string }; /** 팔린 수량보다 재고가 적은 옵션으로 걸림. 재고가 칸이 아니라 글로만 온다 */ short?: true; /** 요청 상세에서 읽은 한도. 읽지 않았으면 null */ limit?: number | null; /** 그 상품의 모든 옵션 */ options?: StockFact; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
 /**
  * 판매 순위를 센 기간. 서버가 넘긴 조회 조건에서만 읽는다: 7일이고 끝이 오늘이나 어제일 때만 "최근 7일", 아니면 날짜를 적는다 (HX-18).
  * 기간이 다른 조회가 섞였거나 읽지 못하면 null이고, 그때는 순위를 보이지 않는다.
@@ -192,6 +192,7 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
       // 조회가 여럿이면 첫 줄의 순위만 쓰므로 기준도 첫 줄의 것이다. 두 기준을 섞지 않는다
       const by = rankBy !== undefined ? rankBy : /판매 (금액|수량) 기준/.exec(fact)?.[1] === "수량" ? "SOLD_QTY" : "SALES_AMT";
       if (r && period && by) m.rank = { rank: r[1], qty: r[2], by, ...period };
+      if (fact.startsWith("팔린 수량보다 재고가 적은")) m.short = true;
       if (fact.startsWith("재고 ")) {
         // 여러 사이즈면 가장 적은 것을 보이고 몇 개인지 적는다
         const all = [...fact.slice(3).matchAll(/(?:^|, )(.+?) (\d+)장/g)].map((x) => ({ what: x[1], qty: Number(x[2]) })).sort((a, b) => a.qty - b.qty);

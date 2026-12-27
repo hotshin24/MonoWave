@@ -214,6 +214,21 @@ for (const [name, rankBy, tail, say, basis] of [
     await noOverflow(page);
   });
 
+test("회의실: 팔린 수량보다 재고가 적어 걸린 상품이면 재고의 수를 짐작하지 않고 기준도 그렇게 적는다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  const r = cross("MW26FWSB103", "60", 2, null, "2026-12-18 ~ 2026-12-24"), say = "팔린 수량보다 재고가 적은 옵션: Indigo / W30 15장 팔림, 11장 남음 (주문 가능), 판매 기간 2026-12-18 ~ 2026-12-24";
+  (r.meeting.conflicts as object[]).push({ styleNo: "MW26FWSB103", pair: "잘 팔리는데 재고가 적음", sides: [{ agent: "매출 분석", fact: "판매 순위 2위, 7장, 판매 수량 기준" }, { agent: "운영 도우미", fact: say }] });
+  await fakeAi(page, "admin", [{ ...ok(r, { children: FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))) }), status: "SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const card = page.getByRole("region", { name: "MW26FWSB103", exact: true });
+  await expect(card).toContainText("팔린 수량보다 주문 가능 재고가 적은 옵션");
+  await expect(card).not.toContainText("재고 5");
+  await expect(card.getByRole("status")).not.toContainText("주문 가능 재고는");
+  await noOverflow(page);
+});
+
 for (const [name, tables, want, not] of [
   ["위반", [{ title: "", columns: ["작업", "상태", "위반이 나온 검사(개)", "확인하지 못한 검사(개)"], rows: [["재고 대사", "성공", "2", "0"], ["주문 매일 검증", "실패", "-", "-"]] }], "위반이 나온 검사 2개 · 실행 실패 1건", "정상"],
   ["미검증", [{ title: "", columns: ["작업", "확인하지 못한 검사(개)"], rows: [["재고 대사", "3"]] }], "확인하지 못한 검사 3개", "정상"],
