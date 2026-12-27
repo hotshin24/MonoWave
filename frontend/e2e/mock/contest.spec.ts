@@ -75,3 +75,35 @@ test("도는 중인 대회: 진행 중으로 보이고, 새로 고치지 않아�
   await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["성공"]);
   await expect(page.getByText("돌려 둔 결과")).toBeVisible();
 });
+
+test("한도와 환경: 한도에 닿은 것은 실패가 아니라 멈춤이고 어느 한도인지 보인다. 끊긴 기록은 진행 중이라고 하지 않으며, 자리표시는 사람 말로 바꾼다", async ({ page }) => {
+  await open(page, { openedAt: "2026-12-25T00:41:05", closedAt: null, notes: [], customers: [
+    customer("P8-1", { goalNm: "선물 하나 사고 {{email}}로 알려 줘. 전화는 {{phone}}", verdictCd: "LIMITED", failure: { code: "TIMEOUT" }, verdictNote: "업무 결과: 주문이 0건 (1건이어야 함)" }),
+    customer("P8-2", { success: null, verdictCd: "ENVIRONMENT", failure: { code: "MODEL_ERROR" }, verdictNote: "MODEL_ERROR" }),
+    customer("P8-3", { success: null, verdictCd: null, verdictNote: null, status: "RUNNING", problems: [] }),
+    customer("P8-4", { success: true, verdictCd: "PASSED", verdictNote: null, steps: [step(1, "눌리지 않음"), step(2)] }),
+  ] });
+  const t = page.getByRole("table", { name: "고객마다의 결과" }), row = (n: string) => t.getByRole("row", { name: new RegExp(`^${n}`) }).getByRole("cell");
+  await expect(row("결과")).toHaveText(["한도에 닿아 멈춤", "판정 안 됨", "끝나지 않음", "성공"]);
+  await expect(row("까닭")).toHaveText(["시간 초과. 업무 결과: 주문이 0건 (1건이어야 함)", "모델 업체 오류", "-", "-"]);
+  await expect(row("막힌 곳").last()).toHaveText("1단계, / (다시 해서 지나감)");
+  await expect(row("과제").first()).toHaveText("선물 하나 사고 (가린 이메일)로 알려 줘. 전화는 (가린 전화번호)");
+  await expect(page.getByText(/끝나지 않은 기록/)).toBeVisible();
+  await expect(page.getByText(/MODEL_ERROR|LIMITED|TIMEOUT|\{\{/)).toHaveCount(0);
+  await shot(page, "contest_4_limit");
+});
+
+test("한 명만 돈 기록: 나란히 보기라고 하지 않고, 키보드로 행동을 열고 닫으며, 휴대폰 폭에서도 쪽이 옆으로 밀리지 않는다", async ({ page }) => {
+  await open(page, { notes: [], customers: [customer("P8-1", { goalNm: "부모님께 드릴 따뜻한 것 하나를 골라서 사 줘. ".repeat(12), success: true, verdictCd: "PASSED", verdictNote: "DB로 확인한 것: 주문 1건, 결제, 재고, 출고 요청" })] });
+  await expect(page.getByRole("heading", { level: 2, name: "결과" })).toBeVisible();
+  await expect(page.getByText("순위를 매기지 않습니다")).toHaveCount(0);
+  const b = page.getByRole("button", { name: /행동 보기$/ });
+  await b.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /지나간 길$/ })).toBeVisible();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /지나간 길$/ })).toHaveCount(0);
+  await shot(page, "contest_5_one");
+});

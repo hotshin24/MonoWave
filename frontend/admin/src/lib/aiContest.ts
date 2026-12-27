@@ -1,12 +1,13 @@
 import { adminCall } from "./api";
-import type { TestStep } from "./aiAdmin";
+import type { CodeList } from "../config/codes";
+import { AI_FAILURE, TEST_VERDICT, type TestStep } from "./aiAdmin";
 
 // AI 쇼핑 대회 (켜기-대회 A, 화면 승인 12-25 12:13). 격리된 시험 DB에서 돌린 기록을 읽기만 한다(도는 동안에도 같은 파일이 새로 쓰인다). 순위와 점수를 만들지 않는다.
 export type ContestHead = { id: string; contestNo: string | null; openedAt: string | null; closedAt: string | null; modelNm: string | null; commit: string | null; environmentNm: string | null; /** 한 명이라도 테스트 모델이면 true */ fake: boolean };
 export type ContestRow = ContestHead & { customerCnt: number; successCnt: number; costUsd: number | null };
 export type ContestCustomer = {
   personaCd: string; personaNm: string; goalNm: string; keyboardOnly?: boolean; fake?: boolean; modelNm?: string | null;
-  started: boolean; status?: string;   success: boolean | null; verdictCd: string | null; verdictNote: string | null;
+  started: boolean; status?: string;   success: boolean | null; verdictCd: string | null; verdictNote: string | null; failure?: { code: string } | null;
   used?: { steps: number; costUsd: number } | null; limit?: { steps: number } | null; elapsedMs: number | null;
   route: { path: string; steps: number; elapsedMs: number | null }[]; steps: TestStep[]; problems: { kind: string; where: string; note: string }[];
 };
@@ -20,10 +21,20 @@ export const fetchContest = (id: string) => adminCall<Contest>(`/api/admin/ai/co
 export const POLL_MS = 3000;
 export const live = (r: ContestHead) => !r.closedAt && !!r.openedAt && Date.now() - new Date(`${r.openedAt.slice(0, 19)}+09:00`).getTime() < 30 * 60_000;
 export const when = (r: ContestHead) => (r.closedAt ? "돌려 둔 결과" : live(r) ? "지금 도는 중" : "끝나지 않은 기록");
-export const outcome = (c: ContestCustomer) => (!c.started ? "시작하지 않음" : c.status === "RUNNING" ? "진행 중" : c.success === true ? "성공" : c.success === false ? "실패" : "판정 안 됨");
+/** 한도에 닿은 것은 AI의 실패와 다르다. 끊긴 기록에 남은 "진행 중"도 진행 중이라고 하지 않는다 */
+export const outcome = (c: ContestCustomer, running: boolean) => (!c.started ? "시작하지 않음" : c.status === "RUNNING" ? (running ? "진행 중" : "끝나지 않음") : c.verdictCd === "LIMITED" ? "한도에 닿아 멈춤" : c.success === true ? "성공" : c.success === false ? "실패" : "판정 안 됨");
+const nameOf = (list: CodeList, cd?: string | null) => list.find((x) => x[0] === cd)?.[1] ?? null;
+/** 까닭: 끝나게 한 것(한도, 환경)을 먼저, 그다음 DB로 확인한 글. 둘 다 없으면 null */
+export function cause(c: ContestCustomer): string | null {
+  const end = nameOf(AI_FAILURE, c.failure?.code), raw = c.verdictNote && c.verdictNote === c.failure?.code;   // 판정 글이 코드 그대로면 한글 이름으로 갈음
+  const head = end ?? (c.verdictCd === "LIMITED" || c.verdictCd === "ENVIRONMENT" ? nameOf(TEST_VERDICT, c.verdictCd) : null);
+  return [head, raw ? null : c.verdictNote].filter(Boolean).join(". ") || null;
+}
+/** 모델에 보내지 않으려고 바꾼 자리표시를 사람이 읽을 말로 */
+export const goal = (s: string) => s.replace(/\{\{email\}\}/g, "(가린 이메일)").replace(/\{\{phone\}\}/g, "(가린 전화번호)");
 export const seconds = (ms: number | null | undefined) => (typeof ms !== "number" ? "-" : ms < 60_000 ? `${(ms / 1000).toFixed(1)}초` : `${Math.floor(ms / 60_000)}분 ${Math.round((ms % 60_000) / 1000)}초`);
 export function stuck(c: ContestCustomer): string {
   if (!c.started) return "-";
   const s = c.steps.find((x) => x.error);
-  return s ? `${s.stepNo}단계, ${s.path}` : "없음";
+  return s ? `${s.stepNo}단계, ${s.path}${c.success === true ? " (다시 해서 지나감)" : ""}` : "없음";
 }
