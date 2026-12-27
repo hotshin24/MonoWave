@@ -195,7 +195,7 @@ public class OutfitTools {
         }
         summary.put("sets", lines);
         remember(c, new Memo(s, keep, all, count));
-        return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null, c.talk().said()));
+        return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null, c.talk().said(), "S" + (memo.count + 1)));
     }
 
     private static final java.util.regex.Pattern LESS = java.util.regex.Pattern.compile("(?i)\\b(?:cheap\\w*|less|lower|reduce|cut|save|budget|afford\\w*|expensive|pric(?:e|ey|ier))\\b|싸|저렴|비싸|줄여|줄이|낮춰|낮추|아껴|아끼|예산|부담");
@@ -342,7 +342,7 @@ public class OutfitTools {
     private static Rows none(Call c, Memo m, Map<String, Object> summary, String problem, Choices offer) {
         remember(c, m);
         summary.put("problem", problem);
-        return new Rows(List.of(), 0, summary, row("parts", String.join(",", m.state.parts())), new OutfitTurn(m.state, m.sets, offer, c.talk().said()));
+        return new Rows(List.of(), 0, summary, row("parts", String.join(",", m.state.parts())), new OutfitTurn(m.state, m.sets, offer, c.talk().said(), null));
     }
 
     private static void remember(Call c, Memo m) { if (c.talk().run() != null) c.talk().run().set(m); }

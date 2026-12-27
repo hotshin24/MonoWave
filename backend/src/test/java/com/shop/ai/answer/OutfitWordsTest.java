@@ -142,6 +142,16 @@ class OutfitWordsTest {
             assertThat(String.valueOf(AiAnswerReader.read("{\"text\":\"" + lie + "\",\"outfitSet\":null}", "is this coat good?", Map.of("r1", info), RULES))).as(lie).doesNotContain(lie);
     }
 
+    @Test
+    @DisplayName("더 보여 줄 코디가 없을 때는 앞에서 받은 코디가 남아 있어도 대신 보이지 않는다")
+    void noNewSets() {
+        OutfitTurn turn = new OutfitTurn(state(), Map.of("S1", CHOSEN), null, "다른 코디", null);
+        AiAnswer a = AiAnswerReader.read("{\"text\":\"\",\"outfitSet\":null}", "다른 코디", Map.of("r1", outcome(turn, Map.of("problem", "NO_MORE_SETS"))), RULES);
+        assertThat(turn.pickKey()).isNull();
+        assertThat(a.text()).isEqualTo("이 조건으로 고를 수 있는 다른 코디가 더 없어요. 조건을 바꿔 주세요.");
+        assertThat(AiAnswerReader.read("{\"text\":\"\",\"outfitSet\":null}", "다른 코디", Map.of("r1", outcome(new OutfitTurn(state(), Map.of("S1", CHOSEN), null, "다른 코디"), Map.of())), RULES).text()).startsWith("AI가 하나를 고르지 않아").contains("골랐어요");
+    }
+
     private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, false, false, false, false);
 
     private static Outcome outcome(OutfitTurn turn, Map<String, Object> summary) { return new Outcome("outfit_sets", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 16, 0), ROWS, summary, Map.of(), ROWS.size(), false, turn, null); }

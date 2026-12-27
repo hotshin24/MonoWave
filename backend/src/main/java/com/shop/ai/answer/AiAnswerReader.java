@@ -243,10 +243,13 @@ public class AiAnswerReader {
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
         if (outfits != null) {   // 코디의 사실은 서버가 이번 조건과 고른 옷으로 쓴다. 모델의 글은 맞는 문장만 note로 간다
             boolean unknown = chosen == null && !a.path("outfitSet").asString("").isEmpty();   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
+            boolean first = chosen == null && !unknown && outfits.first() != null;   // 다시 물어도 고르지 않았다. 조건에 맞는 첫 묶음을 보이고 서버가 골랐다고 적는다
+            if (first) chosen = outfits.sets().get(outfits.first());
             String asked = outfits.said() == null ? given : outfits.said(), language = ShopKo.tongue(given, outfits.said());   // 단추만 눌렀으면 마지막으로 쓴 글의 언어
-            return new AiAnswer(unknown ? OutfitWords.unknown(language) : OutfitWords.text(chosen, outfits, language, evidence.values()), List.of(), List.of(), List.of(), List.of(), List.of(), sources,
+            AiAnswer answer = new AiAnswer(unknown ? OutfitWords.unknown(language) : (first ? OutfitWords.serverChose(language) + " " : "") + OutfitWords.text(chosen, outfits, language, evidence.values()), List.of(), List.of(), List.of(), List.of(), List.of(), sources,
                     unknown ? List.of("Outfit") : List.of(), null, chosen == null ? OutfitWords.offer(outfits.offer(), language) : null, null, null, null, chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, null)
-                    .withNote(unknown ? null : OutfitWords.note(a.path("text").asString(), chosen, asked, evidence.values()));
+                    .withNote(unknown || first ? null : OutfitWords.note(a.path("text").asString(), chosen, asked, evidence.values()));
+            return first ? Origins.serverPicked(answer) : answer;
         }
         Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
         if (rules.photo()) choices = ShopKo.say(tongue, choices);
