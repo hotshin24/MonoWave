@@ -171,10 +171,12 @@ public class AiAnswerReader {
         if (explains(evidence, rules)) points.addFirst(RECORD_ONLY);
         List<Draft> drafts = new ArrayList<>();
         java.util.Set<String> infos = DraftFacts.styles(evidence.values());
-        DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
+        // 초안을 쓰지 않는 도우미도 결과의 모양은 같아 모델이 이 칸을 채울 때가 있다. 그 칸만 버린다: 글까지 "등록 내용을 읽지 않아"로 바뀌면 물은 것의 답이 사라진다 (실제 매일 점검)
+        JsonNode written = rules.draftFields().isEmpty() ? JSON.createArrayNode() : a.path("drafts");
+        DraftFacts facts = written.isEmpty() ? null : DraftFacts.of(evidence.values());
         String notReady = facts == null ? null : facts.notReady;
         String dropped = null;   // 초안이 하나도 남지 않으면 까닭을 말한다: "문구입니다"라고만 하고 아무것도 없으면 고장으로 보인다
-        for (JsonNode d : a.path("drafts")) {
+        for (JsonNode d : written) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
             if (f != null && dropped == null && v.length() > f.maxLength()) dropped = "초안이 " + f.label() + "의 최대 글자 수(" + f.maxLength() + "자)를 넘어 보이지 않습니다. 더 짧게 써 달라고 다시 부탁해 주세요.";
@@ -192,7 +194,7 @@ public class AiAnswerReader {
                 drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check, style.isEmpty() ? null : style));
             }
         }
-        if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
+        if (drafts.size() < written.size()) missing.add(rules.say("초안 일부", "Some drafts"));
         if (facts != null && facts.notReady != null) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
         if (notReady == null && rules.forAdmin() && drafts.isEmpty() && tables.isEmpty()) notReady = dropped;
         boolean noFacts = notReady != null && drafts.isEmpty();
