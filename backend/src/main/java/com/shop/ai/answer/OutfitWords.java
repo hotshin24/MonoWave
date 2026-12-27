@@ -121,12 +121,14 @@ final class OutfitWords {
         Matcher m = Pattern.compile("[" + NAME + "-" + (char) (NAME + 15) + "]|" + pieces.stream().map(p -> KO_NOUN.get(p.part)).distinct().collect(Collectors.joining("|"))).matcher(rest);
         List<Piece> said = new ArrayList<>();
         int start = 0;
+        boolean apart = false;
         while (m.find()) {
             char c = m.group().charAt(0);
             Piece p = c >= NAME && c < NAME + pieces.size() ? pieces.get(c - NAME) : pieces.stream().filter(x -> Pattern.matches(KO_NOUN.get(x.part), m.group())).findFirst().orElseThrow();
             String between = rest.substring(start, m.end());
             Matcher of = said.isEmpty() ? null : KO_LAST.matcher(between);
-            if (of != null && of.find()) {
+            apart = of != null && of.find();
+            if (apart) {
                 if (!fine(of.group(1), List.of(said.getLast()))) return false;
                 between = between.substring(of.end(1));
             }
@@ -134,7 +136,10 @@ final class OutfitWords {
             said.add(p);
             start = m.end();
         }
-        return fine(rest.substring(start), said.isEmpty() ? pieces : said);
+        String tail = rest.substring(start);
+        // "코트는 검정이고 니트는 아이보리예요": 앞의 옷을 따로 말하고 끝냈으면 끝의 말은 마지막 옷의 것이다. "코트와 니트는 검정"은 둘 다의 것이다
+        boolean own = apart && tail.matches("(?s)(?:은|는|이|가) .*") && !tail.matches("(?s).*(?:모두|둘 ?다|전부|다 같이|같은).*");
+        return fine(tail, said.isEmpty() ? pieces : own ? List.of(said.getLast()) : said);
     }
 
     private static boolean fine(String part, List<Piece> about) {

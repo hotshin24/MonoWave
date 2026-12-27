@@ -124,9 +124,12 @@ class OutfitSaidTest {
         assertThat(less.state().gender()).isEqualTo("MALE");
         s = next(s, "검정은 싫어요");
         assertThat(s.wants()).noneMatch(w -> w.value().equals("BLACK"));
-        s = next(s, "show me more", "more", "Y", "want", "TOP:COLOR=BLACK");
+        OutfitTurn none = turn(s, "show me more", "more", "Y", "want", "TOP:COLOR=BLACK");   // 50만 원 안의 흰옷 조합은 하나뿐이다: 싫다던 검정으로 채우지 않는다
+        assertThat(none.sets().values().stream().flatMap(List::stream)).noneMatch(i -> "BK".equals(i.colorCd()));
+        assertThat(none.state().maxTotal()).isEqualTo(500_000);
+        s = next(s, "총 200만 원 이하로 올릴게요. 다른 것도 보여 주세요", "more", "Y", "want", "TOP:COLOR=BLACK");
         assertThat(s.now()).extracting(OutfitState.Item::colorCd).containsOnly("WH");
-        assertThat(s.maxTotal()).isEqualTo(500_000);
+        assertThat(s.maxTotal()).isEqualTo(2_000_000);
         assertThat(s.gender()).isEqualTo("MALE");
     }
 }
