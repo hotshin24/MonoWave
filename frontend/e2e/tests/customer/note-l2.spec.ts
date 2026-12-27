@@ -4,8 +4,8 @@ import { startAgents } from "../../lib/l2agents";
 import { signedIn } from "../../lib/member";
 import { openStudio } from "../../lib/ui";
 
-// AI의 말 칸 L2 (실제 백엔드·DB + 테스트 모델). 서버를 SHOP_AI_MODEL_NOTE=true로 켰을 때만 등록한다. 자연어를 이해하는지는 보지 못한다: 답은 fake-l2.json의 대본이다
-if (process.env.AI_L2?.includes("PRODUCT_FINDER") && process.env.SHOP_AI_MODEL_NOTE === "true") {
+// AI의 말 칸 L2 (실제 백엔드·DB + 테스트 모델). 서버를 SHOP_AI_MODEL_NOTE=PRODUCT_FINDER로 켰을 때만 등록한다. 자연어를 이해하는지는 보지 못한다: 답은 fake-l2.json의 대본이다
+if (process.env.AI_L2?.includes("PRODUCT_FINDER") && process.env.SHOP_AI_MODEL_NOTE?.split(",").includes("PRODUCT_FINDER")) {
   test.beforeAll(() => startAgents("PRODUCT_FINDER"));
   test("L2 AI의 말: 한국어로 물으면 서버의 글도 한국어이고, 의견만 따로 보이며 값과 재고를 말한 문장은 빠진다. 이어서 보인 것 가운데서만 찾는다", async ({ page }) => {
     test.setTimeout(180_000);
