@@ -1,4 +1,4 @@
-import { test, expect, dialog, secondAdmin } from "../../lib/adminFixtures";
+import { test, expect, dialog, secondAdmin } from "./c34-057-support";
 import type { ClosingDetail } from "../../../admin/src/lib/settlement";
 
 // 인계용 미실행 초안: frontend/에 옮겨 공통 fixture와 함께 검증해야 한다.
@@ -37,6 +37,7 @@ test("전용 월 가마감 → 월 마감 → 새로고침·원장 집계 재조
   // 재고 FINALIZED 전이는 정산 FINALIZED인 전용 월을 공급받은 뒤 추가한다.
 });
 
+ 
 test("다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·분개·이력 재조회", async ({ page, admin }) => {
   test.skip(!approved || !settlementYm, "1번 마감 허가와 새 전용 월 필요");
   expect(settlementYm).toMatch(/^\d{4}-\d{2}$/);
@@ -44,24 +45,35 @@ test("다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·분개
   const read = () => admin.call<ClosingDetail>("GET", path);
   const writer = await secondAdmin();
   try {
-    const a = await admin.call<{ adminUserId: number }>("GET", "/api/admin/me");
+    const a = await admin.call<{ adminUserId: number; adminNm: string }>("GET", "/api/admin/me");
     const b = await writer.call<typeof a>("GET", "/api/admin/me");
     expect(a.adminUserId).not.toBe(b.adminUserId);
-    // 마감된 달이면 화면에서 마감을 취소해 가마감으로 되돌린 뒤 시작한다(취소도 이 시험이 보는 처리).
-    if ((await read()).settlementClosingStatusCd === "CLOSED") {
-      await page.goto(`/settlement-closings/${settlementYm}`);
-      await page.getByRole("button", { name: "마감 취소", exact: true }).click();
-      const undo = dialog(page, / 마감 취소$/);
-      await undo.getByLabel("취소하는 까닭 (필수)").fill("38-C38-028 다시 마감 준비");
-      await undo.getByRole("button", { name: "마감 취소", exact: true }).click();
-      await expect.poll(async () => (await read()).settlementClosingStatusCd).toBe("PRE_CLOSED");
-    }
     const before = await read();
-    // 이미 가마감된 달이면 마감부터 한다. 서버는 PRE_CLOSED를 다시 가마감하지 않는다(409). 작성자와 마감자는 늘 다른 사람이다.
-    expect(["OPEN", "PRE_CLOSED"]).toContain(before.settlementClosingStatusCd);
-    if (before.settlementClosingStatusCd === "OPEN") await writer.call("POST", `${path}/pre-close`, { rowVer: before.rowVer });
+    // 기존 가마감/마감 월을 재사용하면 실제 작성자를 증명할 수 없으므로 새 OPEN 월만 받는다.
+    expect(before.settlementClosingStatusCd, "자료: 다른 시험이 쓰지 않은 새 OPEN 월 필요").toBe("OPEN");
+    expect(before.preClosedAt ?? null).toBeNull();
+    expect(before.preClosedByAdminNm ?? null).toBeNull();
+    expect(before.history.filter(x => x.afterStatusCd === "PRE_CLOSED")).toHaveLength(0);
+    // 이 세션이 가마감을 실제 작성하며, 마감 요청에 쓰는 admin 세션과 ID가 다르다.
+    expect(b.adminUserId).not.toBe(a.adminUserId);
+    await writer.call("POST", `${path}/pre-close`, { rowVer: before.rowVer });
     const prepared = await read();
     expect(prepared.settlementClosingStatusCd).toBe("PRE_CLOSED");
+    expect(prepared.preClosedAt).toBeTruthy();
+    expect(prepared.preClosedByAdminNm).toBe(b.adminNm);
+    const preCloseHistory = prepared.history.filter(x => x.beforeStatusCd === "OPEN" && x.afterStatusCd === "PRE_CLOSED");
+    expect(preCloseHistory).toHaveLength(1);
+    expect(preCloseHistory[0].adminNm).toBe(prepared.preClosedByAdminNm);
+    expect(prepared.rowVer).toBeGreaterThan(before.rowVer);
+    expect(prepared.balances.length, "자료: 취소 전후를 대조할 잔액 행 필요").toBeGreaterThan(0);
+    expect(prepared.journals.length, "자료: 취소 전후를 대조할 분개 행 필요").toBeGreaterThan(0);
+    for (const journal of prepared.journals) {
+      expect(["DEBIT", "CREDIT"]).toContain(journal.debitCreditCd);
+      expect(Number.isSafeInteger(journal.journalAmt)).toBe(true);
+    }
+     
+    for (const [side, total] of [["DEBIT", prepared.debitTotalAmt], ["CREDIT", prepared.creditTotalAmt]] as const)
+      expect(prepared.journals.filter(x => x.debitCreditCd === side).reduce((sum, x) => sum + x.journalAmt, 0)).toBe(total);
     expect(prepared.debitTotalAmt).toBe(prepared.creditTotalAmt);
     await page.goto(`/settlement-closings/${settlementYm}`);
     await page.getByRole("button", { name: "마감", exact: true }).click();
@@ -72,6 +84,9 @@ test("다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·분개
     await expect(d).toBeHidden();
     await expect.poll(async () => (await read()).settlementClosingStatusCd).toBe("CLOSED");
     const saved = await read();
+    expect(saved.closedByAdminNm).toBe(a.adminNm);
+    expect(saved.preClosedByAdminNm).toBe(prepared.preClosedByAdminNm);
+    expect(saved.history.filter(x => x.afterStatusCd === "CLOSED").at(-1)?.adminNm).toBe(saved.closedByAdminNm);
     expect(saved.balances).toEqual(prepared.balances);
     expect(saved.journals).toEqual(prepared.journals);
     expect(saved.history.filter(x => x.afterStatusCd === "CLOSED")).toHaveLength(prepared.history.filter(x => x.afterStatusCd === "CLOSED").length + 1);
@@ -86,12 +101,21 @@ test("다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·분개
     await expect.poll(async () => (await read()).settlementClosingStatusCd).toBe("PRE_CLOSED");
     const cancelled = await read();
     expect(cancelled.closeCancelCnt).toBe(saved.closeCancelCnt + 1);
+    expect(cancelled.rowVer).toBeGreaterThan(saved.rowVer);
+    expect(cancelled.debitTotalAmt).toBe(saved.debitTotalAmt);
+    expect(cancelled.creditTotalAmt).toBe(saved.creditTotalAmt);
+    expect(cancelled.debitTotalAmt).toBe(cancelled.creditTotalAmt);
+    expect(cancelled.closeCancelReasonCn).toBe("38-C38-028 전용 월 취소 확인");
     expect(cancelled.balances).toEqual(saved.balances);
     expect(cancelled.journals).toEqual(saved.journals);
     expect(cancelled.history).toHaveLength(saved.history.length + 1);
     expect(cancelled.history.filter(x => x.beforeStatusCd === "CLOSED" && x.afterStatusCd === "PRE_CLOSED"))
       .toHaveLength(saved.history.filter(x => x.beforeStatusCd === "CLOSED" && x.afterStatusCd === "PRE_CLOSED").length + 1);
+    const cancellation = cancelled.history.filter(x => x.beforeStatusCd === "CLOSED" && x.afterStatusCd === "PRE_CLOSED").at(-1)!;
+    expect(cancellation.reasonCn).toBe("38-C38-028 전용 월 취소 확인");
+    expect(cancellation.adminNm).toBe(saved.closedByAdminNm);
     await page.reload();
+    await expect(page.locator("main")).toContainText("38-C38-028 전용 월 취소 확인");
     expect(await read()).toEqual(cancelled);
   } finally { await writer.close(); }
 });

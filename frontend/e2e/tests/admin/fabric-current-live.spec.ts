@@ -1,5 +1,7 @@
 import { evidencePdf } from "../../evidence";
-import { test, expect, secondAdmin } from "../../lib/adminFixtures";
+import { test, expect, secondAdmin } from "./c34-057-support";
+import { memoryState } from "./c34-057-support";
+import { readFileSync } from "node:fs";
 import { CUSTOMER } from "../../lib/env";
 import { H } from "../../lib/member";
 
@@ -23,14 +25,49 @@ test("원단 연결: 타인 확인→CURRENT→고객 소재→연결 끝내기"
     }
     expect(styleId, "자료의 잘못: 안감 연결이 없는 고객 공개 상품 필요").toBeGreaterThan(0);
     const options = await admin.call<Record<string, { code: string; name: string }[]>>("GET", "/api/admin/fabrics/options");
-    const fiber = options.FIBER[0], code = `V${Date.now().toString(36)}`.toUpperCase();
-    const fabric = await admin.call<{ fabricId: number; rowVersion: number }>("POST", "/api/admin/fabrics", {
+    const fiber = process.env.C34_057_COPY === "shop_try" ? options.FIBER.find(x => x.code === process.env.PREP_FIBER)! : options.FIBER[0];
+    expect(fiber, "자료: 준비기의 PREP_FIBER 코드 필요").toBeTruthy();
+    const code = `V${Date.now().toString(36)}`.toUpperCase();
+    const prepared = process.env.C34_057_COPY === "shop_try"
+      ? JSON.parse(readFileSync(process.env.C36_SCREEN_MANIFEST!, "utf8")) : null;
+    if (prepared) {
+      expect(prepared.status).toBe("PREPARED_NOT_VERIFIED");
+      const writer = await admin.call<{ adminUserId: number }>("GET", "/api/admin/me");
+      const approver = await other.call<typeof writer>("GET", "/api/admin/me");
+      expect(prepared.F088.writer).toBe(writer.adminUserId);
+      expect(approver.adminUserId).not.toBe(writer.adminUserId);
+    }
+    const fabric = prepared ? await admin.call<{ fabricId: number; rowVersion: number; hasEvidence: boolean; verifiedAt: string | null; changedByAdminUserId: number; composition: { fiber: string; rate: number }[] }>("GET", `/api/admin/fabrics/${prepared.F088.fabricId}`) : await admin.call<{ fabricId: number; rowVersion: number }>("POST", "/api/admin/fabrics", {
       code, name: code, structure: options.FABRIC_STRUCTURE[0].code, composition: [{ fiber: fiber.code, rate: 100 }],
     });
-    const attached = await admin.upload<{ rowVersion: number }>(`/api/admin/fabrics/${fabric.fabricId}/evidence`, {
+    const attached = prepared ? fabric : await admin.upload<{ rowVersion: number }>(`/api/admin/fabrics/${fabric.fabricId}/evidence`, {
       rowVersion: String(fabric.rowVersion), file: { name: "C34-038.pdf", mimeType: "application/pdf", buffer: evidencePdf() },
     });
-    await other.call("POST", `/api/admin/fabrics/${fabric.fabricId}/verify`, { rowVersion: attached.rowVersion });
+    if (prepared) {
+      expect(prepared.F088.hasEvidence).toBe(true);
+      expect(fabric.rowVersion).toBe(prepared.F088.rowVersion);
+      // 두 분기의 공통 필드는 좁은 생성 응답형이므로 준비 원단을 별도로 재조회한다.
+      const initial = await admin.call<{ verifiedAt: string | null; hasEvidence: boolean; changedByAdminUserId: number; composition: { fiber: string; rate: number }[] }>("GET", `/api/admin/fabrics/${fabric.fabricId}`);
+      expect(initial.hasEvidence).toBe(true);
+      expect(initial.verifiedAt).toBeNull();
+      expect(initial.changedByAdminUserId).toBe(prepared.F088.writer);
+      expect(initial.composition).toEqual([{ fiber: fiber.code, rate: 100 }]);
+      await expect(admin.call("POST", `/api/admin/fabrics/${fabric.fabricId}/verify`, { rowVersion: attached.rowVersion })).rejects.toThrow(/: 4\d\d/);
+      const reviewer = await browser.newContext({ baseURL: process.env.C34_ADMIN_URL, storageState: memoryState("C34_APPROVE_COOKIE") });
+      try {
+        const page = await reviewer.newPage();
+        await page.goto(`/products/fabrics?id=${fabric.fabricId}`);
+        await page.getByRole("button", { name: "혼용률 확인", exact: true }).click();
+        const d = page.getByRole("dialog", { name: "혼용률 확인", exact: true });
+        await d.getByRole("checkbox", { name: "대상과 내용을 확인했습니다." }).check();
+        await d.getByRole("button", { name: "확인 처리", exact: true }).click();
+        await expect(d).toBeHidden();
+        await page.reload();
+        const saved = await other.call<{ verifiedAt: string | null; composition: { fiber: string; rate: number }[] }>("GET", `/api/admin/fabrics/${fabric.fabricId}`);
+        expect(saved.verifiedAt).toBeTruthy();
+        expect(saved.composition).toEqual([{ fiber: fiber.code, rate: 100 }]);
+      } finally { await reviewer.close(); }
+    } else await other.call("POST", `/api/admin/fabrics/${fabric.fabricId}/verify`, { rowVersion: attached.rowVersion });
     const base = `/api/admin/styles/${styleId}/fabrics`;
     const before = await shop.customer.get(`/api/products/${styleNo}`, { headers: H });
     expect(before.ok()).toBe(true);
