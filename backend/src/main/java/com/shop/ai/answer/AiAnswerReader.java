@@ -342,7 +342,7 @@ public class AiAnswerReader {
 
     /** 말의 주제 → 그 수를 읽는 조회. 이 말과 함께 적은 건수와 금액은 그 조회의 것이어야 한다 (HX-4) */
     private static final Map<String, Set<String>> TOPICS = Map.of("결제 ?예외|환불 ?예외|결제와 환불", Set.of("payment_exceptions"), "출고(?:가|이)? ?(?:멈|정체)|멈춘 출고", Set.of("shipment_stalls", "today_todo"), "공급 ?기한", Set.of("supply_deadlines", "today_todo"),
-            "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo"), "가입", Set.of("member_stat", "attribution_stat"));
+            "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo", "data_checks"), "가입", Set.of("member_stat", "attribution_stat"));
 
     private static boolean otherTopic(String text, Collection<Outcome> evidence) {
         for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n|, |(?<=고)(?<!출고|재고|창고|입고|광고|사고|신고|경고|최고|참고) ")) {    

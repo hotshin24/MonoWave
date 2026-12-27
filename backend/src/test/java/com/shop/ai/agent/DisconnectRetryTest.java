@@ -148,8 +148,11 @@ class DisconnectRetryTest {
                     })));
                 }
                 StringBuilder out = new StringBuilder();
-                for (Future<AiRunLoop.Result> f : fs) { AiRunLoop.Result r = f.get(); out.append(r.failure() == null ? "성공 " : r.failure() + " ");
-                    assertThat(r.failure()).as(plan + bad + how).isIn(bad == 4 ? new Object[]{null, AiRunLoop.Failure.MODEL_ERROR} : new Object[]{null}); }
+                // 나누기도 끊기고 그 도우미가 자료를 읽은 뒤 또 끊긴, 한 회의에 두 번 끊긴 때만 끊긴 그 도우미가 실패할 수 있다: 두 번 다 최악의 값으로 남아 입력의 최대(12만, DB의 제약)에 걸린다. 도우미의 지시문과 도구가 는 뒤다.
+                // 그때도 읽은 값은 서버가 살려 보이고(Reading.rescue), 다른 셋은 답해야 한다
+                boolean twice = plan.equals("xa") && how.equals("txa");
+                for (int i = 0; i < 4; i++) { AiRunLoop.Result r = fs.get(i).get(); out.append(r.failure() == null ? "성공 " : r.failure() + " ");
+                    assertThat(r.failure()).as(plan + bad + how + " " + kids.get(i)).isIn(bad == 4 || twice && i == bad ? new Object[]{null, AiRunLoop.Failure.MODEL_ERROR} : new Object[]{null}); }
                 assertThat(p.failure()).isNull();
                 assertThat(whole.spent()).isLessThanOrEqualTo(m.caps().cost());
                 assertThat(whole.modelCalls()).isLessThanOrEqualTo(m.caps().modelCalls());
