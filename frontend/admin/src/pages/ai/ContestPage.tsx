@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { Loading } from "../../components/ui/Loading";
 import { StepsTable } from "./StepsTable";
 import { usd } from "../../lib/aiAdmin";
-import { fetchContest, outcome, seconds, stuck, type ContestCustomer } from "../../lib/aiContest";
+import { fetchContest, live, outcome, POLL_MS, seconds, stuck, when, type ContestCustomer } from "../../lib/aiContest";
 import { errorText } from "../../lib/errors";
 import { num, shortDateTime } from "../../lib/format";
 import table from "../../components/ui/Table.module.css";
@@ -15,7 +15,7 @@ import form from "../../components/ui/Form.module.css";
 export function ContestPage() {
   const { contestId = "" } = useParams();
   const [sp, setSp] = useSearchParams();
-  const { data: r, error } = useQuery({ queryKey: ["aiContest", contestId], queryFn: () => fetchContest(contestId) });
+  const { data: r, error } = useQuery({ queryKey: ["aiContest", contestId], queryFn: () => fetchContest(contestId), refetchInterval: (q) => (q.state.data && live(q.state.data) ? POLL_MS : false) });
   const back = <Link className={styles.back} to="/ai/contests">← 쇼핑 대회</Link>;
   if (!r) return <>{back}{error ? <p className={form.alert} role="alert">{errorText(error)}</p> : <Loading />}</>;
   const who = r.customers.find((c) => c.personaCd === sp.get("who"));
@@ -29,7 +29,7 @@ export function ContestPage() {
       {back}
       <div className={styles.head}>
         <h1 className={styles.title}>대회 {r.contestNo ?? r.id} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델 · 실제 AI 결과가 아님" : `실제 모델 · ${r.modelNm ?? "이름 없음"}`}</span></h1>
-        <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)} · 커밋 {r.commit ?? "-"} · DB {r.environmentNm ?? "이름 없음"} · 미리 돌려 둔 결과</p>
+        <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {r.closedAt ? shortDateTime(r.closedAt) : ""} · 커밋 {r.commit ?? "-"} · DB {r.environmentNm ?? "이름 없음"} · {when(r)}</p>
       </div>
       {r.fake && <div className={form.notice} role="note">이 기록은 연결을 확인하려고 돌린 테스트 모델의 것입니다. 외부 AI를 호출하지 않는 시험용 응답입니다. 실제 AI의 실력이나 비용으로 읽지 마세요.</div>}
       {(r.notes.length > 0 || !r.comparable) && (
@@ -45,7 +45,7 @@ export function ContestPage() {
             {r.customers.map((c) => <button key={c.personaCd} type="button" className={styles.toolSmall} aria-pressed={shown[0] === c} onClick={() => pick(c)}>{c.personaCd} {c.personaNm}</button>)}
           </div>
         )}
-        <p className={form.small}>과제가 서로 달라 순위를 매기지 않습니다. 성공은 AI의 말이 아니라 DB의 주문, 결제, 재고로 확인했습니다.</p>
+        <p className={form.small}>과제가 서로 달라 순위를 매기지 않습니다. 성공은 AI의 말이 아니라 DB의 주문, 결제, 재고로 확인합니다.</p>
         <div className={table.wrap}>
           <table className={table.table}>
             <caption className={form.srOnly}>고객마다의 결과</caption>
