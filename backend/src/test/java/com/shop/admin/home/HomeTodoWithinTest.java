@@ -77,7 +77,7 @@ class HomeTodoWithinTest {
     @Test
     @DisplayName("시간이 넉넉하면 화면의 할 일과 같은 칸을 모두 읽고 읽지 못한 것이 없다")
     void readsAll() {
-        AdminHomeService.TodoPart part = home.todoWithin(7, List.of("REFUND_DUE", "없는 칸"), Duration.ofMinutes(1));
+        AdminHomeService.TodoPart part = home.todoWithin(7, List.of("REFUND_DUE", "없는 칸"), Duration.ofMinutes(1), Duration.ofSeconds(1));
         assertThat(part.unread()).isEmpty();
         assertThat(part.counts()).isEqualTo(home.todo(7).counts());
         assertThat(part.counts().keySet()).first().isEqualTo("REFUND_DUE");

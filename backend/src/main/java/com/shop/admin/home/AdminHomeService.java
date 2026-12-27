@@ -85,24 +85,37 @@ public class AdminHomeService {
     public record TodoPart(Map<String, Long> counts, List<String> unread) {}
 
     /**
-     * 급한 칸부터 읽고, budget이 지나면 남은 칸은 읽지 않고 이름만 돌려준다. 칸 하나를 읽는 도중에 멈추지는 않는다.
+     * 급한 칸부터 읽고, budget이 지나면 남은 칸은 읽지 않고 이름만 돌려준다. 조회 하나가 each를 넘기면 그 칸만 끊고 다음 칸을 읽는다.
      * 부르는 쪽의 시간 제한보다 짧아야 한다: 제한을 넘기면 이미 읽은 칸까지 모두 잃는다
      * @param first 먼저 읽을 칸의 차례. 여기에 없는 칸은 그 뒤에 화면의 차례로
      */
     @Transactional(readOnly = true)
-    public TodoPart todoWithin(long adminUserId, List<String> first, java.time.Duration budget) {
+    public TodoPart todoWithin(long adminUserId, List<String> first, java.time.Duration budget, java.time.Duration each) {
         long started = nanos.getAsLong();
+        return shortReads == null ? todoWithin(adminUserId, first, budget, started, java.util.function.Supplier::get) : shortReads.within(each, r -> todoWithin(adminUserId, first, budget, started, r::read));
+    }
+
+    private interface Read { Long read(java.util.function.Supplier<Long> query); }
+
+    private TodoPart todoWithin(long adminUserId, List<String> first, java.time.Duration budget, long started, Read one) {
         Map<String, LongSupplier> all = counters(adminUserId);
         List<String> order = new ArrayList<>(first.stream().filter(all::containsKey).toList());
         all.keySet().stream().filter(k -> !order.contains(k)).forEach(order::add);
         Map<String, Long> c = new LinkedHashMap<>();
         List<String> unread = new ArrayList<>();
         for (String k : order) {
-            if (nanos.getAsLong() - started >= budget.toNanos()) unread.add(k);
-            else c.put(k, all.get(k).getAsLong());
+            Long n = nanos.getAsLong() - started >= budget.toNanos() ? null : one.read(all.get(k)::getAsLong);
+            if (n == null) unread.add(k);
+            else c.put(k, n);
         }
         return new TodoPart(c, List.copyOf(unread));
     }
+
+    private com.shop.common.persistence.ShortReads shortReads;
+
+    /** DB 없는 시험에서는 넣지 않는다. 그때는 조회를 끊지 않는다 */
+    @org.springframework.beans.factory.annotation.Autowired
+    void shortReads(com.shop.common.persistence.ShortReads shortReads) { this.shortReads = shortReads; }
 
     /** 흐른 시간. 시험에서 바꾼다 */
     LongSupplier nanos = System::nanoTime;

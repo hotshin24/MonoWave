@@ -51,8 +51,8 @@ public class OperationsTools {
             new Urgency("출고가 막혀 있음", List.of("SHIPMENT_HOLD", "SHIPMENT_WAITING_STOCK", "STOCK_EXCEPTION")), new Urgency("심사나 결재를 기다림", List.of("PRICE_APPROVAL", "STYLE_INSPECTION", "STYLE_REVISION")),
             new Urgency("진행 중", List.of("SHIPMENT_READY", "SHIPMENT_WAREHOUSE_WORKING", "RETURN_WAITING", "PAYMENT_PENDING", "ORDER_SHIPPED")));
 
-    /** 도구의 시간 제한(5초)의 반. 남은 반은 마지막으로 시작한 칸이 쓴다 */
-    static final java.time.Duration TODO_BUDGET = java.time.Duration.ofMillis(2500);
+    /** 도구의 시간 제한(5초)의 반. 남은 반은 마지막으로 시작한 칸이 쓴다: 조회가 둘인 칸(결제 예외)도 1초씩이면 4.5초 안이다 */
+    static final java.time.Duration TODO_BUDGET = java.time.Duration.ofMillis(2500), TODO_EACH = java.time.Duration.ofSeconds(1);
 
     /** 0건은 뒤로 보내고 순번을 비운다 */
     static List<Map<String, Object>> urgent(Map<String, Long> counts) {
@@ -86,7 +86,7 @@ public class OperationsTools {
     private AiTool todo() {
         // 칸마다의 권한과 담당 범위는 서비스가 관리자 ID로 직접 본다
         return new AiTool("today_todo", "오늘 할 일의 칸별 건수. 급한 순서(order)와 까닭(urgency)은 서버가 정했다. 권한이 있는 칸만 나온다", List.of(), null, Scope.NONE, true, Set.of("order", "code", "count", "urgency", "unread"), 50, c -> {
-            AdminHomeService.TodoPart t = home.todoWithin(((AiSubject.Admin) c.subject()).adminUserId(), URGENCY.stream().flatMap(u -> u.codes().stream()).toList(), TODO_BUDGET);
+            AdminHomeService.TodoPart t = home.todoWithin(((AiSubject.Admin) c.subject()).adminUserId(), URGENCY.stream().flatMap(u -> u.codes().stream()).toList(), TODO_BUDGET, TODO_EACH);
             List<Map<String, Object>> rows = urgent(t.counts());
             if (t.unread().isEmpty()) return Rows.of(rows);
             if (rows.isEmpty()) throw new IllegalStateException("할 일을 하나도 읽지 못함");
