@@ -67,6 +67,7 @@ test("결과는 다섯으로 나뉘고, 성공과 부분 성공을 더한 수는
   // 위 줄은 넷만 크게 보이고, 부분 성공과 취소까지 다섯은 "실행 결과"에 모두 있다
   await expect(card(page, "실행 결과").locator("dl > div")).toHaveText(["성공201건", "부분 성공17건", "실패12건", "취소8건", "진행 중2건"]);
   await expect(page.locator("main")).not.toContainText("218");
+  await expect(page.locator("main")).toContainText("서버 밖에서 돈 시험(쇼핑 대회 등)의 실행과 비용은 빠짐");
   // 넷만 더하면 전체와 맞지 않으므로 빠진 둘의 수를 전체 칸에 적는다
   await expect(kpi.getByRole("listitem").filter({ hasText: /^전체 실행/ })).toContainText("부분 성공 17건, 취소 8건 포함");
   await expect(kpi.getByRole("link", { name: /^실패/ })).toHaveAttribute("href", "/ai/runs?status=FAILED");

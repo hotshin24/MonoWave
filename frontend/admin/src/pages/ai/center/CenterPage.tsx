@@ -70,7 +70,7 @@ export function CenterPage() {
         <ColorKpi label="최근 7일 실행 현황" items={tiles.filter((t) => !["part", "cancel"].includes(t.key)).map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
         <StaleNote q={usage} />
         <p className={styles.basis}>
-          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
+          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>서버 안의 가상 고객 시험 포함 · 서버 밖에서 돈 시험(쇼핑 대회 등)의 실행과 비용은 빠짐</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
           {services.data && <Link to="/ai/services">AI 서비스 운영 중 {num(services.data.services.filter((s) => s.running).length)} · 중지 {num(services.data.services.filter((s) => !s.running).length)}{services.error ? ` (${kstClock(services.dataUpdatedAt)} 조회 값, 갱신 실패)` : ""} ›</Link>}
         </p>
       </section>
