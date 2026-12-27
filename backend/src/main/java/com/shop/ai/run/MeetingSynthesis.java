@@ -52,12 +52,13 @@ final class MeetingSynthesis {
      * @param agents 결과를 낸 도우미. 답을 내지 못한 도우미가 하나라도 함께 적힌 줄은 통째로 버린다: 어느 부분이 그 도우미의 것인지 알 수 없다. 앞 회차를 다시 정리할 때는 앞 회차의 도우미
      */
     static Checked check(String raw, String given, List<Outcome> evidence, Set<String> agents, AiAnswerReader.Rules rules) {
-        JsonNode a;
+        JsonNode read;
         try {
-            a = AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+            read = AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
         } catch (tools.jackson.core.JacksonException e) {
             return new Checked(null, false);
         }
+        JsonNode a = read;
         Map<String, Outcome> all = new LinkedHashMap<>();
         for (Outcome o : evidence) all.put("r" + (all.size() + 1), o);
         List<AiAnswer.Finding> findings = new ArrayList<>();
@@ -74,13 +75,34 @@ final class MeetingSynthesis {
             String t = kept(x.path("text").asString(""), given, all, rules), by = x.path("agent").asString(""), effort = x.path("effort").asString("");
             if (t != null && agents.contains(by) && EFFORT.contains(effort) && actions.size() < ACTIONS) actions.add(new AiAnswer.Proposal(actions.size() + 1, t, by, effort));
         }
-        boolean dropped = findings.size() + actions.size() < Math.min(wrote, FINDINGS + ACTIONS);
+        boolean dropped = findings.size() + actions.size() < Math.min(wrote, FINDINGS + ACTIONS) || java.util.stream.Stream.of("findings", "actions").flatMap(l -> a.path(l).valueStream()).anyMatch(x -> MOST.matcher(x.path("text").asString("")).find());
         return new Checked(findings.isEmpty() && actions.isEmpty() ? null : new AiAnswer.Synthesis(List.copyOf(findings), List.copyOf(actions)), dropped);
     }
 
+     
+    private static final Pattern MOST = Pattern.compile("대부분|거의 (?:모두|다|전부)|대다수|과반|절반 ?(?:이상|넘)|(?<![가-힣])주로 ");
+    /** 도우미의 이름을 붙인 화면은 없다. 어디인지는 지우고 할 일만 둔다 */
+    private static final Pattern NO_SCREEN = Pattern.compile("(?:운영|가격 결재|매출 분석|매일 검증(?: 해설)?)(?: ?도우미)? 화면(?:에서|의) ");
+
+    /** 전체를 세지 않고 한 말은 그 문장만 뺀다. 앞뒤가 따로 끝난 문장일 때만이고, 하나뿐이면 줄 전체를 버린다 */
+    static String counted(String text) { return MOST.matcher(text).find() ? java.util.Arrays.stream(text.split("(?<=[.!?]) +")).filter(x -> !MOST.matcher(x).find()).collect(java.util.stream.Collectors.joining(" ")) : text; }
+
+    /** 되풀이해 실패한 실행의 수를 작업의 수라고 한 말: 실행, 작업 3가지를 "작업 12건" */
+    private static boolean runsAsJobs(String t, java.util.Collection<Outcome> evidence) {
+        java.util.regex.Matcher m = JOBS.matcher(t);
+        while (m.find()) {
+            long n = Long.parseLong(m.group(1).replace(",", ""));
+            if (evidence.stream().anyMatch(o -> o.tool().equals("batch_runs") && Math.max(o.totalCnt(), o.rows().size()) == n && o.rows().stream().map(r -> r.get("jobNm")).distinct().count() != n)) return true;
+        }
+        return false;
+    }
+
+    private static final Pattern JOBS = Pattern.compile("작업(?:은|이)? ?([0-9][0-9,]{0,6}) ?(?:건|개|가지)");
+
     /** 문장 그대로 통과했으면 그 글, 하나라도 걸리면 null. 고쳐 쓰지 않는다: 일부만 남은 문장은 뜻이 달라질 수 있다 */
     static String kept(String text, String given, Map<String, Outcome> evidence, AiAnswerReader.Rules rules) {
-        String t = text.strip().replaceAll("\\s+", " ");
+        String t = NO_SCREEN.matcher(counted(text.strip().replaceAll("\\s+", " "))).replaceAll("");
+        if (runsAsJobs(t, evidence.values())) return null;
         if (t.isEmpty() || t.length() > LENGTH || DECIDES.matcher(t).find() || CALMS.matcher(t).find()) return null;
         if (PLENTY.matcher(t).find() && !t.matches(".*[0-9].*")) return null;
         // 회사의 원가 자료가 없어 이익을 조회하는 도구가 없다. 이익을 말한 마디마다 알 수 없다고 했을 때만 둔다. 시뮬레이터가 받은 가정의 원가도 회사의 원가가 아니다

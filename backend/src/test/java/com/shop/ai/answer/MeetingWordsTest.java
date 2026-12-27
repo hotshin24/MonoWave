@@ -125,13 +125,26 @@ class MeetingWordsTest {
     }
 
     @Test
+    @DisplayName("5번의 대조: 환불이 줄어 순매출만 늘었으면 결제 금액이 준 것도 적고, 하나도 남지 않은 옵션을 따로 적고, 실행과 작업의 수를 나누고, 돌지 않은 검사를 위반 0건이라 하지 않는다")
+    void notMisread() {
+        Map<String, Object> week = row("netSales", 12_786_236_600L, "orderCnt", 20158, "canceled", 765_452_000L, "netSalesDiff", 605_756_460L, "previousNetSales", 12_180_480_140L, "netSalesDiffRt", 5.0, "paidAmt", 13_551_688_600L, "previousPaidAmt", 14_649_546_460L, "previousCanceled", 2_469_066_320L);
+        assertThat(text(out("sales_stat", week, row("from", "2026-12-14", "to", "2026-12-20", "channel", "전체"), 7, List.of(row("date", "2026-12-14"))))).contains("605,756,460원(5.0%) 많습니다. 다만 결제 금액은 앞 기간보다 1,097,857,860원(7.5%) 적고, 취소·환불이 1,703,614,320원 적습니다.");
+        week.put("paidAmt", 15_000_000_000L);
+        assertThat(text(out("sales_stat", week, row("from", "2026-12-14", "to", "2026-12-20", "channel", "전체"), 7, List.of(row("date", "2026-12-14"))))).as("같은 쪽으로 움직였으면 덧붙이지 않는다").doesNotContain("다만");
+        assertThat(text(out("selling_short", row(), row("from", "2026-12-14", "to", "2026-12-20"), 903, List.of(row("styleNo", "A1", "color", "Indigo", "size", "W30", "soldQty", 15, "orderableQty", 11), row("styleNo", "A2", "color", "Forest Green", "size", "M", "soldQty", 11, "orderableQty", 0)))))
+                .contains("A1 Indigo / W30", "하나도 남지 않은 것 가운데 가장 많이 팔린 것은 A2 Forest Green / M로, 11");
+        assertThat(text(out("batch_runs", row(), row("status", "실패", "checksOnly", "전체"), 3, List.of(row("jobNm", "결제 만료", "status", "실패"), row("jobNm", "결제 만료", "status", "실패"), row("jobNm", "알림", "status", "실패"))))).contains("3번입니다. 작업은 2가지입니다.");
+        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-27T19:55"))).contains("끝난 것이 없어", "아직 확인하지 못했습니다").doesNotContain("0건");
+    }
+
+    @Test
     @DisplayName("검증 도우미: 몇 건 조회했는지가 아니라 무엇이 나왔는지 적는다. 오래된 결과에는 날짜를 붙이고, 모르는 영역이 있으면 통과했다고 하지 않는다")
     void checks() {
         Map<String, Object> order = row("area", "주문", "verdict", "위반 확인", "resultAt", "2026-12-20T04:38:16", "violatedCnt", 1), product = row("area", "상품", "verdict", "정상", "violatedCnt", 0), ai = row("area", "AI", "verdict", "검증한 기록이 없어 모름", "violatedCnt", 0);
         assertThat(text(out("data_checks", row(), row(), 3, List.of(order, product, ai)))).isEqualTo("자료 검증에서 살펴볼 영역은 1곳입니다. 주문: 위반 확인 (12월 20일 결과). 지금 상태를 모르는 영역이 1곳 있습니다.");
         assertThat(text(out("data_checks", row(), row(), 1, List.of(product)))).isEqualTo("자료 검증에서 본 영역 1곳은 정해 둔 규칙을 모두 통과했습니다.");
         assertThat(text(out("data_checks", row(), row(), 2, List.of(product, ai)))).contains("위반이 나온 영역은 없습니다", "모르는 영역이 1곳").doesNotContain("모두 통과");
-        assertThat(text(out("batch_runs", row(), row("from", "2026-12-21", "to", "2026-12-27", "status", "일부 실패, 실패, 중단", "checksOnly", "전체"), 11, List.of(row("jobNm", "결제 기한 경과 주문 만료", "status", "실패"))))).contains("12월 21일~27일", "'일부 실패, 실패, 중단'인 것", "11건", "'결제 기한 경과 주문 만료'(실패)");
+        assertThat(text(out("batch_runs", row(), row("from", "2026-12-21", "to", "2026-12-27", "status", "일부 실패, 실패, 중단", "checksOnly", "전체"), 11, List.of(row("jobNm", "결제 기한 경과 주문 만료", "status", "실패"))))).contains("12월 21일~27일", "'일부 실패, 실패, 중단'인 것", "11번입니다", "'결제 기한 경과 주문 만료'(실패)");
         assertThat(text(out("batch_runs", row(), row("status", "전체", "checksOnly", "매일 검증과 재고 대사만"), 0, List.of()))).contains("매일 검증과 재고 대사의 실행 기록이 없습니다");
         assertThat(text(out("stock_exceptions", row(), row("status", "확인 중", "type", "전체"), 7, List.of(row("styleNm", "Coat", "type", "현장 발견"))))).isEqualTo("'확인 중' 상태의 재고 예외는 7건입니다. 그 가운데 하나는 Coat의 현장 발견입니다.");
         assertThat(text(out("recon_runs", row(), row(), 0, List.of()))).contains("재고 대사를 돌린 기록이 없습니다");
