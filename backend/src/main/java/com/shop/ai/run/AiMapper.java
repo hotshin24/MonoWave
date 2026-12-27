@@ -133,6 +133,9 @@ public interface AiMapper {
 
     int revokeToolCalls(@Param("aiRunId") long runId, @Param("at") LocalDateTime at);
 
+    /** 마지막으로 성공한 조회의 이름과 기록에 남긴 인자. 없으면 null */
+    AiRows.ToolCall findLastCondition(@Param("runId") long runId);
+
     /** 이 실행과 그 자식이 읽은 업무 자료: 성공한 도구 호출의 메뉴와 적용한 담당 범위 */
     List<AiRows.Read> findReads(@Param("runId") long runId);
 

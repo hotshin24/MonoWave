@@ -417,7 +417,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def, subject instanceof AiSubject.Admin), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -554,7 +554,16 @@ public class AiRunService {
         return all.length() > PREVIOUS_ANSWER ? all.substring(0, PREVIOUS_ANSWER) : all;
     }
 
-    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
+     
+    static String condition(AiRows.ToolCall t) {
+        if (t == null) return "";
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, JsonNode> e : AiRunStore.JSON.readTree(t.parameterJson).properties()) if (e.getValue().isValueNode() && !e.getValue().isNull()) parts.add(e.getKey() + "=" + e.getValue().asString());
+        String all = String.join(", ", parts);
+        return all.isEmpty() || all.length() > 300 ? "" : "[앞선 조회의 조건] " + t.toolCd + " " + all + "\n";
+    }
+
+    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
         if (def.noFreeText() && before.isEmpty()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
@@ -567,6 +576,7 @@ public class AiRunService {
             }
             String a = def.voice() && props.voiceServerText() ? "" : answer.path("text").asString("");
             b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
+            if (admin) b.append(condition(mapper.findLastCondition(r.aiRunId)));
             // "두 번째 거"를 알아듣게 보여 준 차례대로
             StringBuilder shown = new StringBuilder();
             int n = 0;

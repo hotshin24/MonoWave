@@ -263,6 +263,21 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("관리자가 이어 물으면 앞 조회의 조건이 함께 간다. 조건 없이 조회했거나 조회하지 않았으면 붙이지 않는다")
+    void earlierCondition() {
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of()), new ToolCall("c2", "supply_deadlines", Map.of("reason", "REQUEST_HELD", "limit", 3))).thenText(OPS, "{\"text\":\"\"}");
+        AiRunService.Accepted a = ask(root, "key-cond-1", "보류된 주문의 기한은?");
+        done(root, no(a));
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, "{\"text\":\"네\"}");
+        AiRunService.Accepted b = ask(root, "key-cond-2", "멈춘 출고는?", (String) a.run().get("conversationNo"));
+        done(root, no(b));
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        done(root, no(ask(root, "key-cond-3", "그럼 다음은?", (String) a.run().get("conversationNo"))));
+        String sent = model.requests().getLast().messages().getFirst().text();
+        assertThat(sent.lines().filter(l -> l.startsWith("[앞선 조회의 조건]")).toList()).singleElement().asString().startsWith("[앞선 조회의 조건] supply_deadlines ").contains("reason=REQUEST_HELD").contains("limit=3");
+    }
+
+    @Test
     @DisplayName("한 사람 동시 1건, 하루 횟수. 남의 실행은 없는 번호와 똑같이 404이고 취소와 이어 묻기도 같다")
     void limitsAndOwnership() {
         CountDownLatch go = blockModel(1, "{\"text\":\"네\"}");
