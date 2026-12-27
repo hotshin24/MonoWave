@@ -108,8 +108,22 @@ class AdAskOpeningDbTest {
         assertThat(two).hasSize(2);
         assertThat(two.get(0).replace(no, "품번").replaceAll("\"r[0-9]+\"", "r")).as("담당 밖과 없는 품번의 결과가 같다").isEqualTo(two.get(1).replace("MW26FWCT999", "품번").replaceAll("\"r[0-9]+\"", "r"));
         assertThat(draft.path("drafts")).isEmpty();
-        AiSubject stock = login(outsider());
-        assertThat(refused(stock)).as("상품 조회 권한이 없는 관리자").isTrue();
+    }
+
+    @Test
+    @DisplayName("상품 조회 권한이 없는 관리자는 두 도우미 모두 접수에서 거절되고 모델을 부르지 않는다")
+    void withoutPermission() {
+        String of = " FROM SYS_ADMIN_ROLE_PERMISSION WHERE ADMIN_PERMISSION_ID IN (SELECT ADMIN_PERMISSION_ID FROM SYS_ADMIN_PERMISSION WHERE MENU_CD = 'PRD_STYLE')";
+        List<Map<String, Object>> were = jdbc.queryForList("SELECT *" + of);   // 테스트 자료의 관리자는 모두 상품을 볼 수 있어 시험하는 동안만 뺀다
+        assertThat(were).isNotEmpty();
+        jdbc.update("DELETE" + of);
+        try {
+            AiSubject md = login(7);
+            for (String agent : List.of(ASK, DRAFT)) assertThat(refused(md, agent)).as(agent).isTrue();
+        } finally {
+            for (Map<String, Object> r : were) jdbc.update("INSERT INTO SYS_ADMIN_ROLE_PERMISSION (" + String.join(", ", r.keySet()) + ") VALUES (" + String.join(", ", java.util.Collections.nCopies(r.size(), "?")) + ")", r.values().toArray());
+        }
+        assertThat(jdbc.queryForList("SELECT *" + of)).hasSameSizeAs(were);
     }
 
     @Test
@@ -196,16 +210,10 @@ class AdAskOpeningDbTest {
         return JSON.writeValueAsString(m);
     }
 
-    /** 상품 조회 권한이 없는 사용 중 관리자 */
-    private long outsider() {
-        return jdbc.queryForObject("SELECT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE_PERMISSION rp USING (ADMIN_ROLE_ID)"
-                + " JOIN SYS_ADMIN_PERMISSION p USING (ADMIN_PERMISSION_ID) WHERE ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND p.MENU_CD = 'PRD_STYLE') ORDER BY u.ADMIN_USER_ID LIMIT 1", Long.class);
-    }
-
-    private boolean refused(AiSubject s) {
+    private boolean refused(AiSubject s, String agent) {
         int before = model.requests().size();
         try {
-            ask(s, ASK, "ad-ask-none-1", "상품 글을 봐 줘");
+            ask(s, agent, "none-" + agent.toLowerCase().replace('_', '-'), "상품 글을 봐 줘");
             return false;
         } catch (com.shop.common.web.BusinessException e) {
             return model.requests().size() == before;
