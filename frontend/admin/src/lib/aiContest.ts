@@ -31,7 +31,9 @@ export function cause(c: ContestCustomer): string | null {
   const end = nameOf(AI_FAILURE, c.failure?.code), raw = c.verdictNote && c.verdictNote === c.failure?.code;   // 판정 글이 코드 그대로면 한글 이름으로 갈음
   const head = end ?? (c.verdictCd === "LIMITED" || c.verdictCd === "ENVIRONMENT" ? nameOf(TEST_VERDICT, c.verdictCd) : null);
   // 할 일은 다 했는데 말하기 전에 멈춘 것: 한 사실이 숨지도, 성공으로 보이지도 않게 풀어 쓴다 (r50)
-  const note = c.verdictCd === "LIMITED" && c.verdictNote === "업무 결과는 맞음" ? "과제대로 된 것은 DB로 확인했지만, 끝났다고 알리기 전에 한도에 닿아 성공으로 세지 않음" : c.verdictNote;
+  const note = c.verdictCd === "LIMITED" && c.verdictNote === "업무 결과는 맞음" ? "과제대로 된 것은 DB로 확인했지만, 끝났다고 알리기 전에 한도에 닿아 성공으로 세지 않음"
+    // 주문만 만들고 결제 전에 멈추면 결제, 재고, 출고가 모두 어긋난 것으로 줄줄이 적힌다. 산 것이 아니라는 한 가지로 말한다 (r56)
+    : c.success !== true && c.verdictNote?.includes("주문 상태 PAYMENT_PENDING") ? "주문은 만들었지만 결제를 마치지 못함(결제 대기). 산 것이 아님" : c.verdictNote;
   return [head, raw ? null : note].filter(Boolean).join(". ") || null;
 }
 /** 모델에 보내지 않으려고 바꾼 자리표시를 사람이 읽을 말로 */
