@@ -76,11 +76,20 @@ class AiAgentTextTest {
                 {"id":"PC-355","kind":"decision","title":"상품 목록의 성별 조건","text":"공용 상품은 두 성별 모두에 보인다.\\n[변경] 같은 날 PC-356 B로 바뀜","source":"a.py","line":3}
                 {"id":"PC-356","kind":"decision","title":"성별 조건 재확인","text":"공용은 성별을 고르지 않았을 때만","source":"a.py","line":9}
                 {"id":"IM-787","kind":"decision","title":"앱의 DB 격리 수준","text":"READ COMMITTED로 바꾼다","source":"b.txt","line":null}
+                {"id":"IM-3","kind":"decision","title":"데이터 접근 기술","text":"MyBatis를 고른다. MyBatis는 SQL이 그대로 보인다. 화면마다 조건이 다른 관리자 목록도 MyBatis의 동적 조건으로 쓴다","source":"b.txt","line":3}
+                {"id":"IM-217","kind":"decision","title":"어떻게 오늘 숫자를 셀까","text":"왜 MyBatis로 부르나","source":"b.txt","line":7}
+                {"id":"mbr 정책명세 3-2-1","kind":"policy","title":"인증 > 로그인 유지","text":"토큰을 매번 바꾼다","source":"c.py","line":7}
+                {"id":"IM-1021","kind":"decision","title":"로그에 어떻게 적을까","text":"어떻게 어떻게 해","source":"b.txt","line":8}
                 """);
         List<AiTool> tools = new DocTools(f, "SYS_AI").all();
         AiTool search = tools.get(0), read = tools.get(1);
         assertThat(ids(search, "words", "PC-356 성별")).startsWith("PC-356");
         assertThat(ids(search, "words", "격리 수준은 뭐야")).startsWith("IM-787");
+        // 묻는 문장을 그대로 넣어도 "어떻게"가 제목에 든 기록이 아니라 그것을 다룬 기록이 먼저 온다
+        assertThat(ids(search, "words", "왜 MyBatis를 썼어?")).startsWith("IM-3");
+        assertThat(ids(search, "words", "로그인 유지는 어떻게 해?")).startsWith("mbr 정책명세 3-2-1");
+        assertThat(DocTools.core("동시 수정 제어")).containsExactly("동시", "수정", "제어");
+        assertThat(DocTools.core("왜 썼어?")).isNotEmpty();
         assertThat(ids(search, "words", "zzz")).isEmpty();
         assertThat(ids(read, "id", "PC-999")).isEmpty();
         assertThat(read.query().run(new AiTool.Call(null, Map.of("id", "pc-355"), null)).rows().getFirst().get("changedBy")).isEqualTo(List.of("PC-356"));

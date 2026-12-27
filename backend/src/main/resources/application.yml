@@ -107,7 +107,7 @@ shop:
     enabled: ${SHOP_DESIGN_REVIEW_ENABLED:false}
     dir: ${SHOP_DESIGN_REVIEW_DIR:}
     commit: ${SHOP_BUILD_COMMIT:}
-    # 설계·아키텍처 검토 도우미(#21)의 자료. docs-file은 만든 색인이고, 비면 도우미가 없다. code-dir은 커밋된 소스를 푼 폴더로, 비면 코드 줄을 보이는 도구만 없다
+    # 설계·아키텍처 검토 도우미(#21)의 자료. docs-file은 만든 색인이고, 비면 도우미가 없다. "자리#SHA-256"으로 적으면 검사를 마친 그 파일일 때만 연다. code-dir은 커밋된 소스를 푼 폴더로, 비면 코드 줄을 보이는 도구만 없다
     docs-file: ${SHOP_DESIGN_DOCS_FILE:}
     code-dir: ${SHOP_DESIGN_CODE_DIR:}
      

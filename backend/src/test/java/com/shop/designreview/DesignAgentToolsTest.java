@@ -67,6 +67,15 @@ class DesignAgentToolsTest {
     }
 
     @Test
+    @DisplayName("색인의 지문을 함께 적으면 검사를 마친 그 파일일 때만 도우미가 있다. 한 글자라도 바뀌면 없고 서버는 뜬다")
+    void onlyApprovedIndex() throws Exception {
+        String file = dir.resolve("docs.jsonl").toString(), hash = sha(Files.readString(dir.resolve("docs.jsonl"))).replace("sha256:", "");
+        assertThat(new DesignAgentTools(authz, null, none(), none(), env(), file + "#" + hash, "", "DOCS").ready()).isTrue();
+        Files.writeString(dir.resolve("docs.jsonl"), Files.readString(dir.resolve("docs.jsonl")) + "\n");
+        assertThat(new DesignAgentTools(authz, null, none(), none(), env(), file + "#" + hash, "", "DOCS").ready()).isFalse();
+    }
+
+    @Test
     @DisplayName("지시문은 가장 좁게 연 서버(설계 기록만)에서도 받는 도구만 말한다. 받지 않을 수 있는 도구의 쓰는 법은 그 도구의 설명에만 있다")
     void promptNamesOnlyGivenTools() {
         String text = AgentTexts.system("DESIGN_DOC");
