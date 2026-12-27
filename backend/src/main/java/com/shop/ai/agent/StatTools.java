@@ -494,7 +494,7 @@ public class StatTools {
             List<Map<String, Object>> raw = read.apply(p);
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
-                    "note", today(p, (g.equals("STYLE") ? "상품마다 모든 컬러와 사이즈를 더한 숫자다. 이름에 든 컬러만의 숫자가 아니므로 \"모든 컬러를 더해\"라고 함께 쓴다. " : "") + "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. 순판매 수량(netQty)만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 " + all + "개까지만 읽었다. 팔린 상품이 모두 몇 개인지와 전체 합계는 알 수 없다.")));
+                    "note", today(p, (g.equals("STYLE") ? "상품마다 모든 컬러와 사이즈를 더한 숫자다. 이름에 든 컬러만의 숫자가 아니므로 \"모든 컬러를 더해\"라고 함께 쓴다. 상품은 이름 그대로 부르고 컬러로 풀어 부르지 않는다. " : "") + "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. 순판매 수량(netQty)만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 " + all + "개까지만 읽었다. 팔린 상품이 모두 몇 개인지와 전체 합계는 알 수 없다.")));
             if (category != null) cond.put("category", category.strip());
             if (sort != null) cond.put("sortBy", SORTS.get(sort) + (moved ? " 순" : "이 많은 순"));
             LocalDate blind = asked(() -> stats.lastWithoutReturns(p.from(), p.to()));
@@ -541,6 +541,7 @@ public class StatTools {
                 };
                 list = blind != null && (sort.equals("RETURN") || sort.equals("NET_QTY")) ? List.of() : raw.stream().filter(r -> by.applyAsLong(r) > 0).sorted(Comparator.comparingLong(by).reversed()).toList();
                 if (!whole) note(cond, "상품이 많아 판매 금액이 큰 " + all + "개 안에서만 골랐다.");
+                if (whole && blind == null && no == null && (sort.equals("QTY") || sort.equals("NET_QTY"))) cond.put("rankNote", moves(raw, c.number("limit", 10)));
             }
             if (no != null) {
                 list = list.stream().filter(r -> no.equals(r.get("keyCd"))).toList();
@@ -586,6 +587,18 @@ public class StatTools {
         Map<Object, Long> m = new java.util.HashMap<>();
         rows.forEach(r -> m.put(r.get("keyId"), num(r.get("orderAmt"))));
         return m;
+    }
+
+    /** 판매 수량과 취소·반품을 뺀 수량의 순위가 다른 상품을 모두. 모델이 두 표를 눈으로 견주면 일부만 말한다. 같은 수는 같은 순위다 */
+    private static String moves(List<Map<String, Object>> raw, int top) {
+        java.util.function.ToLongFunction<Map<String, Object>> qty = r -> num(r.get("orderQty")), net = r -> num(r.get("orderQty")) - num(r.get("canceledQty")) - num(r.get("returnedQty"));
+        long[] q = raw.stream().mapToLong(qty).toArray(), n = raw.stream().mapToLong(net).toArray();
+        List<String> l = new ArrayList<>();
+        for (Map<String, Object> r : raw.stream().sorted(Comparator.comparingLong(qty).reversed()).toList()) {
+            long a = 1 + java.util.Arrays.stream(q).filter(x -> x > qty.applyAsLong(r)).count(), b = 1 + java.util.Arrays.stream(n).filter(x -> x > net.applyAsLong(r)).count();
+            if (a != b && Math.min(a, b) <= top) l.add(r.get("keyNm") + (r.get("keyCd") == null ? "" : "(" + r.get("keyCd") + ")") + " " + a + "위에서 " + b + "위");
+        }
+        return "판매 수량의 순위와 순판매 수량(취소·반품을 뺌)의 순위를 서버가 견줬다. 어느 한쪽에서 " + top + "위 안에 드는 상품 가운데 " + (l.isEmpty() ? "순위가 다른 것은 없다." : "순위가 다른 것은 " + l.size() + "개이고 이것이 전부다: " + String.join(", ", l) + ". 순위의 변화를 말할 때는 이것만 쓰고 일부만 말하지 않는다.");
     }
 
     /** 목록에 없으면 0원. 다 읽지 못한 목록(null 키가 있음)이면 모른다 */

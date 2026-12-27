@@ -548,6 +548,14 @@ class AiBusinessToolTest {
         assertThat(cut.summary()).doesNotContainKeys("topByQty", "topBySales");
         assertThat(cond(cut).get("note").toString()).contains("3개까지만 읽었다");
         assertThat(order(run(stat(500), "product_stat", "sortBy", "QTY"))).containsExactly("MW26FWCT002", "MW26FWCT001", "MW26FWCT003");
+        // 두 기준의 순위가 다른 것은 서버가 모두 적는다: 판매 9, 5, 4 / 뺀 뒤 7, 4, 0은 순위가 같다
+        assertThat(cond(run(stat(500), "product_stat", "sortBy", "QTY")).get("rankNote").toString()).contains("순위가 다른 것은 없다");
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 20, 9000, 0, 0), goods(2, 10, 8000, 3, 0), goods(3, 9, 7000, 0, 0), goods(4, 6, 6000, 1, 1), goods(5, 5, 5000, 0, 0), goods(6, 3, 100, 0, 0)));
+        for (String way : List.of("QTY", "NET_QTY")) assertThat(cond(run(stat(500), "product_stat", "sortBy", way)).get("rankNote").toString()).contains("순위가 다른 것은 4개이고 이것이 전부다")
+                .contains("상품2(MW26FWCT002) 2위에서 3위", "상품3(MW26FWCT003) 3위에서 2위", "상품4(MW26FWCT004) 4위에서 5위", "상품5(MW26FWCT005) 5위에서 4위").doesNotContain("상품1", "상품6");
+        assertThat(cond(run(stat(500), "product_stat", "sortBy", "QTY", "limit", 1)).get("rankNote").toString()).contains("순위가 다른 것은 없다");
+        assertThat(cond(run(stat(500), "product_stat"))).doesNotContainKey("rankNote");
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0), goods(3, 4, 3000, 0, 4)));
         Rows back = run(stat(500), "product_stat", "sortBy", "RETURN");
         assertThat(order(back)).containsExactly("MW26FWCT003", "MW26FWCT001");
         assertThat(back.rows().getFirst()).containsEntry("returnedRt", new BigDecimal("100.0")).doesNotContainKey("rank");
