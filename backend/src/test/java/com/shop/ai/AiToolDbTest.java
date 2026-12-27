@@ -408,6 +408,33 @@ class AiToolDbTest {
     }
 
     @Test
+    @DisplayName("한 건도 없는 상태의 이름을 안내에 적는다. 줄 수와 합계는 그대로다. 끝난 출고와 끝난 환불은 세지 않은 것이라 없다고 하지 않는다 (시험대 운영-3)")
+    void zeroStatuses() {
+        Outcome o = call(root, tools, "order_status", Map.of("from", "2026-01-01", "to", "2026-01-02"));
+        assertThat(o.rows()).isEmpty();
+        assertThat(sum(o, "total")).isZero();
+        assertThat(o.conditions().get("note").toString()).contains("건이 없는 것: ", "결제 대기", "배송 중").doesNotContainPattern("[0-9]");
+        Outcome all = call(root, "order_status");
+        String told = all.conditions().get("note").toString();
+        java.util.Set<String> has = new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT ORDER_STATUS_CD FROM ORD_ORDER", String.class));
+        assertThat(all.rows()).hasSize(has.size());
+        String list = told.contains("건이 없는 것: ") ? told.substring(told.indexOf("건이 없는 것: ") + 9).replaceAll("[.]$", "") : "";
+        assertThat(List.of(list.split(", "))).containsExactlyInAnyOrderElementsOf(codes.values("ORDER_STATUS").entrySet().stream().filter(e -> !has.contains(e.getKey())).map(e -> e.getValue().codeNm).toList());
+
+        for (var t : Map.of("open_shipments", "SHIPMENT_STATUS_CD FROM DLV_SHIPMENT", "open_refunds", "REFUND_REQUEST_STATUS_CD FROM PAY_REFUND_REQUEST", "inquiry_status", "INQUIRY_STATUS_CD FROM CLM_INQUIRY", "hold_reasons", "HOLD_REASON_CD FROM ORD_ORDER").entrySet()) {
+            Outcome x = call(root, t.getKey());
+            String note = x.conditions().get("note").toString(), group = Map.of("open_shipments", "SHIPMENT_STATUS", "open_refunds", "REFUND_REQUEST_STATUS", "inquiry_status", "INQUIRY_STATUS", "hold_reasons", "ORDER_HOLD_REASON").get(t.getKey());
+            java.util.Set<String> used = new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT " + t.getValue(), String.class));
+            String zero = note.contains("건이 없는 것: ") ? note.substring(note.indexOf("건이 없는 것: ") + 9).replaceAll("[.]$", "") : "";
+            for (String nm : zero.isEmpty() ? List.<String>of() : List.of(zero.split(", "))) {
+                String cd = codes.values(group).entrySet().stream().filter(e -> nm.strip().equals(e.getValue().codeNm)).map(Map.Entry::getKey).findFirst().orElseThrow(() -> new AssertionError(t.getKey() + " " + nm));
+                if (!t.getKey().equals("hold_reasons")) assertThat(used).as(t.getKey() + "가 없다고 한 상태").doesNotContain(cd);
+                assertThat(List.of("DELIVERED", "LOST", "CANCELED_BEFORE_DISPATCH", "COMPLETED", "DISPATCH_VOIDED", "CLOSED_MIXED", "COURIER_RETURNED")).as("세지 않은 상태").doesNotContain(cd);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("모자란 재고: 담당 창고의 합으로 견주고, 팔린 만큼 남아 있으면 나오지 않고, 상품 통계 권한이 없으면 권한 거절")
     void sellingShort() {
         long sku = n("SELECT MIN(SKU_ID) FROM INV_STOCK st WHERE WAREHOUSE_ID = 1 AND NOT EXISTS (SELECT 1 FROM PRD_SKU_SALES_DAILY_STAT x WHERE x.SKU_ID = st.SKU_ID)"), left = n("SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK WHERE SKU_ID = ?", sku);

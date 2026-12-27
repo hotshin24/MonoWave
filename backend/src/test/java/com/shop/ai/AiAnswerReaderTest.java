@@ -260,6 +260,29 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("세어 보니 없는 상태는 0건이라고 답할 수 있다. 건이 있는 상태, 기한이 지난 것, 남은 일을 0건이나 없다고 하면 전처럼 빠진다 ")
+    void zeroIsAnAnswer() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 28, 0, 40);
+        Outcome o = new Outcome("order_status", null, Map.of(), null, null, null, at, List.of(Map.of("status", "완료", "count", 1202), Map.of("status", "결제 만료", "count", 4), Map.of("status", "배송 중", "count", 14)),
+                Map.of("total", 1220), Map.of("period", "전체", "note", "상태는 지금 상태다. 세었지만 건이 없는 것: 결제 대기, 배송 완료, 출고 준비."), 3, false);
+        Outcome late = new Outcome("open_refunds", null, Map.of(), null, null, null, at, List.of(Map.of("status", "처리 중", "count", 5, "lateCnt", 3)), Map.of("total", 5, "lateCnt", 3), Map.of("note", "세었지만 건이 없는 것: 요청, 보류."), 1, false);
+        Rules rules = new Rules(List.of("ORD_ORDER:READ"), Map.of("count", "건수"), Map.of(), Map.of("order_status", "주문 상태"), true);
+        java.util.function.Function<String, String> said = t -> shown(AiAnswerReader.read("{\"text\":\"" + t + "\"}", "지금 결제를 기다리는 주문은 몇 건이야?", Map.of("r1", o), rules)),
+                refund = t -> shown(AiAnswerReader.read("{\"text\":\"" + t + "\"}", "끝나지 않은 환불은?", Map.of("r1", late), rules));
+        for (String ok : List.of("지금 결제 대기인 주문은 0건입니다.", "결제 대기 주문은 0건입니다.", "결제 만료는 4건, 결제 대기는 0건입니다.", "배송 중은 14건이고 결제 대기는 0건입니다.", "결제 대기 상태의 주문은 현재 0건입니다.")) assertThat(said.apply(ok)).as(ok).contains("0건");
+        assertThat(said.apply("지금 결제를 기다리는 주문은 없습니다.")).contains("없습니다");
+        for (String no : List.of("배송 중인 주문은 0건입니다.", "결제 만료된 주문은 0건입니다.", "만료된 주문은 0건입니다.", "주문은 모두 12건입니다.", "주문 1건의 배송이 완료되었습니다.", "처리할 주문이 없습니다.", "남은 주문이 없습니다.", "결제 대기인 주문은 7건입니다.",
+                "배송 중과 결제 대기는 0건입니다.", "배송 중, 결제 대기는 0건입니다.", "결제 대기가 아닌 주문은 0건입니다.", "결제 대기를 뺀 주문은 0건입니다.", "결제 대기 말고 남은 주문은 0건입니다.", "결제 대기 주문 때문에 늦은 출고는 0건입니다."))
+            assertThat(said.apply(no)).as(no).doesNotContain(no.replaceAll("[.]$", ""));
+        for (String ok : List.of("요청 상태의 환불은 0건입니다.")) assertThat(refund.apply(ok)).as(ok).contains("0건");
+        for (String no : List.of("기한이 지난 환불은 0건입니다.", "환불 요청은 0건입니다.", "기한이 지난 환불 요청은 0건입니다.", "가격 변경 요청은 0건입니다.", "보류 주문은 0건입니다.", "보류는 0건입니다.", "처리 중에 기한이 지난 환불은 0건입니다.", "보류하지 못한 환불은 0건입니다."))
+            assertThat(refund.apply(no)).as(no).doesNotContain("0건");
+    }
+
+    /** 보이는 글. 남는 것이 하나도 없으면 답을 버리고(null) 모델에 다시 묻는다 */
+    private static String shown(AiAnswer a) { return a == null ? "" : a.text(); }
+
+    @Test
     @DisplayName("이름표에 단위를 적은 칸은 검사의 갈래와 어긋나지 않는다: 어긋나면 맞는 문장이 빠진다")
     void kindsMatchUnits() throws Exception {
         List<String> wrong = new java.util.ArrayList<>();

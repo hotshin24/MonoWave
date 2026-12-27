@@ -4,6 +4,7 @@ import com.shop.admin.home.AdminHomeService;
 import com.shop.admin.query.AdminPaymentQueryService;
 import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.query.AdminStockQueryService;
+import com.shop.ai.answer.ZeroStatus;
 import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Param;
@@ -128,7 +129,7 @@ public class OperationsTools {
     private AiTool holds() {
         return new AiTool("hold_reasons", "지금 보류 중인 주문을 보류 사유로 묶은 건수", List.of(), "ORD_ORDER", Scope.NONE, true, Set.of("reason", "count", "total"), 10, c -> {
             List<Map<String, Object>> rows = queries.holdReasonCounts().stream().map(m -> row("reason", ToolKit.name(codes, "ORDER_HOLD_REASON", m.get("HOLD_REASON_CD")), "count", m.get("HOLD_CNT"))).toList();
-            return new Rows(rows, rows.size(), row("total", rows.stream().mapToLong(m -> ((Number) m.get("count")).longValue()).sum()));
+            return new Rows(rows, rows.size(), row("total", rows.stream().mapToLong(m -> ((Number) m.get("count")).longValue()).sum()), row("note", "지금 보류 중인 주문만 셌다." + zeros(rows, "reason", "ORDER_HOLD_REASON", codes.values("ORDER_HOLD_REASON").keySet())));
         });
     }
 
@@ -191,7 +192,7 @@ public class OperationsTools {
             List<Map<String, Object>> rows = home.orderStatuses(all ? null : p.from(), all ? null : p.to()).stream()
                     .map(m -> row("status", ToolKit.name(codes, "ORDER_STATUS", m.get("ORDER_STATUS_CD")), "count", ToolKit.num(m.get("CNT")))).toList();
             Map<String, Object> cond = all ? row("period", "전체") : row("from", p.from(), "to", p.to());
-            cond.put("note", "상태는 지금 상태다. 들어온 날의 상태가 아니다.");
+            cond.put("note", "상태는 지금 상태다. 들어온 날의 상태가 아니다." + zeros(rows, "status", "ORDER_STATUS", codes.values("ORDER_STATUS").keySet()));
             return new Rows(rows, rows.size(), row("total", total(rows, "count")), cond);
         });
     }
@@ -200,7 +201,7 @@ public class OperationsTools {
         return new AiTool("open_shipments", "아직 끝나지 않은 출고를 상태로 나눈 건수와, 그 가운데 도착 예정일이 지난 건수(lateCnt)", List.of(), "DLV_SHIPMENT", Scope.WAREHOUSE, true, Set.of("status", "count", "lateCnt", "total"), MAX_ROWS, c -> {
             List<Map<String, Object>> rows = home.openShipments(c.warehouses().forService()).stream()
                     .map(m -> row("status", ToolKit.name(codes, "SHIPMENT_STATUS", m.get("SHIPMENT_STATUS_CD")), "count", ToolKit.num(m.get("CNT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
-            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "배송 완료, 취소, 분실로 끝난 출고는 세지 않았다. 도착 예정일이 지났다는 것만 알 수 있고 늦은 원인은 이 자료에 없다."));
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "배송 완료, 취소, 분실로 끝난 출고는 세지 않았다. 도착 예정일이 지났다는 것만 알 수 있고 늦은 원인은 이 자료에 없다." + zeros(rows, "status", "SHIPMENT_STATUS", OPEN_SHIPMENT)));
         });
     }
 
@@ -240,15 +241,24 @@ public class OperationsTools {
             // row는 날짜를 글자로 바꾸므로 읽은 원래 줄에서 센다
             java.time.LocalDate oldest = raw.stream().map(m -> day(m.get("OLDEST_DUE_DT"))).filter(Objects::nonNull).min(java.util.Comparator.naturalOrder()).orElse(null);
             return new Rows(rows, rows.size(), row("total", total(rows, "count"), "leftAmt", total(rows, "leftAmt"), "lateCnt", total(rows, "lateCnt"), "oldestDueDt", oldest, "overdueDays", overdue(oldest, home.today())),
-                    row("note", "overdueDays는 가장 이른 기한 하나의 날수이고 쉬는 날까지 센 달력 날수다. 다른 환불은 이보다 덜 지났을 수 있다."));
+                    row("note", "overdueDays는 가장 이른 기한 하나의 날수이고 쉬는 날까지 센 달력 날수다. 다른 환불은 이보다 덜 지났을 수 있다." + zeros(rows, "status", "REFUND_REQUEST_STATUS", codes.values("REFUND_REQUEST_STATUS").keySet().stream().filter(x -> !x.equals("COMPLETED")).toList())));
         });
     }
 
     private AiTool inquiryStatus() {
         return new AiTool("inquiry_status", "고객 문의를 상태로 나눈 건수와 답변 기한이 지난 건수(lateCnt). 문의 내용은 주지 않는다", List.of(), "CLM_INQUIRY", Scope.NONE, true, Set.of("status", "count", "lateCnt", "total"), MAX_ROWS, c -> {
             List<Map<String, Object>> rows = home.inquiryStatuses().stream().map(m -> row("status", ToolKit.name(codes, "INQUIRY_STATUS", m.get("INQUIRY_STATUS_CD")), "count", ToolKit.num(m.get("CNT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
-            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "기한이 지난 건수는 아직 답하지 않은 문의만 센다."));
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "기한이 지난 건수는 아직 답하지 않은 문의만 센다." + zeros(rows, "status", "INQUIRY_STATUS", codes.values("INQUIRY_STATUS").keySet())));
         });
+    }
+
+    /** 끝나지 않은 출고의 상태. 조회(countOpenShipments)의 조건과 같다. 끝난 상태를 0건이라고 하지 않으려고 따로 둔다 */
+    static final List<String> OPEN_SHIPMENT = List.of("AWAITING_DISPATCH", "SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED", "COURIER_RETURNING");
+
+    /** 세었는데 한 건도 없는 것의 이름. 빼고 주면 "그런 상태가 없다"로 읽는다 (시험대 운영-3). 0의 줄이나 수를 주면 답의 검사가 느슨해지므로 이름만 준다 */
+    private String zeros(List<Map<String, Object>> rows, String key, String group, java.util.Collection<String> counted) {
+        List<String> none = counted.stream().map(x -> ToolKit.name(codes, group, x)).filter(n -> rows.stream().noneMatch(r -> n.equals(r.get(key)))).toList();
+        return none.isEmpty() ? "" : " 세었지만 " + ZeroStatus.NONE + String.join(", ", none) + ".";
     }
 
     private static long total(List<Map<String, Object>> rows, String key) { return rows.stream().mapToLong(m -> ToolKit.num(m.get(key))).sum(); }

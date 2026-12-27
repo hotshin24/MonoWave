@@ -987,12 +987,14 @@ public class AiAnswerReader {
         /** 이번에 조회한 날. 질문에만 있는 날은 들지 않는다 */
         private final Set<String> read = new HashSet<>();
         private final String given;
+        private final Collection<Outcome> seen;
 
         Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
 
         /** @param facts 질문의 수를 근거로 쓰지 않는가. 번호와 날짜는 무엇을 물었는지 가리키는 말이라 그대로 쓸 수 있다 */
         Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
+            this.seen = outcomes;
             this.given = given == null ? "" : given;
             add(given);
             add(ShopTalk.digits(given));
@@ -1163,7 +1165,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
-            s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
+            s = typed ? ZeroStatus.known(NumberWords.digits(s), seen) : ShopTalk.digits(s);
             if (general && (PERSONAL.matcher(s).find() || SOMEONE.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
