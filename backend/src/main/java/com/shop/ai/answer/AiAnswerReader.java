@@ -337,6 +337,7 @@ public class AiAnswerReader {
         if (!told.isEmpty()) text = text.equals(Executions.ONLY_READ) ? String.join("\n", told) : text + "\n" + String.join("\n", told);
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
         if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
+        if (rules.assumes() && unsaidSameQty(text, evidence.values())) text = text + "\n주문이 그대로라고 가정한 금액이고 예측이 아닙니다.";
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
         if (rules.forAdmin() && tables.isEmpty() && !noFacts) {
             Table rest = owed(text + "\n" + a.path("text").asString(""), missing.contains("설명") || partly != null, evidence, rules, ok);
@@ -409,15 +410,34 @@ public class AiAnswerReader {
             NORMAL = Pattern.compile("정상|통과|문제(?:가|는)? ?없|이상(?:이|은)? ?없"), VIOLATED = Pattern.compile("위반");
 
     private static final Pattern ASSUMED = Pattern.compile("가정|원가율");
-    private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|필요합니다|해야 합니다|없습니다|하겠습니다|드리겠습니다)[.]?)\\s*$");
+    /** 이 글에 든, 주문이 그대로라고 가정해 계산한 금액(sameQty로 시작하는 칸). 비율은 할인율과 같은 수일 수 있어 보지 않는다 */
+    private static List<BigDecimal> assumedAmounts(String s, Collection<Outcome> evidence) {
+        Set<BigDecimal> same = new HashSet<>();
+        for (Outcome o : evidence) if (o.ok()) o.rows().forEach(r -> r.forEach((k, v) -> { if (k.matches("sameQty.*Amt") && v instanceof Number n) same.add(Allowed.number(new BigDecimal(n.toString()).abs().toPlainString())); }));
+        return same.isEmpty() ? List.of() : MEASURED.matcher(CODE.matcher(Amounts.spelledOut(s)).replaceAll(" ")).results().map(m -> Allowed.number(m.group(1))).filter(same::contains).toList();
+    }
+
+    /** 그 금액을 말하면서 가정을 밝히지 않았는가. 바로 앞 문장에서 밝혔으면 된다 */
+    private static boolean unsaidSameQty(String text, Collection<Outcome> evidence) {
+        String before = "";
+        for (String s : text.split("(?<=[.!?。])\\s+|\\n")) {
+            if (!assumedAmounts(s, evidence).isEmpty() && !SAME_QTY.matcher(before + s).find()) return true;
+            before = s;
+        }
+        return false;
+    }
+
+    private static final Pattern SAME_QTY = Pattern.compile("그대로|가정|같다면|같다고");
+    private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|(?:가정|가정이|원가율|원가율이|주문량|주문량이|기간|기간이|품번|품번이|값|값이) (?:꼭 |더 |함께 )?필요합니다|(?:알|구할|계산할|말할|말씀드릴|답할) 수(?:는|가|도)? 없습니다|(?:계산|답|설명)\\S* ?(?:하겠습니다|드리겠습니다|드릴게요)|계산할 수 있습니다)[.]?)\\s*$"),
+            HAPPENED = Pattern.compile("실제|실적|(?<!계산)[았었했됐였렸졌]습니다|고 있습니다|추세|증가세|감소세");
 
     /** 질문의 수를 가정으로 적은 문장인가. 계산하기 전에는 되묻거나 못 한다는 말만 된다: "10% 내리면 매출도 10% 줄어듭니다"는 계산하지 않은 값이다 */
     private static boolean supposed(String line, Collection<Outcome> evidence) {
-        return evidence.stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? SUPPOSED.matcher(line).find() || !ACTUAL.matcher(line).find() : ASKS.matcher(line).find();
+        return evidence.stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? SUPPOSED.matcher(line).find() || !HAPPENED.matcher(line).find() : ASKS.matcher(line).find();
     }
 
     /** 가정으로 말한 문장: "10% 내리면", "20% 늘어난다고 가정하면" */
-    private static final Pattern SUPPOSED = Pattern.compile("가정|(?:[하이리]|으|나|르|다)면|다고 (?:하|보|할)|때");
+    private static final Pattern SUPPOSED = Pattern.compile("가정|(?:[하이리]|으|나|르|다)면(?!서)|다고 (?:하|보|할)|(?<!(?:았|었|했|렸|됐|였|졌)을 ?)때(?!문)");
 
      
     private static boolean unmarked(String text, Collection<Outcome> evidence) {
@@ -447,6 +467,7 @@ public class AiAnswerReader {
             if (!o.ok()) continue;
             if (LIMIT_KEPT.matcher(s).find() && java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).anyMatch(r -> over(r))) return true;
             if (o.tool().startsWith("simulate") && ACTUAL.matcher(s).find() && MEASURED.matcher(CODE.matcher(s).replaceAll(" ")).results().map(m -> Allowed.number(m.group(1))).anyMatch(n -> o.rows().stream().anyMatch(r -> r.entrySet().stream().anyMatch(e -> e.getKey().matches("projected.*|salesDiff.*|afterCost.*|stockLimited.*") && e.getValue() instanceof Number v && Allowed.number(new BigDecimal(v.toString()).abs().toPlainString()).equals(n))))) return true;
+            if (o.tool().startsWith("simulate") && ACTUAL.matcher(s).find() && !s.contains("가정") && !assumedAmounts(s, List.of(o)).isEmpty()) return true;   // 주문이 그대로라고 가정한 금액을 실적이라고
             for (Map<String, Object> r : o.rows()) if (about(s, r, evidence)) {
                 if (NORMAL.matcher(s).find() && !s.matches(".*(?:정상(?:이|은|으로)? ?(?:아니|아닙|볼 수 없)|않).*") && !"정상".equals(r.get("verdict"))) return true;
                 if (VIOLATED.matcher(s).find() && !s.matches(".*(?:없|않|0 ?건).*") && (r.get("violatedCnt") != null ? r.get("violatedCnt") : r.get("violationCnt")) instanceof Number v && v.longValue() == 0) return true;
