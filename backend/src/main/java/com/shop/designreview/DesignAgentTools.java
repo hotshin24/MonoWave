@@ -54,7 +54,8 @@ public class DesignAgentTools {
     private static final Pattern SECRET = Pattern.compile("(?i)(?:password|passwd|secret|api[-_]?key|token|credential|private[-_]?key)\\w*[\"']?\\s*[:=]\\s*[\"'][^\"'$]{4,}|sk-ant-|ghp_|AKIA|-----BEGIN");
     /** 소스를 보여도 되는 곳. 목록에 없으면 보이지 않는다. 암호화와 로그인 코드, 설정 파일은 안에 있어도 뺀다 */
     private static final List<String> CODE = List.of("backend/src/main/java/com/shop/", "backend/src/main/resources/mapper/", "db/migration/", "tools/pdfgen/"),
-            CLOSED = List.of("backend/src/main/java/com/shop/common/crypto/", "backend/src/main/java/com/shop/common/security/", "backend/src/main/java/com/shop/admin/web/", "tools/pdfgen/interview");
+            CLOSED = List.of("backend/src/main/java/com/shop/common/crypto/", "backend/src/main/java/com/shop/common/security/", "backend/src/main/java/com/shop/admin/web/", "backend/src/main/java/com/shop/admin/service/AdminAuth", "backend/src/main/java/com/shop/admin/service/AdminSession", "backend/src/main/java/com/shop/admin/service/AdminPassword",
+            "backend/src/main/java/com/shop/member/", "backend/src/main/resources/mapper/member/", "backend/src/main/resources/mapper/admin/", "tools/pdfgen/interview");
 
     private final AdminAuthorization authz;
     private final JdbcTemplate jdbc;
@@ -108,13 +109,14 @@ public class DesignAgentTools {
     /** 표 하나의 칸, 외래 키, 색인, 검사 규칙. 이 서버가 지금 쓰는 DB의 구조라 문서가 아니라 실제다 */
     private AiTool tableFacts() {
         return new AiTool("table_facts", "표 하나의 실제 구조. rows는 칸(kind=COLUMN), 외래 키(FK), 색인(INDEX), 검사 규칙(CHECK)이고 meaning은 설계의 설명이다. 이 서버의 DB에서 읽는다. 이름이 정확하지 않으면 이름이나 뜻이 비슷한 표를 kind=TABLE로 준다",
-                List.of(Param.no("table", "표의 이름이나 그 일부. 영문 대문자", true, TABLE)), MENU, Scope.NONE, true, Set.of("kind", "name", "shape", "nullable", "meaning", "refersTo", "table", "label", "columnCnt", "exists"), 200, c -> {
+                List.of(Param.no("table", "표의 이름이나 그 일부. 영문 대문자", true, TABLE)), MENU, Scope.NONE, true, Set.of("kind", "name", "shape", "nullable", "meaning", "refersTo", "table", "label", "columnCnt"), 200, c -> {
             String name = c.code("table");
-            if (hidden(name, null)) return Rows.of(List.of());
-            List<Map<String, Object>> t = jdbc.queryForList("SELECT TABLE_NAME N, TABLE_COMMENT C FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", name);
+            // 뺀 표와 없는 표에 똑같이 답한다. 없다고만 하면 거짓이 되고, 뺐다고 하면 무언가 있다는 것이 드러난다
+            List<Map<String, Object>> t = hidden(name, null) ? List.of() : jdbc.queryForList("SELECT TABLE_NAME N, TABLE_COMMENT C FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", name);
             if (t.isEmpty()) {
                 List<Map<String, Object>> near = jdbc.queryForList("SELECT TABLE_NAME N, TABLE_COMMENT C FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND LOCATE(?, TABLE_NAME) > 0 ORDER BY TABLE_NAME LIMIT 20", name);
-                return new Rows(near.stream().filter(r -> !hidden((String) r.get("N"), null)).map(r -> row("kind", "TABLE", "name", r.get("N"), "meaning", cut(r.get("C"), 200))).toList(), near.size(), row("exists", false));
+                List<Map<String, Object>> some = near.stream().filter(r -> !hidden((String) r.get("N"), null)).map(r -> row("kind", "TABLE", "name", r.get("N"), "meaning", cut(r.get("C"), 200))).toList();
+                return new Rows(some, some.size(), row(), row("table", name, "note", "이 이름으로 답할 수 있는 표가 없다. 표가 없거나, 이 도우미가 답하지 않는 표이거나, 이름이 다를 수 있다. 없는 표라고 단정하지 않는다"));
             }
             List<Map<String, Object>> rows = new ArrayList<>();
             jdbc.queryForList("SELECT COLUMN_NAME N, COLUMN_TYPE T, IS_NULLABLE U, COLUMN_DEFAULT D, GENERATION_EXPRESSION G, COLUMN_COMMENT C FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", name)
@@ -127,7 +129,7 @@ public class DesignAgentTools {
             jdbc.queryForList("SELECT k.CONSTRAINT_NAME N, k.CHECK_CLAUSE C FROM information_schema.CHECK_CONSTRAINTS k JOIN information_schema.TABLE_CONSTRAINTS t ON t.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND t.CONSTRAINT_NAME = k.CONSTRAINT_NAME"
                             + " WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND t.TABLE_NAME = ? ORDER BY 1", name)
                     .forEach(r -> rows.add(row("kind", "CHECK", "name", r.get("N"), "shape", cut(Objects.toString(r.get("C"), "").replace("_utf8mb4", "").replace("\\'", "'").replace("`", ""), 300))));
-            return new Rows(rows, rows.size(), row("exists", true, "table", name, "label", cut(t.getFirst().get("C"), 400), "columnCnt", columns), row("table", name, "source", "이 서버가 지금 쓰는 DB의 구조"));
+            return new Rows(rows, rows.size(), row("table", name, "label", cut(t.getFirst().get("C"), 400), "columnCnt", columns), row("table", name, "source", "이 서버가 지금 쓰는 DB의 구조"));
         });
     }
 
@@ -138,7 +140,7 @@ public class DesignAgentTools {
                 Set.of("id", "area", "table", "column", "item", "result", "designStatus", "foundBy", "note", "evidence", "path", "line", "matchCnt", "mismatchCnt", "knownCnt", "notCheckedCnt", "errorCnt"), 20, c -> {
             Loaded l = loaded();
             String table = c.code("table"), domain = c.code("domain"), area = c.code("area"), result = c.code("result");
-            List<Finding> own = l.latest().findings().stream().filter(f -> !hidden(f.table(), null) && f.evidence().stream().noneMatch(e -> hidden(null, (String) e.get("path")))
+            List<Finding> own = l.latest().findings().stream().filter(f -> !hidden(f.table(), null) && f.evidence().stream().noneMatch(e -> hidden(null, (String) e.get("path"))) && !named(f)
                     && (table == null || table.equals(f.table())) && (domain == null || domain.equals(f.domain())) && (area == null || area.equals(f.area()))).toList();
             List<Finding> hit = own.stream().filter(f -> result == null ? f.result() != Result.MATCH : result.equals(f.result().name())).toList();
             return new Rows(hit.stream().limit(20).map(f -> {
@@ -221,6 +223,12 @@ public class DesignAgentTools {
 
     /** 표의 이름이나 파일의 앞부분이 목록에 있으면 뺀다. 몇 개를 뺐는지는 어디에도 알리지 않는다 */
     private boolean hidden(String table, String path) { return hidden != null && hidden.stream().anyMatch(h -> h.equals(table) || path != null && h.contains("/") && path.startsWith(h)); }
+
+    /** 덧붙인 말이나 견준 값에 뺀 표의 이름이 나오는가 */
+    private boolean named(Finding f) {
+        String all = f.item() + ' ' + f.note() + ' ' + f.evidence().stream().map(e -> String.valueOf(e.get("value"))).collect(Collectors.joining(" "));
+        return hidden.stream().anyMatch(all::contains);
+    }
 
     private static Set<String> hidden(Path file) {
         if (file == null || !Files.isRegularFile(file)) return null;

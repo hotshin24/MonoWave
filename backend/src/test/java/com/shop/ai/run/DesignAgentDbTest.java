@@ -85,7 +85,7 @@ class DesignAgentDbTest {
         assertThat(r.get("answer").toString()).contains("칸은 " + columns + "개", "PC-320").doesNotContain("PC-999");
         List<String> got = results(from);
         assertThat(got.get(1)).contains("\"PAY_PAYMENT\"", "FK_PAY_PAYMENT_", "CK_PAY_PAYMENT_", "\"INDEX\"", "ORD_ORDER");
-        assertThat(got.get(2)).as("이름의 일부면 비슷한 표를 준다").contains("PAY_REFUND_REQUEST", "\"exists\":false");
+        assertThat(got.get(2)).as("이름의 일부면 비슷한 표를 준다").contains("PAY_REFUND_REQUEST", "없는 표라고 단정하지 않는다");
         assertThat(jdbc.queryForObject("SELECT MAX(SENT_CHARACTER_CNT) FROM SYS_AI_TOOL_CALL", Integer.class)).as("한 번에 보내는 글자").isLessThan(40_000);
     }
 

@@ -45,11 +45,11 @@ class DesignAgentToolsTest {
             Files.createDirectories(p.getParent());
             Files.writeString(p, IntStream.rangeClosed(1, 200).mapToObj(i -> i == 100 ? "String password = \"abcd1234\";" : "line " + i).collect(Collectors.joining("\n")));
         }
-        String f = String.join("\n", finding("PAY_PAYMENT", JAVA, "MISMATCH", 1), finding("PAY_PAYMENT", JAVA + "2", "MATCH", 9), finding("ORD_HIDDEN", JAVA + "3", "MISMATCH", 1), finding("ORD_ORDER", HIDE, "MISMATCH", 1)) + "\n",
+        String f = String.join("\n", finding("PAY_PAYMENT", JAVA, "MISMATCH", 1), finding("PAY_PAYMENT", JAVA + "2", "MATCH", 9), finding("ORD_HIDDEN", JAVA + "3", "MISMATCH", 1), finding("ORD_ORDER", HIDE, "MISMATCH", 1), finding("ORD_CART", JAVA + "4", "MISMATCH", 1).replace("\"INT\"", "\"FK ORD_HIDDEN\"")) + "\n",
                 u = String.join("\n", usage("PAY_PAYMENT", JAVA), usage("PAY_PAYMENT", HIDE), usage("PAY_PAYMENT", CRYPTO)) + "\n";
         Files.writeString(dir.resolve("findings-aaaaaaaa.jsonl"), f);
         Files.writeString(dir.resolve("usages-aaaaaaaa.jsonl"), u);
-        Files.writeString(dir.resolve("runs.jsonl"), "{\"runId\":\"a-1\",\"commit\":\"" + "a".repeat(40) + "\",\"endedAt\":\"2026-12-27T12:00:00+09:00\",\"status\":\"DONE\",\"counts\":{\"MATCH\":9,\"MISMATCH\":3,\"KNOWN\":0,\"NOT_CHECKED\":0,\"ERROR\":0},"
+        Files.writeString(dir.resolve("runs.jsonl"), "{\"runId\":\"a-1\",\"commit\":\"" + "a".repeat(40) + "\",\"endedAt\":\"2026-12-27T12:00:00+09:00\",\"status\":\"DONE\",\"counts\":{\"MATCH\":9,\"MISMATCH\":4,\"KNOWN\":0,\"NOT_CHECKED\":0,\"ERROR\":0},"
                 + "\"findingsFile\":\"findings-aaaaaaaa.jsonl\",\"findingsHash\":\"" + sha(f) + "\",\"usagesFile\":\"usages-aaaaaaaa.jsonl\",\"usagesHash\":\"" + sha(u) + "\",\"blind\":{\"usages\":[\"글로 이어 붙인 SQL\"]}}\n");
     }
 
@@ -117,8 +117,11 @@ class DesignAgentToolsTest {
         AiTool.Rows code = run(read, mine, Map.of("path", JAVA, "line", 100));
         assertThat(code.rows()).hasSize(39).extracting(r -> r.get("line")).contains(99, 101).doesNotContain(100);
         assertThat(code.toString()).doesNotContain("abcd1234");
-        for (String bad : List.of(CRYPTO, HIDE, "backend/src/main/java/com/shop/payment/../common/crypto/Key.java", "backend/src/main/resources/application.yml"))
+        for (String bad : List.of(CRYPTO, HIDE, "backend/src/main/java/com/shop/member/service/AuthService.java", "backend/src/main/java/com/shop/admin/service/AdminAuthService.java", "backend/src/main/java/com/shop/payment/../common/crypto/Key.java", "backend/src/main/resources/application.yml"))
+{
+            assertThat(DesignAgentTools.shown(bad) && !bad.equals(HIDE)).as(bad).isFalse();
             assertThatThrownBy(() -> run(read, mine, Map.of("path", bad, "line", 1))).as(bad).isInstanceOf(AiTool.BadArgument.class);
+        }
         assertThatThrownBy(() -> run(read, talk(), Map.of("path", JAVA, "line", 1))).as("다른 질문").isInstanceOf(AiTool.BadArgument.class);
         run(read, mine, Map.of("path", JAVA, "line", 20));
         run(read, mine, Map.of("path", JAVA, "line", 60));
