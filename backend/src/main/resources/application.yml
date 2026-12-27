@@ -125,6 +125,8 @@ shop:
     customer-open: ${SHOP_AI_CUSTOMER_OPEN:}
     # 고객 사진을 실제 AI 업체에 보내는 스위치. 법무 확인 전에는 켜지 않는다. 꺼져 있으면 가짜 모델에서만 사진 검색이 열린다
     photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
+    # 실제 업체에 보내도 되는 상품 사진(.jpg)만 든 폴더. 올린 사진과 같은 것을 찾아 이 폴더의 파일을 보낸다. 비면 실제 모델의 사진 검색은 닫힌다
+    product-photos: ${SHOP_AI_PRODUCT_PHOTOS:}
     # 고객의 사진 검색을 여는 스위치. false면 가짜 모델이어도 보이지 않는다
     photo-open: ${SHOP_AI_PHOTO_OPEN:true}
     # 아래 둘은 발표 전 임시 안정화 정책이다 (사용자 2026-12-26 08:42). 발표 뒤의 개선 과제:

@@ -167,7 +167,7 @@ public class AiRunService {
         java.util.Set<Stop> out = java.util.EnumSet.noneOf(Stop.class);
         if (props.hiddenChats().contains(d.code())) out.add(Stop.HIDDEN);
         if (d.image() && !props.photoOpen()) out.add(Stop.PHOTO_CLOSED);
-        if (photoLocked(d, props.photoExternalEnabled())) out.add(Stop.PHOTO_NOT_EXTERNAL);
+        if (photoLocked(d, props.photoExternalEnabled() && !productPhotos.isEmpty())) out.add(Stop.PHOTO_NOT_EXTERNAL);
         if (closed(d.forAdmin(), d.vendor(), props.openToCustomers())) out.add(Stop.CUSTOMER_CLOSED);
         return out;
     }
@@ -263,6 +263,7 @@ public class AiRunService {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
             if (!Boolean.TRUE.equals(req.imageSendConfirmed())) throw invalid("Please confirm that this photo can be sent to our AI provider.");
             image = photo(subject, key, req.image());
+            if (!def.vendor().equals("FAKE") && (image = productPhotos.same(image)) == null) throw invalid("We can only search with MONOWAVE product photos right now.");   // 업체에는 골라 둔 파일만 나간다
         }
         AiImage sent = image;
         boolean mine;
@@ -284,6 +285,12 @@ public class AiRunService {
             line.unlock();
         }
     }
+
+    /** 실제 업체에 보내도 되는 상품 사진. 비었으면 실제 모델의 사진 검색은 열리지 않는다 */
+    private com.shop.ai.model.ProductPhotos productPhotos = com.shop.ai.model.ProductPhotos.of(null);
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void productPhotos(@org.springframework.beans.factory.annotation.Value("${shop.ai.product-photos:}") String folder) { this.productPhotos = com.shop.ai.model.ProductPhotos.of(folder); }
 
     /** 지금 사진을 풀고 있는 회원과 관리자 */
     private final java.util.Set<String> reading = java.util.concurrent.ConcurrentHashMap.newKeySet();
