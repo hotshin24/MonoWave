@@ -38,6 +38,11 @@ class MeetingWordsTest {
         assertThat(text(out("sales_stat", row("netSales", 1_234_000L, "orderCnt", 12, "canceled", 50_000, "netSalesDiff", -200_000L, "netSalesDiffRt", "-13.9", "bestDate", "2026-12-24", "bestNetSales", 500_000), cond, 2, List.of(row("date", "2026-12-24"), row("date", "2026-12-25")))))
                 .isEqualTo("12월 19일~25일 순매출은 1,234,000원, 결제된 주문은 12건입니다. 이 기간의 취소·환불은 50,000원입니다. 앞 기간보다 순매출이 200,000원(13.9%) 적습니다. 순매출이 가장 높았던 날은 12월 24일(500,000원)입니다.");
         assertThat(text(out("sales_stat", row("netSales", 0, "orderCnt", 0), cond, 1, List.of(row("date", "2026-12-24"))))).isEqualTo("12월 19일~25일에는 집계된 매출이 없습니다.");
+        // 순매출과 결제 금액의 방향이 다르면 그 까닭까지 말한다
+        Function<long[], String> moved = v -> text(out("sales_stat", row("netSales", 1000L, "orderCnt", 3, "netSalesDiff", v[0], "orderPart", v[1], "perOrderPart", v[2], "cancelPart", v[3]), cond, 1, List.of(row("date", "2026-12-24"))));
+        assertThat(moved.apply(new long[]{600, -700, -400, 1700})).endsWith("앞 기간보다 순매출이 600원 많습니다. 다만 결제 금액은 1,100원 적고, 취소·환불은 1,700원 적습니다. 더 팔아서가 아니라 취소·환불이 줄어서 순매출이 많습니다.");
+        assertThat(moved.apply(new long[]{-600, 1000, 100, -1700})).endsWith("다만 결제 금액은 1,100원 많고, 취소·환불은 1,700원 많습니다. 덜 팔아서가 아니라 취소·환불이 늘어서 순매출이 적습니다.");
+        assertThat(moved.apply(new long[]{600, 700, 100, -200})).endsWith("앞 기간보다 순매출이 600원 많습니다. 결제 금액은 800원 많고, 취소·환불은 200원 많습니다.");
     }
 
     @Test

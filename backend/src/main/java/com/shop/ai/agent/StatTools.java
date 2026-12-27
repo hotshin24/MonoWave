@@ -237,6 +237,11 @@ public class StatTools {
                             "discountDiff", a.discount() - b.discount(), "previousPerOrderAmt", b.perOrder(), "perOrderDiff", a.perOrder() == null || b.perOrder() == null ? null : a.perOrder() - b.perOrder()));
                     SalesCompare.Parts parts = SalesCompare.parts(b.totals(), a.totals());
                     if (parts != null) sum.putAll(row("orderPart", parts.order(), "perOrderPart", parts.perOrder(), "cancelPart", parts.cancel()));
+                    if (parts != null) {   // 순매출만 말하면 덜 팔았는데 더 판 것으로 읽힌다 (12-27 실제 회의: 결제 -11억, 환불 -17억, 순매출 +6억)
+                        long sold = parts.order() + parts.perOrder(), net = a.netSales() - b.netSales();
+                        if (sold < 0 && net > 0) note(cond, "순매출은 늘었지만 결제 금액은 줄었다. 취소·환불이 더 크게 줄어서다. 더 많이 팔았다고 하지 말고 둘을 함께 말한다.");
+                        if (sold > 0 && net < 0) note(cond, "순매출은 줄었지만 결제 금액은 늘었다. 취소·환불이 더 크게 늘어서다. 덜 팔았다고 하지 말고 둘을 함께 말한다.");
+                    }
                     if (q.now().days() != q.before().days()) sum.putAll(row("dailyNetSales", daily(a, q.now()), "previousDailyNetSales", daily(b, q.before())));
                     if (SalesCompare.few(b.totals(), a.totals())) note(cond, "주문이 " + SalesCompare.FEW_ORDERS + "건보다 적은 기간이 있어 비율은 참고만 한다.");
                     now = byChannel(of.apply(q.now()));

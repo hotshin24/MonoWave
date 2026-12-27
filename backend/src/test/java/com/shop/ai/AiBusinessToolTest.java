@@ -340,6 +340,11 @@ class AiBusinessToolTest {
                 .containsEntry("orderPart", -1_500_000L).containsEntry("perOrderPart", 340_000L).containsEntry("cancelPart", -400_000L);
         assertThat((List<Map<String, Object>>) r.summary().get("channels")).hasSize(2).anySatisfy(c -> assertThat(c).containsEntry("netSales", 0L).containsEntry("previousNetSales", 3_000_000L).containsEntry("netSalesDiff", -3_000_000L));
         assertThat(cond(r)).doesNotContainKey("compareNote");
+        // 덜 팔았는데 환불이 줄어 순매출이 는 것을 더 판 것으로 읽지 않게 알린다. 거꾸로도 같다
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 6_000_000, 20, 4_000_000)));
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 늘었지만 결제 금액은 줄었다");
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 8_500_000, 20, 0)));
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 줄었지만 결제 금액은 늘었다");
         // 앞 기간에 주문이 없으면 몫을 만들지 않는다
         when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7));
         Rows zero = run(stat(500), "sales_stat", "compare", "Y");

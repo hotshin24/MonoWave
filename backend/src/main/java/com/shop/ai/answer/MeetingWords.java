@@ -165,6 +165,13 @@ public final class MeetingWords {
         if (s.get("netSalesDiff") instanceof Number d) {
             long n = Ko.num(d);
             b.append(n == 0 ? " 앞 기간과 순매출이 같습니다." : " 앞 기간보다 순매출이 " + Ko.won(Math.abs(n)) + (s.get("netSalesDiffRt") == null ? "" : "(" + s.get("netSalesDiffRt").toString().replace("-", "") + "%)") + (n > 0 ? " 많습니다." : " 적습니다."));
+            // 결제 금액의 차이 = 주문 수의 몫 + 주문당 금액의 몫. 순매출만 말하면 덜 팔았는데 더 판 것으로 읽힌다
+            if (s.get("orderPart") instanceof Number && s.get("perOrderPart") instanceof Number && s.get("cancelPart") instanceof Number) {
+                long sold = Ko.num(s.get("orderPart")) + Ko.num(s.get("perOrderPart")), refund = -Ko.num(s.get("cancelPart"));
+                boolean crossed = n > 0 && sold < 0 || n < 0 && sold > 0;
+                if (sold != 0 && refund != 0) b.append(crossed ? " 다만 결제 금액은 " : " 결제 금액은 ").append(Ko.won(Math.abs(sold))).append(sold > 0 ? " 많고" : " 적고").append(", 취소·환불은 ").append(Ko.won(Math.abs(refund))).append(refund > 0 ? " 많습니다." : " 적습니다.");
+                if (crossed) b.append(n > 0 ? " 더 팔아서가 아니라 취소·환불이 줄어서 순매출이 많습니다." : " 덜 팔아서가 아니라 취소·환불이 늘어서 순매출이 적습니다.");
+            }
         }
         if (s.get("bestDate") != null && o.rows().size() > 1) {
             LocalDate d = LocalDate.parse(s.get("bestDate").toString());
