@@ -79,6 +79,20 @@ public class BatchTools {
         this.clock = clock;
     }
 
+    private static final Param DAYS = Param.number("days", "오늘까지 며칠. 지난주처럼 말로 부르는 기간은 period로", false, 1, 31);
+    private static final Param PERIOD = Param.code("period", "말로 부르는 기간. 어제 YESTERDAY, 지난주 LAST_WEEK(월~일), 이번 주 THIS_WEEK, 지난달 LAST_MONTH, 이번 달 THIS_MONTH. 이번 주와 이번 달은 오늘까지. days와 함께 쓰지 않는다", false,
+            Set.of("YESTERDAY", "LAST_WEEK", "THIS_WEEK", "LAST_MONTH", "THIS_MONTH"));
+
+    /** 조회할 기간. "지난주"를 모델이 최근 7일로 바꾸지 않게 날짜는 서버가 정한다. 매출과 달리 오늘 돈 것도 봐야 해서 이번 주와 이번 달은 오늘까지다 */
+    private static ToolKit.Period span(AiTool.Call c, LocalDate today) {
+        String name = c.code("period");
+        if (name == null) return new ToolKit.Period(today.minusDays(c.number("days", 7) - 1), today);
+        if (c.args().get("days") != null) throw new ToolKit.BadArgument("기간");
+        if (name.equals("YESTERDAY")) return new ToolKit.Period(today.minusDays(1), today.minusDays(1));
+        ToolKit.Period p = StatTools.named(name, today);
+        return name.startsWith("THIS_") ? new ToolKit.Period(p.from(), today) : p;
+    }
+
     public List<AiTool> all() { return integrity == null ? List.of(run(), runs(), stockExceptions(), reconRuns()) : List.of(run(), runs(), stockExceptions(), reconRuns(), dataChecks()); }
 
     /** 작업 이름은 부를 때마다 읽는다. 목록은 작업 행이라 앱이 뜬 뒤 바뀌지 않지만 만들 때 DB를 읽지 않으려는 것이다 */
@@ -249,17 +263,18 @@ public class BatchTools {
     private AiTool runs() {
         return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일. status의 성공은 끝까지 돌았다는 뜻이고 검사 통과가 아니다. 매일 검증과 재고 대사의 결과는 violatedCnt와 unverifiedCnt로 본다", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀, PROBLEM 일부 실패·실패·중단을 한꺼번에", false, RUN_STATUS),
                 ToolKit.yes("checksOnly", "매일 검증과 재고 대사의 실행만 보려면 Y. 분마다 도는 작업에 밀리지 않는다"),
-                Param.number("days", "오늘까지 며칠", false, 1, 31), limit()),
+                DAYS, PERIOD, limit()),
                 "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "violatedCnt", "unverifiedCnt", "verdict"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
+            ToolKit.Period span = span(c, today);
             String status = c.code("status");
-            var p = batches.runsWithResult(c.code("jobCd"), status == null ? null : status.equals(PROBLEM) ? PROBLEM_STATUS : Set.of(status), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));
+            var p = batches.runsWithResult(c.code("jobCd"), status == null ? null : status.equals(PROBLEM) ? PROBLEM_STATUS : Set.of(status), span.from(), span.to(), 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));
             List<JobView> jobs = batches.jobs();
             Map<String, String> names = names(jobs);
             return new Rows(p.items().stream().map(r -> history(r, names.get(r.jobCd))).toList(), p.totalCnt(), Map.of(),
-                    row("from", today.minusDays(c.number("days", 7) - 1), "to", today, "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
+                    row("from", span.from(), "to", span.to(), "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
                             "status", status == null ? "전체" : status.equals(PROBLEM) ? "일부 실패, 실패, 중단" : ToolKit.name(codes, "BATCH_RUN_STATUS", status),
-                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE + notStartedToday(c.code("jobCd"), today, jobs)));
+                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE + (span.to().isBefore(today) ? "" : notStartedToday(c.code("jobCd"), today, jobs))));
         });
     }
 
@@ -279,13 +294,14 @@ public class BatchTools {
     }
 
     private AiTool reconRuns() {
-        return new AiTool("recon_runs", "재고 대사 실행 결과. 최근 것부터. 기본 7일", List.of(Param.number("days", "오늘까지 며칠", false, 1, 31), limit()),
+        return new AiTool("recon_runs", "재고 대사 실행 결과. 최근 것부터. 기본 7일", List.of(DAYS, PERIOD, limit()),
                 "INV_STOCK", Scope.NONE, true, Set.of("runId", "type", "target", "baseDt", "status", "comparedCnt", "differenceCnt", "newExceptionCnt"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
-            var l = exceptions.runs(null, today.minusDays(c.number("days", 7) - 1), today);
+            ToolKit.Period span = span(c, today);
+            var l = exceptions.runs(null, span.from(), span.to());
             return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(r -> row("runId", r.reconciliationRunId, "type", ToolKit.name(codes, "STOCK_EXCEPTION_TYPE", r.reconciliationTypeCd), "target", ToolKit.name(codes, "STOCK_RECONCILIATION_TARGET", r.reconciliationTargetCd),
                     "baseDt", r.reconciliationDt, "status", ToolKit.name(codes, "STOCK_RECONCILIATION_RUN_STATUS", r.reconciliationRunStatusCd), "comparedCnt", r.actualComparisonCnt, "differenceCnt", r.differenceCnt,
-                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size(), Map.of(), row("from", today.minusDays(c.number("days", 7) - 1), "to", today));
+                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size(), Map.of(), row("from", span.from(), "to", span.to()));
         });
     }
 

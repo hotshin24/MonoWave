@@ -365,4 +365,30 @@ class BatchToolsTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> dataChecks(Map.of(), true)).isInstanceOf(IllegalStateException.class);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> dataChecks(Map.of(), true, order)).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    @DisplayName("지난주는 최근 7일이 아니라 월요일~일요일이다. 이번 주와 이번 달은 오늘까지이고, days와 함께 말하면 받지 않는다")
+    void namedPeriods() {
+        BatchAdminService batches = mock(BatchAdminService.class);
+        StockExceptionService exceptions = mock(StockExceptionService.class);
+        when(batches.runsWithResult(any(), any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(new RunPage(1, 20, 0, List.of()));
+        Clock sunday = Clock.fixed(READ_AT.atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault());   // 2026-12-27 일요일
+        var tools = new BatchTools(batches, exceptions, AiCatalog.guides(), mock(CodeCache.class), sunday).all();
+        for (var tool : List.of(tools.get(1), tools.get(3))) {
+            java.util.function.Function<Map<String, Object>, List<Object>> asked = args -> {
+                Map<String, Object> cond = tool.query().run(new Call(new AiSubject.Admin(1, 1), args, null, null)).conditions();
+                return List.of(cond.get("from").toString(), cond.get("to").toString());
+            };
+            assertThat(asked.apply(Map.of("period", "LAST_WEEK"))).as(tool.name()).containsExactly("2026-12-14", "2026-12-20");
+            assertThat(asked.apply(Map.of("period", "THIS_WEEK"))).containsExactly("2026-12-21", "2026-12-27");
+            assertThat(asked.apply(Map.of("period", "LAST_MONTH"))).containsExactly("2026-11-01", "2026-11-30");
+            assertThat(asked.apply(Map.of("period", "THIS_MONTH"))).containsExactly("2026-12-01", "2026-12-27");
+            assertThat(asked.apply(Map.of("period", "YESTERDAY"))).containsExactly("2026-12-26", "2026-12-26");
+            assertThat(asked.apply(Map.of())).containsExactly("2026-12-21", "2026-12-27");
+            assertThat(asked.apply(Map.of("days", 31))).containsExactly("2026-11-27", "2026-12-27");
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> asked.apply(Map.of("period", "LAST_WEEK", "days", 7))).isInstanceOf(com.shop.ai.tool.AiTool.BadArgument.class);
+        }
+        org.mockito.Mockito.verify(exceptions).runs(null, java.time.LocalDate.of(2026, 12, 14), java.time.LocalDate.of(2026, 12, 20));
+        assertThat(tools.get(1).query().run(new Call(new AiSubject.Admin(1, 1), Map.of("period", "LAST_WEEK"), null, null)).conditions().get("note").toString()).doesNotContain("오늘 아직");
+    }
 }
