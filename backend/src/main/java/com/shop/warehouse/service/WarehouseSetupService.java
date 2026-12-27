@@ -346,6 +346,8 @@ public class WarehouseSetupService {
     private void requireNoStock(long id, String what) {
         long n = mapper.countStocksAt(id);
         if (n > 0) throw new BusinessException(ErrorCode.LOCATION_IN_USE, "대표 로케이션으로 쓰는 현재고가 " + n + "건 있어 " + what + " 수 없습니다. 먼저 대표 로케이션을 바꾸세요.", Map.of("stockCnt", n));
+        long shelf = mapper.sumShelfQtyAt(id);
+        if (shelf > 0) throw new BusinessException(ErrorCode.LOCATION_IN_USE, "이 선반에 물건이 " + shelf + "개 있어 " + what + " 수 없습니다. 먼저 옮기거나 실사로 비워 주세요.", Map.of("onHandQty", shelf));
     }
 
     private static WarehouseLocationRow copy(Map<String, Object> m) {

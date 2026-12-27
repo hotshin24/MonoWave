@@ -112,4 +112,9 @@
     <select id="countStocksAt" resultType="long">
         SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
     </select>
+
+    <!-- 선반에 놓인 수량 (4차). 선반 재고를 넣지 않은 창고는 늘 0이다 -->
+    <select id="sumShelfQtyAt" resultType="long">
+        SELECT COALESCE(SUM(ON_HAND_QTY), 0) FROM SCM_LOCATION_STOCK WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
+    </select>
 </mapper>

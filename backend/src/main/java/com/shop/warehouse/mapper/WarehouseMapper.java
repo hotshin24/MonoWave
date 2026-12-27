@@ -44,4 +44,6 @@ public interface WarehouseMapper {
     int updateLocation(WarehouseLocationRow row);
 
     long countStocksAt(@Param("warehouseLocationId") long warehouseLocationId);
+
+    long sumShelfQtyAt(@Param("warehouseLocationId") long warehouseLocationId);
 }

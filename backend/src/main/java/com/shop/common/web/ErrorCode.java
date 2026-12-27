@@ -337,6 +337,17 @@ public enum ErrorCode {
     LOCATION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 로케이션 입력 오류
     LOCATION_DUPLICATE(HttpStatus.CONFLICT),               // 같은 창고에 있는 로케이션 코드
     LOCATION_IN_USE(HttpStatus.CONFLICT),                  // 대표 로케이션으로 쓰는 현재고가 있음
+    ZONE_NOT_FOUND(HttpStatus.NOT_FOUND),                  // 없는 구역 (창고)
+    ZONE_INPUT_INVALID(HttpStatus.BAD_REQUEST),            // 구역 입력 오류
+    ZONE_DUPLICATE(HttpStatus.CONFLICT),                   // 같은 창고에 있는 구역 코드
+    ZONE_IN_USE(HttpStatus.CONFLICT),                      // 구역의 선반에 물건이 남아 중지할 수 없음
+    SHELF_START_BLOCKED(HttpStatus.CONFLICT),              // 선반 재고를 켤 수 없음. 막는 실사, 구역, 차이를 함께 준다
+    SHELF_COUNTING(HttpStatus.CONFLICT),                   // 세는 중이거나 피킹이 잡아 둔 선반
+    STOCKTAKE_NOT_FOUND(HttpStatus.NOT_FOUND),             // 없는 실사
+    STOCKTAKE_INPUT_INVALID(HttpStatus.BAD_REQUEST),       // 실사 입력 오류
+    STOCKTAKE_STATE_CONFLICT(HttpStatus.CONFLICT),         // 지금 실사 상태에서 할 수 없음
+    STOCKTAKE_SELF_CONFIRM(HttpStatus.CONFLICT),           // 센 사람은 확정하거나 다시 세지 못함
+    STOCKTAKE_TOTAL_DIFFERENT(HttpStatus.CONFLICT),        // 선반을 다 더해도 창고 현재고와 다름. 품목마다 사유를 받아 재고 조정과 함께 확정한다
     DECLARED_VALUE_EXCEEDED(HttpStatus.CONFLICT),          // 박스의 상품 값이 300만 원을 넘어 나눠 담아야 함
     DELAY_NOTICE_NOT_ALLOWED(HttpStatus.CONFLICT),         // 지연 안내를 보낼 수 없는 출고 요청 (끝났거나 회원 주문이 아님, 배송)
     SOCIAL_STATE_INVALID(HttpStatus.BAD_REQUEST),          // 소셜 로그인 state가 없음·위조·만료

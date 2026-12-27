@@ -193,6 +193,9 @@ shop:
   inventory:
     closing:
       enabled: ${SHOP_INVENTORY_CLOSING_ENABLED:false}
+  warehouse:
+    shelf:
+      start-enabled: ${SHOP_SHELF_START_ENABLED:false}  # 창고의 선반 재고 켜기. 입고, 출고, 이동, 처분이 선반과 이어지기 전에는 켜지 않는다
   settlement:
     include-fake: ${SHOP_SETTLEMENT_INCLUDE_FAKE:false}  # test 환경과 가짜 PG만 연결한 DB에서만 허용
     temporary-policy-enabled: ${SHOP_SETTLEMENT_TEMPORARY_POLICY_ENABLED:false}

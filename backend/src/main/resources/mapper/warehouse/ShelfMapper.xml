@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 선반 창고 (4차). 잠그는 순서: 실사 작업 → 창고 현재고 → 로케이션(번호 순) → 선반 재고(번호 순) (창고) -->
+<mapper namespace="com.shop.warehouse.mapper.ShelfMapper">
+
+    <!-- 이 용도의 선반이 창고 현재고의 어느 수량에 드는가 (공통코드 로케이션 용도 ATTR1과 같다) -->
+    <sql id="bucket">CASE l.LOCATION_USAGE_CD WHEN 'STORAGE_PICKING' THEN 'NORMAL' WHEN 'PACKING_WAITING' THEN 'NORMAL' WHEN 'INSPECTION_PENDING' THEN 'INSPECTION_PENDING'
+        WHEN 'RETURN_RECEIVING' THEN 'INSPECTION_PENDING' WHEN 'DEFECTIVE' THEN 'DEFECTIVE' WHEN 'HOLD' THEN 'HOLD' END</sql>
+
+    <select id="lockWarehouse" resultType="map">
+        SELECT WAREHOUSE_ID, WAREHOUSE_CD, USE_YN, LOCATION_STOCK_STARTED_AT FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{id} AND DELETED_AT IS NULL
+        <choose><when test="share">FOR SHARE</when><otherwise>FOR UPDATE</otherwise></choose>
+    </select>
+
+    <update id="startWarehouse">
+        UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = #{at}, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy}, UPDATED_AT = #{r.updatedAt}
+         WHERE WAREHOUSE_ID = #{id} AND LOCATION_STOCK_STARTED_AT IS NULL
+    </update>
+
+    <select id="findZones" resultType="map">
+        SELECT z.ZONE_ID, z.WAREHOUSE_ID, z.ZONE_CD, z.ZONE_NM, z.ZONE_KIND_CD, z.FLOOR_VAL, z.PICK_SEQUENCE_SN, z.MAX_PICKER_CNT, z.USE_YN, z.USE_STATUS_CHANGED_AT, z.ZONE_STOP_REASON_CD,
+               z.ZONE_STOP_REASON_CN, z.ROW_VER,
+               (SELECT COUNT(*) FROM SCM_WAREHOUSE_LOCATION l WHERE l.WAREHOUSE_ID = z.WAREHOUSE_ID AND l.ZONE_CD = z.ZONE_CD AND l.USE_YN = 'Y' AND l.DELETED_AT IS NULL) AS LOCATION_CNT
+          FROM SCM_ZONE z WHERE z.WAREHOUSE_ID = #{warehouseId} AND z.DELETED_AT IS NULL ORDER BY z.PICK_SEQUENCE_SN IS NULL, z.PICK_SEQUENCE_SN, z.ZONE_CD
+    </select>
+
+    <sql id="zoneRow">SELECT ZONE_ID, WAREHOUSE_ID, ZONE_CD, ZONE_NM, ZONE_KIND_CD, FLOOR_VAL, PICK_SEQUENCE_SN, MAX_PICKER_CNT, USE_YN, USE_STATUS_CHANGED_AT, ZONE_STOP_REASON_CD, ZONE_STOP_REASON_CN, ROW_VER
+          FROM SCM_ZONE WHERE ZONE_ID = #{id} AND DELETED_AT IS NULL</sql>
+    <select id="lockZone" resultType="com.shop.warehouse.domain.ZoneRow"><include refid="zoneRow"/> FOR UPDATE</select>
+    <select id="findZone" resultType="com.shop.warehouse.domain.ZoneRow"><include refid="zoneRow"/></select>
+
+    <!-- 지운 구역의 코드도 다시 쓰지 않는다 (유일 키) -->
+    <select id="existsZone" resultType="boolean">SELECT EXISTS (SELECT 1 FROM SCM_ZONE WHERE WAREHOUSE_ID = #{warehouseId} AND ZONE_CD = #{zoneCd})</select>
+
+    <insert id="insertZone" useGeneratedKeys="true" keyProperty="zoneId">
+        INSERT INTO SCM_ZONE (WAREHOUSE_ID, ZONE_CD, ZONE_NM, ZONE_KIND_CD, FLOOR_VAL, PICK_SEQUENCE_SN, MAX_PICKER_CNT, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{warehouseId}, #{zoneCd}, #{zoneNm}, #{zoneKindCd}, #{floorVal}, #{pickSequenceSn}, #{maxPickerCnt}, 'Y', #{useStatusChangedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateZone">
+        UPDATE SCM_ZONE SET ZONE_NM = #{zoneNm}, ZONE_KIND_CD = #{zoneKindCd}, FLOOR_VAL = #{floorVal}, PICK_SEQUENCE_SN = #{pickSequenceSn}, MAX_PICKER_CNT = #{maxPickerCnt}, USE_YN = #{useYn},
+               USE_STATUS_CHANGED_AT = #{useStatusChangedAt}, ZONE_STOP_REASON_CD = #{zoneStopReasonCd}, ZONE_STOP_REASON_CN = #{zoneStopReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ZONE_ID = #{zoneId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="sumZoneStock" resultType="long">
+        SELECT COALESCE(SUM(s.ON_HAND_QTY), 0) FROM SCM_WAREHOUSE_LOCATION l JOIN SCM_LOCATION_STOCK s ON s.WAREHOUSE_LOCATION_ID = l.WAREHOUSE_LOCATION_ID
+         WHERE l.WAREHOUSE_ID = #{warehouseId} AND l.ZONE_CD = #{zoneCd}
+    </select>
+
+    <select id="findMissingZones" resultType="string">
+        SELECT DISTINCT l.ZONE_CD FROM SCM_WAREHOUSE_LOCATION l
+         WHERE l.WAREHOUSE_ID = #{warehouseId} AND l.USE_YN = 'Y' AND l.DELETED_AT IS NULL
+           AND NOT EXISTS (SELECT 1 FROM SCM_ZONE z WHERE z.WAREHOUSE_ID = l.WAREHOUSE_ID AND z.ZONE_CD = l.ZONE_CD AND z.USE_YN = 'Y' AND z.DELETED_AT IS NULL)
+         ORDER BY l.ZONE_CD
+    </select>
+
+    <select id="lockLocations" resultType="com.shop.warehouse.domain.ShelfLocation">
+        SELECT l.WAREHOUSE_LOCATION_ID, l.WAREHOUSE_ID, l.LOCATION_CD, l.ZONE_CD, l.USE_YN, <include refid="bucket"/> AS STOCK_BUCKET_CD
+          FROM SCM_WAREHOUSE_LOCATION l WHERE l.DELETED_AT IS NULL
+           AND l.WAREHOUSE_LOCATION_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+         ORDER BY l.WAREHOUSE_LOCATION_ID FOR UPDATE
+    </select>
+
+    <select id="findBuckets" resultType="map">
+        SELECT l.WAREHOUSE_LOCATION_ID, <include refid="bucket"/> AS STOCK_BUCKET_CD FROM SCM_WAREHOUSE_LOCATION l
+         WHERE l.WAREHOUSE_LOCATION_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="findStockLocationIds" resultType="long">
+        SELECT WAREHOUSE_LOCATION_ID FROM SCM_WAREHOUSE_LOCATION
+         WHERE WAREHOUSE_ID = #{warehouseId} AND USE_YN = 'Y' AND DELETED_AT IS NULL AND LOCATION_USAGE_CD &lt;&gt; 'CUSTOMER_GOODS'
+        <if test="zoneCd != null">AND ZONE_CD = #{zoneCd}</if>
+        <if test="ids != null">AND WAREHOUSE_LOCATION_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></if>
+         ORDER BY WAREHOUSE_LOCATION_ID
+    </select>
+
+    <select id="lockStocksAt" resultType="com.shop.warehouse.domain.LocationStockRow">
+        SELECT LOCATION_STOCK_ID, WAREHOUSE_LOCATION_ID, STOCK_LOT_ID, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID, ON_HAND_QTY, PICK_RESERVED_QTY, COUNTING_STOCKTAKE_LINE_ID
+          FROM SCM_LOCATION_STOCK WHERE WAREHOUSE_LOCATION_ID IN <foreach collection="locationIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+         ORDER BY LOCATION_STOCK_ID FOR UPDATE
+    </select>
+
+    <!-- 피킹이 잡아 둔 수량이 있거나 다른 실사가 세는 중이면 0행  -->
+    <update id="markCounting">
+        UPDATE SCM_LOCATION_STOCK SET COUNTING_STOCKTAKE_LINE_ID = #{countingStocktakeLineId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE LOCATION_STOCK_ID = #{locationStockId} AND COUNTING_STOCKTAKE_LINE_ID IS NULL AND PICK_RESERVED_QTY = 0
+    </update>
+
+    <update id="clearCounting">
+        UPDATE SCM_LOCATION_STOCK s JOIN SCM_STOCKTAKE_LINE t ON t.STOCKTAKE_LINE_ID = s.COUNTING_STOCKTAKE_LINE_ID
+           SET s.COUNTING_STOCKTAKE_LINE_ID = NULL, s.ROW_VER = s.ROW_VER + 1, s.UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, s.UPDATED_BY = #{r.updatedBy}, s.UPDATED_AT = #{r.updatedAt}
+         WHERE t.STOCKTAKE_ID = #{stocktakeId} <if test="locationId != null">AND t.WAREHOUSE_LOCATION_ID = #{locationId}</if>
+    </update>
+
+    <insert id="insertStock" useGeneratedKeys="true" keyProperty="locationStockId">
+        INSERT INTO SCM_LOCATION_STOCK (WAREHOUSE_LOCATION_ID, STOCK_LOT_ID, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID, ON_HAND_QTY, PICK_RESERVED_QTY, FIRST_STOCKED_AT, LAST_MOVED_AT, LAST_COUNTED_AT,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{warehouseLocationId}, #{stockLotId}, #{skuId}, #{freebieItemId}, #{supplyItemId}, #{onHandQty}, 0, #{now}, #{now}, #{lastCountedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 실사로 확정한 수량. 바뀌지 않았으면 마지막 실사 일시만 남는다. SET은 왼쪽부터 계산되므로 앞 수량을 보는 칸을 먼저 쓴다 -->
+    <update id="setCounted">
+        UPDATE SCM_LOCATION_STOCK
+           SET LAST_MOVED_AT = CASE WHEN ON_HAND_QTY = #{onHandQty} THEN LAST_MOVED_AT ELSE #{now} END,
+               EMPTIED_AT = CASE WHEN #{onHandQty} > 0 THEN NULL WHEN ON_HAND_QTY = 0 THEN EMPTIED_AT ELSE #{now} END,
+               ON_HAND_QTY = #{onHandQty}, COUNTING_STOCKTAKE_LINE_ID = NULL, LAST_COUNTED_AT = #{lastCountedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE LOCATION_STOCK_ID = #{locationStockId} AND PICK_RESERVED_QTY = 0
+    </update>
+
+    <insert id="insertMovement" useGeneratedKeys="true" keyProperty="stockMovementId">
+        INSERT INTO SCM_STOCK_MOVEMENT (STOCK_LOT_ID, STOCK_MOVEMENT_REASON_CD, FROM_WAREHOUSE_LOCATION_ID, TO_WAREHOUSE_LOCATION_ID, MOVED_QTY, MOVED_AT, MOVED_BY_ADMIN_USER_ID, STOCKTAKE_LINE_ID,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockLotId}, #{stockMovementReasonCd}, #{fromWarehouseLocationId}, #{toWarehouseLocationId}, #{movedQty}, #{movedAt}, #{movedByAdminUserId}, #{stocktakeLineId},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 품목 이름: 판매 상품은 품번·상품명·컬러·사이즈, 사은품과 운영자재는 품목 이름 -->
+    <sql id="itemCols">t.STOCK_LOT_NO, t.UNKNOWN_LOT_YN, t.MANUFACTURED_YM, CASE WHEN t.SKU_ID IS NOT NULL THEN 'SKU' WHEN t.FREEBIE_ITEM_ID IS NOT NULL THEN 'FREEBIE' ELSE 'SUPPLY' END AS ITEM_TYPE_CD,
+        COALESCE(t.SKU_ID, t.FREEBIE_ITEM_ID, t.SUPPLY_ITEM_ID) AS ITEM_ID, k.SKU_NO, y.STYLE_NO, COALESCE(y.STYLE_NM, f.FREEBIE_ITEM_NM, u.SUPPLY_ITEM_NM) AS ITEM_NM, c.COLOR_NM, k.SIZE_CD</sql>
+    <sql id="itemJoin">
+          LEFT JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID LEFT JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID LEFT JOIN PRD_STYLE y ON y.STYLE_ID = yc.STYLE_ID
+          LEFT JOIN PRD_COLOR c ON c.COLOR_ID = yc.COLOR_ID LEFT JOIN SCM_FREEBIE_ITEM f ON f.FREEBIE_ITEM_ID = t.FREEBIE_ITEM_ID LEFT JOIN SCM_SUPPLY_ITEM u ON u.SUPPLY_ITEM_ID = t.SUPPLY_ITEM_ID</sql>
+
+    <sql id="stockWhere">
+          FROM SCM_LOCATION_STOCK s JOIN SCM_WAREHOUSE_LOCATION l ON l.WAREHOUSE_LOCATION_ID = s.WAREHOUSE_LOCATION_ID JOIN SCM_STOCK_LOT t ON t.STOCK_LOT_ID = s.STOCK_LOT_ID <include refid="itemJoin"/>
+         WHERE l.WAREHOUSE_ID = #{warehouseId} AND s.ON_HAND_QTY > 0
+        <if test="zoneCd != null">AND l.ZONE_CD = #{zoneCd}</if>
+        <if test="locationCd != null">AND l.LOCATION_CD = #{locationCd}</if>
+        <if test="itemType == 'SKU' and itemId != null">AND s.SKU_ID = #{itemId}</if>
+        <if test="itemType == 'FREEBIE' and itemId != null">AND s.FREEBIE_ITEM_ID = #{itemId}</if>
+        <if test="itemType == 'SUPPLY' and itemId != null">AND s.SUPPLY_ITEM_ID = #{itemId}</if>
+    </sql>
+
+    <select id="findStocks" resultType="map">
+        SELECT s.LOCATION_STOCK_ID, l.WAREHOUSE_LOCATION_ID, l.LOCATION_CD, l.ZONE_CD, l.LOCATION_USAGE_CD, s.ON_HAND_QTY, s.PICK_RESERVED_QTY, s.LAST_MOVED_AT, s.LAST_COUNTED_AT,
+               CASE WHEN s.COUNTING_STOCKTAKE_LINE_ID IS NULL THEN 'N' ELSE 'Y' END AS COUNTING_YN, <include refid="itemCols"/>
+        <include refid="stockWhere"/> ORDER BY l.LOCATION_CD, s.LOCATION_STOCK_ID LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countStocks" resultType="long">SELECT COUNT(*) <include refid="stockWhere"/></select>
+
+    <select id="findLot" resultType="com.shop.warehouse.domain.ShelfLotRow">
+        SELECT STOCK_LOT_ID, STOCK_LOT_NO, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID FROM SCM_STOCK_LOT WHERE STOCK_LOT_NO = #{lotNo}
+    </select>
+
+    <select id="findLotById" resultType="com.shop.warehouse.domain.ShelfLotRow">
+        SELECT STOCK_LOT_ID, STOCK_LOT_NO, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID FROM SCM_STOCK_LOT WHERE STOCK_LOT_ID = #{id}
+    </select>
+
+    <select id="findUnknownLot" resultType="com.shop.warehouse.domain.ShelfLotRow">
+        SELECT STOCK_LOT_ID, STOCK_LOT_NO, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID FROM SCM_STOCK_LOT
+         WHERE UNKNOWN_LOT_YN = 'Y' AND <choose><when test="itemType == 'SKU'">SKU_ID</when><when test="itemType == 'FREEBIE'">FREEBIE_ITEM_ID</when><otherwise>SUPPLY_ITEM_ID</otherwise></choose> = #{itemId}
+    </select>
+
+    <select id="existsItem" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM
+        <choose><when test="itemType == 'SKU'">PRD_SKU WHERE SKU_ID</when><when test="itemType == 'FREEBIE'">SCM_FREEBIE_ITEM WHERE FREEBIE_ITEM_ID</when><otherwise>SCM_SUPPLY_ITEM WHERE SUPPLY_ITEM_ID</otherwise></choose>
+        = #{itemId})
+    </select>
+
+    <insert id="insertUnknownLot" useGeneratedKeys="true" keyProperty="stockLotId">
+        INSERT INTO SCM_STOCK_LOT (STOCK_LOT_NO, SKU_ID, FREEBIE_ITEM_ID, SUPPLY_ITEM_ID, UNKNOWN_LOT_YN, FIRST_RECEIVED_AT, SHIPMENT_STOP_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockLotNo}, #{skuId}, #{freebieItemId}, #{supplyItemId}, 'Y', #{firstReceivedAt}, 'N', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 실사 -->
+    <insert id="insertStocktake" useGeneratedKeys="true" keyProperty="stocktakeId">
+        INSERT INTO SCM_STOCKTAKE (STOCKTAKE_NO, WAREHOUSE_ID, STOCKTAKE_TYPE_CD, STOCKTAKE_STATUS_CD, ZONE_ID, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stocktakeNo}, #{warehouseId}, #{stocktakeTypeCd}, 'WAITING', #{zoneId}, #{workPriorityCd}, #{targetAt}, #{responsibleAdminUserId}, #{responsibleAssignedAt},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockStocktake" resultType="com.shop.warehouse.domain.StocktakeRow">
+        SELECT STOCKTAKE_ID, STOCKTAKE_NO, WAREHOUSE_ID, STOCKTAKE_TYPE_CD, STOCKTAKE_STATUS_CD, ZONE_ID, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT,
+               CONFIRMED_BY_ADMIN_USER_ID, STARTED_AT, COMPLETED_AT, CANCELED_AT, CANCEL_REASON_CN, ROW_VER
+          FROM SCM_STOCKTAKE WHERE STOCKTAKE_NO = #{no} FOR UPDATE
+    </select>
+
+    <update id="updateStocktake">
+        UPDATE SCM_STOCKTAKE SET STOCKTAKE_STATUS_CD = #{stocktakeStatusCd}, CONFIRMED_BY_ADMIN_USER_ID = #{confirmedByAdminUserId}, STARTED_AT = #{startedAt}, COMPLETED_AT = #{completedAt},
+               CANCELED_AT = #{canceledAt}, CANCEL_REASON_CN = #{cancelReasonCn}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCKTAKE_ID = #{stocktakeId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="maxStocktakeNo" resultType="string">SELECT MAX(STOCKTAKE_NO) FROM SCM_STOCKTAKE WHERE STOCKTAKE_NO LIKE CONCAT(#{prefix}, '%')</select>
+
+    <select id="lockLines" resultType="com.shop.warehouse.domain.StocktakeLineRow">
+        SELECT STOCKTAKE_LINE_ID, STOCKTAKE_ID, WAREHOUSE_LOCATION_ID, STOCK_LOT_ID, BOOK_QTY, COUNT_STARTED_AT, FIRST_COUNTED_QTY, FIRST_COUNTED_AT, FIRST_COUNTED_BY_ADMIN_USER_ID,
+               SECOND_COUNTED_QTY, SECOND_COUNTED_AT, SECOND_COUNTED_BY_ADMIN_USER_ID, CONFIRMED_QTY, LINE_CONFIRMED_AT, STOCK_EXCEPTION_ID
+          FROM SCM_STOCKTAKE_LINE WHERE STOCKTAKE_ID = #{stocktakeId} <if test="locationId != null">AND WAREHOUSE_LOCATION_ID = #{locationId}</if>
+         ORDER BY STOCKTAKE_LINE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertLine" useGeneratedKeys="true" keyProperty="stocktakeLineId">
+        INSERT INTO SCM_STOCKTAKE_LINE (STOCKTAKE_ID, WAREHOUSE_LOCATION_ID, STOCK_LOT_ID, BOOK_QTY, COUNT_STARTED_AT, FIRST_COUNTED_QTY, FIRST_COUNTED_AT, FIRST_COUNTED_BY_ADMIN_USER_ID,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stocktakeId}, #{warehouseLocationId}, #{stockLotId}, #{bookQty}, #{countStartedAt}, #{firstCountedQty}, #{firstCountedAt}, #{firstCountedByAdminUserId},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateLine">
+        UPDATE SCM_STOCKTAKE_LINE SET BOOK_QTY = #{bookQty}, COUNT_STARTED_AT = #{countStartedAt}, FIRST_COUNTED_QTY = #{firstCountedQty}, FIRST_COUNTED_AT = #{firstCountedAt},
+               FIRST_COUNTED_BY_ADMIN_USER_ID = #{firstCountedByAdminUserId}, SECOND_COUNTED_QTY = #{secondCountedQty}, SECOND_COUNTED_AT = #{secondCountedAt},
+               SECOND_COUNTED_BY_ADMIN_USER_ID = #{secondCountedByAdminUserId}, CONFIRMED_QTY = #{confirmedQty}, LINE_CONFIRMED_AT = #{lineConfirmedAt}, STOCK_EXCEPTION_ID = #{stockExceptionId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCKTAKE_LINE_ID = #{stocktakeLineId}
+    </update>
+
+    <delete id="deleteLine">DELETE FROM SCM_STOCKTAKE_LINE WHERE STOCKTAKE_LINE_ID = #{id}</delete>
+
+    <select id="findOpenStocktakesAt" resultType="string">
+        SELECT DISTINCT h.STOCKTAKE_NO FROM SCM_STOCKTAKE_LINE t JOIN SCM_STOCKTAKE h ON h.STOCKTAKE_ID = t.STOCKTAKE_ID
+         WHERE t.WAREHOUSE_LOCATION_ID IN <foreach collection="locationIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND h.STOCKTAKE_STATUS_CD NOT IN ('COMPLETED', 'CANCELED')
+        <if test="exceptId != null">AND h.STOCKTAKE_ID &lt;&gt; #{exceptId}</if>
+        <if test="countingOnly">AND t.COUNT_STARTED_AT IS NOT NULL</if>
+         ORDER BY h.STOCKTAKE_NO LIMIT 10
+    </select>
+
+    <select id="findOpenStocktakes" resultType="string">
+        SELECT STOCKTAKE_NO FROM SCM_STOCKTAKE WHERE WAREHOUSE_ID = #{warehouseId} AND STOCKTAKE_STATUS_CD NOT IN ('COMPLETED', 'CANCELED') ORDER BY STOCKTAKE_ID LIMIT 10
+    </select>
+
+    <sql id="headCols">h.STOCKTAKE_ID, h.STOCKTAKE_NO, h.WAREHOUSE_ID, w.WAREHOUSE_NM, h.STOCKTAKE_TYPE_CD, h.STOCKTAKE_STATUS_CD, z.ZONE_CD, h.WORK_PRIORITY_CD, h.TARGET_AT,
+        h.RESPONSIBLE_ADMIN_USER_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, ca.ADMIN_NM AS CONFIRMED_BY_ADMIN_NM, h.STARTED_AT, h.COMPLETED_AT, h.CANCELED_AT, h.CANCEL_REASON_CN, h.ROW_VER, h.CREATED_AT,
+        CASE WHEN w.LOCATION_STOCK_STARTED_AT IS NULL THEN 'N' ELSE 'Y' END AS SHELF_STARTED_YN,
+        (SELECT COUNT(*) FROM SCM_STOCKTAKE_LINE t WHERE t.STOCKTAKE_ID = h.STOCKTAKE_ID) AS LINE_CNT,
+        (SELECT COUNT(*) FROM SCM_STOCKTAKE_LINE t WHERE t.STOCKTAKE_ID = h.STOCKTAKE_ID AND t.FIRST_COUNTED_QTY IS NOT NULL) AS COUNTED_LINE_CNT</sql>
+    <sql id="headFrom">FROM SCM_STOCKTAKE h JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = h.WAREHOUSE_ID LEFT JOIN SCM_ZONE z ON z.ZONE_ID = h.ZONE_ID
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = h.RESPONSIBLE_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER ca ON ca.ADMIN_USER_ID = h.CONFIRMED_BY_ADMIN_USER_ID</sql>
+    <sql id="headWhere"><where>
+        <if test="warehouses != null">AND h.WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" separator="," close=")">#{w}</foreach></if>
+        <if test="warehouseId != null">AND h.WAREHOUSE_ID = #{warehouseId}</if>
+        <if test="openOnly">AND h.STOCKTAKE_STATUS_CD NOT IN ('COMPLETED', 'CANCELED')</if></where></sql>
+
+    <select id="findStocktake" resultType="map">SELECT <include refid="headCols"/> <include refid="headFrom"/> WHERE h.STOCKTAKE_NO = #{no}</select>
+    <select id="findStocktakes" resultType="map">
+        SELECT <include refid="headCols"/> <include refid="headFrom"/> <include refid="headWhere"/> ORDER BY h.STOCKTAKE_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countStocktakes" resultType="long">SELECT COUNT(*) FROM SCM_STOCKTAKE h <include refid="headWhere"/></select>
+    <select id="findWarehouseOf" resultType="long">SELECT WAREHOUSE_ID FROM SCM_STOCKTAKE WHERE STOCKTAKE_NO = #{no}</select>
+
+    <select id="findLines" resultType="map">
+        SELECT n.STOCKTAKE_LINE_ID, n.WAREHOUSE_LOCATION_ID, l.LOCATION_CD, l.LOCATION_USAGE_CD, n.BOOK_QTY, n.COUNT_STARTED_AT, n.FIRST_COUNTED_QTY, n.FIRST_COUNTED_AT, n.FIRST_COUNTED_BY_ADMIN_USER_ID,
+               a1.ADMIN_NM AS FIRST_COUNTED_BY_ADMIN_NM, n.SECOND_COUNTED_QTY, n.SECOND_COUNTED_AT, a2.ADMIN_NM AS SECOND_COUNTED_BY_ADMIN_NM, n.CONFIRMED_QTY, n.STOCK_EXCEPTION_ID,
+               CASE WHEN n.BOOK_QTY IS NOT NULL AND n.FIRST_COUNTED_QTY &lt;&gt; n.BOOK_QTY AND n.SECOND_COUNTED_QTY IS NULL THEN 'Y' ELSE 'N' END AS RECOUNT_YN, <include refid="itemCols"/>
+          FROM SCM_STOCKTAKE_LINE n JOIN SCM_WAREHOUSE_LOCATION l ON l.WAREHOUSE_LOCATION_ID = n.WAREHOUSE_LOCATION_ID JOIN SCM_STOCK_LOT t ON t.STOCK_LOT_ID = n.STOCK_LOT_ID <include refid="itemJoin"/>
+          LEFT JOIN SYS_ADMIN_USER a1 ON a1.ADMIN_USER_ID = n.FIRST_COUNTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER a2 ON a2.ADMIN_USER_ID = n.SECOND_COUNTED_BY_ADMIN_USER_ID
+         WHERE n.STOCKTAKE_ID = #{stocktakeId} ORDER BY l.LOCATION_CD, n.STOCKTAKE_LINE_ID
+    </select>
+
+    <!-- 창고 현재고와 견줌 -->
+    <select id="findStockId" resultType="long">SELECT STOCK_ID FROM INV_STOCK WHERE WAREHOUSE_ID = #{warehouseId} AND SKU_ID = #{skuId}</select>
+    <select id="lockSkuStocks" resultType="long">SELECT STOCK_ID FROM INV_STOCK WHERE WAREHOUSE_ID = #{warehouseId} ORDER BY STOCK_ID FOR UPDATE</select>
+    <select id="lockFreebieStocks" resultType="long">SELECT FREEBIE_STOCK_ID FROM INV_FREEBIE_STOCK WHERE WAREHOUSE_ID = #{warehouseId} ORDER BY FREEBIE_STOCK_ID FOR UPDATE</select>
+    <select id="lockSupplyStocks" resultType="long">SELECT SUPPLY_STOCK_ID FROM INV_SUPPLY_STOCK WHERE WAREHOUSE_ID = #{warehouseId} ORDER BY SUPPLY_STOCK_ID FOR UPDATE</select>
+
+    <!-- 선반 쪽과 현재고 쪽을 한 줄씩 모아 (창고, 품목, 수량 구분)으로 더한다. warehouseId가 없으면 선반 재고를 켰고 선반 행이 하나라도 있는 창고 전부(매일 검증) -->
+    <sql id="scope"><choose><when test="warehouseId != null">= #{warehouseId}</when><otherwise>IN (SELECT w.WAREHOUSE_ID FROM SCM_WAREHOUSE w WHERE w.LOCATION_STOCK_STARTED_AT IS NOT NULL
+        AND EXISTS (SELECT 1 FROM SCM_WAREHOUSE_LOCATION wl JOIN SCM_LOCATION_STOCK ws ON ws.WAREHOUSE_LOCATION_ID = wl.WAREHOUSE_LOCATION_ID WHERE wl.WAREHOUSE_ID = w.WAREHOUSE_ID))</otherwise></choose></sql>
+    <sql id="compared">
+        SELECT x.WAREHOUSE_ID, x.ITEM_TYPE_CD, x.ITEM_ID, x.STOCK_BUCKET_CD, SUM(x.SHELF_QTY) AS SHELF_QTY, SUM(x.STOCK_QTY) AS STOCK_QTY FROM (
+            SELECT l.WAREHOUSE_ID, CASE WHEN s.SKU_ID IS NOT NULL THEN 'SKU' WHEN s.FREEBIE_ITEM_ID IS NOT NULL THEN 'FREEBIE' ELSE 'SUPPLY' END AS ITEM_TYPE_CD,
+                   COALESCE(s.SKU_ID, s.FREEBIE_ITEM_ID, s.SUPPLY_ITEM_ID) AS ITEM_ID, COALESCE(<include refid="bucket"/>, 'CUSTOMER_GOODS') AS STOCK_BUCKET_CD, s.ON_HAND_QTY AS SHELF_QTY, 0 AS STOCK_QTY
+              FROM SCM_LOCATION_STOCK s JOIN SCM_WAREHOUSE_LOCATION l ON l.WAREHOUSE_LOCATION_ID = s.WAREHOUSE_LOCATION_ID WHERE s.ON_HAND_QTY > 0 AND l.WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'SKU', SKU_ID, 'NORMAL', 0, NORMAL_QTY FROM INV_STOCK WHERE NORMAL_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'SKU', SKU_ID, 'INSPECTION_PENDING', 0, INSPECTION_PENDING_QTY FROM INV_STOCK WHERE INSPECTION_PENDING_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'SKU', SKU_ID, 'DEFECTIVE', 0, DEFECTIVE_QTY FROM INV_STOCK WHERE DEFECTIVE_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'SKU', SKU_ID, 'HOLD', 0, HOLD_QTY FROM INV_STOCK WHERE HOLD_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'FREEBIE', FREEBIE_ITEM_ID, 'NORMAL', 0, NORMAL_QTY FROM INV_FREEBIE_STOCK WHERE NORMAL_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'FREEBIE', FREEBIE_ITEM_ID, 'DEFECTIVE', 0, DEFECTIVE_QTY FROM INV_FREEBIE_STOCK WHERE DEFECTIVE_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+            UNION ALL SELECT WAREHOUSE_ID, 'SUPPLY', SUPPLY_ITEM_ID, 'NORMAL', 0, NORMAL_QTY FROM INV_SUPPLY_STOCK WHERE NORMAL_QTY > 0 AND WAREHOUSE_ID <include refid="scope"/>
+        ) x GROUP BY x.WAREHOUSE_ID, x.ITEM_TYPE_CD, x.ITEM_ID, x.STOCK_BUCKET_CD HAVING SUM(x.SHELF_QTY) &lt;&gt; SUM(x.STOCK_QTY)
+    </sql>
+
+    <select id="findDifferences" resultType="map">
+        SELECT d.*, k.SKU_NO FROM (<include refid="compared"/>) d LEFT JOIN PRD_SKU k ON d.ITEM_TYPE_CD = 'SKU' AND k.SKU_ID = d.ITEM_ID ORDER BY d.ITEM_TYPE_CD, d.ITEM_ID, d.STOCK_BUCKET_CD LIMIT #{limit}
+    </select>
+
+    <!-- 매일 검증. 규칙마다 어긋난 행의 이름을 ref로 준다 -->
+    <sql id="rule">
+        <choose>
+            <when test="rule == 'SHELF_STOCK_SUM'">
+                <bind name="warehouseId" value="null"/>
+                SELECT CONCAT('창고 ', d.WAREHOUSE_ID, ' ', d.ITEM_TYPE_CD, ' ', d.ITEM_ID, ' ', d.STOCK_BUCKET_CD, ' 선반 ', d.SHELF_QTY, ' 현재고 ', d.STOCK_QTY) AS ref FROM (<include refid="compared"/>) d
+            </when>
+            <when test="rule == 'SHELF_MOVEMENT_SUM'">
+                SELECT CONCAT('선반 재고 ', s.LOCATION_STOCK_ID) AS ref FROM SCM_LOCATION_STOCK s
+                 WHERE s.ON_HAND_QTY &lt;&gt; (SELECT COALESCE(SUM(m.MOVED_QTY), 0) FROM SCM_STOCK_MOVEMENT m WHERE m.STOCK_LOT_ID = s.STOCK_LOT_ID AND m.TO_WAREHOUSE_LOCATION_ID = s.WAREHOUSE_LOCATION_ID)
+                                      - (SELECT COALESCE(SUM(m.MOVED_QTY), 0) FROM SCM_STOCK_MOVEMENT m WHERE m.STOCK_LOT_ID = s.STOCK_LOT_ID AND m.FROM_WAREHOUSE_LOCATION_ID = s.WAREHOUSE_LOCATION_ID)
+            </when>
+            <when test="rule == 'SHELF_COUNTING_OVERDUE'">
+                SELECT CONCAT('실사 줄 ', t.STOCKTAKE_LINE_ID) AS ref FROM SCM_LOCATION_STOCK s JOIN SCM_STOCKTAKE_LINE t ON t.STOCKTAKE_LINE_ID = s.COUNTING_STOCKTAKE_LINE_ID WHERE t.COUNT_STARTED_AT &lt; #{before}
+            </when>
+            <when test="rule == 'SHELF_COUNTING_CLOSED'">
+                SELECT CONCAT('선반 재고 ', s.LOCATION_STOCK_ID) AS ref FROM SCM_LOCATION_STOCK s JOIN SCM_STOCKTAKE_LINE t ON t.STOCKTAKE_LINE_ID = s.COUNTING_STOCKTAKE_LINE_ID
+                  JOIN SCM_STOCKTAKE h ON h.STOCKTAKE_ID = t.STOCKTAKE_ID WHERE h.STOCKTAKE_STATUS_CD IN ('COMPLETED', 'CANCELED') OR t.WAREHOUSE_LOCATION_ID &lt;&gt; s.WAREHOUSE_LOCATION_ID OR t.STOCK_LOT_ID &lt;&gt; s.STOCK_LOT_ID
+            </when>
+            <when test="rule == 'SHELF_BOOK_MISSING'">
+                SELECT CONCAT('실사 줄 ', t.STOCKTAKE_LINE_ID) AS ref FROM SCM_STOCKTAKE_LINE t JOIN SCM_STOCKTAKE h ON h.STOCKTAKE_ID = t.STOCKTAKE_ID JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = h.WAREHOUSE_ID
+                 WHERE t.COUNT_STARTED_AT IS NOT NULL AND t.BOOK_QTY IS NULL AND (h.STOCKTAKE_TYPE_CD &lt;&gt; 'FULL' OR t.COUNT_STARTED_AT > w.LOCATION_STOCK_STARTED_AT)
+            </when>
+        </choose>
+    </sql>
+    <select id="countCheck" resultType="long">SELECT COUNT(*) FROM (<include refid="rule"/>) r</select>
+    <select id="check" resultType="string">SELECT r.ref FROM (<include refid="rule"/>) r ORDER BY r.ref LIMIT #{limit}</select>
+</mapper>
