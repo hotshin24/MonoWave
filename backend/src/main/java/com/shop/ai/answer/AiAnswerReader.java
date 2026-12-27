@@ -278,7 +278,7 @@ public class AiAnswerReader {
             }
             if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
         }
-        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
+        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
         if (claimed && text.isEmpty()) {
@@ -321,8 +321,15 @@ public class AiAnswerReader {
         }
     }
 
+    /** 이번에 설계 기록을 읽고 설명하는 답인가 (설계·아키텍처 검토만 그 도구를 가진다). 까닭과 지난 결정이 본업의 말이라 업무 자료의 답과 다르게 본다. 수는 그대로 맞댄다 */
+    private static boolean explains(Map<String, Outcome> evidence, Rules rules) {
+        return rules.forAdmin() && !rules.meeting() && evidence.values().stream().anyMatch(o -> o.ok() && o.tool().equals("read_doc") && !o.rows().isEmpty());
+    }
+
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
+        if (explains(evidence, rules)) return Overreach.explaining(text) || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict")))
+                || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group())));
         return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text.replaceAll("(?i)\\bthe only (?=\\w+ made of )", "the "), evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || Totals.partAsWhole(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || unmarked(text, evidence.values()) || Overreach.judged(assumed(text, evidence.values()))
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }

@@ -359,13 +359,18 @@ final class Completion {
 
     /** @param also 문장마다 더 볼 검사. 참이면 뺀다 */
     static Shown shown(String text, Collection<Outcome> evidence, Map<String, String> labels, java.util.function.Predicate<String> also) {
+        return without(text, s -> also.test(quoted(s, evidence)) || !mayShow(s, evidence, labels));
+    }
+
+    /** 글에서 이런 문장만 뺀 것 */
+    static Shown without(String text, java.util.function.Predicate<String> drop) {
         StringBuilder b = new StringBuilder();
         boolean removed = false;
         Matcher m = Pattern.compile("[^.!?。！？\\n]*(?:(?:[.](?=[0-9A-Za-z])|[.!?。！？])[^.!?。！？\\n]*)*?(?:[.!?。！？]+[\"'”’)]*(?=\\s|$)|\\n|$)").matcher(text);
         while (m.find()) {
             String s = m.group();
             if (s.isEmpty()) continue;
-            if (s.isBlank() || !(also.test(quoted(s.strip(), evidence)) || !mayShow(s.strip(), evidence, labels))) b.append(s);
+            if (s.isBlank() || !drop.test(s.strip())) b.append(s);
             else {
                 removed = true;
                 if (s.endsWith("\n")) b.append('\n');

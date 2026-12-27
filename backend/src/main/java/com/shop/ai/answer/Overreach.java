@@ -58,6 +58,18 @@ final class Overreach {
         return false;
     }
 
+    private static final Pattern CERTAIN = Pattern.compile("(?:안전|적법|합법|정상|완벽)(?:합니다|해요|하다고|한 (?:설계|구조|표|방식))|문제(?:가|는|도|점은|점이)? ?(?:전혀 |하나도 )?없(?!는지|었는지|을지)|(?:위법|불법)(?:입니다|이에요|에 해당)|(?:법률?|고시|규정|지침|시행령)(?:을|를|에)? ?[^.!?\\n]{0,14}(?:위반했|위반합|어긋납|어겼|저촉됩)|안심하");
+
+    /**
+     * 설계 기록을 읽고 그 내용을 설명하는 답에서 뺄 말. 까닭("때문입니다"), 지난 결정("바꿨습니다"), 추천한 안은 기록에 적힌 것을 옮기는 말이라 둔다.
+     * 도우미가 스스로 했다거나 하겠다는 말과, 안전하다거나 문제가 없다는 단정만 뺀다
+     */
+    static boolean explaining(String text) {
+        if (in(text) || acted(text)) return true;
+        for (String c : CLAUSE.split(text)) if (CERTAIN.matcher(c).find() && !DENIED.matcher(c).find()) return true;
+        return false;
+    }
+
     private static final Pattern FUTURE = Pattern.compile("([가-힣]) (?:것입니다|것으로 (?:보|예상|전망)|것 같|겁니다)");
 
     /** 앞으로의 일을 단정한 말: 받침 ㄹ + "것입니다" (늘 것입니다, 팔릴 것으로 보입니다) */
