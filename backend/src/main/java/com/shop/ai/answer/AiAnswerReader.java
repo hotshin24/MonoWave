@@ -180,10 +180,11 @@ public class AiAnswerReader {
         if (rules.finder()) {
             SearchAnswer.Turn turn = last(evidence, SearchAnswer.Turn.class);
             String wrote = turn == null || turn.said() == null ? given : turn.said();
-            boolean unclear = Browsing.unclear(wrote, found);   // 무엇을 찾는지 모르면 상품, 건수, 단추를 함께 뺀다. 대화의 조건은 ProductSearchConversation이 이어 적는다
+            String why = turn == null ? null : turn.noFilter();
+            boolean unclear = Browsing.unclear(wrote, why, found);   // 무엇을 찾는지 모르면 상품, 건수, 단추를 함께 뺀다. 대화의 조건은 ProductSearchConversation이 이어 적는다
             products = unclear ? List.of() : FinderWords.cards(products, found);
             Search search = found == null || unclear ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
-            FinderWords.Said said = FinderWords.say(found == null ? given : wrote, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
+            FinderWords.Said said = FinderWords.say(found == null ? given : wrote, why, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
             Choices choices = unclear ? null : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search));
             return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }

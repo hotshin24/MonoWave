@@ -95,7 +95,8 @@ class FindTools {
                         Param.no("askToRemove", "Required filters the shopper may want to drop: " + KINDS.replace("|", ", ") + ", GENDER, MAX_PRICE", false, some(KINDS + "|GENDER|MAX_PRICE", 5)),
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
-                        Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC"))),
+                        Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC")),
+                        Param.code("noFilter", "Only when you give no filter at all, say why. BROWSE: the shopper wants to look around, or wants ideas for an occasion, place, weather or feeling. NOT_SOLD: the shopper wants a thing no category here covers. UNCLEAR: you cannot tell what they want", false, Set.of("BROWSE", "NOT_SOLD", "UNCLEAR"))),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run);
     }
@@ -200,7 +201,7 @@ class FindTools {
         used.put("sort", r.state().sort().name());
         if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + x.value()).toList()));
         if (!r.notApplied().isEmpty()) used.put("cannotFilterBy", String.join(", ", r.notApplied()));
-        return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r, c.talk().said()));
+        return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r, c.talk().said(), c.code("noFilter")));
     }
 
     /** 서버가 고객의 글에서 직접 읽는 종류  */

@@ -31,8 +31,10 @@ class BrowsingTest {
         return new ProductSearch.Result(s, List.of(), 239, 239, List.of(COAT), true, 0, List.of(), List.of(), Map.of(), List.of(), null, removed);
     }
 
-    private static AiAnswer answer(String asked, ProductSearch.Result r) {
-        Outcome o = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 9, 0), List.of(Map.of("styleNo", "MW26FWCT101", "styleNm", "Wool Coat")), Map.of(), Map.of(), 239, true, new SearchAnswer.Turn(r, asked), null);
+    private static AiAnswer answer(String asked, ProductSearch.Result r) { return answer(asked, null, r); }
+
+    private static AiAnswer answer(String asked, String noFilter, ProductSearch.Result r) {
+        Outcome o = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 9, 0), List.of(Map.of("styleNo", "MW26FWCT101", "styleNm", "Wool Coat")), Map.of(), Map.of(), 239, true, new SearchAnswer.Turn(r, asked, noFilter), null);
         return AiAnswerReader.read("{\"text\":\"We found 239 styles.\",\"checkPoints\":[],\"tables\":[],\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}],\"choices\":{\"question\":\"Which size?\",\"options\":[{\"kind\":\"SIZE\",\"value\":\"M\"},{\"kind\":\"SIZE\",\"value\":\"L\"}]}}", PROMPT + asked, Map.of("r1", o), FINDER);
     }
 
@@ -56,6 +58,20 @@ class BrowsingTest {
         assertThat(a.products()).extracting(AiAnswer.Product::styleNo).containsExactly("MW26FWCT101");
         assertThat(a.search().totalCount()).isEqualTo(239);
         assertThat(a.text()).startsWith("Here are some of our styles.").doesNotContain("match");
+    }
+
+    @Test
+    @DisplayName("뜻은 모델이 읽는다: 낱말표에 없는 말도 모델이 둘러본다고 읽으면 상품을 보이고, 팔지 않는 것이라고 읽으면 되묻는다. 조건이 있으면 모델의 말로 바뀌지 않는다")
+    void modelReads() {
+        AiAnswer trip = answer("다음 주에 여행 가는데 편하게 입을 만한 옷 추천해 줘", "BROWSE", result(SearchState.EMPTY, List.of()));
+        assertThat(trip.products()).hasSize(1);
+        assertThat(trip.text()).doesNotContain("match");
+        AiAnswer no = answer("anything like an umbrella", "NOT_SOLD", result(SearchState.EMPTY, List.of()));
+        assertThat(no.products()).isEmpty();
+        assertThat(no.search()).isNull();
+        assertThat(no.text()).isEqualTo(FinderWords.NOT_SOLD);
+        assertThat(answer("What's new?", "UNCLEAR", result(SearchState.EMPTY, List.of())).products()).isEmpty();
+        assertThat(answer("a coat", "NOT_SOLD", result(SearchState.EMPTY.set(Kind.CATEGORY, List.of("OUTER/COAT"), true), List.of())).products()).hasSize(1);
     }
 
     @Test

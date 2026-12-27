@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  */
 final class FinderWords {
 
-    static final String HELP = "I can search our products by category, color, size, material and price. What are you looking for?", FAILED = "We couldn't load the details. Please try again.";
+    static final String NOT_SOLD = "We don't have a category for that. I can search our products by category, color, size, material and price. What are you looking for?", HELP = "I can search our products by category, color, size, material and price. What are you looking for?", FAILED = "We couldn't load the details. Please try again.";
     private static final Pattern MATERIALS = Pattern.compile("(?i)\\b(?:materials?|fabrics?|made (?:of|from|out of)|composition)\\b"), MEASUREMENTS = Pattern.compile("(?i)\\b(?:measure\\w*|dimensions?|(?:how|too) (?:long|wide)|lengths?|widths?|chest|sleeves?|waist|inseam)\\b"),
             STOCK = Pattern.compile("(?i)\\b(?:in stock|stock|available|availability|sold out)\\b");
 
@@ -39,12 +39,15 @@ final class FinderWords {
     record Said(String text, Table table) {}
 
     /** @param asked 고객이 이번에 쓴 글 @param compared 마지막으로 성공한 견줌 @param info 마지막으로 성공한 상품 정보. 부르지 않았거나 실패했으면 null */
-    static Said say(String asked, Result found, Outcome compared, Outcome info, Map<String, String> labels) {
+    static Said say(String asked, Result found, Outcome compared, Outcome info, Map<String, String> labels) { return say(asked, null, found, compared, info, labels); }
+
+    /** @param noFilter 조건 없이 찾은 까닭 (SearchAnswer.Turn) */
+    static Said say(String asked, String noFilter, Result found, Outcome compared, Outcome info, Map<String, String> labels) {
         List<Map<String, Object>> two = compared == null ? List.of() : compared.rows(), one = info == null ? List.of() : info.rows();
         if (found != null) {
             Said c = two.size() < 2 ? new Said("", null) : compare(two, labels);
             String missing = found.notApplied().isEmpty() ? "" : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
-            if (Browsing.unclear(asked, found)) return new Said(((c.text().isEmpty() ? HELP : c.text()) + missing).strip(), c.table());
+            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP) + missing).strip(), c.table());
             return new Said((ShopTalk.result(found) + missing + " " + c.text()).strip(), c.table());
         }
         if (two.size() > 1) return compare(two, labels);
