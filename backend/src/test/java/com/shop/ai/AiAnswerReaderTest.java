@@ -275,7 +275,7 @@ class AiAnswerReaderTest {
         Outcome o = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("cm", 58, "heightCm", 188, "a", 96, "b", 175)), Map.of(), Map.of(), 1, false);
         java.util.function.Function<String, AiAnswer> r = s -> AiAnswerReader.read("{\"text\":\"" + s + "\"}", "", Map.of("r1", o), general);
         for (String s : List.of("Choose size M.", "Take the M.", "We suggest M.", "Pick a medium.", "Order one size up.", "Size up for a looser look.", "Take your usual size.", "It runs true to size.", "M fits most people.", "M should be fine for you.",
-                "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s)).as(s).isNull();
-        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s)).as(s).isNotNull();
+                "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s).text()).as(s).doesNotContain(s).startsWith("No fit is listed");   // 버린 자리는 서버가 상품 자료로 쓴다 (SizeFactsTest)
+        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s).text()).as(s).isEqualTo(s);
     }
 }

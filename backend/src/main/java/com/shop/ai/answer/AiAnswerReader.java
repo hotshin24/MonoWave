@@ -199,6 +199,17 @@ public class AiAnswerReader {
             Choices choices = unclear ? null : ShopKo.say(tongue, found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search)));
             return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }
+        // 사이즈 도우미: 실측 표는 서버가 원본에서 늘 붙이고, 보고 있는 그 상품의 카드는 붙이지 않는다
+        Outcome sized = rules.general() ? lastOf(evidence, "product_info") : null;
+        Map<String, Object> info = sized == null || sized.rows().isEmpty() ? null : sized.rows().getFirst();
+        if (info != null) {
+            products.clear();
+            tables.clear();
+            Table measured = SizeFacts.table(info);
+            if (measured != null) tables.add(measured);
+            used.clear();
+            evidence.forEach((ref, o) -> { if (o == sized) used.add(ref); });
+        }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
@@ -281,6 +292,11 @@ public class AiAnswerReader {
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
+        // 버린 글의 자리는 서버가 상품 자료로 쓴다. 검사는 그대로이고, 버린 글과 함께 온 확인할 점과 되묻기도 보이지 않는다
+        if (info != null && (advised || text.isEmpty() || !ok.text(text) || !Materials.supported(text, given + " " + sized.rows() + " " + sized.conditions()))) {
+            points.clear();
+            return new AiAnswer(SizeFacts.text(info, given), tables, links, points, drafts, products, sources, List.of());
+        }
         if (claimed && text.isEmpty()) {
             boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null;
             text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");

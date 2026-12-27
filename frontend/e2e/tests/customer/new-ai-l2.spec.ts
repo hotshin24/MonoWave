@@ -53,6 +53,10 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await d.getByRole("button", { name: "How does it fit?" }).click();
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     await expect(d.getByText("Test model answer (no external AI is called)")).toBeVisible();
+    // 실측 표는 모델의 글과 상관없이 서버가 상품 자료에서 붙인다
+    const facts = d.getByRole("article", { name: "AI answer" }).getByRole("table", { name: "Garment measurements, laid flat" });
+    await expect(facts.locator("tbody tr")).toHaveCount(sizes.length);
+    for (const [size, cm] of sizes) await expect(facts.locator("tbody tr").filter({ has: page.getByRole("cell", { name: size, exact: true }) })).toContainText(String(cm));
     await shot(page, "live_size");
     expect(sent.some((x) => x.includes("/fit-notes/FIT"))).toBe(true);
     expect(sent.filter((x) => x.includes(mine.toFixed(1)))).toEqual([]);

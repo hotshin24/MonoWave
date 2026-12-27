@@ -180,12 +180,18 @@ class SizeBoundaryDbTest {
     }
 
     @Test
-    @DisplayName("일반 설명이 고객 한 사람에게 말하거나 맞는다고 하면 그 글은 보이지 않는다")
+    @DisplayName("일반 설명이 고객 한 사람에게 말하거나 맞는다고 하면 그 글은 보이지도 저장되지도 않고, 서버가 상품 자료로 답한다")
     void generalOnly() throws Exception {
         int n = 0;
         for (String said : List.of("Size M will fit you.", "Your size is L.", "Go with a size L.", "It suits your body.", "I recommend size M.")) {
             answer(said);
-            assertThat(finished(member(1), note(member(1), "general-" + n++, COAT, "FIT"))).as(said).isEqualTo("FAILED");
+            String token = member(1), run = note(token, "general-" + n++, COAT, "FIT");
+            assertThat(finished(token, run)).as(said).isEqualTo("SUCCEEDED");
+            JsonNode shown = json(send(get("/api/members/ai/runs/" + run).header("Authorization", token)), 200).path("answer");
+            assertThat(shown.toString()).as("그 말은 나가지 않고 서버가 상품 자료로 쓴 글과 실측 표가 나간다").doesNotContain(said, "Please see the details below.").contains("Listed fit: ", "Garment measurements, laid flat");
+            assertThat(shown.path("tables").size()).isEqualTo(1);
+            assertThat(shown.path("products").size()).isZero();
+            assertThat(everythingStored()).as("저장도 하지 않는다").doesNotContain(said);
         }
     }
 
