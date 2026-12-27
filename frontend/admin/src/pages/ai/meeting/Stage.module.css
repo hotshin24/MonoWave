@@ -693,15 +693,12 @@
     grid-column: 1 / -1;
   }
 
+  /* 상품 이름이 길면 옆 칸의 안내("이어지는 회의")가 눌려 겹치므로 상품 줄은 제 줄을 쓴다 */
   .talk > .who2 {
-    grid-column: 1;
     min-height: 32px;
   }
 
   .askBox form > .subject {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: center;
     margin: 0;
   }
 

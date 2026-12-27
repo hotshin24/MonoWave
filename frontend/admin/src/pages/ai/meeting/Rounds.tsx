@@ -78,7 +78,7 @@ export function AskBox({ v, next, lost, again, busy, styleNos, styleNo, onStyle,
             {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.slice(0, few).map(radio)}{styleNos.length > few && <details open={!!styleNo && styleNos.indexOf(styleNo) >= few || undefined}><summary>다른 상품 고르기 {styleNos.length - few}개</summary>{styleNos.slice(few).map(radio)}</details>}</fieldset>}
             <div className={styles.sendRow}>
               <label className={form.field}><span>{label}</span>
-                <textarea className={form.control} rows={1} placeholder={label} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
+                <textarea className={form.control} rows={1} placeholder={label} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} required /></label>
               <button type="submit" className={page.search} disabled={busy || !!lost || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
               {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
               {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}
