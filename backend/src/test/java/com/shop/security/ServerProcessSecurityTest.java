@@ -216,7 +216,7 @@ class ServerProcessSecurityTest {
         // 죽은 실행이 잡은 돈을 다시 켠 서버도 센다: 남은 한도가 한 건 몫보다 조금 모자라면 다른 회원도 묻지 못한다
         String where = " WHERE CODE_CD = 'CUSTOMER_DAILY_COST_LIMIT'", limit = "UPDATE SYS_CODE SET ATTR1_VAL = ?" + where;
         String old = jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE" + where, String.class);
-        assertThat(jdbc.update(limit, reserved.multiply(new java.math.BigDecimal("1.9")).toPlainString())).isEqualTo(1);
+        assertThat(jdbc.update(limit, reserved.multiply(new java.math.BigDecimal("1.9")).setScale(4, java.math.RoundingMode.DOWN).toPlainString())).isEqualTo(1);
         HttpResponse<String> over = ask(b.token(), "black coat");
         assertThat(over.statusCode()).as(over.body()).isEqualTo(429);
         jdbc.update(limit, old);
