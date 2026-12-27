@@ -63,11 +63,12 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     /**
      * 서버가 실제로 쓰는 숨김. 비었거나 잘못 적은 배포 설정은 기본 숨김을 유지한다. 유효한 목록은 적은 도우미만 숨긴다. 모르는 이름이 있으면(철자가 틀림, "none") 잘못 적은 것으로 보고 기본값도 함께 숨긴다.
      * "NONE"은 FAKE 모델 시험에서만 허용한다. 실제 모델에서는 기본 숨김을 유지한다
+     * 실제 모델에서 숨길 도우미가 하나도 없으면 1:1 도우미가 아닌 VIRTUAL_CUSTOMER 하나만 적는다. 빈 값과 구별되는, 일부러 적은 "모두 엶"이다
      * @param known 이 서버가 아는 도우미의 코드
      */
     AiProperties closed(java.util.Set<String> known) {
         java.util.List<String> hide = model != null && model.mode() == AiModelSettings.Mode.FAKE && hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of()
-                : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !known.containsAll(hiddenChats) ? HIDDEN : java.util.List.<String>of()).stream()).distinct().toList();
+                : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !hiddenChats.stream().allMatch(x -> known.contains(x) || x.equals("VIRTUAL_CUSTOMER")) ? HIDDEN : java.util.List.<String>of()).stream()).distinct().toList();
         return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText, noDailyLimitMembers, noDailyLimitAdmins);
     }
 

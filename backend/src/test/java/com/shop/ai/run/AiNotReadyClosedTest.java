@@ -112,6 +112,9 @@ class AiNotReadyClosedTest {
             assertThat(hide).as("\"" + v + "\"").containsAll(AiProperties.HIDDEN);
         }
         assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "SALES_ANALYST")).closed(known).hiddenChats()).containsExactly("SALES_ANALYST");
+        // 실제 모델에서 모두 열 때 일부러 적는 값: 1:1 도우미는 하나도 숨기지 않고, 잘못 적은 이름과 함께면 기본값으로 닫힌다
+        assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "VIRTUAL_CUSTOMER")).closed(known).hiddenChats()).containsExactly("VIRTUAL_CUSTOMER");
+        assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "VIRTUAL_CUSTOMER,stylist")).closed(known).hiddenChats()).containsAll(AiProperties.HIDDEN);
     }
 
     private AiSubject me() { return new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class)); }
