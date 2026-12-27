@@ -236,6 +236,11 @@ targetAmt	목표 금액	원
 neededQtyChangeRt	목표에 필요한 주문 변화 (예상 아님)	%
 neededQty	목표에 필요한 수량 (예상 아님)	개
 fromFirstPlanAmt	첫째 안과의 차이	원
+sameQtySalesAmt	주문이 그대로일 때 판매가 합계 (가정)	원
+sameQtyDiffAmt	주문이 그대로일 때 기준값과의 차이 (가정)	원
+sameQtyDiffRt	주문이 그대로일 때 차이 비율 (가정)	%
+sameQtyAfterCostAmt	주문이 그대로일 때 원가를 뺀 금액 (가정)	원
+sameQtyAfterCostDiffAmt	주문이 그대로일 때 원가를 뺀 금액의 차이 (가정)	원
 breakEvenRt	매출이 그대로이려면 필요한 주문 증가	%
 costRt	원가율 (가정)	%
 afterCostAmt	원가를 뺀 금액 (가정)	원
