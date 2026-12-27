@@ -301,6 +301,28 @@ class ProductFinderSentDbTest {
     }
 
     @Test
+    @DisplayName("한 화면에서 어떤 분류의 상품을 모두 숨기면 그 화면의 질문에는 그 분류 이름도 나가지 않고, 다른 화면의 질문에는 나간다")
+    void categoryOfThisScreen() {
+        String outer = "STYLE_ID IN (SELECT * FROM (SELECT s.STYLE_ID FROM PRD_STYLE s JOIN PRD_CATEGORY c USING (CATEGORY_ID) WHERE c.CATEGORY_PATH_KEY_VAL='OUTER' OR c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/%') x)";
+        List<Long> shown = jdbc.queryForList("SELECT STYLE_ID FROM PRD_STYLE WHERE MOBILE_WEB_EXPOSURE_YN='Y' AND " + outer, Long.class);
+        assertThat(shown).isNotEmpty();
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='N' WHERE " + outer);
+        try {
+            for (SalesChannel ch : SalesChannel.values()) {
+                vendor.bodies.clear();
+                ask(ch, null, "입을 만한 것 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+                String first = JSON.readTree(vendor.bodies.getFirst()).at("/messages/0/content").toString();
+                assertThat(first).as(ch + " 분류 목록이 있다").contains("[Categories: ", "TOP/KNIT Knitwear");
+                if (ch == SalesChannel.MOBILE_WEB) assertThat(first).doesNotContain("OUTER", "Coat");
+                else assertThat(first).as(ch.name()).contains("OUTER/COAT Coat");
+                log("모바일에서 겉옷을 모두 숨김, 물은 화면 " + ch);
+            }
+        } finally {
+            for (long id : shown) jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_ID=?", id);
+        }
+    }
+
+    @Test
     @DisplayName("회원의 실제 암호문을 풀면 나오는 이메일, 전화번호, 주소, 공동현관 비밀번호가 업체로 가는 글, 서버 기록, 저장한 질문과 답 어디에도 없다")
     void contactsStayHere(org.springframework.boot.test.system.CapturedOutput output) {
         Map<String, Object> d = jdbc.queryForMap("SELECT EMAIL_ENC, MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID=1");
