@@ -28,6 +28,36 @@
          ORDER BY STAT_DT, FIELD(JOIN_CHANNEL_CD, 'PC', 'MOBILE_WEB', 'APP')
     </select>
 
+    <!-- 도우미의 가입·탈퇴 통계: calcMembers와 같은 사건·빈 날짜·채널, 현재 상태와 등급은 읽지 않는다. -->
+    <select id="findMemberMovements" resultType="map">
+        SELECT STAT_DT, JOIN_CHANNEL_CD, JOIN_CNT, WITHDRAWAL_CONFIRMED_CNT
+          FROM SYS_STAT_DAILY_MEMBER
+         WHERE STAT_DT BETWEEN #{from} AND #{to}
+         ORDER BY STAT_DT, FIELD(JOIN_CHANNEL_CD, 'PC', 'MOBILE_WEB', 'APP')
+    </select>
+
+    <select id="calcMemberMovements" resultType="map">
+        WITH dates AS (
+            SELECT DATE_ADD(CAST(#{from} AS DATE),INTERVAL (n.ord - 1) DAY) dt
+              FROM JSON_TABLE(IF(#{from} &lt;= #{to},CONCAT('[0',REPEAT(',0',DATEDIFF(#{to},#{from})),']'),'[]'),
+                              '$[*]' COLUMNS(ord FOR ORDINALITY)) n
+        ), channels AS (
+            SELECT 'PC' AS ch UNION ALL SELECT 'MOBILE_WEB' UNION ALL SELECT 'APP'
+        ), events AS (
+            SELECT DATE(m.JOINED_AT) dt,a.JOIN_CHANNEL_CD ch,'J' k FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.JOINED_AT &gt;= #{from} AND m.JOINED_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+            UNION ALL
+            SELECT DATE(m.WITHDRAWN_AT),a.JOIN_CHANNEL_CD,'W' FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID=m.MEMBER_ID
+             WHERE m.TEST_ACCOUNT_YN='N' AND m.WITHDRAWN_AT &gt;= #{from} AND m.WITHDRAWN_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to},INTERVAL 1 DAY)),#{until})
+
+        ), event_counts AS (
+            SELECT dt,ch,SUM(k='J') j,SUM(k='W') w FROM events GROUP BY dt,ch
+        )
+        SELECT d.dt AS STAT_DT,c.ch AS JOIN_CHANNEL_CD,COALESCE(e.j,0) JOIN_CNT,COALESCE(e.w,0) WITHDRAWAL_CONFIRMED_CNT
+          FROM dates d CROSS JOIN channels c LEFT JOIN event_counts e ON e.dt=d.dt AND e.ch=c.ch
+         ORDER BY d.dt,FIELD(c.ch,'PC','MOBILE_WEB','APP')
+    </select>
+
     <select id="findMemberJoins" resultType="map">
         SELECT STAT_DT, SUM(JOIN_CNT) AS JOIN_CNT
           FROM SYS_STAT_DAILY_MEMBER

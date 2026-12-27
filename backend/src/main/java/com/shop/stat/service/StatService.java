@@ -88,6 +88,20 @@ public class StatService {
         return memberRows(period(from, to, props.maxMemberDays()), channel(channel));
     }
 
+    /** 가입·탈퇴만 필요한 도우미 내부 조회. 전체 통계와 같은 저장/실시간 경계 및 채널을 쓴다. */
+    @Transactional
+    public List<Map<String, Object>> memberMovements(LocalDate from, LocalDate to, String channel) {
+        Period p = period(from, to, props.maxMemberDays());
+        String ch = channel(channel);
+        LocalDate liveFrom = liveFrom(JOB_STAT, p);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : mapper.findMemberMovements(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1)))
+            out.add(row(r, false));
+        if (liveFrom != null)
+            for (Map<String, Object> r : mapper.calcMemberMovements(liveFrom, p.to(), now())) out.add(row(r, true));
+        return out.stream().filter(m -> ch == null || ch.equals(m.get("joinChannelCd"))).toList();
+    }
+
     public record SourceRange(LocalDate from, LocalDate to) {}
     public record Coverage(List<LocalDate> missingDates, LocalDate liveDate, List<SourceRange> statisticsOnlyRanges) {
         public Coverage(List<LocalDate> missingDates, LocalDate liveDate) {

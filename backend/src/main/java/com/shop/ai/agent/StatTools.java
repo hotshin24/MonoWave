@@ -287,7 +287,7 @@ public class StatTools {
                 "SYS_STAT_MEMBER", Scope.NONE, false, Set.of("date", "joinCnt", "withdrawnCnt"), MAX_DAYS, c -> {
             Period p = asked(c, MAX_DAYS);
             String ch = c.code("channel");
-            List<Map<String, Object>> raw = asked(() -> stats.members(p.from(), p.to(), ch));
+            List<Map<String, Object>> raw = asked(() -> stats.memberMovements(p.from(), p.to(), ch));
             List<Map<String, Object>> rows = new ArrayList<>();
             raw.stream().collect(Collectors.groupingBy(r -> (LocalDate) r.get("statDt"), TreeMap::new, Collectors.toList()))
                     .forEach((d, l) -> rows.add(row("date", d, "joinCnt", add(l, "joinCnt"), "withdrawnCnt", add(l, "withdrawalConfirmedCnt"))));

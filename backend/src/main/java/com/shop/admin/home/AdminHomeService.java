@@ -89,7 +89,7 @@ public class AdminHomeService {
             c.put("RETURN_WAITING", returns.waitingCount(scopes.contains(-1L) ? null : scopes));
         }
         // 창고 이동에서 모자라 취소할지 정해야 하는 이동
-        if (perms.contains("ORD_ORDER:READ")) c.put("TRANSFER_SHORTAGE", moves.shortages(1, 1).totalCnt());
+        if (perms.contains("ORD_ORDER:READ")) c.put("TRANSFER_SHORTAGE", moves.countTransfers(new com.shop.admin.query.AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, false, true), List.of(-1L)));
         if (perms.contains("DLV_SHIPMENT:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
             List<Long> ws = scopes.contains(-1L) ? null : scopes;
@@ -107,11 +107,11 @@ public class AdminHomeService {
             c.put("STOCK_EXCEPTION", mapper.countCheckingExceptionsCapped(scopes.contains(-1L) ? null : scopes));
         }
         if (perms.contains("PRD_STYLE:READ")) {
-            c.put("STYLE_INSPECTION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null), 1, 1).totalCnt());
-            c.put("STYLE_REVISION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "MODIFICATION_REQUESTED", null, null, null), 1, 1).totalCnt());
+            c.put("STYLE_INSPECTION", styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null)));
+            c.put("STYLE_REVISION", styles.count(adminUserId, new StyleAdminService.Search(null, null, null, "MODIFICATION_REQUESTED", null, null, null)));
         }
         if (perms.contains("PRD_PRICE_CHANGE:READ"))
-            c.put("PRICE_APPROVAL", prices.list(adminUserId, "ACTIVE", null, true, null, null, null, 1, 1).totalCnt());
+            c.put("PRICE_APPROVAL", prices.count(adminUserId, "ACTIVE", null, true, null, null, null));
         return new Todo(today, mapper.roleNames(adminUserId), c);
     }
 

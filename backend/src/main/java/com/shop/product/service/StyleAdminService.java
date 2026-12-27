@@ -589,6 +589,18 @@ public class StyleAdminService {
     public Page list(long adminUserId, Search s, Integer page, Integer size) {
         int sz = size == null ? PAGE_SIZE_DEFAULT : Math.max(1, Math.min(size, PAGE_SIZE_MAX));
         int pg = page == null ? 1 : Math.max(1, page);
+        StyleAdminRows.ListFilter f = listFilter(adminUserId, s);
+        long total = mapper.countStyles(f);
+        List<Map<String, Object>> items = total == 0 ? List.of() : mapper.listStyles(f, (pg - 1) * sz, sz);
+        return new Page(pg, sz, total, items);
+    }
+
+    /** 목록과 같은 담당 브랜드·검색 조건으로 건수만 읽는다. */
+    public long count(long adminUserId, Search s) {
+        return mapper.countStyles(listFilter(adminUserId, s));
+    }
+
+    private StyleAdminRows.ListFilter listFilter(long adminUserId, Search s) {
         StyleAdminRows.ListFilter f = new StyleAdminRows.ListFilter();
         f.adminUserId = adminUserId;
         f.now = LocalDateTime.now(clock);
@@ -599,9 +611,7 @@ public class StyleAdminService {
         f.saleStatus = blank(s.saleStatus());
         f.mdAdminId = s.mdAdminId();
         f.keyword = blank(s.keyword());
-        long total = mapper.countStyles(f);
-        List<Map<String, Object>> items = total == 0 ? List.of() : mapper.listStyles(f, (pg - 1) * sz, sz);
-        return new Page(pg, sz, total, items);
+        return f;
     }
 
     /** 화면이 고를 값 : 사이즈는 관리 분류가 쓰는 사이즈 체계 그룹 모두, 그 밖은 상품 컬럼에 연결된 그룹과 세탁 기호·측정 부위·회원 등급 */

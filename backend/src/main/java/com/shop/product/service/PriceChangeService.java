@@ -782,10 +782,22 @@ public class PriceChangeService {
     public Page list(long adminUserId, String status, String approval, boolean waitingForMe, LocalDateTime from, LocalDateTime to, String styleNo,
                      int page, int size) {
         int sz = Math.min(Math.max(size, 1), 100), pg = Math.max(page, 1);
-        String no = styleNo == null || styleNo.isBlank() ? null : styleNo.trim().toUpperCase();
-        var f = new PriceChangeMapper.RequestFilter(adminUserId, LocalDateTime.now(clock), status, approval, waitingForMe ? adminUserId : null,
-                from, to, no, sz, (pg - 1) * sz);
+        var f = requestFilter(adminUserId, status, approval, waitingForMe, from, to, styleNo, sz, (pg - 1) * sz);
         return new Page(pg, sz, mapper.countRequests(f), mapper.findRequests(f));
+    }
+
+    /** 목록과 같은 권한·대기 조건으로 건수만 읽는다. */
+    @Transactional(readOnly = true)
+    public long count(long adminUserId, String status, String approval, boolean waitingForMe,
+                      LocalDateTime from, LocalDateTime to, String styleNo) {
+        return mapper.countRequests(requestFilter(adminUserId, status, approval, waitingForMe, from, to, styleNo, 1, 0));
+    }
+
+    private PriceChangeMapper.RequestFilter requestFilter(long adminUserId, String status, String approval, boolean waitingForMe,
+                                                          LocalDateTime from, LocalDateTime to, String styleNo, int size, int offset) {
+        String no = styleNo == null || styleNo.isBlank() ? null : styleNo.trim().toUpperCase();
+        return new PriceChangeMapper.RequestFilter(adminUserId, LocalDateTime.now(clock), status, approval, waitingForMe ? adminUserId : null,
+                from, to, no, size, offset);
     }
 
     /** 관리자 스타일 가격 행  */
