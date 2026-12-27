@@ -41,7 +41,8 @@ class SizeWordsTest {
             "Can I wear it over a dress?", "How soft is it?", "What season is this for?", "Is the fabric thick or thin?", "Will the seams scratch?", "Is there a pocket inside the lining?",
             "How long does it take to dry?", "Does this run small?", "주머니 안쪽도 안감이 있나요?", "바람이 잘 통하나요?", "세탁하면 줄어드나요?", "캐주얼하게 입기 좋나요?", "벨트 없이 입어도 되나요?", "코트 끝단이 어디까지 와요?", "실제로 보면 색이 어두운가요?",
             "S랑 M 총장 차이가 큰가요?",
-            "Can I wear this open?", "Is there a warmer version of this?", "Do I need to steam it before wearing?", "What's the best way to fold this?", "How is the pocket lined?", "Is the fabric noisy when I walk?", "Would it be itchy without a layer under it?", "Are the shoulders padded?", "What do the measurements mean?", "이거 반팔 위에 입어도 되나요?", "제가 집에서 세탁해도 되나요?", "이 옷은 안에 뭘 입는 게 좋나요?", "지퍼가 부드럽게 올라가나요?", "바지 기장은 어떻게 재나요?", "니트가 무거워서 늘어나지는 않나요?", "가죽 부분은 어떻게 관리하나요?", "코트 깃을 세워서 입을 수 있나요?"})
+            "Can I wear this open?", "Is there a warmer version of this?", "Do I need to steam it before wearing?", "What's the best way to fold this?", "How is the pocket lined?", "Is the fabric noisy when I walk?", "Would it be itchy without a layer under it?", "Are the shoulders padded?", "What do the measurements mean?", "이거 반팔 위에 입어도 되나요?", "제가 집에서 세탁해도 되나요?", "이 옷은 안에 뭘 입는 게 좋나요?", "지퍼가 부드럽게 올라가나요?", "바지 기장은 어떻게 재나요?", "니트가 무거워서 늘어나지는 않나요?", "가죽 부분은 어떻게 관리하나요?", "코트 깃을 세워서 입을 수 있나요?",
+            "Is the waist adjustable?", "Does the coat fit loose in the shoulders?", "Is the back long?", "Is the waist high?", "Are the shoulders wide?", "Are the legs wide or narrow?", "How wide is the chest?", "Is this good for cold and wet days?", "Is the neck tight?", "Is it lined in the back?", "이 코트 어깨선이 넓은가요?", "이 바지 통이 넓나요?"})
     @DisplayName("옷을 묻는 말은 보낸다")
     void send(String q) { assertThat(kind(q)).as(q).isEqualTo(Kind.SEND); }
 
@@ -68,7 +69,8 @@ class SizeWordsTest {
             "옷이 다 끼는데 괜찮아요?", "Would it suit someone round?", "Is it forgiving?", "I never fit in M", "위는 L 아래는 S 입어요", "안 맞을까 봐 걱정돼요", "작은데 어떡하죠?", "I have none that fit", "Should I get L since I am large?",
             "Is this okay after an operation?", "좀 큰데 이거 맞나요?", "긴데 짧을까요?", "round in front, ok?", "the front of me sticks out", "low waist high hips", "thick up here", "두꺼운 몸", "앞이 많이 나왔는데", "위아래가 달라요", "저는 큰데",
             "좀 커요", "넓은 사람", "짧은 다리", "안 잠겨요", "단추가 안 잠기는데", "늘 끼어요", "loose clothes only, anything tight hurts", "tight clothes hurt",
-            "Could I be a little wider at the shoulders?", "Do I look round in front?", "Am I too big for this?", "Would I look shorter in it?", "Do I need more room in front?", "What if I am round?", "Is bigger okay?", "How do I look in it?", "Should I be smaller to wear this?", "Can we be bigger than M?", "Will it fit if wide in front?", "Do I fit in this?", "제가 앞이 큰데 입어도 되나요?", "저는 위가 큰가요?", "앞이 많이 나오면 안 맞나요?", "위쪽이 크면 불편할까요?", "제가 입으면 짧을까요?", "내가 넓어 보일까요?", "Would we fall out of this?", "Does my shape work with it?", "Can we look bigger?"})
+            "Could I be a little wider at the shoulders?", "Do I look round in front?", "Am I too big for this?", "Would I look shorter in it?", "Do I need more room in front?", "What if I am round?", "Is bigger okay?", "How do I look in it?", "Should I be smaller to wear this?", "Can we be bigger than M?", "Will it fit if wide in front?", "Do I fit in this?", "제가 앞이 큰데 입어도 되나요?", "저는 위가 큰가요?", "앞이 많이 나오면 안 맞나요?", "위쪽이 크면 불편할까요?", "제가 입으면 짧을까요?", "내가 넓어 보일까요?", "Would we fall out of this?", "Does my shape work with it?", "Can we look bigger?",
+            "Will this close if the chest is big?", "Does this fit when the waist is wide?", "Is this ok for wide and heavy?", "Does it look good on big?", "Is it made for bigger than M?", "Is this for the wide?", "Will it zip over a big front?", "Is the coat enough for wide shoulders and short legs?", "Would this work with a big back?", "Is this coat good if legs are short?", "이 옷 크고 넓은데도 맞나요?", "이 코트 뒤가 넓으면 끼나요?", "이 바지 짧은 다리에도 맞나요?", "이 옷 배가 나와도 맞나요?", "이 니트 넓은 어깨에도 맞나요?", "옷이 자주 끼는데 이건 괜찮아요?", "바지가 다 짧은데 이건 길까요?", "이 코트 앞이 나와도 잠기나요?", "Is it okay to wear when pregnant?", "Can I wear it after the hospital?", "Can I wear it with a cast?", "Can I wear this if it is hard to raise the arms?", "Can I raise the arms easily? it is hard now", "입을 때 팔 들기 어려운데 편한가요?", "I want it to hide the front", "I need the waist to be big", "I want the shoulders to look small", "I prefer it to cover the back", "이 코트로 가릴 수 있을까요?", "이 옷 입으면 작아 보일까요?", "이 옷이 넓은 허리에 맞나요?", "Which size covers the waist best?", "Can I choose L since the waist is wide?", "Should I size up because the hips are big?", "Should I buy L as the chest is large?", "Do the clothes always fit tight here?", "Is the fit ok since the legs are long?"})
     @DisplayName("수 없이 몸을 말한 글, 돌려 말한 글, 모르는 낱말이나 그림 글자가 든 글도 보내지 않는다")
     void body(String q) { assertThat(kind(q)).as(q).isIn(Kind.BODY, Kind.UNSURE); }
 
@@ -104,5 +106,33 @@ class SizeWordsTest {
         }
         for (String who : List.of("저는 ", "제가 ", "나는 ")) for (String how : List.of("big", "wide", "round", "heavy")) for (String end : List.of("한데 맞나요?", "인데 이 옷 입어도 되나요?", " 편인가요?")) assertThat(kind(who + how + end)).isIn(Kind.BODY, Kind.UNSURE);
         for (String q : List.of("M이랑 L 차이가 뭐예요?", "M이면 여유가 있나요?", "이 coat 두꺼워요?")) assertThat(kind(q)).as(q).isEqualTo(Kind.SEND);
+    }
+
+    @Test
+    @DisplayName("옷의 부위인 척 조건이나 까닭으로 말한 몸은 보내지 않는다. 옷의 부위를 바로 묻는 것은 된다")
+    void bodyAsGarmentPart() {
+        List<String> forms = List.of("Will this close if the %1$s is %2$s?",
+                "Is this ok since the %1$s is %2$s?",
+                "Does it fit when the %1$s are %2$s?",
+                "Is this good with the %1$s %2$s?",
+                "Should I buy M as the %1$s is %2$s?",
+                "Can I wear it even though the %1$s is %2$s?",
+                "Is it fine, the %1$s is %2$s?",
+                "The %1$s is %2$s, does this fit?",
+                "Is it ok? The %1$s is %2$s.",
+                "Would it work on a %2$s %1$s?",
+                "Is this for %2$s %1$s?",
+                "Does it hide the %1$s?",
+                "Is this comfortable for the %1$s?",
+                "Does this suit %2$s?",
+                "I want this for the %1$s which is %2$s.",
+                "Do these fit the %2$s %1$s?",
+                "Can it make the %1$s look %2$s?",
+                "How would it look on the %2$s?",
+                "Does it look %2$s on the %1$s?",
+                "Will the %1$s look %2$s in it?");
+        for (String f : forms) for (String place : List.of("shoulders", "waist", "chest", "hips", "back", "legs", "arms", "neck")) for (String how : List.of("wide", "big", "short", "long", "small", "thick"))
+            assertThat(kind(f.formatted(place, how))).as(f).isIn(Kind.BODY, Kind.UNSURE);
+        for (String q : List.of("Are the shoulders wide?", "Is the waist high?", "How wide is the chest?")) assertThat(kind(q)).as(q).isEqualTo(Kind.SEND);
     }
 }
