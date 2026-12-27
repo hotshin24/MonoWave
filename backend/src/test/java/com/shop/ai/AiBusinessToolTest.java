@@ -70,6 +70,8 @@ class AiBusinessToolTest {
         when(stats.productCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
         when(mapper.memberDates(any(), any())).thenAnswer(a -> stats.members(a.getArgument(0), a.getArgument(1), null).stream()
                 .map(r -> (LocalDate) r.get("statDt")).distinct().map(d -> Map.<String, Object>of("STAT_DT", d, "CREATED_DT", d.plusDays(1))).toList());
+        // 도우미는 한도 없이 끝까지 읽는 조회를 쓴다. 같은 자료에서 온다
+        when(stats.products(any(), any(), any(), anyInt(), org.mockito.ArgumentMatchers.isNull())).thenAnswer(a -> stats.products(a.getArgument(0), a.getArgument(1), a.getArgument(2), a.getArgument(3, Integer.class)));
         // 도우미는 가입과 탈퇴만 읽는 조회를 쓴다. 같은 자료에서 온다
         when(stats.memberMovements(any(), any(), any())).thenAnswer(a -> stats.members(a.getArgument(0), a.getArgument(1), a.getArgument(2)));
         when(stats.memberCoverage(any(), any())).thenAnswer(a -> coverage.memberCoverage(a.getArgument(0), a.getArgument(1)));
@@ -319,7 +321,7 @@ class AiBusinessToolTest {
         assertThat(r.rows().get(0)).containsEntry("soldQty", 10L).containsEntry("returnedQty", 3L).containsEntry("netQty", 5L);
         assertThat(r.rows().get(1)).containsEntry("netQty", -1L);
         assertThat(r.summary()).containsEntry("soldQty", 14L).containsEntry("returnedQty", 8L).containsEntry("netQty", 4L);
-        assertThat(cond(r).get("note").toString()).contains("netQty만 취소와 반품을 뺀");
+        assertThat(cond(r).get("note").toString()).contains("(netQty)만 취소와 반품을 뺀");
     }
 
     private static Map<String, Object> item(long id, long amt) {
@@ -526,6 +528,11 @@ class AiBusinessToolTest {
     void productOrder() {
         when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0), goods(3, 4, 3000, 0, 4)));
         when(stats.products(eq(day("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 9, 9500, 0, 0), goods(4, 7, 8000, 0, 0)));
+        // 많이 팔린 것: 수량과 금액의 1위가 다르면 둘 다 준다. 다 읽지 못했으면 1위도 전체 수도 말하지 않는다
+        assertThat(run(stat(500), "product_stat").summary()).extractingByKeys("topByQty", "topBySales").extracting(m -> ((Map<?, ?>) m).get("styleNo")).containsExactly("MW26FWCT002", "MW26FWCT001");
+        Rows cut = run(stat(3), "product_stat");
+        assertThat(cut.summary()).doesNotContainKeys("topByQty", "topBySales");
+        assertThat(cond(cut).get("note").toString()).contains("3개까지만 읽었다");
         assertThat(order(run(stat(500), "product_stat", "sortBy", "QTY"))).containsExactly("MW26FWCT002", "MW26FWCT001", "MW26FWCT003");
         Rows back = run(stat(500), "product_stat", "sortBy", "RETURN");
         assertThat(order(back)).containsExactly("MW26FWCT003", "MW26FWCT001");

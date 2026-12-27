@@ -183,6 +183,8 @@ assumedProfitAmt	매출총이익 (가정)	원
 assumedProfitRt	매출총이익률 (가정)	%
 assumedProfitDiffAmt	매출총이익 차이 (가정)	원
 assumedProfitRtDiff	매출총이익률 차이 (가정)	%p
+topByQty	판매 수량 1위	
+topBySales	판매 금액 1위	
 decidedAt	결재 시각	
 withdrawn	철회함	
 state	적용 상태	

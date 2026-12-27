@@ -466,22 +466,22 @@ public class StatTools {
                 Param.code("sortBy", "큰 순서. 없으면 판매 금액. 판매 수량 QTY, 순판매 수량 NET_QTY, 반품 RETURN, 취소 CANCEL, 앞 기간보다 늘어난 금액 UP, 줄어든 금액 DOWN", false, SORTS.keySet()));
         params.addAll(sameAgainst());
         params.add(ToolKit.limit());
-        return ToolKit.tool("product_stat", "상품 판매. 없으면 판매 금액(할인 전)이 큰 순이고 sortBy로 바꾼다. 분류나 품번으로 좁힐 수 있다. 비교하면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
+        return ToolKit.tool("product_stat", "상품 판매. 줄은 판매 금액(할인 전)이 큰 순이고 sortBy로 바꾼다. 수량이 가장 많은 것(topByQty)과 금액이 가장 큰 것(topBySales)은 늘 함께 준다: 둘은 다를 수 있다. 분류나 품번으로 좁힐 수 있다. 비교하면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
                 params,
-                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "returnedQty", "netQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt", "movers", "returnedRt", "canceledRt"), ToolKit.MAX_ROWS, c -> {
+                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "returnedQty", "netQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt", "movers", "topByQty", "topBySales", "returnedRt", "canceledRt"), ToolKit.MAX_ROWS, c -> {
             Period p = asked(c, Math.min(MAX_DAYS, props.maxProductDays()));
             String g = Objects.requireNonNullElse(c.code("groupBy"), "STYLE");
-            int all = props.productLimitMax();
+            int all = Math.max(stats.readAll(), props.productLimitMax());   // 화면의 한도까지만 읽으면 그 수를 전체라고 말하게 된다
             String category = c.text("category"), sort = c.code("sortBy"), no = c.code("styleNo");
             if (no != null && !g.equals("STYLE")) throw new BadArgument("품번과 묶음");
             List<String> paths = category == null ? null : stats.categoryPaths(category.strip());
             if (paths != null && paths.isEmpty()) return Found.none(conditions(p, "category", category.strip(), "note", "그런 이름의 분류가 없다. 분류 이름을 다시 묻는다."));
             boolean moved = "UP".equals(sort) || "DOWN".equals(sort);
-            java.util.function.Function<Period, List<Map<String, Object>>> read = q -> asked(() -> paths == null ? stats.products(q.from(), q.to(), g, all) : stats.products(q.from(), q.to(), g, all, paths));
+            java.util.function.Function<Period, List<Map<String, Object>>> read = q -> asked(() -> stats.products(q.from(), q.to(), g, all, paths));
             List<Map<String, Object>> raw = read.apply(p);
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
-                    "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. netQty만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
+                    "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. 순판매 수량(netQty)만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 " + all + "개까지만 읽었다. 팔린 상품이 모두 몇 개인지와 전체 합계는 알 수 없다.")));
             if (category != null) cond.put("category", category.strip());
             if (sort != null) cond.put("sortBy", SORTS.get(sort) + (moved ? " 순" : "이 많은 순"));
             LocalDate blind = asked(() -> stats.lastWithoutReturns(p.from(), p.to()));
@@ -551,6 +551,15 @@ public class StatTools {
             Map<String, Object> sum = whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt"),
                     "returnedQty", blind != null ? null : add(raw, "returnedQty"), "netQty", blind != null ? null : add(raw, "orderQty") - add(raw, "canceledQty") - add(raw, "returnedQty")) : row();
             if (movers != null) sum.put("movers", movers);
+            if (no == null && whole) {   // "많이 팔렸다"는 수량으로도 금액으로도 읽힌다. 한쪽만 주면 그것을 답으로 말한다
+                java.util.function.Function<Map<String, Object>, Map<String, Object>> one = r -> {
+                    Map<String, Object> m = row("name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", num(r.get("orderAmt")));
+                    if (g.equals("STYLE")) m.put("styleNo", r.get("keyCd"));
+                    return m;
+                };
+                raw.stream().filter(r -> num(r.get("orderQty")) > 0).max(Comparator.comparingLong(r -> num(r.get("orderQty")))).ifPresent(r -> sum.put("topByQty", one.apply(r)));
+                raw.stream().filter(r -> num(r.get("orderAmt")) > 0).max(Comparator.comparingLong(r -> num(r.get("orderAmt")))).ifPresent(r -> sum.put("topBySales", one.apply(r)));
+            }
             return new Found(rows, found, sum, cond);
         });
     }

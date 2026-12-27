@@ -229,7 +229,16 @@ public class StatService {
     }
 
     @Transactional
-    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) { return products(from, to, groupBy, limit, null); }
+    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) {
+        if (limit != null && (limit < 1 || limit > props.productLimitMax()))   // 화면과 엑셀이 한 번에 보이는 줄 수의 한도
+            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "행 수는 1~" + props.productLimitMax() + "입니다.");
+        return products(from, to, groupBy, limit, null);
+    }
+
+    /** 도우미가 순서를 다시 세우고 전체를 말하려면 팔린 상품을 끝까지 읽어야 한다. 2026-12 한 달에 팔린 상품이 2,095개다 */
+    private static final int READ_ALL = 10_000;
+
+    public int readAll() { return READ_ALL; }
 
     /** 상품 판매 집계가 반품을 세지 않은 가장 늦은 날. 모두 셌으면 null */
     @Transactional(readOnly = true)
@@ -262,8 +271,7 @@ public class StatService {
         String g = groupBy == null ? "STYLE" : groupBy;
         if (!GROUP_BY.contains(g)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "묶음 기준은 SKU, STYLE, CATEGORY, BRAND 중 하나입니다.");
         int n = limit == null ? 100 : limit;
-        if (n < 1 || n > props.productLimitMax())
-            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "행 수는 1~" + props.productLimitMax() + "입니다.");
+        if (n < 1 || n > READ_ALL) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "행 수는 1~" + READ_ALL + "입니다.");
         LocalDate liveFrom = liveFrom(JOB_PRD, p);
         boolean live = liveFrom != null;
         if (live) mapper.prepareProductCalc(liveFrom, p.to(), now());
