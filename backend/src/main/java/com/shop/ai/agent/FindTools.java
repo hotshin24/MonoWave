@@ -105,7 +105,19 @@ class FindTools {
                         Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC")),
                         Param.code("noFilter", "Only when you give no filter at all, say why. BROWSE: the shopper wants to look around, or wants ideas for an occasion, place, weather or feeling. NOT_SOLD: the shopper wants a thing no category here covers. UNCLEAR: you cannot tell what they want", false, Set.of("BROWSE", "NOT_SOLD", "UNCLEAR"))),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
-                ProductSearch.CANDIDATES + SOLD_OUT, this::run);
+                ProductSearch.CANDIDATES + SOLD_OUT, this::run).withDue(this::due);
+    }
+
+    /** 상품을 찾는 말이 아니라 주문과 담기, 이미 보인 상품을 말한다. 답을 고르는 데 쓰지 않고, 서버가 대신 찾아도 되는지만 본다 */
+    private static final java.util.regex.Pattern ELSE = java.util.regex.Pattern.compile("(?i)주문|배송|환불|반품|교환|취소|결제|담아|담을|장바구니|비교|번째|이거|그거|이 상품|그 상품|\\b(?:order(?:s|ed)?|deliver\\w*|refund|return|cancel|pay|checkout|bag|cart|compare|first|second|third|fourth|this one|that one|does it|is it)\\b");
+
+    /** 고객이 이번 말에서 아직 없는 조건을 또렷이 말했다. 도구는 인자가 없어도 그 조건으로 찾는다 */
+    private boolean due(AiTool.Talk t) {
+        if (t.said() == null || t.said().isBlank() || ELSE.matcher(t.said()).find()) return false;
+        SearchState now = t.state() instanceof SearchState x ? x : SearchState.EMPTY;
+        List<com.shop.product.domain.CategoryNode> all = products.categories(t.screen().channel());
+        Stated stated = new Said(t.said(), () -> all).stated();
+        return READ.stream().anyMatch(k -> stated.values(k).stream().anyMatch(v -> !now.values(k).contains(v)));
     }
 
     private static Stream<String> keys(List<com.shop.product.domain.CategoryNode> all) { return all.stream().flatMap(n -> Stream.concat(Stream.of(n.pathKey), keys(n.children))); }

@@ -301,6 +301,50 @@ class ProductFinderSentDbTest {
         }
     }
 
+    /** 실제 모델이 도구를 부르지 않고 낸 답의 모양 (AI_RUN 489) */
+    private static final String EMPTY = "{\"text\":\"\",\"tables\":[],\"links\":[],\"checkPoints\":[],\"drafts\":[],\"products\":[],\"sources\":[],\"choices\":null}";
+
+    @Test
+    @DisplayName("조건을 말한 질문: 첫 호출에는 JSON 답 형식이 없고 도구 결과를 준 뒤에만 있다. 조건이 없는 말에는 처음부터 있다")
+    void formatOnlyAfterTheTool() {
+        ask(SalesChannel.PC, null, "니트 보여줘", vendor.tools("find_products", Map.of("categories", "TOP/KNIT")), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies).hasSize(2);
+        assertThat(JSON.readTree(vendor.bodies.get(0)).at("/output_config/format").isMissingNode()).isTrue();
+        assertThat(JSON.readTree(vendor.bodies.get(0)).at("/tools").size()).isPositive();
+        assertThat(JSON.readTree(vendor.bodies.get(1)).at("/output_config/format/type").asString("")).isEqualTo("json_schema");
+        vendor.bodies.clear();
+        ask(SalesChannel.PC, null, "안녕하세요", vendor.text(EMPTY));
+        assertThat(JSON.readTree(vendor.bodies.getFirst()).at("/output_config/format/type").asString("")).isEqualTo("json_schema");
+    }
+
+    @Test
+    @DisplayName("모델이 도구를 부르지 않고 끝내면(빈 JSON이든 보통 글이든) 서버가 고객이 말한 조건으로 찾아 상품을 보인다. 모델은 한 번만 부른다")
+    void searchesWhenTheModelDoesNot() {
+        for (String reply : List.of(EMPTY, "어떤 니트를 찾으세요?")) {
+            vendor.bodies.clear();
+            jdbc.update("DELETE FROM SYS_AI_TOOL_CALL");
+            JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "니트 보여줘", vendor.text(reply)).get("answer"));
+            assertThat(vendor.bodies).as(reply).hasSize(1);
+            assertThat(calls()).containsExactly("find_products/SUCCEEDED/null");
+            assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT");
+            assertThat(a.path("products").size()).as(a.toString()).isPositive();
+            assertThat(a.path("text").asString()).isNotBlank().doesNotContain("어떤 상품을 찾으세요", "어떤 니트를");
+        }
+        JsonNode a = JSON.valueToTree(ask(SalesChannel.PC, null, "10만원 넘지 않는 검은색 니트 보여줘", vendor.text(EMPTY)).get("answer"));
+        assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT", "BLACK", "100000");
+        assertThat(a.path("text").asString()).doesNotContain("어떤 상품을 찾으세요");
+    }
+
+    @Test
+    @DisplayName("찾는 말이 아니면 서버가 대신 찾지 않는다: 인사, 주문과 배송, 이미 보인 상품 이야기")
+    void doesNotSearchForOtherWords() {
+        for (String q : List.of("안녕하세요", "제가 주문한 검은색 니트 언제 와요?", "Is it wool?", "두 번째 니트 소재가 울이에요?")) {
+            jdbc.update("DELETE FROM SYS_AI_TOOL_CALL");
+            ask(SalesChannel.PC, null, q, vendor.text(EMPTY));
+            assertThat(calls()).as(q).isEmpty();
+        }
+    }
+
     @Test
     @DisplayName("1억 원을 말한 질문과 그 뒤의 질문도 비용의 문을 지난다")
     void hundredMillion() {

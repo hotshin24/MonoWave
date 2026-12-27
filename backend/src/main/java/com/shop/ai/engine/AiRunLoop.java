@@ -133,6 +133,9 @@ public class AiRunLoop {
         List<Message> messages = new ArrayList<>(List.of(Message.user(alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question))), image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         List<Asked> asks = new ArrayList<>();
+        // JSON 답 형식과 도구를 함께 주면 모델이 도구를 건너뛰고 빈 형식만 채우는 일이 있다 (실제 모델 AI_RUN 489, 491, 공식 문서 Prompting Claude Haiku 5.5).
+        // 도구 없이는 답할 수 없는 말이면 첫 호출에서 형식을 빼고, 그래도 부르지 않으면 서버가 한 번 부른다
+        AiTool due = agent.tools().stream().filter(t -> t.due() != null && t.due().test(talk)).findFirst().orElse(null);
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
@@ -165,7 +168,7 @@ public class AiRunLoop {
                         reply = permits.model(left, () -> !canceled.getAsBoolean() && recorder.stillRunning(), rest -> {
                             waited[0] = System.nanoTime() - asked;
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
-                                hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema(), allowance.tag()));
+                                hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), due != null && soFar.size() == 1 ? null : agent.resultSchema(), allowance.tag()));
                         });
                         if (reply == null) throw new StoppedException();
                     } catch (StoppedException e) {   // 허가를 기다리는 동안 끝난 실행. 모델은 부르지 않았다
@@ -209,6 +212,19 @@ public class AiRunLoop {
                 if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
                 if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
+                if (reply.calls().isEmpty() && due != null && asks.isEmpty()) {   // 모델의 글은 찾기 전에 쓴 것이라 쓰지 않는다. 모델을 다시 부르지 않아 비용이 늘지 않는다
+                    if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
+                    allowance.reserveTools(1);
+                    int toolSeq = ++seq;
+                    recorder.toolStarted(toolSeq, modelSeq, "server", due.name());
+                    AiRunExecutor.Branch<Outcome> b1 = executor.fork(List.<Callable<Outcome>>of(() -> gate.call(subject, tools, due.name(), Map.of(), talk)), Duration.ofNanos(Math.max(1_000_000, end - System.nanoTime()))).getFirst();
+                    Outcome o = b1.ok() ? b1.value() : Outcome.denied(due.name(), AiToolGate.Denial.INTERRUPTED);
+                    recorder.toolEnded(toolSeq, o, 0);   // 모델에 보내지 않았다
+                    if (o.denial() != null && o.denial().fatal || !gate.stillAlive(subject)) return Result.failed(Failure.SUBJECT_REVOKED);
+                    if (o.ok()) evidence.put("r" + toolSeq, o);
+                    asks.add(new Asked(o.tool(), Map.of(), o.denial(), null));
+                    return new Result(End.SUCCEEDED, null, "{\"text\":\"\"}", evidence, missed(asks));
+                }
                 if (reply.calls().isEmpty()) {
                     if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
