@@ -151,7 +151,7 @@ class AdAskSentDbTest {
         }
         results().forEach((tool, r) -> { for (JsonNode row : r.path("rows")) assertThat(allowed).as(tool).containsAll(row.propertyNames()); if (r.has("summary")) assertThat(allowed).as(tool).containsAll(r.path("summary").propertyNames()); });
         System.out.println("[보낸 머리글 이름] " + agent + " " + vendor.headers);
-        assertThat(vendor.headers).doesNotContain("cookie", "authorization");
+        assertThat(vendor.headers).doesNotContain("cookie");   // authorization은 업체 열쇠 자리(여기서는 가짜 값), x-monowave-*는 우리 문에만 붙는 실행 표지
     }
 
     /** 마지막 본문에 든 도구 결과. 이름은 그 결과를 부른 도구 */
@@ -179,7 +179,11 @@ class AdAskSentDbTest {
 
     private List<Object> business() {
         List<Object> out = new ArrayList<>();
-        for (String t : List.of("PRD_STYLE", "PRD_STYLE_CONTENT", "PRD_STYLE_SALE_DETAIL", "PRD_STYLE_COLOR", "PRD_SKU", "PRD_PRICE_HIST", "PRD_PRICE_CHANGE_REQUEST")) out.add(jdbc.queryForList("SELECT * FROM " + t + " ORDER BY 1").toString());
+        for (String t : List.of("PRD_STYLE", "PRD_STYLE_CONTENT", "PRD_STYLE_SALE_DETAIL", "PRD_STYLE_COLOR", "PRD_SKU", "PRD_PRICE_HIST", "PRD_PRICE_CHANGE_REQUEST")) {
+            List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM " + t + " ORDER BY 1");
+            rows.forEach(r -> r.replaceAll((k, v) -> v instanceof byte[] b ? java.util.HexFormat.of().formatHex(b) : v));   // 배열은 읽을 때마다 다르게 찍힌다
+            out.add(rows.toString());
+        }
         for (String t : List.of("SYS_STATUS_HIST", "SYS_DATA_CHANGE_LOG", "SYS_ADMIN_ACTION_LOG")) out.add(t + " " + jdbc.queryForObject("SELECT COUNT(*) FROM " + t, Long.class));
         return out;
     }
