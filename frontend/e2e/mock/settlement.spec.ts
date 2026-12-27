@@ -27,6 +27,8 @@ const diff = (over = {}) => ({
 });
 const one = (over = {}) => ({ dataSourceCd: "MOCK", ...diff(), periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", runSn: 2, resolutionCds: ["OUR_RECORD_FIXED", "COUNTERPART_CORRECTED", "ACCEPTED", "NEXT_PERIOD_MATCHED"], actions: { assign: null, resolve: null }, ...over });
 const clean = async (page: Page) => {
+  // 단추의 색이 바뀌는 0.35초 사이의 중간 색(잴 때마다 다름)이 아니라 바뀐 뒤의 색을 잰다. 기준은 그대로다
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
   // 단추 색이 바뀌는 도중을 재면 색 대비가 잘못 잡힌다. 바뀜이 끝난 뒤에 재고, 걸리면 어느 요소인지 남긴다
   await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
