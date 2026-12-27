@@ -54,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 받은 글은 시험 결과에 [보낸 글]로 남는다: 실제 AI를 여는 증거
  */
 @SpringBootTest
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, VoiceSentTest.Config.class})
 class VoiceSentTest {
@@ -71,6 +72,8 @@ class VoiceSentTest {
         final List<JsonNode> bodies = new CopyOnWriteArrayList<>();
         final Set<String> headers = java.util.Collections.synchronizedSet(new TreeSet<>());
         final Queue<String> replies = new ConcurrentLinkedQueue<>();
+        /** 답을 주기 바로 앞에 할 일 한 번 */
+        final java.util.concurrent.atomic.AtomicReference<Runnable> before = new java.util.concurrent.atomic.AtomicReference<>();
         final HttpServer server;
 
         Vendor() throws Exception {
@@ -78,6 +81,8 @@ class VoiceSentTest {
             server.createContext("/", x -> {
                 bodies.add(JSON.readTree(x.getRequestBody().readAllBytes()));
                 x.getRequestHeaders().keySet().forEach(k -> headers.add(k.toLowerCase()));
+                Runnable first = before.getAndSet(null);
+                if (first != null) first.run();
                 String reply = replies.poll();
                 byte[] b = (reply == null ? "{}" : reply).getBytes(StandardCharsets.UTF_8);
                 x.getResponseHeaders().add("content-type", "application/json");
@@ -117,6 +122,7 @@ class VoiceSentTest {
     @Autowired Vendor vendor;
     @Autowired ProductQueryService products;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
 
     private AiProperties original;
     private AiSubject.Member me;
@@ -341,6 +347,81 @@ class VoiceSentTest {
             }
         } finally {
             jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN=? WHERE STYLE_NO=?", was, sku.styleNo);
+        }
+    }
+
+    @Test
+    @DisplayName("PC에서 시작한 대화는 모바일이나 앱에서 잇거나 그 답에서 골라 담지 못하고, 업체를 부르지 않는다. 같은 화면에서는 이어진다")
+    void otherScreen() {
+        Map<String, Object> list = found(SalesChannel.PC);
+        int sent = vendor.bodies.size();
+        for (SalesChannel channel : List.of(SalesChannel.MOBILE_WEB, SalesChannel.APP)) {
+            assertRefused(ErrorCode.AI_NOT_FOUND, () -> accept(me, channel, start(list, "첫 번째 거 보여 줘", null, null)));
+            assertRefused(ErrorCode.AI_NOT_FOUND, () -> accept(me, channel, start(list, "하나 담아 줘", sku.styleNo, sku.skuId)));
+        }
+        assertThat(vendor.bodies).hasSize(sent);
+        vendor.text("{\"text\":\"보여 드릴게요.\",\"actions\":[]}");
+        say(SalesChannel.PC, list, "첫 번째 거 보여 줘", null, null);
+        assertThat(vendor.bodies).hasSize(sent + 1);
+    }
+
+    @Test
+    @DisplayName("회원의 실제 암호문으로 넣은 이메일, 전화, 주소, 공동현관은 물어도 업체로 간 글, 저장한 질문과 답, 서버 기록에 없다")
+    void contactsStayHere(org.springframework.boot.test.system.CapturedOutput output) {
+        Map<String, Object> d = jdbc.queryForMap("SELECT EMAIL_ENC, MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID=1");
+        List<Map<String, Object>> a = jdbc.queryForList("SELECT DELIVERY_ADDRESS_ID, RECIPIENT_NM, ROAD_ADDR, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, DETAIL_ADDRESS_ENC, ENTRANCE_ACCESS_ENC FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID=1");
+        assertThat(a).isNotEmpty();
+        String email = "w311.synthetic@example.test", phone = "010-2453-3682", detail = "합성동 9311호", door = "#9311*", name = "합성수령인", road = "합성특별시 가상로 9311";
+        jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC=?, MOBILE_PHONE_NUMBER_ENC=? WHERE MEMBER_ID=1", cipher.encrypt(email), cipher.encrypt(phone.replace("-", "")));
+        jdbc.update("UPDATE MBR_DELIVERY_ADDRESS SET RECIPIENT_NM=?, ROAD_ADDR=?, RECIPIENT_MOBILE_PHONE_NUMBER_ENC=?, DETAIL_ADDRESS_ENC=?, ENTRANCE_ACCESS_ENC=IF(ENTRANCE_ACCESS_ENC IS NULL, NULL, ?) WHERE MEMBER_ID=1", name, road, cipher.encrypt(phone.replace("-", "")), cipher.encrypt(detail), cipher.encrypt(door));
+        try {
+            vendor.tool("find_products", Map.of("maxPrice", 100_000_000));
+            vendor.tool("product_info", Map.of("styleNo", sku.styleNo));
+            vendor.text("{\"text\":\"골랐어요.\",\"products\":[{\"styleNo\":\"" + sku.styleNo + "\",\"why\":\"\"}],\"actions\":[]}");
+            Map<String, Object> first = say(SalesChannel.PC, null, "내 주소로 보낼 코트 보여 줘", null, null);
+            vendor.tool("choose_item", Map.of("styleNo", sku.styleNo));
+            vendor.text("{\"text\":\"담을게요.\",\"actions\":[{\"type\":\"ADD_TO_BAG\",\"styleNo\":null}]}");
+            say(SalesChannel.PC, first, "하나 담고 내 전화번호랑 이메일 알려 줘", sku.styleNo, null);
+            StringBuilder saved = new StringBuilder();
+            jdbc.query("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN", rs -> { for (int c = 1; c <= 2; c++) if (rs.getBytes(c) != null) saved.append(cipher.decryptToString(rs.getBytes(c))); });
+            assertThat(saved.toString()).contains("내 주소로 보낼 코트");
+            assertThat(vendor.bodies).hasSize(5);
+            String logged = output.getAll();
+            print("연락처를 물음");
+            for (String v : List.of(email, phone, phone.replace("-", ""), detail, door, name, road)) {
+                assertThat(vendor.bodies.toString()).as("업체로 간 글").doesNotContain(v);
+                assertThat(saved.toString()).as("저장한 질문과 답").doesNotContain(v);
+                assertThat(logged).as("서버 기록").doesNotContain(v);
+            }
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC=?, MOBILE_PHONE_NUMBER_ENC=? WHERE MEMBER_ID=1", d.get("EMAIL_ENC"), d.get("MOBILE_PHONE_NUMBER_ENC"));
+            for (Map<String, Object> x : a) jdbc.update("UPDATE MBR_DELIVERY_ADDRESS SET RECIPIENT_NM=?, ROAD_ADDR=?, RECIPIENT_MOBILE_PHONE_NUMBER_ENC=?, DETAIL_ADDRESS_ENC=?, ENTRANCE_ACCESS_ENC=? WHERE DELIVERY_ADDRESS_ID=?", x.get("RECIPIENT_NM"), x.get("ROAD_ADDR"), x.get("RECIPIENT_MOBILE_PHONE_NUMBER_ENC"), x.get("DETAIL_ADDRESS_ENC"), x.get("ENTRANCE_ACCESS_ENC"), x.get("DELIVERY_ADDRESS_ID"));
+        }
+    }
+
+    @Test
+    @DisplayName("답하는 도중에 로그아웃하면 다음 호출부터 나가지 않고, 사용 중인 설정 버전이 없으면 새 질문을 받지 않는다")
+    void offMidway() {
+        long token = jdbc.queryForObject("SELECT MAX(DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE PARENT_DEVICE_SESSION_ID=? AND DEVICE_SESSION_TYPE_CD='REFRESH_TOKEN'", Long.class, me.deviceId());
+        vendor.before.set(() -> jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT='2026-12-06 11:59:00', REFRESH_TOKEN_REVOCATION_REASON_CD='LOGOUT' WHERE DEVICE_SESSION_ID=?", token));
+        try {
+            vendor.tool("find_products", Map.of("maxPrice", 100_000_000));
+            vendor.text("{\"text\":\"골랐어요.\",\"actions\":[]}");
+            accept(me, SalesChannel.PC, start(null, "코트 보여 줘", null, null));
+            waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE ENDED_AT IS NULL", Integer.class) == 0 && engine.load().runs() == 0);
+            assertThat(vendor.bodies).as("첫 호출만 나갔다").hasSize(1);
+            assertThat(jdbc.queryForObject("SELECT CONCAT(AI_RUN_STATUS_CD,'/',FAILURE_REASON_CD) FROM SYS_AI_RUN", String.class)).isEqualTo("FAILED/SUBJECT_REVOKED");
+        } finally {
+            jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT=NULL, REFRESH_TOKEN_REVOCATION_REASON_CD=NULL WHERE DEVICE_SESSION_ID=?", token);
+        }
+        vendor.bodies.clear();
+        long version = jdbc.queryForObject("SELECT AI_AGENT_VERSION_ID FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", Long.class, AGENT);
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD='ENDED', USE_ENDED_AT=USE_STARTED_AT + INTERVAL 1 SECOND WHERE AI_AGENT_VERSION_ID=?", version);
+        try {
+            assertRefused(ErrorCode.AI_UNAVAILABLE, () -> accept(me, SalesChannel.PC, start(null, "코트 보여 줘", null, null)));
+            assertThat(vendor.bodies).isEmpty();
+        } finally {
+            jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD='IN_USE', USE_ENDED_AT=NULL WHERE AI_AGENT_VERSION_ID=?", version);
         }
     }
 }
