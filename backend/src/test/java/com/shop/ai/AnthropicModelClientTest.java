@@ -57,11 +57,14 @@ class AnthropicModelClientTest {
     private volatile java.util.concurrent.CountDownLatch hold;
     private AiModelClient client;
 
+    private final List<String> marks = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", x -> {
+            marks.add(x.getRequestHeaders().getFirst("x-monowave-agent") + " " + x.getRequestHeaders().getFirst("x-monowave-run"));
             bodies.add(JSON.readTree(x.getRequestBody().readAllBytes()));
             x.getRequestHeaders().forEach((k, v) -> { if (v.toString().contains(KEY)) keys.add(k.toLowerCase()); });
             var h = hold;
@@ -83,6 +86,18 @@ class AnthropicModelClientTest {
 
     private static Request request(List<Message> messages, Options o, Map<String, Object> schema, Duration timeout) {
         return new Request("OPS", "claude-haiku-5-5", "너는 도우미다", messages, List.of(new ToolSpec("stock_search", "재고", Map.of("limit", Map.of("type", "integer")), List.of("limit"))), 500, timeout, o, schema);
+    }
+
+    @Test
+    @DisplayName("비용의 문이 실행을 셀 표시: 같은 몫을 쓰는 호출은 회의의 자식까지 같은 값이다. 표시가 없는 요청에는 머리글도 없고, 보내는 글에는 들어가지 않는다")
+    void runMark() throws Exception {
+        var caps = new com.shop.ai.engine.AiRunAllowance.Caps(3, 0, 1_000, 100, 1_000, 50, java.math.BigDecimal.ONE, new com.shop.ai.engine.AiRunAllowance.Prices(java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE, java.math.BigDecimal.ONE));
+        var whole = new com.shop.ai.engine.AiRunAllowance(caps);
+        assertThat(whole.share(1, new com.shop.ai.engine.AiRunAllowance.Keep(0, 0, 0)).tag()).isEqualTo(whole.tag()).isNotEqualTo(new com.shop.ai.engine.AiRunAllowance(caps).tag());
+        client.call(new Request("OPS", "claude-haiku-5-5", "s", List.of(Message.user("재고")), List.of(), 500, Duration.ofSeconds(5), Options.DEFAULT, null, whole.tag()));
+        call();
+        assertThat(marks).containsExactly("OPS " + whole.tag(), "null null");
+        assertThat(bodies.toString()).doesNotContain(whole.tag());
     }
 
     @Test

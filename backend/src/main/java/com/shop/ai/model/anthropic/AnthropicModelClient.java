@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Claude 호출 (공식 Java SDK). SDK의 자동 재시도는 끈다: 재시도는 실행 쪽 한 곳에서만 하고 비용에 센다.
@@ -43,18 +44,23 @@ public class AnthropicModelClient implements AiModelClient {
     private static final List<String> SPEND_MESSAGES = List.of("You have reached your specified", "credit balance is too low");
 
     private final AnthropicClient client;
+    /** 이 컴퓨터의 비용의 문을 거치는가. 그때만 실행의 표시를 머리글로 붙인다: 업체로 바로 가는 글에는 붙이지 않는다 */
+    private final boolean door;
 
-    AnthropicModelClient(AnthropicClient client) { this.client = client; }
+    AnthropicModelClient(AnthropicClient client, boolean door) {
+        this.client = client;
+        this.door = door;
+    }
 
     /** 키는 반드시 넘겨받은 것만 쓴다. 환경에 있는 다른 로그인이나 표준 이름의 키를 집지 않게 fromEnv를 쓰지 않는다 */
     public static AnthropicModelClient create(String apiKey, String baseUrl) {
         if (apiKey == null || apiKey.isBlank()) throw new IllegalStateException("AI 모델 키가 없습니다 (SHOP_AI_ANTHROPIC_API_KEY)");
-        return new AnthropicModelClient(AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl).maxRetries(0).build());
+        return new AnthropicModelClient(AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl).maxRetries(0).build(), Set.of("127.0.0.1", "localhost").contains(String.valueOf(java.net.URI.create(baseUrl).getHost())));
     }
 
     @Override
     public Reply call(Request r) throws InterruptedException {
-        MessageCreateParams params = params(r);
+        MessageCreateParams params = params(r, door);
         com.anthropic.models.messages.Message m;
         try {
             m = client.messages().create(params, RequestOptions.builder().timeout(r.timeout()).build());
@@ -65,8 +71,9 @@ public class AnthropicModelClient implements AiModelClient {
         return reply(m);
     }
 
-    private static MessageCreateParams params(Request r) {
+    private static MessageCreateParams params(Request r, boolean door) {
         MessageCreateParams.Builder b = MessageCreateParams.builder().model(r.model()).maxTokens(r.maxOutputTokens()).system(r.system());
+        if (door && r.runTag() != null) b.putAdditionalHeader("x-monowave-run", r.runTag()).putAdditionalHeader("x-monowave-agent", r.agent());
         for (Message m : r.messages()) switch (m.role()) {
             case USER -> {
                 if (m.image() == null) b.addUserMessage(m.text());
