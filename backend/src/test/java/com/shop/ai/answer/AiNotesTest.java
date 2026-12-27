@@ -45,4 +45,12 @@ class AiNotesTest {
         assertThat(AiNotes.add(COAT, "not json", List.of(READ)).note()).isNull();
         assertThat(AiNotes.add(null, SAID, List.of(READ))).isNull();
     }
+
+    @Test
+    @DisplayName("조회 없이 되묻는 답이면 묻는 문장만 붙는다. 단정하는 문장과 값, 재고를 말한 물음은 빠진다")
+    void asksBack() {
+        AiAnswer help = answer("What are you looking for?", List.of(), List.of());
+        assertThat(AiNotes.add(help, "{\"text\":\"어떤 자리에 입으실 예정이세요? 저희 옷은 모두 좋아요. 30만 원 이하로 볼까요?\"}", List.of()).note()).isEqualTo("어떤 자리에 입으실 예정이세요?");
+        assertThat(AiNotes.add(help, "{\"text\":\"Everything here is lovely.\"}", List.of()).note()).isNull();
+    }
 }
