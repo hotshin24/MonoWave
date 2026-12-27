@@ -167,7 +167,7 @@ public class AiRunService {
         java.util.Set<Stop> out = java.util.EnumSet.noneOf(Stop.class);
         if (props.hiddenChats().contains(d.code())) out.add(Stop.HIDDEN);
         if (d.image() && !props.photoOpen()) out.add(Stop.PHOTO_CLOSED);
-        if (photoLocked(d, props.photoExternalEnabled() && !productPhotos.isEmpty())) out.add(Stop.PHOTO_NOT_EXTERNAL);
+        if (photoLocked(d, props.photoExternalEnabled())) out.add(Stop.PHOTO_NOT_EXTERNAL);
         if (closed(d.forAdmin(), d.vendor(), props.openToCustomers())) out.add(Stop.CUSTOMER_CLOSED);
         return out;
     }
@@ -295,11 +295,15 @@ public class AiRunService {
         }
     }
 
-    /** 실제 업체에 보내도 되는 상품 사진. 비었으면 실제 모델의 사진 검색은 열리지 않는다 */
+    /** 실제 업체에 보내도 되는 상품 사진. 비었으면 실제 모델에는 사진을 받지 않는다 */
     private com.shop.ai.model.ProductPhotos productPhotos = com.shop.ai.model.ProductPhotos.of(null);
 
     @org.springframework.beans.factory.annotation.Autowired
-    void productPhotos(@org.springframework.beans.factory.annotation.Value("${shop.ai.product-photos:}") String folder) { this.productPhotos = com.shop.ai.model.ProductPhotos.of(folder); }
+    void productPhotos(@org.springframework.beans.factory.annotation.Value("${shop.ai.product-photos:}") String folder) {
+        this.productPhotos = com.shop.ai.model.ProductPhotos.of(folder);
+        // 폴더 없이 열면 사진 검색이 보이기만 하고 모두 거절된다. 잘못 켠 것을 켤 때 알린다
+        if (props.photoExternalEnabled() && props.model().mode() == com.shop.ai.model.AiModelSettings.Mode.ANTHROPIC && productPhotos.isEmpty()) throw new IllegalStateException("실제 업체에 사진을 보내려면 보낼 상품 사진의 폴더(shop.ai.product-photos)를 정해야 합니다");
+    }
 
     /** 지금 사진을 풀고 있는 회원과 관리자 */
     private final java.util.Set<String> reading = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -341,7 +345,7 @@ public class AiRunService {
             return new Accepted(view(subject, old, def), false);
         }
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), today = now.toLocalDate().atStartOfDay();
-        Long versionId = versions.usable(whole);
+        Long versionId = versions.usable(engine.definitions().get(def.code()));
         if (versionId == null) throw unavailable();
         if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");
