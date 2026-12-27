@@ -260,7 +260,8 @@ public class AiAnswerReader {
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
             List<String> kept = new ArrayList<>();
             for (String line : text.split("(?<=[.!?。])\\s+|\\n")) {
-                String n = ok.echoed(line);
+                // 아직 아무것도 조회하지 않고 되묻는 말은 사실을 말한 것이 아니다. 조회한 뒤의 물음은 그대로 본다
+                String n = line.strip().endsWith("?") && evidence.isEmpty() ? null : ok.echoed(line);
                 if (n == null) kept.add(line);
                 else if (echoed == null) echoed = n;
             }
@@ -274,6 +275,15 @@ public class AiAnswerReader {
             text = chosen != null ? "Here is an outfit picked from what we have in stock." : nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         if (claimed) missing.add(rules.say("설명", "Explanation"));
+        // 자료에 없는 수가 한 문장에 있다고 답 전체를 버리지 않는다. 표와 서버가 쓴 문장은 그대로 남고, 다 빠지면 아래에서 서버의 문장으로 바꾼다
+        String partly = null;
+        if (rules.forAdmin() && !noFacts && !text.isEmpty() && !text.equals(Executions.ONLY_READ) && !ok.text(text)) {
+            Sentences.Kept k = Sentences.keep(text, s -> ok.text(s) && !over(s, evidence, rules));
+            if (!k.text().isEmpty() && ok.text(k.text()) && !over(k.text(), evidence, rules)) {
+                text = k.text();
+                partly = k.notice();
+            }
+        }
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
@@ -281,6 +291,7 @@ public class AiAnswerReader {
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
+        if (partly != null) text = text + "\n" + partly;
         if (foreign) text = text + "\n" + Foreign.NOTICE;
         if (!told.isEmpty()) text = text.equals(Executions.ONLY_READ) ? String.join("\n", told) : text + "\n" + String.join("\n", told);
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;

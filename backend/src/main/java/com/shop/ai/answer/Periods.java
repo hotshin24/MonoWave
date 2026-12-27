@@ -94,6 +94,16 @@ public final class Periods {
 
     private static Asked last(String label, int days, LocalDate today) { return days < 1 ? null : new Asked(label, today.minusDays(days), today.minusDays(1), true); }
 
+    /** 함께 견준 앞 기간. "지난달보다"의 지난달은 조회한 기간이 아니라 견준 기간이다. 없으면 null */
+    private static LocalDate[] before(Outcome o) {
+        try {
+            return o.conditions().get("previousFrom") == null || o.conditions().get("previousTo") == null ? null
+                    : new LocalDate[]{LocalDate.parse(o.conditions().get("previousFrom").toString()), LocalDate.parse(o.conditions().get("previousTo").toString())};
+        } catch (DateTimeException e) {
+            return null;
+        }
+    }
+
     /** 이 집계가 실제로 쓴 기간. 집계가 아니거나 날짜로 읽을 수 없으면 null */
     public static LocalDate[] read(Outcome o) {
         if (!o.ok() || !STATS.contains(o.tool()) || o.conditions().get("from") == null || o.conditions().get("to") == null) return null;
@@ -118,7 +128,7 @@ public final class Periods {
                 Asked a = m.find(r.start()) ? read(p, m, now, today) : null;
                 // 하루의 말은 그날이 조회한 기간에 들어 있으면 맞을 수 있다: 줄마다 날짜가 있다
                 boolean day = a != null && a.from().equals(a.to());
-                boolean fits = a == null || stats.stream().map(Periods::read).anyMatch(x -> day ? !x[0].isAfter(a.from()) && !x[1].isBefore(a.to()) : a.same(x[0], x[1], today));
+                boolean fits = a == null || stats.stream().flatMap(o -> java.util.stream.Stream.of(read(o), before(o))).filter(java.util.Objects::nonNull).anyMatch(x -> day ? !x[0].isAfter(a.from()) && !x[1].isBefore(a.to()) : a.same(x[0], x[1], today));
                 return Matcher.quoteReplacement(fits ? r.group() : shown);
             });
         }

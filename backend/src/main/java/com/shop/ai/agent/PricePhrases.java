@@ -18,7 +18,8 @@ final class PricePhrases implements AiPhrases {
 
     private static final int LINES = 5;
     private static final List<Item> ITEMS = List.of(
-            new Item("REQUEST_LIST", "가격 변경 요청 목록", "요청의 목록, 건수, 결재를 기다리는 요청을 물을 때. price_requests의 결과", true),
+            new Item("REQUEST_LIST", "가격 변경 요청 목록", "요청의 목록, 건수, 결재를 기다리는 요청을 물을 때. 목록 가운데 질문에 맞는 요청만 말하려면 요청마다 하나씩 고르고 row에 줄 번호. price_requests의 결과", true),
+            new Item("REVIEWED", "여러 요청의 확인할 점", "여러 요청 가운데 살필 것, 문제가 될 만한 것, 먼저 볼 것을 물을 때. 질문에 맞는 요청만 말하려면 row에 줄 번호. price_requests_review의 결과", true),
             new Item("STATUS", "요청의 상태", "요청 하나가 지금 어떤 상태인지, 결재할 것이 남았는지 물을 때. 요청 하나를 물으면 늘 고른다. price_request의 결과", true),
             new Item("CHANGE", "바뀌는 가격과 기간", "무엇이 언제부터 얼마로 바뀌는지 물을 때. 요청 하나를 정리해 달라고 하면 늘 고른다. price_request의 결과", true),
             new Item("APPROVAL_BASIS", "결재가 필요한 까닭", "왜 결재가 필요한지, 할인율과 한도를 물을 때. price_request의 결과", true),
@@ -37,7 +38,8 @@ final class PricePhrases implements AiPhrases {
         return switch (p.item()) {
             case "HUMAN_DECIDES" -> HUMAN;
             case "NO_DATA" -> "이 도우미가 읽는 자료로는 답할 수 없는 부분이 있습니다. 매출 예측, 할인의 효과, 법에 맞는지는 다루지 않습니다.";
-            case "REQUEST_LIST" -> is(o, "price_requests") ? list(o) : null;
+            case "REQUEST_LIST" -> is(o, "price_requests") ? p.row() == null ? list(o) : listed(o.rows().get(p.row())) + "." : null;
+            case "REVIEWED" -> is(o, "price_requests_review") ? p.row() == null ? reviewed(o) : checked(o.rows().get(p.row())) : null;
             case "STATUS" -> request(o) ? status(o.summary()) : null;
             case "CHANGE" -> request(o) ? lines(p, o, PricePhrases::change) : null;
             case "APPROVAL_BASIS" -> request(o) ? basis(p, o) : null;
@@ -136,13 +138,39 @@ final class PricePhrases implements AiPhrases {
         String what = ("내가 결재할 것만".equals(c.get("waitingForMe")) ? "내가 결재할 수 있는 " : "") + (c.get("approval") == null || "전체".equals(c.get("approval")) ? "가격 변경 요청" : "\"" + c.get("approval") + "\" 상태의 가격 변경 요청");
         if (o.rows().isEmpty()) return what + "이 없습니다. 철회한 요청은 세지 않았습니다.";
         List<String> l = new ArrayList<>(List.of(what + "이 " + o.totalCnt() + "건입니다. 철회한 요청은 세지 않았습니다."));
-        List<String> each = o.rows().stream().map(r -> r.get("requestNo") + ": " + r.get("styleNo") + (num(r.get("styleCnt")) > 1 ? " 외 " + (num(r.get("styleCnt")) - 1) + "개" : "") + ", " + r.get("approvalStatus")
-                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + (num(r.get("overLimitStyleCnt")) > 0 ? ", 특별 할인 결재 대상 상품 " + r.get("overLimitStyleCnt") + "개" : "")
-                + (r.get("requestedAt") == null ? "" : ", " + at(r.get("requestedAt")) + " 요청")).toList();
+        List<String> each = o.rows().stream().map(PricePhrases::listed).toList();
         l.addAll(each.stream().limit(LINES).toList());
         if (o.totalCnt() > LINES && each.size() > LINES) l.add("이 밖에 " + (o.totalCnt() - LINES) + "건이 있습니다.");
         return String.join("\n", l);
     }
+
+    /** 목록의 요청 하나 */
+    private static String listed(Map<String, Object> r) {
+        return r.get("requestNo") + ": " + r.get("styleNo") + (num(r.get("styleCnt")) > 1 ? " 외 " + (num(r.get("styleCnt")) - 1) + "개" : "") + ", " + r.get("approvalStatus")
+                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + (num(r.get("overLimitStyleCnt")) > 0 ? ", 특별 할인 결재 대상 상품 " + r.get("overLimitStyleCnt") + "개" : "")
+                + (r.get("requestedAt") == null ? "" : ", " + at(r.get("requestedAt")) + " 요청");
+    }
+
+    /** 확인할 점이 있는 요청부터. 규칙에 걸리지 않은 것을 문제없다고 말하지 않고, 읽은 것과 전체를 나누어 말한다 */
+    private static String reviewed(Outcome o) {
+        Map<String, Object> c = o.conditions();
+        String span = (c.get("from") == null ? "" : c.get("from") + "부터 ") + (c.get("to") == null ? "" : c.get("to") + "까지 ") + (c.get("from") == null && c.get("to") == null ? "" : "요청한 ");
+        String what = span + ("내가 결재할 것만".equals(c.get("waitingForMe")) ? "내가 결재할 수 있는 " : "") + (c.get("approval") == null || "전체".equals(c.get("approval")) ? "가격 변경 요청" : "\"" + c.get("approval") + "\" 상태의 가격 변경 요청");
+        if (o.rows().isEmpty()) return what + "이 없습니다. 철회한 요청은 세지 않았습니다.";
+        List<Map<String, Object>> found = o.rows().stream().filter(r -> !checks(r).isEmpty()).toList();
+        List<String> l = new ArrayList<>(List.of(what + " " + o.totalCnt() + "건 가운데 최근 " + o.rows().size() + "건을 점검했습니다. " + (found.isEmpty() ? "정해 둔 확인할 점에 걸린 요청은 없습니다. 문제가 없다는 뜻은 아닙니다." : "확인할 점이 있는 요청은 " + found.size() + "건입니다.")));
+        found.forEach(r -> l.add(checked(r)));
+        return String.join("\n", l);
+    }
+
+    /** 점검한 요청 하나 */
+    private static String checked(Map<String, Object> r) {
+        List<String> on = checks(r);
+        return r.get("requestNo") + " (" + r.get("styleNo") + (num(r.get("styleCnt")) > 1 ? " 외 " + (num(r.get("styleCnt")) - 1) + "개" : "") + ", " + r.get("approvalStatus")
+                + (r.get("maxDiscountRt") == null ? "" : ", 최대 할인율 " + rate(r.get("maxDiscountRt"))) + "): " + (on.isEmpty() ? "정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다" : String.join(", ", on)) + ".";
+    }
+
+    private static List<String> checks(Map<String, Object> r) { return r.get("checks") instanceof List<?> c ? c.stream().map(Object::toString).toList() : List.of(); }
 
     private static String planned(Outcome o) {
         List<Map<String, Object>> on = o.rows().stream().filter(r -> "예약".equals(r.get("state")) && !List.of("반려", "결재 기한 경과").contains(Objects.toString(r.get("approvalStatus"), ""))).toList();

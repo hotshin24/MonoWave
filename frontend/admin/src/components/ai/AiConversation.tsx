@@ -10,10 +10,12 @@ import styles from "./Ai.module.css";
 const MAX_QUESTION = 1000;
 
 /** 대화 하나 (패널·업무 카드·설계 문서 쪽이 함께 씀). 도우미나 대상이 바뀌면 key로 새로 만든다 */
-export function AiConversation({ agent, context, examples, drafts, ask }: {
+export function AiConversation({ agent, context, examples, drafts, ask, fixed }: {
   agent: AiAgent; context?: AiContext; examples?: string[]; drafts?: DraftTarget;
   /** 사람이 누른 단추가 정한 첫 질문. 앞 대화가 없을 때 한 번만 묻는다 */
   ask?: string;
+  /** 질문을 읽지 않고 정해 둔 일만 하는 도우미면 질문 칸을 두지 않는다: 적은 말과 상관없는 답이 나오지 않게 */
+  fixed?: boolean;
 }) {
   const c = useAiConversation(aiApi, agent.agentCd, `${agent.agentCd}.${context?.screenCd ?? ""}.${context?.targetNo ?? ""}`);
   const [text, setText] = useState("");
@@ -57,7 +59,7 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
         ))}
       </ol>
       </div>
-      <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
+      {fixed ? c.turns.length > 0 && <div className={page.rowTools}><button type="button" className={page.toolSmall} disabled={c.busy} onClick={c.reset}>다시 점검하기</button></div> : <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
         <label className={form.field}>
           <span>질문</span>
           <textarea className={form.control} rows={3} maxLength={MAX_QUESTION} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
@@ -66,7 +68,7 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
           {c.turns.length > 0 && <button type="button" className={page.toolSmall} disabled={c.busy} onClick={c.reset}>새 대화</button>}
           <button type="submit" className={page.search} disabled={c.busy || !text.trim()}>{c.busy ? "답하는 중…" : "보내기"}</button>
         </div>
-      </form>
+      </form>}
       <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 확인하고 저장하세요. 질문과 답, 답의 근거는 30일 뒤 지워집니다.</p>
     </section>
   );

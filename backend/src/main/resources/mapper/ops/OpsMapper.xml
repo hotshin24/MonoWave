@@ -94,7 +94,7 @@
     </select>
 
     <select id="countStockExceptions" resultType="java.util.LinkedHashMap" timeout="2">
-        SELECT STOCK_EXCEPTION_TYPE_CD AS typeCd, STOCK_EXCEPTION_STATUS_CD AS statusCd, COUNT(*) AS cnt FROM INV_STOCK_EXCEPTION GROUP BY STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD
+        SELECT STOCK_EXCEPTION_TYPE_CD AS typeCd, STOCK_EXCEPTION_STATUS_CD AS statusCd, COUNT(*) AS cnt, MIN(DETECTED_AT) AS firstDetectedAt, MAX(DETECTED_AT) AS lastDetectedAt FROM INV_STOCK_EXCEPTION GROUP BY STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD
     </select>
 
     <select id="findLastRecons" resultType="java.util.LinkedHashMap" timeout="2">

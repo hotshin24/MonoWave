@@ -10,6 +10,8 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
 import { columnCodes, fetchStyleOptions, fetchStyles, STYLE_KEYS } from "../../lib/products";
+import { AGENT } from "../../lib/ai";
+import { AiCard } from "../../components/ai/AiCard";
 import { date, num } from "../../lib/format";
 import { label } from "../../config/codes";
 import { StyleBasicDialog } from "./StyleDialogs";
@@ -155,6 +157,7 @@ export function StyleListPage() {
           <Pagination page={data.page} size={data.size} total={data.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(s) => go({ size: String(s), page: "" })} />
         </section>
       )}
+      <AiCard agentCd={AGENT.AD_ASK} title="AI 표시·광고 질문" context={{ screenCd: "STYLE_LIST" }} examples={["판매 중인 상품에서 근거가 필요한 문구를 찾아 주세요."]} />
       {create && <StyleBasicDialog options={o} onClose={() => setCreate(false)} onDone={(id) => navigate(`/products/styles/${id}`)} />}
     </>
   );

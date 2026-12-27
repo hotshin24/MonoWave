@@ -495,7 +495,8 @@ export function StyleDetailPage() {
             filled: (field) => !!content[AI_DRAFT_COLUMN[field] ?? ""],
           }} />
       )}
-      <AiCard agentCd={AGENT.AD_REVIEW} title="AI 표시·광고 점검" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }} examples={["표시·광고 문구에서 고칠 곳을 찾아 주세요."]} />
+      <AiCard agentCd={AGENT.AD_REVIEW} title="AI 표시·광고 점검" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }} examples={["표시·광고 문구에서 고칠 곳을 찾아 주세요."]} fixed />
+      <AiCard agentCd={AGENT.AD_ASK} title="AI 표시·광고 질문" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }} examples={[]} />
 
       <section className={styles.block} aria-labelledby="sec-content">
         <div className={styles.countRow}>

@@ -290,7 +290,7 @@ class BatchToolsTest {
 
     // ------------------------------------------------------------------ 자료 검증 결과 (data_checks)
 
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 27, 16, 0);
+    private static final LocalDateTime READ_AT = LocalDateTime.of(2026, 12, 27, 16, 0);
 
     private static com.shop.ops.IntegrityService.Rule rule(String domain, String cd, com.shop.ops.IntegrityService.Status s, com.shop.ops.IntegrityService.Why why, Long violations, LocalDateTime at) {
         return new com.shop.ops.IntegrityService.Rule(domain, "JOB", cd, s, why, violations, cd + "의 뜻", null, null, null, null, at, false, null);
@@ -305,11 +305,15 @@ class BatchToolsTest {
     @SafeVarargs
     private static Rows dataChecks(Map<String, Object> args, boolean stale, Map<String, Object>... domains) {
         var integrity = mock(com.shop.ops.IntegrityService.class);
-        when(integrity.view()).thenReturn(new com.shop.ops.OpsReader.Reading<>(domains.length == 0 ? null : Map.of("domains", List.of(domains)), NOW, stale));
+        when(integrity.view()).thenReturn(new com.shop.ops.OpsReader.Reading<>(domains.length == 0 ? null : Map.of("domains", List.of(domains), "stockExceptions", List.of(
+                Map.of("statusCd", "CHECKING", "firstDetectedAt", LocalDateTime.of(2026, 12, 6, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 7, 1, 0, 1)),
+                Map.of("statusCd", "CHECKING", "firstDetectedAt", LocalDateTime.of(2026, 12, 9, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 9, 9, 0, 1)),
+                Map.of("statusCd", "ADJUSTED", "firstDetectedAt", LocalDateTime.of(2026, 12, 1, 9, 0, 1), "lastDetectedAt", LocalDateTime.of(2026, 12, 20, 9, 0, 1)))), READ_AT, stale));
         var tool = new BatchTools(mock(BatchAdminService.class), mock(StockExceptionService.class), Map.of(), mock(CodeCache.class),
-                Clock.fixed(NOW.atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault()), integrity).all().getLast();
+                Clock.fixed(READ_AT.atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault()), integrity).all().getLast();
         assertThat(tool.name()).isEqualTo("data_checks");
         assertThat(tool.menu()).isEqualTo("SYS_BATCH");
+        assertThat(AgentTexts.labels().keySet()).containsAll(tool.fields());
         Rows r = tool.query().run(new Call(new AiSubject.Admin(1, 1), args, null, null));
         assertThat(r.rows()).allSatisfy(x -> assertThat(tool.fields()).containsAll(x.keySet()));
         assertThat(tool.fields()).containsAll(r.summary().keySet());
@@ -320,11 +324,11 @@ class BatchToolsTest {
     @DisplayName("자료 검증: 오래된 결과에 위반이 없었어도 정상이라고 하지 않고, 결과의 때와 지난 날수를 함께 준다. 기록이 없으면 모른다고 한다")
     void dataChecksDoNotCallOldResultsNormal() {
         var S = com.shop.ops.IntegrityService.Status.UNVERIFIED;
-        LocalDateTime old = NOW.minusDays(8);
+        LocalDateTime old = READ_AT.minusDays(8);
         Rows r = dataChecks(Map.of(), false,
                 domain("ORDER", S, 2, 1, null, rule("ORDER", "A", S, com.shop.ops.IntegrityService.Why.OUTDATED, 0L, old), rule("ORDER", "B", S, com.shop.ops.IntegrityService.Why.OUTDATED, 0L, old), rule("ORDER", "C", S, com.shop.ops.IntegrityService.Why.NOT_BUILT, null, null)),
                 domain("PAYMENT", S, 1, 0, null, rule("PAYMENT", "D", S, com.shop.ops.IntegrityService.Why.NEVER_RUN, null, null)),
-                domain("PRODUCT", com.shop.ops.IntegrityService.Status.NORMAL, 0, 0, null, rule("PRODUCT", "E", com.shop.ops.IntegrityService.Status.NORMAL, null, 0L, NOW.minusHours(10))));
+                domain("PRODUCT", com.shop.ops.IntegrityService.Status.NORMAL, 0, 0, null, rule("PRODUCT", "E", com.shop.ops.IntegrityService.Status.NORMAL, null, 0L, READ_AT.minusHours(10))));
         assertThat(r.rows().get(0)).containsEntry("area", "주문").containsEntry("verdict", "마지막 결과에 위반은 없었으나 오래되어 지금은 모름").containsEntry("ageDays", 8L).containsEntry("passedCnt", 0L).containsEntry("pastPassedCnt", 2L).containsEntry("notBuiltCnt", 1L);
         assertThat(r.rows().get(0).get("resultAt").toString()).startsWith("2026-12-19");
         assertThat(r.rows().get(1)).containsEntry("verdict", "검증한 기록이 없어 모름").containsEntry("resultAt", null);
@@ -336,10 +340,10 @@ class BatchToolsTest {
     @DisplayName("자료 검증: 위반은 규칙의 뜻과 건수로 주고, 오래된 위반은 지금도 남았는지 모른다고 한다. 확인 중인 재고 예외도 위반이다")
     void dataChecksShowViolations() {
         var D = com.shop.ops.IntegrityService.Status.DEFECT;
-        Rows r = dataChecks(Map.of(), false, domain("ORDER", D, 0, 0, null, rule("ORDER", "A", D, com.shop.ops.IntegrityService.Why.OUTDATED, 3L, NOW.minusDays(8))),
-                domain("PAYMENT", D, 0, 0, null, rule("PAYMENT", "B", D, null, 2L, NOW.minusHours(9))), domain("STOCK", D, 0, 0, 5L, rule("STOCK", "C", com.shop.ops.IntegrityService.Status.NORMAL, null, 0L, NOW.minusHours(15))));
-        assertThat(r.rows()).extracting(x -> x.get("verdict")).containsExactly("위반 확인. 오래된 결과라 지금도 남아 있는지는 모름", "위반 확인", "위반 확인");
-        assertThat(r.rows()).extracting(x -> x.get("detail")).containsExactly("A의 뜻 (3건)", "B의 뜻 (2건)", "확인 중인 재고 예외 (5건)");
+        Rows r = dataChecks(Map.of(), false, domain("ORDER", D, 0, 0, null, rule("ORDER", "A", D, com.shop.ops.IntegrityService.Why.OUTDATED, 3L, READ_AT.minusDays(8))),
+                domain("PAYMENT", D, 0, 0, null, rule("PAYMENT", "B", D, null, 2L, READ_AT.minusHours(9))), domain("STOCK", D, 0, 0, 5L, rule("STOCK", "C", com.shop.ops.IntegrityService.Status.NORMAL, null, 0L, READ_AT.minusHours(15))));
+        assertThat(r.rows()).extracting(x -> x.get("verdict")).containsExactly("위반 확인. 오래된 결과라 지금도 남아 있는지는 모름", "위반 확인", "확인 중인 재고 예외가 남아 있음");
+        assertThat(r.rows()).extracting(x -> x.get("detail")).containsExactly("A의 뜻 (3건)", "B의 뜻 (2건)", "확인 중인 재고 예외 (5건, 처음 찾은 때 2026-12-06T09:00:01, 마지막으로 찾은 때 2026-12-09T09:00:01)");
         assertThat(r.rows()).extracting(x -> x.get("violatedCnt")).containsExactly(1, 1, 0);
     }
 
@@ -347,8 +351,8 @@ class BatchToolsTest {
     @DisplayName("자료 검증: 물은 영역만 주고, 모두 통과했을 때만 정상이며, 읽지 못하면 0줄이 아니라 실패다")
     void dataChecksOneAreaAndFailure() {
         var N = com.shop.ops.IntegrityService.Status.NORMAL;
-        var order = domain("ORDER", N, 0, 0, null, rule("ORDER", "A", N, null, 0L, NOW.minusHours(10)));
-        var stock = domain("STOCK", com.shop.ops.IntegrityService.Status.UNVERIFIED, 0, 0, 0L, rule("STOCK", "B", N, null, 0L, NOW.minusHours(10)));   // 규칙은 통과했으나 대사가 끝나지 않음
+        var order = domain("ORDER", N, 0, 0, null, rule("ORDER", "A", N, null, 0L, READ_AT.minusHours(10)));
+        var stock = domain("STOCK", com.shop.ops.IntegrityService.Status.UNVERIFIED, 0, 0, 0L, rule("STOCK", "B", N, null, 0L, READ_AT.minusHours(10)));   // 규칙은 통과했으나 대사가 끝나지 않음
         Rows one = dataChecks(Map.of("area", "ORDER"), false, order, stock);
         assertThat(one.rows()).hasSize(1);
         assertThat(one.summary()).containsEntry("verdict", "정상");

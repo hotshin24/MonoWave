@@ -91,6 +91,7 @@ class AiBusinessToolDbTest {
         all.addAll(new PriceTools(prices, styles, codes, clock).all());
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(checks.all());
+        all.add(checks.asks().getFirst());
         all.addAll(new SizeTools(products, codes).all());
         tools = AiToolGate.index(all);
         root = login(1);
@@ -173,7 +174,7 @@ class AiBusinessToolDbTest {
         assertThat(List.of(missing.rows(), missing.totalCnt(), missing.summary())).isEqualTo(List.of(others.rows(), others.totalCnt(), others.summary()));
         assertThat(others.rows()).isEmpty();
         assertThat(call(otherMd, "styles").rows()).noneMatch(r -> r.get("styleNo").equals(COAT));
-        assertThat(call(otherMd, "price_requests").rows()).noneMatch(r -> r.get("requestNo").equals("PCR-20261105-002"));
+        for (String t : List.of("price_requests", "price_requests_review")) assertThat(call(otherMd, t).rows()).as(t).noneMatch(r -> r.get("requestNo").equals("PCR-20261105-002"));
         assertThat(call(md, "styles").conditions()).containsEntry("scope", "담당 브랜드");
         assertThat(call(root, "styles").conditions()).containsEntry("scope", "전체");
     }
@@ -220,7 +221,7 @@ class AiBusinessToolDbTest {
         assertThat(call(root, "sales_stat", "from", "2026-09-06", "to", "2026-12-06").denial()).isNull();   // 꼭 92일
         for (Object[] a : new Object[][]{{"from", "2026-09-05", "to", "2026-12-06"}, {"to", "2026-12-07"}, {"from", "2026-12-05", "to", "2026-12-01"}})
             for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat")) assertThat(call(root, t, a).denial()).as(t + List.of(a)).isEqualTo(Denial.ARGUMENT);
-        for (String t : List.of("product_stat", "attribution_stat", "price_requests", "styles")) assertThat(call(root, t, "limit", 21).denial()).as(t).isEqualTo(Denial.ARGUMENT);
+        for (String t : List.of("product_stat", "attribution_stat", "price_requests", "price_requests_review", "styles")) assertThat(call(root, t, "limit", 21).denial()).as(t).isEqualTo(Denial.ARGUMENT);
         Outcome one = call(root, "styles", "limit", 1);
         assertThat(one.rows()).hasSize(1);
         assertThat(one.truncated()).isTrue();
@@ -287,6 +288,23 @@ class AiBusinessToolDbTest {
     }
 
     @Test
+    @DisplayName("상품의 글 읽기: 문장이 저장된 글에 있고, 찾는 말이 든 상품만 나오고, 담당 밖의 상품은 세지도 않는다 ")
+    void copySentences() {
+        Outcome all = call(md, "copy_sentences");
+        assertThat(all.rows()).isNotEmpty();
+        assertThat(all.summary().get("allStyleCnt")).isEqualTo(call(md, "styles").totalCnt());
+        for (Map<String, Object> r : all.rows()) if ("요약 설명".equals(r.get("field"))) assertThat(jdbc.queryForObject("SELECT SUMMARY_DESC FROM PRD_STYLE_CONTENT JOIN PRD_STYLE USING (STYLE_ID) WHERE STYLE_NO = ?", String.class, r.get("styleNo"))).contains((String) r.get("sentence"));
+        String name = jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_NO = ?", String.class, COAT);
+        Outcome one = call(md, "copy_sentences", "words", "zzz-no-such-word, " + name);
+        assertThat(one.summary().get("allStyleCnt")).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE s LEFT JOIN PRD_STYLE_CONTENT c USING (STYLE_ID) WHERE CONCAT_WS(' ', s.STYLE_NM, c.SUMMARY_DESC, c.DESIGNER_NOTE_CN, c.STYLING_TIP_CN, c.META_TITLE_NM, c.META_DESC, CAST(c.STORY_JSON AS CHAR) COLLATE utf8mb4_0900_ai_ci) LIKE CONCAT('%', ?, '%')", Long.class, name));
+        assertThat(call(md, "copy_sentences", "words", "zzz-no-such-word").summary().get("allStyleCnt")).isEqualTo(0L);
+        assertThat(call(md, "copy_sentences", "words", "%%").denial()).as("%만 주면 전체가 아니라 거절").isEqualTo(Denial.ARGUMENT);
+        assertThat(call(otherMd, "copy_sentences", "words", name).rows()).as("담당 밖").noneMatch(r -> COAT.equals(r.get("styleNo")));
+        assertThat(call(md, "copy_sentences", "flagged", "Y").rows()).allSatisfy(r -> assertThat(r.get("word")).isNotNull());
+        assertThat(call(ich, "copy_sentences").denial()).isEqualTo(Denial.SCOPE);
+    }
+
+    @Test
     @DisplayName("가격: 결재 근거, 할인율, 비교 기준가가 저장된 값과 같다")
     void priceValues() {
         Outcome o = call(md, "price_request", "requestNo", "PCR-20261105-002");
@@ -294,6 +312,14 @@ class AiBusinessToolDbTest {
         assertThat(o.rows()).filteredOn(r -> KNIT.equals(r.get("styleNo"))).singleElement().satisfies(r -> assertThat(r.get("styleMaxDiscountRt")).isEqualTo(new BigDecimal("46.5")));
         assertThat(o.summary()).containsEntry("overLimitStyleCnt", 2).containsEntry("limitRt", 40);
         assertThat(call(md, "price_requests").totalCnt()).isEqualTo(prices.list(7, "ACTIVE", null, false, null, null, null, 1, 20).totalCnt());
+        // 여러 요청의 점검은 하나씩 연 것과 같다
+        Outcome many = call(md, "price_requests_review");
+        assertThat(many.rows()).isNotEmpty().allSatisfy(r -> {
+            Map<String, Object> one = call(md, "price_request", "requestNo", r.get("requestNo")).summary();
+            for (String k : List.of("approvalStatus", "requestedAt", "styleCnt", "overLimitStyleCnt", "checks")) assertThat(r.get(k)).as(r.get("requestNo") + " " + k).isEqualTo(one.get(k));
+        });
+        assertThat(call(md, "price_requests_review", "from", "2026-11-05", "to", "2026-11-05").rows()).extracting(r -> r.get("requestNo")).contains("PCR-20261105-002").allMatch(n -> n.toString().startsWith("PCR-20261105"));
+        assertThat(call(md, "price_requests_review", "from", "2026-11-06", "to", "2026-11-05").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(call(md, "style_prices", "styleNo", KNIT).totalCnt()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_HIST h JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID"
                 + " WHERE s.STYLE_NO = ? AND h.REVOKED_AT IS NULL", Long.class, KNIT));
         // 고객 화면의 비교 기준가(가격 배치의 계산)와 이력에서 따로 구한 값이 같다

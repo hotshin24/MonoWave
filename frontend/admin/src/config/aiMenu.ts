@@ -38,9 +38,10 @@ export const AGENT_PLACE: Record<string, { does: string; where: string; to?: str
   [AGENT.DAILY_CHECK]: { does: "매일 검증에서 걸린 것을 쉬운 말로 풀어 줍니다.", where: "끝난 배치 실행의 상세", to: "/batches/runs" },
   [AGENT.SALES]: { does: "고른 기간의 매출이 왜 바뀌었는지 살핍니다.", where: "매출 통계", to: "/stats/sales" },
   [AGENT.SIMULATOR]: { does: "할인했을 때의 매출 계산에 설명을 붙입니다.", where: "할인 시뮬레이터", to: "/stats/simulator" },
-  [AGENT.PRICE]: { does: "결재할 가격 변경에서 살필 점을 알려 줍니다. 결재는 사람이 합니다.", where: "결재 대기 중인 가격 변경 요청의 상세", to: "/products/price-changes" },
+  [AGENT.PRICE]: { does: "결재할 가격 변경에서 살필 점을 알려 줍니다. 결재는 사람이 합니다.", where: "가격 변경 요청 목록과 결재 대기 중인 요청의 상세", to: "/products/price-changes" },
   [AGENT.PRODUCT_DRAFT]: { does: "상품 설명의 초안을 씁니다. 저장은 사람이 합니다.", where: "상품 상세", to: "/products/styles" },
   [AGENT.AD_REVIEW]: { does: "표시와 광고 문구에서 확인할 곳을 찾습니다.", where: "상품 상세", to: "/products/styles" },
+  [AGENT.AD_ASK]: { does: "상품의 글을 읽고 물은 것에 맞는 문장과 확인할 자료를 알려 줍니다. 법을 어겼는지는 판단하지 않습니다.", where: "상품 목록과 상품 상세의 아래쪽", to: "/products/styles" },
   [AGENT.MEETING]: { does: "여러 도우미가 살핀 것을 보고서 하나로 모읍니다.", where: "운영 회의실", to: "/ai/meeting" },
   [AGENT.DESIGN_DOC]: { does: "설계 문서에서 답을 찾아 출처와 함께 보여 줍니다.", where: "설계 문서 도우미", to: "/ai/docs" },
 };

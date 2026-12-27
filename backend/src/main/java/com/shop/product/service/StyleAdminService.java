@@ -595,6 +595,14 @@ public class StyleAdminService {
         return new Page(pg, sz, total, items);
     }
 
+    /** 상품의 글만, 목록과 같은 담당 브랜드·검색 조건으로. words: 그 말이 하나라도 든 상품만, 비면 모두 */
+    @Transactional(readOnly = true)
+    public Page copies(long adminUserId, Search s, List<String> words, int page, int size) {
+        StyleAdminRows.ListFilter f = listFilter(adminUserId, s);
+        List<String> like = words == null ? List.of() : words.stream().map(w -> w.replaceAll("[%_\\\\]", " ").strip()).filter(w -> !w.isEmpty()).toList();
+        return new Page(page, size, mapper.countCopies(f, like), mapper.listCopies(f, like, (page - 1) * size, size));
+    }
+
     /** 목록과 같은 담당 브랜드·검색 조건으로 건수만 읽는다. */
     public long count(long adminUserId, Search s) {
         return mapper.countStyles(listFilter(adminUserId, s));

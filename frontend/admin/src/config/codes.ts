@@ -1195,6 +1195,7 @@ export function countryName(c: string): string {
 /** 글을 AI가 쓰지 않는 도우미의 표지 (AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
 export const AI_BADGE: Record<string, string> = {
   AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
+  AD_LABEL_ASK: "AI가 선택한 확인 항목",
   PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
 };
 // 오지 않은 반품 상품의 심사 (22번). 단계는 목록의 STAGE, 한 일은 이력의 사유 코드

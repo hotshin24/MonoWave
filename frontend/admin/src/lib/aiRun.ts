@@ -14,6 +14,7 @@ export type AiDraft = { field: string; label: string; value: string; toCheck?: s
 export type AiExecution = { state: string; text: string; missed: string[]; records: { state: string; what: string; status: string; path?: string }[] };
 export type AiAnswer<P = unknown> = {
   text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean; execution?: AiExecution;
+  /** 서버의 사실과 나누어 보이는 모델의 말. 서버가 거른 문장만 온다 */ note?: string;
 };
 export type AiRun = {
   runNo: string; conversationNo?: string; status: AiStatus;
@@ -115,6 +116,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
     fake: a.fake === true,
     execution: readExecution(a.execution),
+    note: str(a.note),
   };
   return out.text || out.tables.length || out.drafts.length || out.products.length || out.checkPoints.length ? out : null;
 }
