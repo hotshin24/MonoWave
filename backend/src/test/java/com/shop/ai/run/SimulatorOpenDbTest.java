@@ -53,7 +53,9 @@ class SimulatorOpenDbTest extends AiHostileBase {
 
     /** AI 기록을 뺀 모든 테이블의 줄 수와 내용의 해시. CHECKSUM TABLE은 뒤에 더한 빈 칸이 있으면 내용이 같아도 값이 달라질 수 있어(원장 두 개에서 봄) 줄을 직접 견준다 */
     @Override
-    String business() {
+    String business() { return contents(jdbc); }
+
+    static String contents(org.springframework.jdbc.core.JdbcTemplate jdbc) {
         StringBuilder b = new StringBuilder();
         for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_AI_%' ORDER BY 1", String.class)) {
             List<String> text = jdbc.queryForList("SELECT * FROM `" + t + "`").stream().map(r -> r.entrySet().stream().map(e -> e.getKey() + "=" + (e.getValue() instanceof byte[] x ? java.util.HexFormat.of().formatHex(x) : e.getValue())).toList().toString()).sorted().toList();
