@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { Pagination } from "../../components/ui/Pagination";
 import { label, SETTLEMENT_FILE_STATUS, SETTLEMENT_FILE_TYPE } from "../../config/codes";
-import { adminDownload, isApiError } from "../../lib/api";
+import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, isAmount, num, shortDateTime, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { BANK_STATEMENT_TEMPLATE, fetchFiles, fetchReconOptions, FILE_KEYS, uploadFile, type FileInfo } from "../../lib/settlementRecon";
+import { fetchFiles, fetchReconOptions, FILE_KEYS, uploadFile, type FileInfo } from "../../lib/settlementRecon";
+import { downloadPgFile, downloadTemplate, reconcilePgFile } from "../../lib/settlementPg";
 import { useSafeAction } from "../../lib/useSafeAction";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { ReconTabs } from "./ReconTabs";
@@ -18,7 +19,7 @@ import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
 
 // 받은 정산 자료 파일 (4차 정산). 같은 기간의 파일을 다시 올리면 앞 파일은 지우지 않고 "새 파일로 바뀜"으로 남는다.
-const HEADS = [["종류"], ["보낸 곳"], ["기간"], ["차수", true], ["줄", true], ["합계", true], ["세금계산서"], ["받은 때"], ["올린 사람"], ["상태"]] as const;
+const HEADS = [["종류"], ["보낸 곳"], ["기간"], ["차수", true], ["줄", true], ["합계", true], ["세금계산서"], ["받은 때"], ["올린 사람"], ["상태"], ["처리"]] as const;
 
 export function FilePage() {
   const { data: me } = useMe();
@@ -26,6 +27,9 @@ export function FilePage() {
   const { draft, query, set, go } = sf;
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const write = can(me, "SCM_SETTLEMENT_RECONCILIATION", "WRITE"), exportable = can(me, "SCM_SETTLEMENT_RECONCILIATION", "EXPORT");
+  const again = useSafeAction(["settlementFiles", "settlementRuns", "settlementDifferences"], (id: number) => reconcilePgFile(id), () => setNotice("우리 결제와 다시 맞췄습니다. 결과는 대사 실행에 있습니다."));
+  const get = useSafeAction([], (id: number) => downloadPgFile(id), (n: string) => setNotice(`${n} 파일을 받았습니다.`));
   const { data, error, isFetching, isLoading, refetch } = useQuery({ queryKey: ["settlementFiles", query.toString()], queryFn: () => fetchFiles(query), placeholderData: keepPreviousData });
   return (
     <>
@@ -37,13 +41,14 @@ export function FilePage() {
         <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} empty="전체" list={SETTLEMENT_FILE_STATUS} />
         <div className={styles.buttons}><button type="submit" className={styles.search} disabled={isFetching}>{isFetching ? "검색 중…" : "검색"}</button><button type="button" className={styles.reset} onClick={sf.reset}>초기화</button></div>
       </form>
+      {(again.error || get.error) && <p className={form.alert} role="alert">{errorText(again.error ?? get.error)}</p>}
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {!data ? <NotReady loading={isLoading} error={error} retry={() => void refetch()} /> : (
         <>
           {error && <p className={form.alert} role="alert">{errorText(error)} 아래는 앞서 읽은 목록입니다.</p>}
           <div className={styles.countRow}>
             <p className={styles.count}>목록 <span>{num(data.totalCnt)}</span>건</p>
-            {can(me, "SCM_SETTLEMENT_RECONCILIATION", "WRITE") && <button type="button" className={styles.tool} onClick={() => { setNotice(""); setOpen(true); }}>파일 올리기</button>}
+            {write && <button type="button" className={styles.tool} onClick={() => { setNotice(""); setOpen(true); }}>파일 올리기</button>}
           </div>
           <DataTable label="받은 파일 목록" heads={HEADS}>
             {data.items.length === 0 ? <EmptyRow cols={HEADS.length}>받은 파일이 없습니다.</EmptyRow> : data.items.map((f) => (
@@ -52,6 +57,12 @@ export function FilePage() {
                 <td className={table.num}>{num(f.lineCnt)}</td><td className={table.num}>{won(f.totalAmt)}</td><td className={table.nowrap}>{f.taxInvoiceApprovalNo ? `${f.taxInvoiceApprovalNo}, ${date(f.taxInvoiceIssuedDt)}` : "-"}</td>
                 <td className={table.nowrap}>{shortDateTime(f.receivedAt)}</td><td className={table.nowrap}>{f.uploadedByAdminNm ?? "자동 수집"}</td>
                 <td><span className={f.externalFileStatusCd === "FAILED" ? table.badgeStrong : table.badge}>{label(SETTLEMENT_FILE_STATUS, f.externalFileStatusCd)}</span>{f.loadErrorCn && <><br />{f.loadErrorCn}</>}</td>
+                <td className={table.nowrap}>{f.externalFileTypeCd !== "PG_SETTLEMENT" ? "-" : (
+                  <>
+                    {write && f.externalFileStatusCd === "LOADED" && <button type="button" className={styles.toolSmall} disabled={again.isPending} onClick={() => { setNotice(""); again.mutate(f.externalFileId); }}>다시 맞추기</button>}{" "}
+                    {exportable && <button type="button" className={styles.toolSmall} disabled={get.isPending} onClick={() => { setNotice(""); get.mutate(f.externalFileId); }}>원본</button>}
+                  </>
+                )}</td>
               </tr>
             ))}
           </DataTable>
@@ -70,7 +81,6 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
   const options = useQuery({ queryKey: ["settlementReconOptions"], queryFn: fetchReconOptions, staleTime: 60_000 });
   const [v, setV] = useState({ type: "", vendor: "", start: "", end: "", supply: "", vat: "", invoice: "", issued: "" });
   const [file, setFile] = useState<File | null>(null);
-  const template = useMutation({ mutationFn: () => adminDownload(BANK_STATEMENT_TEMPLATE) });
   const put = (k: keyof typeof v) => (x: string) => setV((p) => ({ ...p, [k]: x }));
   const bank = v.type === "BANK_STATEMENT", bill = BILL.includes(v.type);
   const m = useSafeAction(["settlementFiles", "settlementDifferences"], (i: FileInfo) => uploadFile(i, file!), (r: { lineCnt: number }) => onDone(`파일을 받았습니다. ${num(r.lineCnt)}줄입니다.`));
@@ -81,6 +91,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
   const vendorOk = options.data?.vendors.some((x) => String(x.externalVendorId) === v.vendor && x.fileTypeCds.includes(v.type));
   const fileOk = !!file && /\.xlsx$/i.test(file.name);
   const ok = supported.includes(v.type) && (bank || !!vendorOk) && !!v.start && !!v.end && v.start <= v.end && fileOk && invoiceOk;
+  const form1 = useSafeAction([], (k: "PG_SETTLEMENT" | "BANK_STATEMENT") => downloadTemplate(k), () => {});
   const text = (k: keyof typeof v, name: string, type = "text") => <label className={form.field}><span>{name}</span><input className={form.control} type={type} value={v[k]} onChange={(e) => put(k)(e.target.value)} /></label>;
   return (
     <FormDialog id="settlement-file" title="파일 올리기" okText="올리기" wide ok={ok} busy={m.isPending} error={m.error} onClose={onClose}
@@ -90,14 +101,12 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
       {options.error && <p className={form.alert} role="alert">{errorText(options.error)}</p>}
       <SelectField label="종류" value={v.type} onChange={(t) => setV((p) => ({ ...p, type: t, vendor: "" }))} empty="고르세요" list={supported.map((t) => [t, label(SETTLEMENT_FILE_TYPE, t)] as const)} />
       {v.type && !bank && <SelectField label="보낸 곳" value={v.vendor} onChange={put("vendor")} empty="고르세요" list={(options.data?.vendors ?? []).filter((x) => x.fileTypeCds.includes(v.type)).map((x) => [String(x.externalVendorId), x.vendorNm] as const)} />}
+      {(v.type === "PG_SETTLEMENT" || bank) && <button type="button" className={styles.toolSmall} disabled={form1.isPending} onClick={() => form1.mutate(v.type as "PG_SETTLEMENT")}>양식 받기</button>}
+      {form1.error ? <p className={form.alert} role="alert">{errorText(form1.error)}</p> : null}
       {text("start", "기간 시작", "date")}
       {text("end", "기간 끝", "date")}
       {bill && <>{text("supply", "청구 공급가액 (선택)")}{text("vat", "청구 부가세 (선택)")}{text("invoice", "세금계산서 승인번호 (선택)")}{text("issued", "세금계산서 작성 일자 (선택)", "date")}</>}
       {!invoiceOk && <p className={form.small}>공급가액과 부가세, 승인번호와 작성 일자는 짝으로 적습니다. 승인번호를 적으면 금액도 적어야 합니다.</p>}
-      {bank && <>
-        <button type="button" className={form.textLink} disabled={template.isPending || m.isPending} onClick={() => template.mutate()}>{template.isPending ? "받는 중…" : "양식 받기"}</button>
-        {template.error && <p className={form.alert} role="alert">{errorText(template.error)}</p>}
-      </>}
       <label className={form.field}><span>파일 (.xlsx)</span><input type="file" className={form.control} accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       {file && !fileOk && <p className={form.alert} role="alert">.xlsx 파일만 올릴 수 있습니다.</p>}
       {bank && <p className={form.small}>상대 계좌번호는 가린 값만 저장합니다.</p>}

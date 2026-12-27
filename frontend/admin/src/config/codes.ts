@@ -1319,4 +1319,6 @@ export const SETTLEMENT_FILE_STATUS: CodeList = [["RECEIVED", "받음"], ["LOADE
 export const SETTLEMENT_RUN_STATUS: CodeList = [["RUNNING", "도는 중"], ["COMPLETED", "끝남"], ["FAILED", "실패"]];
 export const BANK_DIRECTION: CodeList = [["DEPOSIT", "입금"], ["WITHDRAWAL", "출금"]];
 export const SETTLEMENT_MATCH_STATUS: CodeList = [["UNMATCHED", "안 맞춤"], ["MATCHED", "맞음"], ["DIFFERENT", "금액 다름"], ["EXCLUDED", "대상 아님"], ["RETURNED", "되돌아옴"]];
+export const PG_PAYOUT_STATUS: CodeList = [["EXPECTED", "입금 전"], ["MATCHED", "입금 일치"], ["MISMATCHED", "금액 다름"], ["CARRIED_OVER", "이월"]];
+export const NEGATIVE_SETTLEMENT_METHOD: CodeList = [["CARRY_OVER", "다음 지급에서 뺌"], ["SEPARATE_BILLING", "따로 청구"], ["UNDECIDED", "정하지 않음"]];
 export const BANK_MATCH_TARGET: CodeList = [["PG_PAYOUT", "PG 지급"], ["DEPOSIT_WITHDRAWAL", "예치금 출금"], ["REFUND_TRANSFER", "계좌 송금 환불"], ["AFFILIATE_PAYOUT", "제휴 지급"], ["VENDOR_BILL", "업체 대금"], ["SUPPLIER_PAYMENT", "생산 협력사 대금"], ["COMPANY_TRANSFER", "회사 계좌 간 이체"], ["COURIER_COMPENSATION", "택배사 배상"], ["OTHER", "기타"], ["SUPPLIER_REFUND", "협력사 환급"]];

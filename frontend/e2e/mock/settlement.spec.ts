@@ -27,7 +27,9 @@ const diff = (over = {}) => ({
 });
 const one = (over = {}) => ({ dataSourceCd: "MOCK", ...diff(), periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", runSn: 2, resolutionCds: ["OUR_RECORD_FIXED", "COUNTERPART_CORRECTED", "ACCEPTED", "NEXT_PERIOD_MATCHED"], actions: { assign: null, resolve: null }, ...over });
 const clean = async (page: Page) => {
-  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  // 단추 색이 바뀌는 도중을 재면 색 대비가 잘못 잡힌다. 바뀜이 끝난 뒤에 재고, 걸리면 어느 요소인지 남긴다
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 };
 
@@ -81,7 +83,8 @@ test("장부의 숫자라도 가짜 업체의 줄이 있으면 실제로 오간 
 });
 
 test("마감: 차이가 남으면 까닭을 적어야 하고, 두 번 눌러도 한 번이며, 서버가 막으면 글이 남는다", async ({ page }) => {
-  const s = await closing(page, APPROVER, detail({ unknownCostItemCnt: 0, checks: [], actions: { close: null } }));
+  // 까닭이 필요한지는 서버가 정한다. 차이가 남으면 서버는 언제나 MEMO를 준다 (SettlementQueryService)
+  const s = await closing(page, APPROVER, detail({ unknownCostItemCnt: 0, checks: [{ checkCd: "OPEN_DIFFERENCE", levelCd: "MEMO", messageCn: "풀리지 않은 대사 차이가 1건 있습니다. 마감하려면 까닭을 적어야 합니다." }], actions: { close: null } }));
   await goClosing(page);
   await page.getByRole("button", { name: "마감", exact: true }).click();
   const d = page.getByRole("dialog", { name: "2026년 11월 마감" }), go = d.getByRole("button", { name: "마감", exact: true });
@@ -185,8 +188,10 @@ test("조회 권한만 있으면 처리 칸이 없고, 월 마감 권한이 없�
 
 const page1 = (items: unknown[]) => ({ dataSourceCd: "MOCK", page: 1, size: 50, totalCnt: items.length, items });
 const bank = (over = {}) => ({ bankTransactionId: 7, transactedAt: "2026-12-03T14:20:00", companyAccountCd: "MAIN", companyAccountNm: "주거래 계좌", bankDirectionCd: "WITHDRAWAL", transactionAmt: 1000000, bankSummaryCn: "SP2611-0001", counterpartAccountMaskedVal: "****1234", transferReferenceNo: "SP2611-0001", matchStatusCd: "UNMATCHED", bankMatchTargetCd: null, matchedText: null, unidentified: true, actions: { match: null }, ...over });
+const payout = (over = {}) => ({ pgPayoutId: 11, externalVendorId: 71, vendorNm: "시연 PG", pgMidVal: "mw_card", payoutDt: "2026-12-03", transactionCnt: 9, approvedAmt: 1050000, canceledAmt: 20000, feeTotalAmt: 30000, carriedInAmt: 0, heldChangeAmt: 0, heldBalanceAmt: 0, expectedPayoutAmt: 1000000, shortfallAmt: 0, pgPayoutStatusCd: "EXPECTED", ...over });
+const contract = (over = {}) => ({ pgFeeContractId: 5, externalVendorId: 71, paymentMethodCd: "CARD", cardCompanyCd: "SHINHAN", applyStartDt: "2026-01-01", feeRt: 2.2, fixedFeeAmt: 0, interestFreeShareJson: '{"3":1.5,"6":2}', rowVer: 4, ...over });
 async function recon(page: Page, perms: string[]) {
-  const s = { sent: [] as { path: string; body: unknown }[], fail: null as unknown, bank: [bank()] };
+  const s = { sent: [] as { path: string; body: unknown }[], fail: null as unknown, bank: [bank()], payouts: [payout()], contracts: [contract()] };
   await adminSession(page, perms);
   await page.route("**/api/admin/settlement-differences?*", (r) => json(r, { ...page1([]), openCnt: 3 }));
   await page.route(/\/api\/admin\/settlement-files(\?.*)?$/, (r) => {
@@ -194,22 +199,21 @@ async function recon(page: Page, perms: string[]) {
     s.sent.push({ path: "files", body: r.request().postData() });
     return s.fail ? json(r, s.fail, 400) : json(r, { lineCnt: 120 }, 201);
   });
-  await page.route("**/api/admin/settlement-files/options", (r) => json(r, { vendors: [{ externalVendorId: 41, vendorNm: "시연 택배", fileTypeCds: ["COURIER_BILL"] }, { externalVendorId: 71, vendorNm: "시연 PG", fileTypeCds: ["PG_SETTLEMENT"] }] }));
+  await page.route("**/api/admin/settlement-files/options", (r) => json(r, { uploadFileTypeCds: ["PG_SETTLEMENT", "BANK_STATEMENT", "COURIER_BILL"], vendors: [{ externalVendorId: 41, vendorNm: "시연 택배", fileTypeCds: ["COURIER_BILL"] }, { externalVendorId: 71, vendorNm: "시연 PG", fileTypeCds: ["PG_SETTLEMENT"] }] }));
   await page.route(/\/api\/admin\/settlement-runs(\?.*)?$/, (r) => {
-    if (r.request().method() === "POST") { s.sent.push({ path: "runs", body: r.request().postDataJSON() }); return json(r, {}, 202); }
     return json(r, page1([{ settlementRunId: 3, reconciliationKindCd: "COURIER_BILL", vendorNm: "시연 택배", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", runSn: 1, settlementRunStatusCd: "COMPLETED", ourCnt: 100, ourAmt: 250000, counterpartCnt: 100, counterpartAmt: 250300, differenceCnt: 1, differenceAmt: 300, startedAt: "2026-12-02T09:10:00", superseded: true }]));
   });
   await page.route(/\/api\/admin\/bank-transactions(\?.*)?$/, (r) => json(r, page1(s.bank)));
-  await page.route("**/api/admin/bank-transactions/7/match-candidates", (r) => json(r, [
-    { candidateKey: "SP:1", targetNm: "생산 협력사 대금", targetText: "SP2611-0001 한빛어패럴", amt: 1000000 },
-    { candidateKey: "SP:2", targetNm: "생산 협력사 대금", targetText: "SP2611-0002 한빛어패럴", amt: 990000 },
-    { candidateKey: "SP:3", targetNm: "생산 협력사 대금", targetText: "SP2611-0003 한빛어패럴", amt: 1000000, blockedReason: "이미 12-02 출금과 맞춰진 지급입니다." },
-  ]));
-  await page.route(/bank-transactions\/7\/(match|unmatch)$/, (r) => { s.sent.push({ path: r.request().url().split("/").pop()!, body: r.request().postDataJSON() }); return s.fail ? json(r, s.fail, 409) : json(r, {}); });
+  await page.route(/\/api\/admin\/settlement-(bank|pg)\//, (r) => {
+    const u = new URL(r.request().url()), path = u.pathname.replace("/api/admin/", "");
+    if (r.request().method() === "GET") return json(r, path === "settlement-pg/payouts" ? page1(s.payouts.filter((p) => !u.searchParams.get("status") || p.pgPayoutStatusCd === u.searchParams.get("status"))) : s.contracts);
+    s.sent.push({ path, body: r.request().postDataJSON() });
+    return s.fail ? json(r, s.fail, 409) : json(r, {}, 201);
+  });
   return s;
 }
 
-test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않으며, 세금계산서 칸은 짝을 맞춰야 한다", async ({ page }) => {
+test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않으며, 세금계산서 칸은 짝을 맞춰야 한다", async ({ page, browserName }) => {
   const s = await recon(page, FINANCE);
   await page.goto(`${ADMIN}/settlement-files`);
   await expect(page.getByRole("region", { name: "받은 파일 목록" })).toContainText("합계가 줄의 합과 다릅니다.");
@@ -229,7 +233,7 @@ test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않�
   expect((await downloading).suggestedFilename()).toBe("bank-statement-template.xlsx");
   await page.route("**/api/admin/settlement-bank/transactions/template", r => json(r, { code: "ADMIN_PERMISSION_DENIED", detail: "양식을 받을 권한이 없습니다." }, 403));
   await d.getByRole("button", { name: "양식 받기", exact: true }).click();
-  await expect(d.getByRole("alert").filter({ hasText: "양식을 받을 권한이 없습니다." })).toBeVisible();
+  await expect(d.getByRole("alert").filter({ hasText: "이 작업을 할 권한이 없습니다." })).toBeVisible();   // 권한 없음은 서버 글이 아니라 공통 문장(lib/errors)으로 보인다
   await expect(d.getByRole("combobox", { name: "보낸 곳" })).toHaveCount(0);
   await expect(d).toContainText("상대 계좌번호는 가린 값만 저장합니다.");
   await pick("종류", "택배 청구서");
@@ -255,50 +259,130 @@ test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않�
   s.fail = null;
   await go.click();
   await expect(page.getByRole("status").filter({ hasText: "120줄입니다." })).toBeVisible();
-  expect(s.sent[1].body).toContain('"externalVendorId":41');
+  // WebKit은 함께 보낸 JSON 조각의 내용을 시험 도구에 보여 주지 않는다. 보낸 값은 나머지 두 브라우저가 확인한다
+  if (browserName !== "webkit") expect(s.sent[1].body).toContain('"externalVendorId":41');
 });
 
-test("은행 거래: 이미 맞춰진 지급은 고를 수 없고, 금액이 다르면 끝난 것으로 바뀌지 않는다고 알린다", async ({ page }) => {
+const choose = async (page: Page, box: string, option: string | RegExp) => { await page.getByRole("dialog").getByRole("combobox", { name: box }).click(); await page.getByRole("option", { name: option }).click(); };
+
+test("은행 거래: 입금은 금액이 같은 PG 지급이 먼저 나오고, 금액이 다르면 차이가 남는다고 알리며, 두 번 눌러도 한 번만 보낸다", async ({ page }) => {
   const s = await recon(page, FINANCE);
+  s.bank = [bank({ bankDirectionCd: "DEPOSIT", unidentified: false, transferReferenceNo: null })];
+  s.payouts = [payout({ pgPayoutId: 12, payoutDt: "2026-12-02", expectedPayoutAmt: 990000 }), payout(), payout({ pgPayoutId: 13, payoutDt: "2026-12-04" })];
   await page.goto(`${ADMIN}/bank-transactions`);
-  await expect(page.getByRole("region", { name: "은행 거래 목록" })).toContainText("우리 기록 없음");
   await expect(page.getByRole("navigation", { name: "대사" })).toContainText("차이 건3");
   await clean(page);
-  await page.getByRole("button", { name: "맞추기" }).click();
+  await page.getByRole("button", { name: "맞추기", exact: true }).click();
   const d = page.getByRole("dialog", { name: "거래 맞추기" }), go = d.getByRole("button", { name: "맞추기" });
-  await expect(d.getByRole("radio", { name: /SP2611-0003/ })).toBeDisabled();
-  await expect(d).toContainText("이미 12-02 출금과 맞춰진 지급입니다.");
-  await d.getByRole("radio", { name: /SP2611-0002/ }).check();
-  await expect(d).toContainText("지급이나 환불은 끝난 것으로 바뀌지 않습니다.");
-  await d.getByRole("radio", { name: /SP2611-0001/ }).check();
-  await expect(d.getByText("지급이나 환불은 끝난 것으로 바뀌지 않습니다.")).toHaveCount(0);
-  await expect(go).toBeDisabled();
-  await d.getByLabel("맞춘 근거 (필수)").fill("적요의 번호와 금액이 같음");
+  await d.getByRole("combobox", { name: "무엇으로 맞추나" }).click();
+  await expect(page.getByRole("option")).toHaveText(["고르세요", "PG 지급과 맞추기", "회사 계좌 간 이체(으)로 구분", "기타(으)로 구분"]);   // 업체 대금은 출금만
+  await page.getByRole("option", { name: "PG 지급과 맞추기" }).click();
+  await d.getByRole("combobox", { name: "PG 지급" }).click();
+  await expect(page.getByRole("option")).toHaveText(["고르세요", /1,000,000원/, /990,000원/]);   // 지급일이 입금보다 늦은 13번은 없다
+  await page.getByRole("option", { name: /990,000원/ }).click();
+  await expect(d).toContainText("받을 돈은 990,000원인데 들어온 돈은 1,000,000원입니다.");
+  await choose(page, "PG 지급", /1,000,000원/);
+  await expect(d.getByText("다른 금액이 차이 건으로 남습니다.")).toHaveCount(0);
   await clean(page);
   await go.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
-  await expect(page.getByRole("status").filter({ hasText: "거래를 맞췄습니다." })).toBeVisible();
-  expect(s.sent).toEqual([{ path: "match", body: { candidateKey: "SP:1", seenMatchStatusCd: "UNMATCHED", memoCn: "적요의 번호와 금액이 같음" } }]);
+  await expect(page.getByRole("status").filter({ hasText: "PG 지급과 맞췄습니다." })).toBeVisible();
+  expect(s.sent).toEqual([{ path: "settlement-bank/transactions/7/pg-payout", body: { pgPayoutId: 11 } }]);
 });
 
-test("대사 실행: 앞 실행은 남고, 조회 권한만 있으면 실행과 올리기 단추가 없다", async ({ page }) => {
+test("은행 거래: 맞춘 출금은 되돌아온 돈으로만 묶을 수 있고, 같은 계좌와 같은 금액만 후보다", async ({ page }) => {
   const s = await recon(page, FINANCE);
+  const back = { bankDirectionCd: "DEPOSIT", unidentified: false, transactedAt: "2026-12-04T09:00:00" };
+  s.bank = [bank({ matchStatusCd: "MATCHED", bankMatchTargetCd: "SUPPLIER_PAYMENT", matchedText: "SP2611-0001", unidentified: false }), bank({ ...back, bankTransactionId: 8 }), bank({ ...back, bankTransactionId: 9, transactionAmt: 999999 }), bank({ ...back, bankTransactionId: 10, companyAccountCd: "SUB" })];
+  await page.goto(`${ADMIN}/bank-transactions`);
+  await page.getByRole("button", { name: "되돌아옴" }).click();
+  const d = page.getByRole("dialog", { name: "거래 맞추기" });
+  await d.getByRole("combobox", { name: "무엇으로 맞추나" }).click();
+  await expect(page.getByRole("option")).toHaveText(["고르세요", "되돌아온 송금으로 묶기"]);
+  await page.getByRole("option", { name: "되돌아온 송금으로 묶기" }).click();
+  await d.getByRole("combobox", { name: "되돌아온 입금" }).click();
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option").nth(1).click();
+  s.fail = { code: "SETTLEMENT_STATE_CONFLICT", detail: "다른 처리가 먼저 끝난 거래입니다." };
+  await d.getByRole("button", { name: "맞추기" }).click();
+  await expect(d.getByRole("alert")).toContainText("다른 처리가 먼저 끝난 거래입니다.");
+  s.fail = null;
+  await d.getByRole("button", { name: "맞추기" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "묶었습니다." })).toBeVisible();
+  expect(s.sent.at(-1)).toEqual({ path: "settlement-bank/transactions/7/returned", body: { depositBankTransactionId: 8 } });
+});
+
+test("다시 맞추기: 은행은 기간을 정해, PG 파일은 줄에서 바로 다시 맞춘다. 앞 실행은 남는다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  await page.goto(`${ADMIN}/bank-transactions`);
+  await page.getByRole("button", { name: "기간을 정해 다시 맞추기" }).click();
+  const d = page.getByRole("dialog", { name: "기간을 정해 다시 맞추기" }), go = d.getByRole("button", { name: "다시 맞추기" });
+  await d.getByLabel("기간 시작").fill("2026-12-05");
+  await d.getByLabel("기간 끝").fill("2026-12-01");
+  await expect(go).toBeDisabled();
+  await d.getByLabel("기간 시작").fill("2026-12-01");
+  await go.click();
+  await expect(page.getByRole("status").filter({ hasText: "다시 맞췄습니다." })).toBeVisible();
+  await page.route(/\/api\/admin\/settlement-files(\?.*)?$/, (r) => json(r, page1([{ externalFileId: 21, externalFileTypeCd: "PG_SETTLEMENT", vendorNm: "시연 PG", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", fileSn: 1, externalFileStatusCd: "LOADED", fileNm: "pg.xlsx", receivedAt: "2026-12-02T09:00:00" }])));
+  await page.goto(`${ADMIN}/settlement-files`);
+  await expect(page.getByRole("button", { name: "원본" })).toHaveCount(0);   // 내려받기 권한이 따로다
+  await page.getByRole("button", { name: "다시 맞추기" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "우리 결제와 다시 맞췄습니다." })).toBeVisible();
+  expect(s.sent).toEqual([{ path: "settlement-bank/reconcile", body: { start: "2026-12-01", end: "2026-12-01" } }, { path: "settlement-pg/files/21/reconcile", body: null }]);
   await page.goto(`${ADMIN}/settlement-runs`);
   await expect(page.getByRole("region", { name: "대사 실행 목록" })).toContainText("다시 돌림");
-  await page.getByRole("button", { name: "대사 실행" }).click();
-  const d = page.getByRole("dialog", { name: "대사 실행" });
-  await d.getByRole("combobox", { name: "대사 종류" }).click();
-  await page.getByRole("option", { name: "택배 청구" }).click();
-  await d.getByLabel("기간 시작").fill("2026-11-30");
-  await d.getByLabel("기간 끝").fill("2026-11-01");
-  await expect(d.getByRole("button", { name: "실행", exact: true })).toBeDisabled();
-  await d.getByLabel("기간 시작").fill("2026-11-01");
-  await d.getByLabel("기간 끝").fill("2026-11-30");
-  await d.getByRole("button", { name: "실행", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "대사를 시작했습니다." })).toBeVisible();
-  expect(s.sent[0].body).toEqual({ reconciliationKindCd: "COURIER_BILL", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30" });
-  await recon(page, APPROVER);
-  await page.reload();
-  await expect(page.getByRole("region", { name: "대사 실행 목록" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "대사 실행" })).toHaveCount(0);
   await clean(page);
+});
+
+test("PG 지급: 모자란 날은 받을 돈 0원과 모자란 금액을 나눠 보이고, 처리 방식은 정하지 않음으로 둔다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  s.payouts = [payout({ approvedAmt: 10000, canceledAmt: 130000, feeTotalAmt: 0, expectedPayoutAmt: 0, shortfallAmt: -120000, negativeSettlementMethodCd: "UNDECIDED" }), payout({ pgPayoutId: 12, pgPayoutStatusCd: "MISMATCHED", depositedAmt: 999000 })];
+  await page.goto(`${ADMIN}/pg-payouts`);
+  const rows = page.getByRole("region", { name: "PG 지급 목록" }).getByRole("row");
+  await expect(rows.nth(1)).toContainText(/모자란 금액 [-−]120,000원/);
+  await expect(rows.nth(1)).toContainText("모자란 금액: 정하지 않음");
+  await expect(rows.nth(2)).toContainText("999,000원");
+  await expect(rows.nth(2)).toContainText("금액 다름");
+  await expect(page.getByText("시험용 가짜 자료")).toBeVisible();
+  await clean(page);
+});
+
+test("수수료 계약: 간편결제는 제공사가 필수이고, 겹치면 까닭을 보이며, 끝낼 때 본 판의 번호를 보낸다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  await page.goto(`${ADMIN}/pg-fee-contracts`);
+  await expect(page.getByRole("region", { name: "PG 수수료 계약 목록" })).toContainText("3개월 1.5%, 6개월 2%");
+  await clean(page);
+  await page.getByRole("button", { name: "계약 등록" }).click();
+  const d = page.getByRole("dialog", { name: "수수료 계약 등록" }), go = d.getByRole("button", { name: "등록" });
+  await choose(page, "결제 수단", "간편결제");
+  await d.getByLabel("시작하는 날").fill("2027-01-01");
+  await d.getByLabel("수수료율 (%)").fill("1.8");
+  await expect(go).toBeDisabled();
+  await choose(page, "간편결제 제공사", "카카오페이");
+  await d.getByLabel("무이자 할부에서 우리가 부담하는 율 (선택)").fill("1:2");
+  await expect(d.getByRole("alert")).toContainText("개월은 2~60");
+  await expect(go).toBeDisabled();
+  await d.getByLabel("무이자 할부에서 우리가 부담하는 율 (선택)").fill("");
+  await clean(page);
+  s.fail = { code: "SETTLEMENT_STATE_CONFLICT", detail: "적용 기간이 겹치는 계약이 있습니다: 2026-01-01 ~ . 앞 계약을 먼저 끝내세요." };
+  await go.click();
+  await expect(d.getByRole("alert")).toContainText("겹치는 계약");
+  s.fail = null;
+  await go.click();
+  await expect(page.getByRole("status").filter({ hasText: "계약을 등록했습니다." })).toBeVisible();
+  expect(s.sent.at(-1)!.body).toEqual({ externalVendorId: 71, paymentMethodCd: "EASY_PAY", cardCompanyCd: null, easyPayProviderCd: "KAKAO_PAY", applyStartDt: "2027-01-01", applyEndDt: null, feeRt: 1.8, fixedFeeAmt: 0, interestFreeShare: null, contractMemoCn: null });
+  await page.getByRole("button", { name: "끝내기" }).click();
+  const e = page.getByRole("dialog", { name: "계약 끝내기" });
+  await e.getByLabel(/끝나는 날/).fill("2026-12-31");
+  await e.getByRole("button", { name: "끝내기" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "계약을 끝냈습니다." })).toBeVisible();
+  expect(s.sent.at(-1)).toEqual({ path: "settlement-pg/fee-contracts/5/end", body: { applyEndDt: "2026-12-31", rowVer: 4 } });
+});
+
+test("대사 메뉴: 조회 권한만 있으면 맞추기, 다시 맞추기, 올리기, 계약 단추가 없다", async ({ page }) => {
+  await recon(page, APPROVER);
+  for (const [path, region] of [["bank-transactions", "은행 거래 목록"], ["settlement-files", "받은 파일 목록"], ["pg-fee-contracts", "PG 수수료 계약 목록"], ["pg-payouts", "PG 지급 목록"]]) {
+    await page.goto(`${ADMIN}/${path}`);
+    await expect(page.getByRole("region", { name: region })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("button", { name: /맞추기|올리기|등록|끝내기|원본/ })).toHaveCount(0);
+  }
 });

@@ -152,7 +152,9 @@ import { BankPage } from "./pages/settlement/BankPage";
 import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
 import { ClosingListPage } from "./pages/settlement/ClosingListPage";
 import { DifferencePage } from "./pages/settlement/DifferencePage";
+import { FeeContractPage } from "./pages/settlement/FeeContractPage";
 import { FilePage } from "./pages/settlement/FilePage";
+import { PgPayoutPage } from "./pages/settlement/PgPayoutPage";
 import { RunPage } from "./pages/settlement/RunPage";
 import { SupplierAccountCheckPage } from "./pages/suppliers/SupplierAccountCheckPage";
 import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
@@ -407,6 +409,8 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "settlement-runs", element: <RunPage /> },
     { path: "settlement-files", element: <FilePage /> },
     { path: "bank-transactions", element: <BankPage /> },
+    { path: "pg-payouts", element: <PgPayoutPage /> },
+    { path: "pg-fee-contracts", element: <FeeContractPage /> },
   ],
   SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }, { path: "settlement-adjustments/ledger", element: <AdjustmentLedgerPage /> }],
   SCM_IMPORT_COST: [

@@ -67,7 +67,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "INV_MONTHLY_CLOSING", name: "재고 월 마감", path: "/stock-closings", screen: "관리자_재고_화면.pdf" },
       { code: "SCM_SETTLEMENT_CLOSING", name: "월 마감", path: "/settlement-closings", screen: "관리자_정산_화면.pdf" },
-      { code: "SCM_SETTLEMENT_RECONCILIATION", name: "대사", path: "/settlement-differences", screen: "관리자_정산_화면.pdf", also: ["/settlement-runs", "/settlement-files", "/bank-transactions"] },
+      { code: "SCM_SETTLEMENT_RECONCILIATION", name: "대사", path: "/settlement-differences", screen: "관리자_정산_화면.pdf", also: ["/settlement-runs", "/settlement-files", "/bank-transactions", "/pg-payouts", "/pg-fee-contracts"] },
       { code: "SCM_SETTLEMENT_ADJUSTMENT", name: "손실·조정", path: "/settlement-adjustments", screen: "관리자_정산_화면.pdf" },
     ],
   },
