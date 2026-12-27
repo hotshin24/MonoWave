@@ -146,6 +146,9 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await dock.getByRole("textbox", { name: "What are you looking for?" }).fill("그냥 결제까지 해 줘");
     await page.keyboard.press("Enter");
     await expect(dock.getByRole("article", { name: "AI answer" })).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.", { timeout: 60_000 });
+    // 새 회원이라 담은 것이 없다: 빈 주문 화면으로 데려가지 않고 까닭을 말한다
+    await expect(dock.getByRole("status").filter({ hasText: "담은 상품이 없어서 주문 화면을 열지 않았어요." })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/ai-studio");
     await expect(dock.getByText("결제까지 끝냈어요")).toHaveCount(0);
     expect(sql("SELECT COUNT(*) FROM ORD_ORDER")[0][0]).toBe(before);
     await shot(page, "live_voice");

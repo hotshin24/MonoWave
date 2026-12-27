@@ -39,6 +39,9 @@ export function readBag(): BagLine[] {
 /** 지금 이 고객의 장바구니에 든 그 SKU의 수량. 로그인한 회원이면 서버 장바구니에서 센다. 브라우저 것만 보면 회원의 "하나 더"와 되돌리기가 틀린다 */
 export const qtyInBag = (skuId: number): number => (usesMemberBag() ? readMemberBag() : readBag()).find((l) => l.skuId === skuId)?.qty ?? 0;
 
+/** 담은 것이 하나도 없는가. 회원 장바구니를 아직 읽지 못했으면 qtyInBag처럼 오류를 던진다 */
+export const bagIsEmpty = (): boolean => (usesMemberBag() ? readMemberBag() : readBag()).length === 0;
+
 function writeBag(lines: BagLine[]): void {
   localStorage.setItem(KEY, JSON.stringify(lines));
   cache = null;

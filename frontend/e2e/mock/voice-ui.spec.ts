@@ -114,6 +114,8 @@ async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
   await say(page, "주문할래");
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(strip(page)).toContainText("The microphone stays off on this page.");
+  await expect(strip(page).getByText("결제는 화면에서 직접 눌러 주세요.")).toBeVisible();   // 옮겨 간 뒤에도 보인다
+  await expect.poll(async () => (await spoken(page)).at(-1)).toContain("결제는 화면에서 직접 눌러 주세요.");
   await expect(corner(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /talking|listening/ })).toHaveCount(0);
   await expect(strip(page).getByRole("textbox")).toHaveCount(0);
@@ -291,6 +293,23 @@ for (const text of ["주문했습니다.", "결제가 완료되었습니다.", "
     expect(n).toEqual({ orders: 0, payments: 0 });
   });
 }
+
+test("담은 것이 없을 때 결제해 달라고 하면 옮겨 가지 않고 까닭을 보이고 읽는다. 주문은 만들어지지 않는다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const n = await orders(page);
+  await fakeAi(page, "members", [ok({ text: "결제 화면을 열게요. 주문은 화면에서 직접 눌러 주세요.", actions: [{ type: "OPEN_CHECKOUT" }] })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "그냥 결제까지 해 줘");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
+  await expect(dock(page).getByRole("status").filter({ hasText: "담은 상품이 없어서 주문 화면을 열지 않았어요." })).toBeVisible();
+  await expect.poll(() => spoken(page)).toEqual([expect.stringContaining("담은 상품이 없어서")]);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(`${CUSTOMER}/`);
+  await expect(dock(page)).toBeVisible();
+  expect(n).toEqual({ orders: 0, payments: 0 });
+});
 
 test("담기 직전에 다시 확인: 누르기 전에 품절되면 담지 않는다", async ({ page }) => {
   await memberSession(page);

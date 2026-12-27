@@ -207,6 +207,10 @@
   border-top: solid var(--c-text);
 }
 
+.strip > p[lang] {
+  margin: 0 0 var(--sp05);
+}
+
 .voiceAnswer {
   padding: var(--sp05);
 }

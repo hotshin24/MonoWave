@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { addToBag, qtyInBag, removeFromBag, setBagQty } from "@/components/layout/bag";
+import { addToBag, bagIsEmpty, qtyInBag, removeFromBag, setBagQty } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
@@ -16,7 +16,7 @@ import { productHref, type ProductCardData } from "@/lib/product";
 import { hasLongNumber, isStopWord, listen, localVoices, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
 import { foundText, voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
-import { MIC_ERRORS, UNFINISHED } from "@/lib/voiceText";
+import { MIC_ERRORS, NOTHING_TO_ORDER, PAY_YOURSELF, UNFINISHED } from "@/lib/voiceText";
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
 import { MicIcon } from "./MicIcon";
@@ -270,8 +270,21 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           }
         } else if (a.type === "OPEN_BAG") go("/bag");
         else {
-          markVoiceCheckout(true);
-          go("/checkout");
+          // 결제는 하지 않는다. 담은 것이 있으면 주문 화면까지만 가고, 그 말을 옮겨 간 쪽의 안내 줄에도 남긴다
+          let empty = false;
+          try {
+            empty = bagIsEmpty();
+          } catch {
+            // 아직 읽지 못했으면 비었다고 말하지 않는다. 주문 화면이 다시 읽는다
+          }
+          const say = empty ? NOTHING_TO_ORDER : PAY_YOURSELF;
+          setDone({ text: say });
+          read(say);
+          if (empty) setFolded(false);
+          else {
+            markVoiceCheckout(true);
+            go("/checkout");
+          }
         }
       }
     },
@@ -288,8 +301,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     void Promise.resolve().then(() => {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다
-        // 바로 담을 때는 담겠다는 말이 아니라 담은 결과를 읽는다
-        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(foundText(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer), cardsOf(last)) + (readAnswer(last.run?.answer)?.note ? ` ${readAnswer(last.run?.answer)!.note}` : ""));
+        // 바로 담을 때는 담겠다는 말이 아니라 담은 결과를, 주문을 부탁했을 때는 perform이 장바구니를 보고 고른 말을 읽는다
+        if (!actions.some((a) => a.type === "OPEN_CHECKOUT" || (a.type === "ADD_TO_BAG" && !a.needs.length))) read(foundText(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer), cardsOf(last)) + (readAnswer(last.run?.answer)?.note ? ` ${readAnswer(last.run?.answer)!.note}` : ""));
       }
       return perform(actions);
     });
@@ -521,6 +534,11 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   if (!allowed)
     return (
       <section ref={reportHeight} className={styles.strip} aria-label="Voice shopping" data-voice-dock="small">
+        {path === "/checkout" && done?.text === PAY_YOURSELF && (
+          <p role="status" lang="ko">
+            <b>{done.text}</b>
+          </p>
+        )}
         <p className={styles.row} role="status">
           The microphone stays off on this page. Please fill it in yourself. {endButton}
         </p>
