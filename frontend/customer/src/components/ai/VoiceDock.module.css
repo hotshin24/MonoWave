@@ -152,7 +152,7 @@
 
 .products article > a {
   height: auto;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   margin-bottom: var(--sp05);
 }
 
@@ -188,7 +188,9 @@
 /* 선택 표지는 카드 안에 두어 아래 안내를 가리지 않는다. */
 .products article[data-ai-focus]::after {
   top: var(--sp05);
-  left: var(--sp05);
+  right: var(--sp05);
+  left: auto;
+  pointer-events: none;
 }
 
 .dock > .row label {
