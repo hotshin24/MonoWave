@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -328,9 +329,19 @@ public class AdminDashboardService {
     private Map<String, Object> notifications(Ctx c) {
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Object> channels = new LinkedHashMap<>();
+        LocalDate from = c.today().minusDays(TREND_DAYS - 1);
+        List<Map<String, Object>> sends = mapper.sendSummary(from.atStartOfDay(), c.now);
+        List<Map<String, Object>> todaySends = sends.stream().filter(r -> c.today().toString().equals(String.valueOf(r.get("dt")))).toList();
+        Map<String, Map<String, Object>> todayChannels = new LinkedHashMap<>();
+        for (Map<String, Object> r : todaySends) {
+            String ch = (String) r.get("channelCd");
+            Map<String, Object> totals = todayChannels.computeIfAbsent(ch, k -> new LinkedHashMap<>(Map.of("channelCd", k)));
+            for (String key : List.of("sentCnt", "failedCnt", "waitingCnt", "fallbackCnt", "suppressedCnt"))
+                totals.put(key, lng(totals.get(key)) + lng(r.get(key)));
+        }
         long fallback = 0, suppressed = 0;
         for (String ch : List.of("ALIMTALK", "SMS", "LMS", "EMAIL")) channels.put(ch, zeroChannel());
-        for (Map<String, Object> r : mapper.sendByChannel(c.dayStart(), c.now)) {
+        for (Map<String, Object> r : todayChannels.values()) {
             Map<String, Object> m = nums(r);
             fallback += lng(m.get("fallbackCnt"));
             suppressed += lng(m.get("suppressedCnt"));
@@ -346,7 +357,6 @@ public class AdminDashboardService {
             }
             out.put("consent", consent);
         }
-        LocalDate from = c.today().minusDays(TREND_DAYS - 1);
         Map<String, Map<String, Object>> byDay = new LinkedHashMap<>();
         for (LocalDate d = from; !d.isAfter(c.today()); d = d.plusDays(1)) {
             Map<String, Object> r = new LinkedHashMap<>();
@@ -354,7 +364,7 @@ public class AdminDashboardService {
             for (String k : List.of("ALIMTALK", "SMS", "LMS", "EMAIL", "failed")) r.put(k, 0L);
             byDay.put(d.toString(), r);
         }
-        for (Map<String, Object> r : mapper.sendTrend(from.atStartOfDay(), c.now)) {
+        for (Map<String, Object> r : sends) {
             Map<String, Object> m = byDay.get(String.valueOf(r.get("dt")));
             if (m == null) continue;
             String ch = (String) r.get("channelCd");
@@ -362,7 +372,14 @@ public class AdminDashboardService {
             m.put("failed", lng(m.get("failed")) + lng(r.get("failedCnt")));
         }
         out.put("trend", List.copyOf(byDay.values()));
-        out.put("types", mapper.templateTypes(c.now, c.dayStart(), c.now).stream().map(AdminDashboardService::nums).toList());
+        out.put("types", mapper.templateVersions(c.now).stream().map(raw -> {
+            Map<String, Object> row = new LinkedHashMap<>(nums(raw));
+            List<Map<String, Object>> same = todaySends.stream().filter(r -> Objects.equals(r.get("typeCd"), row.get("typeCd"))
+                    && Objects.equals(r.get("channelCd"), row.get("channelCd"))).toList();
+            row.put("todaySentCnt", same.stream().mapToLong(r -> lng(r.get("sentCnt"))).sum());
+            row.put("todayFailedCnt", same.stream().mapToLong(r -> lng(r.get("failedCnt"))).sum());
+            return row;
+        }).toList());
         out.put("failures", mapper.recentFailures());
         return out;
     }
@@ -617,9 +634,9 @@ public class AdminDashboardService {
             out.put("shortage", none ? List.of() : mapper.shortage(ws).stream().map(AdminDashboardService::nums).toList());
             out.put("shortageCnt", none ? 0L : mapper.countShortage(ws));
             todo.put("EXCEPTION_CHECKING", none ? 0L : mapper.countCheckingExceptions(ws));
-            todo.put("TRANSFER_OVERDUE", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, true, false), 1, 1, raw).totalCnt());
-            todo.put("TRANSFER_PLANNED", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch("PLANNED", null, null, null, null, null, null, false, false), 1, 1, raw).totalCnt());
-            todo.put("TRANSFER_LOSS_PENDING", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, true), 1, 1, raw).totalCnt());
+            todo.put("TRANSFER_OVERDUE", none ? 0L : moves.countTransfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, true, false), raw));
+            todo.put("TRANSFER_PLANNED", none ? 0L : moves.countTransfers(new AdminStockMoveQueryService.TransferSearch("PLANNED", null, null, null, null, null, null, false, false), raw));
+            todo.put("TRANSFER_LOSS_PENDING", none ? 0L : moves.countTransfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, true), raw));
             List<ReconRunRow> runs = stockExceptions.runs(null, c.today().minusDays(30), c.today());
             out.put("recon", runs.stream().sorted(Comparator.comparing((ReconRunRow r) -> r.reconciliationRunId).reversed()).limit(5).map(r -> {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -637,18 +654,18 @@ public class AdminDashboardService {
         }
         if (c.can("DLV_SHIPMENT")) {
             for (String st : List.of("READY", "WAREHOUSE_WORKING"))
-                todo.put("SHIPMENT_" + st, none ? 0L : queries.shipments(new ShipmentSearch(null, null, st, null, null, null, null, null, null,
-                        false, true, false, false, false, false, false, null), new Paging(1, 1), ws).totalCnt());
+                todo.put("SHIPMENT_" + st, none ? 0L : queries.countShipments(new ShipmentSearch(null, null, st, null, null, null, null, null, null,
+                        false, true, false, false, false, false, false, null), ws));
             long working = (long) todo.get("SHIPMENT_WAREHOUSE_WORKING"), awaiting = none ? 0L : mapper.countAwaitingDispatch(ws);
             out.put("stages", Map.of("ready", todo.get("SHIPMENT_READY"), "working", Math.max(0, working - awaiting), "awaitingDispatch", awaiting));   // 출고 요청 하나는 한 칸에만
-            todo.put("OVERDUE", none ? 0L : queries.shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
-                    false, false, true, false, false, false, false, null), new Paging(1, 1), ws).totalCnt());
+            todo.put("OVERDUE", none ? 0L : queries.countShipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
+                    false, false, true, false, false, false, false, null), ws));
             AdminQueryService.StallCounts stall = queries.shipmentStallCounts(ws);
             todo.put("DISPATCH_STALLED", stall.dispatchStalledCnt());
             todo.put("CANCEL_STALLED", stall.cancelStalledCnt());
             todo.put("MISSING_OPEN", stall.missingOpenCnt());   // 못 받은 수량이 남은 박스
-            todo.put("DUE_SOON", none ? 0L : queries.shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
-                    false, false, false, true, false, false, false, null), new Paging(1, 1), ws).totalCnt());
+            todo.put("DUE_SOON", none ? 0L : queries.countShipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
+                    false, false, false, true, false, false, false, null), ws));
             todo.put("CUTOFF_MISSED", stall.cutoffMissedCnt());   // 당일 출고 마감 지난 미지시
             out.put("stallHours", Map.of("dispatch", stall.dispatchStalledHours(), "cancel", stall.cancelStalledHours()));
             out.put("dueSoonHours", stall.dueSoonHours());

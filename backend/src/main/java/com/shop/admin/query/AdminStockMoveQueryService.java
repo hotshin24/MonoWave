@@ -87,9 +87,21 @@ public class AdminStockMoveQueryService {
 
     public Page transfers(TransferSearch s, Integer page, Integer size, List<Long> scopes) {
         int pg = page(page), sz = size(size);
+        TransferFilter f = transferFilter(s, scopes);
+        if (scopes.isEmpty()) return new Page(pg, sz, 0, List.of());
+        long total = mapper.countTransfers(f);
+        return new Page(pg, sz, total, total == 0 ? List.of() : mapper.findTransfers(f, (pg - 1) * sz, sz));
+    }
+
+    /** 목록과 같은 조건의 총수만 읽는다. 대시보드에는 첫 행의 상품·창고 이름이 필요 없다. */
+    public long countTransfers(TransferSearch s, List<Long> scopes) {
+        TransferFilter f = transferFilter(s, scopes);
+        return scopes.isEmpty() ? 0L : mapper.countTransfers(f);
+    }
+
+    private TransferFilter transferFilter(TransferSearch s, List<Long> scopes) {
         if (s.status() != null && !STATUSES.contains(s.status())) throw invalid("이동 상태 " + s.status() + "은(는) 없습니다.");
         period(s.plannedFrom(), s.plannedTo());
-        if (scopes.isEmpty()) return new Page(pg, sz, 0, List.of());
         TransferFilter f = new TransferFilter();
         f.scopeIds = scopes.contains(-1L) ? null : scopes;
         f.status = s.status();
@@ -103,8 +115,7 @@ public class AdminStockMoveQueryService {
         f.lossPending = s.lossPending();
         f.decisionPending = s.decisionPending();
         f.now = now();
-        long total = mapper.countTransfers(f);
-        return new Page(pg, sz, total, total == 0 ? List.of() : mapper.findTransfers(f, (pg - 1) * sz, sz));
+        return f;
     }
 
     /** 창고 범위 검사는 컨트롤러가 먼저 한다 */

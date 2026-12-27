@@ -37,6 +37,8 @@ public interface AdminDashboardMapper {
     List<Map<String, Object>> recentMembers();
 
     // 4. 메시지
+    List<Map<String, Object>> sendSummary(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    List<Map<String, Object>> templateVersions(@Param("now") LocalDateTime now);
     List<Map<String, Object>> sendByChannel(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     List<Map<String, Object>> sendTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     List<Map<String, Object>> consents(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

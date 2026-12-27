@@ -240,6 +240,28 @@
 
     <!-- ============================================================ 4. 메시지 -->
 
+    <!-- 한 기간의 발송 원장을 한 번 집계해 오늘·추이·종류별 수를 함께 만든다. -->
+    <select id="sendSummary" resultType="java.util.LinkedHashMap">
+        SELECT DATE(CREATED_AT) AS dt, NOTIFICATION_TYPE_CD AS typeCd, NOTIFICATION_CHANNEL_CD AS channelCd,
+               SUM(NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS sentCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS failedCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING')) AS waitingCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD = 'SUPPRESSED') AS suppressedCnt,
+               SUM(FALLBACK_OF_NOTIFICATION_SEND_ID IS NOT NULL) AS fallbackCnt
+          FROM SYS_NOTIFICATION_SEND
+         WHERE CREATED_AT &gt;= #{from} AND CREATED_AT &lt; #{to}
+         GROUP BY DATE(CREATED_AT), NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD
+    </select>
+
+    <select id="templateVersions" resultType="java.util.LinkedHashMap">
+        SELECT t.NOTIFICATION_TYPE_CD AS typeCd, t.NOTIFICATION_CHANNEL_CD AS channelCd,
+               MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VER END) AS currentVersionNo,
+               SUM(t.TEMPLATE_APPROVAL_STATUS_CD = 'IN_REVIEW') AS inReviewCnt
+          FROM SYS_NOTIFICATION_TEMPLATE t
+         GROUP BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
+         ORDER BY typeCd, channelCd
+    </select>
+
     <select id="sendByChannel" resultType="java.util.LinkedHashMap">
         SELECT NOTIFICATION_CHANNEL_CD AS channelCd,
                SUM(NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS sentCnt,
@@ -476,12 +498,15 @@
     <select id="stockShare" resultType="java.util.LinkedHashMap">
         SELECT <choose><when test="by == 'CATEGORY'">c.CATEGORY_PATH_KEY_VAL AS `key`, c.CATEGORY_NM AS name</when><otherwise>b.BRAND_ID AS `key`, b.BRAND_NM AS name</otherwise></choose>,
                SUM(st.AVAILABLE_QTY) AS available, COUNT(DISTINCT st.SKU_ID) AS skuCnt
-          FROM INV_STOCK st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+          FROM (
+            SELECT SKU_ID, SUM(AVAILABLE_QTY) AS AVAILABLE_QTY FROM INV_STOCK
+            <where><if test="warehouseIds != null">WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if></where>
+             GROUP BY SKU_ID
+          ) st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
         <choose>
             <when test="by == 'CATEGORY'">JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_CATEGORY c ON c.CATEGORY_PATH_KEY_VAL = SUBSTRING_INDEX(g.CATEGORY_PATH_KEY_VAL, '/', 1)</when>
             <otherwise>JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID</otherwise>
         </choose>
-        <where><if test="warehouseIds != null"> AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if></where>
          GROUP BY `key`, name ORDER BY available DESC, `key`
     </select>
 
