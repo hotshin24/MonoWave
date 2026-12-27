@@ -57,6 +57,9 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     const facts = d.getByRole("article", { name: "AI answer" }).getByRole("table", { name: "Garment measurements, laid flat" });
     await expect(facts.locator("tbody tr")).toHaveCount(sizes.length);
     for (const [size, cm] of sizes) await expect(facts.locator("tbody tr").filter({ has: page.getByRole("cell", { name: size, exact: true }) })).toContainText(String(cm));
+    // 머리글이 낱말 가운데서 꺾이지 않는다: 가장 긴 낱말보다 칸의 글 자리가 좁지 않다
+    expect(await facts.locator("th").evaluateAll((all) => all.filter((h) => { const r = document.createRange(), t = h.firstChild!; return [...t.textContent!.matchAll(/\S+/g)].some((w) => (r.setStart(t, w.index), r.setEnd(t, w.index + w[0].length), r.getClientRects().length > 1)); }).map((h) => h.textContent))).toEqual([]);
+    await facts.scrollIntoViewIfNeeded();
     await shot(page, "live_size");
     expect(sent.some((x) => x.includes("/fit-notes/FIT"))).toBe(true);
     expect(sent.filter((x) => x.includes(mine.toFixed(1)))).toEqual([]);
