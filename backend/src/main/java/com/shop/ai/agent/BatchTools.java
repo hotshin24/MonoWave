@@ -336,7 +336,7 @@ public class BatchTools {
             List<Map<String, Object>> rows = domains.stream().filter(d -> asked == null || asked.equals(d.get("domain"))).map(d -> area(d, exceptions, now)).toList();
             boolean normal = !rows.isEmpty() && rows.stream().allMatch(r -> "정상".equals(r.get("verdict")));
             return new Rows(rows, rows.size(), total(rows, normal), row("area", asked == null ? "전체" : AREAS.get(asked), "note",
-                    "지금은 " + ToolKit.at(now) + "이다. summary의 수는 모든 영역을 더한 것이고, 영역의 수는 그 영역의 것이다. ruleCnt는 규칙의 수(아직 만들지 않은 검사도 셈)다. noResultAreas는 결과가 한 번도 나오지 않은 영역이라 resultAt을 말할 때 함께 빼고 말한다. 정상은 정해 둔 규칙을 모두 통과했다는 뜻이다. violatedCnt는 위반이 나온 규칙, unverifiedCnt는 지금 상태를 모르는 규칙의 수다. pastPassedCnt는 오래된 결과에서만 통과한 규칙이라 지금도 맞는지는 모른다. "
+                    "지금은 " + ToolKit.at(now) + "이다. summary의 수는 모든 영역을 더한 것이고, 영역의 수는 그 영역의 것이다. ruleCnt는 규칙의 수(아직 만들지 않은 검사도 셈)다. noResultAreas는 결과가 한 번도 나오지 않은 영역이라 resultAt을 말할 때 함께 빼고 말한다. 정상은 정해 둔 규칙을 모두 통과했다는 뜻이다. violatedCnt는 위반이 나온 규칙, unverifiedCnt는 지금 상태를 모르는 규칙의 수다. pastPassedCnt는 unverifiedCnt 가운데 오래된 결과에서만 통과한 규칙이라 지금도 맞는지는 모른다. unverifiedCnt에 이미 들어 있으니 나머지라고 하거나 따로 더하지 않는다. "
                             + "notBuiltCnt는 아직 만들지 않은 검사, knownExceptionCnt는 확인해 둔 예외만 남은 규칙이다. 오래된 결과는 resultAt의 날짜와 함께 그때의 결과로만 말한다."));
         });
     }
