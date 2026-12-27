@@ -250,7 +250,7 @@ public class AiCatalog {
         Caps full = new Caps(publicModelCalls, 10, input, total, input, reply, BigDecimal.ZERO, PRICES);
         Caps caps = new Caps(publicModelCalls, 10, input, total, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
         return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (phrases(code) != null ? pickFormat(phrases(code)) : forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, forAdmin ? LABELS : CUSTOMER_LABELS, UNITS, drafts, caps, 0,
-                vendor, MODEL, Options.DEFAULT, phrases(code) != null ? pickResult(phrases(code)) : forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+                vendor, MODEL, Options.DEFAULT, phrases(code) != null ? pickResult(phrases(code)) : !drafts.isEmpty() ? DRAFT_RESULT : forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     /** 조회만 하는 도우미는 도구의 메뉴를 하나라도 볼 수 있으면 시작할 수 있다 */
@@ -269,6 +269,14 @@ public class AiCatalog {
             "tables", array(object(Map.of("ref", TEXT, "title", TEXT, "columns", array(TEXT), "rows", array(Map.of("type", "integer"))))),
             "links", array(TEXT), "checkPoints", array(TEXT), "drafts", array(object(Map.of("field", TEXT, "value", TEXT))),
             "products", array(object(Map.of("styleNo", TEXT, "why", TEXT))), "sources", array(TEXT)));
+
+    /** 초안을 쓰는 도우미는 초안마다 어느 상품의 것인지 적는다: 여러 상품을 읽어도 근거가 섞이지 않는다 */
+    private static final Map<String, Object> DRAFT_RESULT;
+    static {
+        @SuppressWarnings("unchecked") Map<String, Object> all = new LinkedHashMap<>((Map<String, Object>) RESULT.get("properties"));
+        all.put("drafts", array(object(Map.of("field", TEXT, "value", TEXT, "styleNo", TEXT))));
+        DRAFT_RESULT = object(all);
+    }
 
     static String pickFormat(com.shop.ai.answer.AiPhrases p) {
         return """

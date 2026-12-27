@@ -32,11 +32,22 @@ final class DraftFacts {
     /** 상품 하나에 대해 읽은 글을 근거로 (고객 도우미의 약속을 볼 때, HX-12) */
     static DraftFacts about(String facts) { return new DraftFacts(facts, null); }
 
-    static DraftFacts of(Collection<Outcome> outcomes) {
+    /** 등록 내용을 읽은 상품의 품번 */
+    static Set<String> styles(Collection<Outcome> outcomes) {
+        Set<String> out = new LinkedHashSet<>();
+        for (Outcome o : outcomes) if (o.ok() && o.tool().equals("style_info")) for (Map<String, Object> r : o.rows()) if (r.get("styleNo") != null) out.add(r.get("styleNo").toString());
+        return out;
+    }
+
+    static DraftFacts of(Collection<Outcome> outcomes) { return of(outcomes, null); }
+
+    /** @param styleNo 이 상품의 고시만 근거로 본다: 옆 상품의 캐시미어를 이 상품의 것으로 치지 않는다. null이면 읽은 것 모두 */
+    static DraftFacts of(Collection<Outcome> outcomes, String styleNo) {
         StringBuilder facts = new StringBuilder();
         boolean read = false, material = false;
         Set<String> missing = new LinkedHashSet<>();
         for (Outcome o : outcomes) if (o.ok() && o.tool().equals("style_info")) for (Map<String, Object> r : o.rows()) {
+            if (styleNo != null && !styleNo.equals(r.get("styleNo"))) continue;
             read = true;
             for (String k : List.of("notice", "styleNm", "category")) if (r.get(k) != null) facts.append(r.get(k)).append('\n');
             if (r.get("notice") instanceof Map<?, ?> n) material |= n.entrySet().stream().anyMatch(e -> e.getKey().toString().contains("소재") && e.getValue() != null && !e.getValue().toString().isBlank());

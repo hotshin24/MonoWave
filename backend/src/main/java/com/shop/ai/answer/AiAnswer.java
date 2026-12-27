@@ -79,8 +79,8 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     public record Link(String label, String path) {}
 
     /** @param toCheck 등록된 사실에 없어 사람이 확인할 말, 없으면 null. 초안은 그대로 보이고 넣을지는 사람이 정한다 (상품등록-1) */
-    public record Draft(String field, String label, String value, @JsonInclude(JsonInclude.Include.NON_NULL) List<String> toCheck) {
-        public Draft(String field, String label, String value) { this(field, label, value, null); }
+    public record Draft(String field, String label, String value, @JsonInclude(JsonInclude.Include.NON_NULL) List<String> toCheck, /** 어느 상품의 초안인지. 다른 상품의 칸에 넣지 않게 화면이 본다 */ @JsonInclude(JsonInclude.Include.NON_NULL) String styleNo) {
+        public Draft(String field, String label, String value) { this(field, label, value, null, null); }
     }
 
     /** 저장하는 것은 품번, 까닭, 조건에 맞은 컬러 코드뿐. 화면에 줄 때 지금의 상품 카드로 바꾼다 */

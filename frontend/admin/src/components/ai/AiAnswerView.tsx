@@ -8,7 +8,7 @@ import styles from "./Ai.module.css";
 
 // AI 답 한 개. 모두 글자로만 그린다: HTML·모델이 쓴 주소는 링크가 되지 않고, 링크는 서버가 준 사이트 안 경로뿐이다.
 /** 초안을 넣을 편집 창. put은 저장하지 않고 창을 채워 열기만 한다. filled: 이미 적어 둔 글이 있는 칸인지 */
-export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
+export type DraftTarget = { /** 이 화면의 상품. 다른 상품의 초안에는 넣기 단추를 두지 않는다 */ styleNo?: string; put: (field: string, value: string) => void; filled: (field: string) => boolean };
 
 /** 테스트 모델은 외부 AI를 호출하지 않는다는 안내를 이름 곁에 늘 둔다  */
 export const FAKE = "테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답";
@@ -25,13 +25,13 @@ export function AiAnswerView({ answer, missing, drafts, agentCd, asOf }: { /** �
       {answer.drafts.length > 0 && <p className={form.notice}>확인할 말은 정해 둔 낱말로 찾아 빠지는 것이 있습니다. 알림이 없어도 소재, 제조국, 기능을 상품 정보와 직접 맞춰 본 뒤 저장해 주세요.</p>}
       {answer.drafts.length > 0 && (
         <dl className={styles.draft}>
-          {answer.drafts.map((d) => (
-            <div key={d.field}>
-              <dt>{d.label}</dt>
+          {answer.drafts.map((d, i) => (
+            <div key={`${d.field}-${i}`}>
+              <dt>{d.label}{d.styleNo && ` (${d.styleNo})`}</dt>
               <dd>
                 {d.value}
                 {!!d.toCheck?.length && <p className={form.notice}><b>확인 필요:</b> {d.toCheck.join(", ")}. 등록된 상품 정보에서 근거를 찾지 못했습니다.</p>}
-                {drafts && <PutDraft draft={d} target={drafts} />}
+                {drafts && (!d.styleNo || !drafts.styleNo || d.styleNo === drafts.styleNo) && <PutDraft draft={d} target={drafts} />}
               </dd>
             </div>
           ))}

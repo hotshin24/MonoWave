@@ -19,6 +19,17 @@ class DraftFactsTest {
     private static List<String> check(String draft) { return facts("Main: 90% Wool; Lining: 100% Cupro", "대한민국").toCheck("summaryDesc", draft); }
 
     @Test
+    @DisplayName("상품 둘을 읽었으면 그 상품의 고시만 근거로 본다: 니트의 캐시미어는 코트의 사실이 아니다")
+    void oneStyleAtATime() {
+        List<com.shop.ai.tool.AiToolGate.Outcome> read = List.of(
+                outcome(Map.of("styleNo", "MW26FWCT001", "notice", Map.of("제품 소재", "Main: 90% Wool"), "styleNm", "Double Coat", "category", "OUTER/COAT")),
+                outcome(Map.of("styleNo", "MW26FWKN002", "notice", Map.of("제품 소재", "100% Cashmere"), "styleNm", "Crew Knit", "category", "TOP/KNIT")));
+        assertThat(DraftFacts.styles(read)).containsExactly("MW26FWCT001", "MW26FWKN002");
+        assertThat(DraftFacts.of(read, "MW26FWCT001").toCheck("summaryDesc", "A cashmere coat.").toString()).contains("cashmere");
+        assertThat(DraftFacts.of(read, "MW26FWKN002").toCheck("summaryDesc", "A cashmere knit.").toString()).doesNotContain("cashmere");
+    }
+
+    @Test
     @DisplayName("지어낸 채움재, 소재, 기능, 나라를 붙임표와 꾸미는 말에 상관없이 알린다")
     void found() {
         for (String s : List.of("Filled with goose down.", "Padded with 100% down.", "A down-filled coat.", "Quilted with feathers.", "Tencel lining.", "Lyocell and ramie.", "Merino wool.",

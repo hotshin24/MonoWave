@@ -48,7 +48,7 @@ public class AiAnswerReader {
 
     static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures", "outfitSet");
-    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
+    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value", "styleNo"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
     /** 한 답에 할 수 있는 화면 동작 */
     private static final int MAX_ACTIONS = 3;
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
@@ -154,18 +154,28 @@ public class AiAnswerReader {
         }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
+        java.util.Set<String> infos = DraftFacts.styles(evidence.values());
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
+        String notReady = facts == null ? null : facts.notReady;
         for (JsonNode d : a.path("drafts")) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
             if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) {
-                List<String> check = facts.toCheck(d.path("field").asString(), v);
-                drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check));
+                String style = d.path("styleNo").asString("").strip();
+                if (style.isEmpty() && infos.size() == 1) style = infos.iterator().next();
+                if (!infos.isEmpty() && !infos.contains(style)) continue;   // 여러 상품을 읽고 어느 상품의 것인지 말하지 않았거나 읽지 않은 상품이면 근거를 정할 수 없다
+                DraftFacts own = infos.isEmpty() ? facts : DraftFacts.of(evidence.values(), style);
+                if (own.notReady != null && facts.notReady == null) {   // 읽은 상품 가운데 이 상품만 쓸 사실이 없다
+                    notReady = own.notReady;
+                    continue;
+                }
+                List<String> check = own.toCheck(d.path("field").asString(), v);
+                drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check, style.isEmpty() ? null : style));
             }
         }
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
-        boolean noFacts = facts != null && facts.notReady != null && !drafts.isEmpty();
-        if (noFacts) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
+        if (facts != null && facts.notReady != null) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
+        boolean noFacts = notReady != null && drafts.isEmpty();
         ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
         List<Product> products = new ArrayList<>();
         Result found = found(evidence);
@@ -217,7 +227,7 @@ public class AiAnswerReader {
         if (rules.voice() && rules.voiceServerText()) {
             return VoiceWords.answer(products, found, actions, pick, missing.contains("화면 동작"));
         }
-        if (noFacts) text = facts.notReady;
+        if (noFacts) text = notReady;
         if (rules.photo()) {   // 모델이 쓴 표 제목과 확인할 점도 보이지 않는다
             tables.replaceAll(t -> new Table("", t.columns(), t.rows()));
             points.clear();
@@ -243,7 +253,7 @@ public class AiAnswerReader {
             else text = kept;
         }
         // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
-        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
+        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null || a.has("outfitSet"))) {   // 스타일리스트가 옷 묶음 없이 상품 정보만 읽고 답할 때도 본다
             String about = CardFacts.kept(text, evidence.values(), found, products.stream().map(Product::styleNo).toList());
             String kept = about.isEmpty() && found != null ? ShopTalk.result(found) : ShopTalk.kept(about, given, evidence.values(), found);
             text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;

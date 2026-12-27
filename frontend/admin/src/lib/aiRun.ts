@@ -8,7 +8,7 @@ export type AiContext = { screenCd: string; targetNo?: string };
 export type AiLink = { label: string; path: string };
 export type AiSource = { label: string; path?: string; readAt?: string };
 export type AiTable = { title?: string; columns: string[]; rows: string[][]; rowPaths?: (string | undefined)[] };
-export type AiDraft = { field: string; label: string; value: string; toCheck?: string[] | null };
+export type AiDraft = { field: string; label: string; value: string; toCheck?: string[] | null; /** 어느 상품의 초안인지 */ styleNo?: string };
 /** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 과 확정 전 [초안] */
 /** 서버가 도구 호출과 조회한 기록에서 만든 실행 상태. AI의 글이 아니다 */
 export type AiExecution = { state: string; text: string; missed: string[]; records: { state: string; what: string; status: string; path?: string }[] };
@@ -111,7 +111,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     tables,
     links: list(a.links).flatMap((l) => (str(l.label) && safePath(l.path) ? [{ label: str(l.label)!, path: safePath(l.path)! }] : [])),
     checkPoints: Array.isArray(a.checkPoints) ? a.checkPoints.filter((c): c is string => !!str(c)) : [],
-    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)!, toCheck: Array.isArray(d.toCheck) ? d.toCheck.filter((x): x is string => !!str(x)) : null }] : [])),
+    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)!, toCheck: Array.isArray(d.toCheck) ? d.toCheck.filter((x): x is string => !!str(x)) : null, ...(str(d.styleNo) && { styleNo: str(d.styleNo)! }) }] : [])),
     products: list(a.products).filter((p) => str(p.styleNo)) as P[],
     sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
     fake: a.fake === true,

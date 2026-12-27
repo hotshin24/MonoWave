@@ -491,6 +491,7 @@ export function StyleDetailPage() {
       {write && (editable || revising) && (
         <AiCard agentCd={AGENT.PRODUCT_DRAFT} title="AI 상품 설명 초안" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }}
           examples={["요약 설명과 검색엔진 문구 초안을 만들어 주세요."]} drafts={{
+            styleNo: String(s.STYLE_NO),
             put: (field, value) => { const column = AI_DRAFT_COLUMN[field]; if (column) setOpen({ k: "content", draft: { field: column, value } }); },
             filled: (field) => !!content[AI_DRAFT_COLUMN[field] ?? ""],
           }} />
