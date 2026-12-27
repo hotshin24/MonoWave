@@ -55,6 +55,46 @@ class AiAnswerReaderTest {
         for (String wrong : List.of("출고 정체 5건을 보세요.", "재고 예외 3건을 보세요.", "재고 예외는 3건이고 출고 정체는 5건입니다.")) assertThat(said.apply(wrong)).doesNotContain(wrong);
     }
 
+    private static final Outcome TODO = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(
+            Map.of("order", 1, "code", "공급 기한 지남", "count", 15, "urgency", "법정 기한이 지남"), Map.of("order", 2, "code", "환불 기한 오늘까지", "count", 2, "urgency", "오늘까지"),
+            Map.of("order", 3, "code", "결제 예외 미처리", "count", 3, "urgency", "돈이 묶여 있음"), Map.of("order", 4, "code", "출고 보류", "count", 4, "urgency", "출고가 막혀 있음")), Map.of(), Map.of(), 4, false);
+    private static final Rules OPS = new Rules(List.of("ORD_ORDER:READ"), Map.of("order", "순서", "code", "할 일", "count", "건수", "urgency", "까닭"), Map.of(), Map.of("today_todo", "오늘 할 일"), true);
+
+    @Test
+    @DisplayName("관리자의 표: 칸이나 줄이 하나 어긋나도 맞는 것은 보인다. 값은 조회한 것뿐이다")
+    void tolerantTable() {
+        java.util.function.Function<String, AiAnswer> read = t -> AiAnswerReader.read("{\"text\":\"할 일입니다.\",\"tables\":[" + t + "]}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(read.apply("{\"ref\":\"r1\",\"columns\":[\"code\",\"건수\",\"없는칸\"],\"rows\":[0,1,9]}").tables()).singleElement().satisfies(t -> {
+            assertThat(t.columns()).containsExactly("할 일", "건수");
+            assertThat(t.rows()).containsExactly(List.of("공급 기한 지남", "15"), List.of("환불 기한 오늘까지", "2"));
+        });
+        assertThat(AiAnswerReader.readRows("{\"text\":\"\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"없는칸\"],\"rows\":[99]}]}", Map.of("r1", TODO), OPS.forMeeting(), "글").missingParts()).as("회의실의 표는 서버가 채운다").isEmpty();
+    }
+
+    @Test
+    @DisplayName("표를 말했는데 없으면 조회한 줄을 붙이고, 차례를 말하고 일부가 빠졌으면 표로 채운다. 붙일 것이 없으면 표를 말한 문장을 뺀다. 조회한 도구는 늘 출처에 남는다")
+    void owedTable() {
+        AiAnswer said = AiAnswerReader.read("{\"text\":\"공급 기한 지남이 15건입니다. 아래 표는 할 일의 목록입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(said.tables()).hasSize(1);
+        assertThat(said.sources()).extracting(AiAnswer.Source::label).containsExactly("오늘 할 일");
+        AiAnswer cut = AiAnswerReader.read("{\"text\":\"순서대로 이렇습니다. 1위는 공급 기한 지남으로 15건입니다. 2위는 99건입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(cut.text()).contains("15건", "아래 표에 있습니다").doesNotContain("99");
+        assertThat(cut.tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(4));
+        Outcome none = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(), Map.of(), Map.of(), 0, false);
+        assertThat(AiAnswerReader.read("{\"text\":\"할 일이 없습니다. 아래 표를 보세요.\"}", "급한 일은?", Map.of("r1", none), OPS).text()).doesNotContain("표");
+        AiAnswer whole = AiAnswerReader.read("{\"text\":\"공급 기한 지남이 15건입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(whole.tables()).as("표를 말하지 않은 온전한 답에는 붙이지 않는다").isEmpty();
+    }
+
+    @Test
+    @DisplayName("오늘 할 일의 여러 줄을 차례로 옮긴 문장은 남는다")
+    void todoSentences() {
+        List<String> gone = new java.util.ArrayList<>();
+        for (String t : List.of("2위는 오늘까지인 환불 2건입니다.", "3위는 처리하지 않은 결제 예외 3건으로, 돈이 묶여 있습니다.", "4위는 출고 보류 4건입니다.", "4위는 출고가 막혀 있는 건으로 4건입니다.", "3위는 결제 예외 미처리로 3건입니다(돈이 묶여 있음).", "2위는 환불 기한이 오늘까지인 건으로 2건입니다(오늘까지)."))
+            if (!t.equals(AiAnswerReader.read("{\"text\":\"" + t + "\"}", "급한 일은?", Map.of("r1", TODO), OPS).text())) gone.add(t);
+        assertThat(gone).isEmpty();
+    }
+
     @Test
     @DisplayName("단위가 붙은 큰 수에만 쉼표를 넣는다: 연도, 주문번호, 품번, 이미 쉼표가 있는 수는 그대로")
     void commas() {
@@ -74,7 +114,7 @@ class AiAnswerReaderTest {
         assertThat(a.tables().getFirst().rows()).containsExactly(List.of("20261202-EF34GH", "2026-12-26"), List.of("20261201-AB12CD", "2026-12-24"));
         assertThat(a.tables().getFirst().title()).isEqualTo("지난 주문 2건");
         assertThat(a.links()).as("재고 메뉴 권한이 없고, 없는 화면은 뺀다").extracting(l -> l.path()).containsExactly("/orders/supply-deadlines");
-        assertThat(a.sources()).extracting(s -> s.readAt()).containsExactly("2026-12-27T10:00");
+        assertThat(a.sources()).as("표로 고르지 않은 조회(r2)도 출처에 남는다 (12-27 실제 답: 출처가 비었다)").extracting(s -> s.label(), s -> s.readAt()).containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("공급 기한", "2026-12-27T10:00"), org.assertj.core.groups.Tuple.tuple("find_products", "2026-12-27T10:00"));
         assertThat(a.missingParts()).isEmpty();
     }
 

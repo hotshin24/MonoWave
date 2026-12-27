@@ -122,7 +122,7 @@ public class AiAnswerReader {
             tables.add(x);
             used.add(t.path("ref").asString());
         }
-        if (tables.size() < a.path("tables").size()) missing.add("표 일부");
+        if (tables.size() < a.path("tables").valueStream().filter(t -> !empty(t, evidence)).count()) missing.add("표 일부");
         List<Source> sources = evidence.entrySet().stream().filter(e -> e.getValue().ok()).map(e -> new Source(rules.toolNames().getOrDefault(e.getValue().tool(), e.getValue().tool()), null, e.getValue().asOf() == null ? null : e.getValue().asOf().toString())).distinct().toList();
         return new AiAnswer(text, tables, links(a, rules), List.of(), List.of(), List.of(), sources, missing);
     }
@@ -308,6 +308,17 @@ public class AiAnswerReader {
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
         if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
+        if (rules.forAdmin() && tables.isEmpty() && !noFacts) {
+            Table rest = owed(text + "\n" + a.path("text").asString(""), missing.contains("설명") || partly != null, evidence, rules, ok);
+            if (rest != null) {
+                tables.add(rest);
+                if (!SAYS_TABLE.matcher(text).find()) text = text + "\n조회한 것은 아래 표에 있습니다.";
+            } else if (SAYS_TABLE.matcher(text).find()) {   // 붙일 줄이 없으면 표를 말한 문장을 뺀다
+                String left = String.join(" ", java.util.Arrays.stream(text.split("(?<=[.!?。])\\s+|\\n")).filter(x -> !SAYS_TABLE.matcher(x).find()).toList());
+                if (!left.isBlank()) text = left;
+            }
+        }
+        if (rules.forAdmin()) evidence.values().stream().filter(Outcome::ok).map(o -> new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf() == null ? null : o.asOf().toString())).distinct().filter(x -> !sources.contains(x)).toList().forEach(sources::add);   // 표로 고르지 않은 조회도 답의 근거다
         text = commas(text);
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, null, null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
@@ -341,7 +352,7 @@ public class AiAnswerReader {
     }
 
     /** 말의 주제 → 그 수를 읽는 조회. 이 말과 함께 적은 건수와 금액은 그 조회의 것이어야 한다 (HX-4) */
-    private static final Map<String, Set<String>> TOPICS = Map.of("결제 ?예외|환불 ?예외|결제와 환불", Set.of("payment_exceptions"), "출고(?:가|이)? ?(?:멈|정체)|멈춘 출고", Set.of("shipment_stalls", "today_todo"), "공급 ?기한", Set.of("supply_deadlines", "today_todo"),
+    private static final Map<String, Set<String>> TOPICS = Map.of("결제 ?예외|환불 ?예외|결제와 환불", Set.of("payment_exceptions", "today_todo"), "출고(?:가|이)? ?(?:멈|정체)|멈춘 출고", Set.of("shipment_stalls", "today_todo"), "공급 ?기한", Set.of("supply_deadlines", "today_todo"),
             "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo", "data_checks"), "가입", Set.of("member_stat", "attribution_stat"));
 
     private static boolean otherTopic(String text, Collection<Outcome> evidence) {
@@ -690,8 +701,64 @@ public class AiAnswerReader {
     }
 
     /** 자료 번호, 칸, 줄 번호가 하나라도 이번 실행의 것이 아니면 표를 통째로 뺀다 */
+    /** 조회한 줄이 없는 것을 가리킨 표. 0건이라 보일 것이 없는 것이지 빠진 것이 아니다 */
+    private static boolean empty(JsonNode t, Map<String, Outcome> evidence) {
+        Outcome o = evidence.get(t.path("ref").asString(""));
+        return o != null && o.ok() && o.rows().isEmpty();
+    }
+
+    private static final int TABLE_COLUMNS = 7, TABLE_ROWS = 10;
+
+    private static boolean plain(Outcome o, String key) { return o.rows().stream().anyMatch(r -> r.get(key) != null) && o.rows().stream().noneMatch(r -> r.get(key) instanceof Map || r.get(key) instanceof Collection); }
+
+    /**
+     * 관리자의 표. 모델이 고른 칸의 이름이나 줄 번호가 하나 어긋났다고 조회한 표를 통째로 버리지 않는다: 어긋난 것만 뺀다.
+     * 맞는 것이 하나도 없으면 표를 두지 않는다. fill이면(회의실, 말한 표를 붙일 때) 이름표가 있는 칸과 앞의 줄을 서버가 고른다.
+     * 값은 언제나 조회한 줄에서 온다 (12-27 실제 답: "아래 표는"이라고 하고 표가 없었다)
+     */
+    private static Table adminTable(JsonNode t, Outcome o, boolean fill, Map<String, Outcome> evidence, Rules rules, Allowed ok) {
+        if (o == null || !o.ok() || o.rows().isEmpty()) return null;
+        java.util.LinkedHashSet<String> cols = new java.util.LinkedHashSet<>();
+        for (JsonNode c : t.path("columns")) {
+            String said = c.asString(""), key = plain(o, said) ? said : o.rows().getFirst().keySet().stream().filter(k -> said.equals(rules.labels().get(k)) && plain(o, k)).findFirst().orElse("");   // 칸 이름 대신 이름표를 적은 것
+            if (!key.isEmpty()) cols.add(key);
+        }
+        if (cols.isEmpty() && fill) o.rows().stream().flatMap(r -> r.keySet().stream()).distinct().filter(k -> rules.labels().containsKey(k) && plain(o, k)).limit(TABLE_COLUMNS).forEach(cols::add);
+        if (cols.isEmpty()) return null;
+        java.util.LinkedHashSet<Integer> picked = new java.util.LinkedHashSet<>();
+        for (JsonNode n : t.path("rows")) if (n.isInt() && n.asInt() >= 0 && n.asInt() < o.rows().size()) picked.add(n.asInt());
+        if (picked.isEmpty() && fill) for (int i = 0; i < Math.min(TABLE_ROWS, o.rows().size()); i++) picked.add(i);
+        if (picked.isEmpty()) return null;
+        List<List<String>> rows = new ArrayList<>();
+        List<String> paths = new ArrayList<>();
+        for (int i : picked) {
+            Map<String, Object> r = o.rows().get(i);
+            rows.add(cols.stream().map(c -> r.get(c) == null ? "-" : c.equals("screen") ? screen(r.get(c).toString()) : r.get(c).toString()).toList());
+            paths.add(AiScreen.rowPath(o.tool(), r, rules.menus()));
+        }
+        ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
+        String note = o.totalCnt() > rows.size() ? "조회 " + String.format("%,d", o.totalCnt()) + "건 중 " + rows.size() + "건 표시" : null;
+        String title = rules.meeting() ? rules.toolNames().getOrDefault(o.tool(), o.tool()) : Periods.honest(t.path("title").asString("").strip(), evidence.values());
+        if (!rules.meeting() && (!ok.text(title) || Completion.unsupported(title, evidence.values(), rules.labels()))) title = "";
+        return new Table(title, cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths, note);
+    }
+
+    private static final Pattern SAYS_TABLE = Pattern.compile("(?:아래|다음|위|함께 보인) ?(?:의 )?표(?=[는은에가를의로와 ,.]|$)|표(?:로|에) (?:정리|보여|보이|적|담|나타)"),
+            SAYS_ORDER = Pattern.compile("순서대로|차례대로|순서는|[0-9]순위|(?<![0-9])[1-9]위(?:는|가|로)|첫째");
+
+    /**
+     * 표를 말했는데 없거나, 차례를 말하고 뺀 문장 때문에 일부만 남았으면 조회한 줄을 표로 붙인다.
+     * @return 붙일 표, 없으면 null
+     */
+    private static Table owed(String text, boolean cut, Map<String, Outcome> evidence, Rules rules, Allowed ok) {
+        if (!SAYS_TABLE.matcher(text).find() && !(cut && SAYS_ORDER.matcher(text).find())) return null;
+        Outcome o = evidence.values().stream().filter(x -> x.ok() && x.rows().size() > 1).findFirst().orElse(null);
+        return o == null ? null : adminTable(JSON.createObjectNode(), o, true, evidence, rules, ok);
+    }
+
     private static Table table(JsonNode t, Map<String, Outcome> evidence, Rules rules, Allowed ok) {
         Outcome o = evidence.get(t.path("ref").asString());
+        if (rules.forAdmin()) return adminTable(t, o, rules.meeting(), evidence, rules, ok);
         if (o == null || !o.ok() || t.path("columns").isEmpty() || t.path("rows").isEmpty()) return null;
         List<String> cols = new ArrayList<>();
         for (JsonNode c : t.path("columns")) {
