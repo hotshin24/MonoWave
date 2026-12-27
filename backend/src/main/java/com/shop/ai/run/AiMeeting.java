@@ -146,6 +146,7 @@ class AiMeeting {
         List<Long> children = new ArrayList<>();
         Outcome o;
         boolean interrupted = false;
+        com.shop.ai.answer.Dropped.begin();
         try {
             o = meet(runId, def, me, prompt, previous, canceled, allowance, children);
         } catch (AiRunLoop.StoppedException e) {
@@ -159,6 +160,7 @@ class AiMeeting {
             o = new Outcome(End.FAILED, e instanceof AiRejectedException ? Failure.TIMEOUT : Failure.INTERNAL, null);
         } finally {
             allowance.close();
+            com.shop.ai.answer.Dropped.end(runId, def.code(), true);
         }
         interrupted |= Thread.interrupted();
         if (canceled.getAsBoolean()) o = new Outcome(End.CANCELED, null, null);
@@ -479,6 +481,7 @@ class AiMeeting {
             com.shop.ai.tool.AiToolGate.Outcome before = MeetingSynthesis.before(previous, at);
             if (before != null) evidence.add(before);
             MeetingSynthesis.Checked c = MeetingSynthesis.check(written, now(asking), evidence, called, store.rules(def, me));
+            com.shop.ai.answer.Dropped.synthesis(written, c.synthesis());
             found = found.withSynthesis(c.synthesis());
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
