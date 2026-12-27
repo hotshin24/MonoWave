@@ -1003,11 +1003,29 @@ class AiMeeting {
                     ((tools.jackson.databind.node.ArrayNode) t.path("columns")).insert(columns.indexOf(e.getKey()), e.getValue());
                     changed = true;
                 }
+                changed |= o != null && (columns.contains("size") || columns.contains("color")) && named((tools.jackson.databind.node.ArrayNode) t.path("columns"), o.rows());
             }
             return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed()) : r;
         } catch (tools.jackson.core.JacksonException e) {
             return r;
         }
+    }
+
+    /** 컬러나 사이즈의 줄에 품번, 상품명, 남은 수가 없으면 어느 상품이 얼마나 남았는지 알 수 없다 (12-27 회의12). 칸은 일곱까지다 */
+    private static boolean named(tools.jackson.databind.node.ArrayNode columns, List<Map<String, Object>> rows) {
+        boolean changed = false;
+        int at = 0;
+        for (String k : List.of("styleNo", "styleNm", "orderableQty")) {
+            boolean has = columns.valueStream().anyMatch(c -> k.equals(c.asString("")));
+            if (!has && columns.size() < 7 && rows.stream().anyMatch(x -> x.get(k) != null)) {
+                if (k.equals("orderableQty")) columns.add(k);
+                else columns.insert(at, k);
+                changed = true;
+                has = true;
+            }
+            if (has && at < 2) at++;
+        }
+        return changed;
     }
 
     /** 도우미가 조회한 것을 옆에서 함께 적어 둔다: 실패로 끝난 실행의 결과에는 조회한 자료가 없다 */
