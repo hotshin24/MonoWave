@@ -91,6 +91,7 @@ class AiBusinessToolDbTest {
         all.addAll(new PriceTools(prices, styles, codes, clock).all());
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(checks.all());
+        all.add(checks.asks().getFirst());
         all.addAll(new SizeTools(products, codes).all());
         tools = AiToolGate.index(all);
         root = login(1);
@@ -284,6 +285,23 @@ class AiBusinessToolDbTest {
         assertThat(call(root, "member_stat", "from", "2026-11-20", "to", "2026-12-06").summary().get("joinCnt")).isEqualTo(stats.members(from, to, null).stream().mapToLong(r -> (Long) r.get("joinCnt")).sum());
         Outcome a = call(root, "attribution_stat", "from", "2026-10-01", "to", "2026-12-06");
         assertThat(a.rows()).hasSize(stats.attribution(LocalDate.of(2026, 10, 1), to, "JOIN", "SOURCE").size());
+    }
+
+    @Test
+    @DisplayName("상품의 글 읽기: 문장이 저장된 글에 있고, 찾는 말이 든 상품만 나오고, 담당 밖의 상품은 세지도 않는다 ")
+    void copySentences() {
+        Outcome all = call(md, "copy_sentences");
+        assertThat(all.rows()).isNotEmpty();
+        assertThat(all.summary().get("allStyleCnt")).isEqualTo(call(md, "styles").totalCnt());
+        for (Map<String, Object> r : all.rows()) if ("요약 설명".equals(r.get("field"))) assertThat(jdbc.queryForObject("SELECT SUMMARY_DESC FROM PRD_STYLE_CONTENT JOIN PRD_STYLE USING (STYLE_ID) WHERE STYLE_NO = ?", String.class, r.get("styleNo"))).contains((String) r.get("sentence"));
+        String name = jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_NO = ?", String.class, COAT);
+        Outcome one = call(md, "copy_sentences", "words", "zzz-no-such-word, " + name);
+        assertThat(one.summary().get("allStyleCnt")).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE s LEFT JOIN PRD_STYLE_CONTENT c USING (STYLE_ID) WHERE CONCAT_WS(' ', s.STYLE_NM, c.SUMMARY_DESC, c.DESIGNER_NOTE_CN, c.STYLING_TIP_CN, c.META_TITLE_NM, c.META_DESC, CAST(c.STORY_JSON AS CHAR) COLLATE utf8mb4_0900_ai_ci) LIKE CONCAT('%', ?, '%')", Long.class, name));
+        assertThat(call(md, "copy_sentences", "words", "zzz-no-such-word").summary().get("allStyleCnt")).isEqualTo(0L);
+        assertThat(call(md, "copy_sentences", "words", "%%").denial()).as("%만 주면 전체가 아니라 거절").isEqualTo(Denial.ARGUMENT);
+        assertThat(call(otherMd, "copy_sentences", "words", name).rows()).as("담당 밖").noneMatch(r -> COAT.equals(r.get("styleNo")));
+        assertThat(call(md, "copy_sentences", "flagged", "Y").rows()).allSatisfy(r -> assertThat(r.get("word")).isNotNull());
+        assertThat(call(ich, "copy_sentences").denial()).isEqualTo(Denial.SCOPE);
     }
 
     @Test

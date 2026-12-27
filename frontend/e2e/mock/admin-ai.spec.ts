@@ -351,6 +351,7 @@ test("표시·광고 점검: 조회 권한만으로 상품 하나를 점검하�
   await page.goto(`${ADMIN}/products/styles/1`);
   await expect(page.getByRole("heading", { name: /AI 상품 설명 초안/ })).toHaveCount(0);   // 쓰기 권한이 없으면 초안 카드는 없음
   const card = page.getByRole("region", { name: "표시·광고 점검 대화" });
+  await expect(card.getByRole("textbox"), "적은 말을 읽지 않으므로 질문 칸이 없다").toHaveCount(0);
   await card.getByRole("button", { name: "표시·광고 문구에서 고칠 곳을 찾아 주세요." }).click();
   const a = card.getByRole("article", { name: "AI 답" });
   await expect(a).toContainText("AI가 선택한 확인 항목");
@@ -359,6 +360,21 @@ test("표시·광고 점검: 조회 권한만으로 상품 하나를 점검하�
   await expect(a.getByRole("button")).toHaveCount(0);
   expect(log.starts[0].body).toMatchObject({ agentCd: "AD_LABEL_REVIEW", context: { screenCd: "STYLE_DETAIL", targetNo: "MOCK001" } });
   expect(writes).toEqual(["/api/admin/ai/runs"]);
+});
+
+test("표시·광고 자유 질문은 질문용 도우미로 가고, 전체 점검 카드에는 질문 칸이 없다 ", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ"], [{ agentCd: "AD_LABEL_REVIEW", agentNm: "표시·광고 점검" }, { agentCd: "AD_LABEL_ASK", agentNm: "표시·광고 질문" }]);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles?**", (r) => json(r, { page: 1, size: 50, totalCnt: 0, items: [] }));
+  await page.route("**/api/admin/styles", (r) => json(r, { page: 1, size: 50, totalCnt: 0, items: [] }));
+  const log = await fakeAi(page, "admin", [ok({ text: "조건에 맞는 상품 3개 가운데 3개의 글에서 문장 9개를 찾았습니다." })]);
+  await page.goto(`${ADMIN}/products/styles`);
+  await expect(page.getByRole("region", { name: "표시·광고 점검 대화" })).toHaveCount(0);
+  const card = page.getByRole("region", { name: "표시·광고 질문 대화" });
+  await card.getByLabel("질문", { exact: true }).fill("니트 설명에서 과장된 말이 있나요?");
+  await card.getByRole("button", { name: "보내기" }).click();
+  await expect(card.getByRole("article", { name: "AI 답" })).toContainText("문장 9개를 찾았습니다.");
+  expect(log.starts[0].body).toMatchObject({ agentCd: "AD_LABEL_ASK", question: "니트 설명에서 과장된 말이 있나요?", context: { screenCd: "STYLE_LIST" } });
 });
 
 test("30분이 지나 끝난 대화에 이어 물으면 같은 요청 키로 새 대화를 열고 그렇다고 알린다. 차례를 못 받은 질문은 다시 물을 수 있다", async ({ page }) => {

@@ -99,7 +99,7 @@ public class AdReviewChecks {
                 StyleTools.MENU, Scope.BRAND, true, Set.of("styleNo", "styleNm", "field", "sentence", "word", "group", "readStyleCnt", "allStyleCnt", "sentenceCnt"), SENTENCES, c -> {
             boolean flagged = "Y".equals(c.code("flagged"));
             String asked = c.text("words");
-            List<String> words = asked == null ? List.of() : java.util.Arrays.stream(asked.split(",")).map(String::strip).filter(w -> w.length() >= 2).limit(5).toList();
+            List<String> words = asked == null ? List.of() : java.util.Arrays.stream(asked.split(",")).map(w -> w.replaceAll("[%_\\\\]", " ").strip()).filter(w -> w.length() >= 2).limit(5).toList();
             if (asked != null && words.isEmpty()) throw new ToolKit.BadArgument("찾을 말");
             int size = flagged ? ALL_STYLES : PAGE_STYLES;
             var p = styles.copies(ToolKit.admin(c), new StyleAdminService.Search(null, null, null, null, c.code("saleStatus"), null, c.text("keyword")), words, c.number("page", 1), size);

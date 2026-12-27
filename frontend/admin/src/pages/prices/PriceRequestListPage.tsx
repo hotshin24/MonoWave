@@ -10,6 +10,8 @@ import { can, useMe } from "../../lib/session";
 import { columnCodes, fetchStyleOptions } from "../../lib/products";
 import { fetchPriceRequests, PRICE_KEYS } from "../../lib/prices";
 import { fetchPendingLimits } from "../../lib/discountLimits";
+import { AGENT } from "../../lib/ai";
+import { AiCard } from "../../components/ai/AiCard";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
@@ -197,6 +199,7 @@ export function PriceRequestListPage() {
           <Pagination page={data.page} size={data.size} total={data.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(s) => go({ size: String(s), page: "" })} />
         </section>
       )}
+      <AiCard agentCd={AGENT.PRICE} title="AI 가격 심사" context={{ screenCd: "PRICE_REQUEST_LIST" }} examples={["최근 가격 변경 요청에서 먼저 확인할 것을 알려 주세요."]} />
     </>
   );
 }
