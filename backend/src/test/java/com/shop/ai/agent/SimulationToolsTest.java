@@ -142,6 +142,22 @@ class SimulationToolsTest {
     }
 
     @Test
+    @DisplayName("금액 할인과 목표: 말한 금액 그대로 서비스에 넘기고, 필요한 주문은 예상이 아니라고 적는다. 할인이나 목표를 두 가지로 말한 안은 받지 않는다")
+    void amountsAndTarget() {
+        Scenario s = new Scenario(0, 0, new BigDecimal("2.0"), 2_520_000, -60_000, new BigDecimal("-2.3"), 60_000, null, new BigDecimal("2.4"), true, null, List.of(), null, List.of(), List.of(), new BigDecimal("2520000"));
+        when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(0, 0, 30_000L, null)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(s)));
+        Rows r = run("simulate_product", call("3만원 깎고 매출을 10% 올리려면?", "styleNo", "MW26FWJK102", "cutAmt", 30_000, "targetSalesRt", 10));
+        assertThat(r.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("cutAmt", 30_000).containsEntry("discountRt", null).containsEntry("projectedSalesAmt", null).containsEntry("breakEvenRt", new BigDecimal("2.4"))
+                .containsEntry("targetAmt", 2_838_000L).containsEntry("neededQtyChangeRt", new BigDecimal("12.6")).containsEntry("neededQty", 3L));
+        assertThat(r.conditions().get("note").toString()).contains("예상이 아니다", "28일").doesNotContain("찾지 못한");
+        assertThat(run("simulate_product", call("", "styleNo", "MW26FWJK102", "cutAmt", 30_000, "targetSalesManwon", 252)).rows().getFirst()).containsEntry("targetAmt", 2_520_000L).containsEntry("neededQty", 2L);
+        assertThat(SimulationTools.unsaid(call("99,000원에 팔면", "setPriceAmt", 99_000))).isNull();
+        assertThat(SimulationTools.unsaid(call("13만원에 팔면", "setPriceAmt", 30_000))).contains("새 판매가 30,000원");
+        assertThatThrownBy(() -> run("simulate_product", call("", "styleNo", "MW26FWJK102", "cutAmt", 30_000, "discountRt", 10))).isInstanceOf(AiTool.BadArgument.class);
+        assertThatThrownBy(() -> run("simulate_product", call("", "styleNo", "MW26FWJK102", "cutAmt", 30_000, "targetSalesRt", 10, "targetSalesManwon", 1))).isInstanceOf(AiTool.BadArgument.class);
+    }
+
+    @Test
     @DisplayName("가정은 어느 것도 필수가 아니고, 원가율은 도구 기록에 남기지 않는다")
     void params() {
         assertThat(new SimulationTools(service).all()).allSatisfy(t -> {

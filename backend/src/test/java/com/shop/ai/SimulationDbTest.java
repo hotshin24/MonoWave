@@ -245,6 +245,16 @@ class SimulationDbTest {
         assertThat(call(1, "simulate_sales", "discountRt", 95, "qtyChangeRt", 30).denial()).isEqualTo(Denial.ARGUMENT);
         // 할인율만 말해도 계산할 수 있는 것은 준다. 안 셋을 한 번에 넣은 값은 화면의 세 안과 같고, 차이는 서버가 뺀다
         assertThat(call(1, "simulate_product", "styleNo", COAT, "discountRt", 20).rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", null).containsEntry("breakEvenRt", p.breakEvenRt()));
+        // 금액 할인: 새 판매가가 지금 값 - 1만원이고, 지금 판매가보다 높은 값은 계산하지 않고 까닭을 말한다
+        long now = sql("SELECT MIN(COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT)) FROM PRD_STYLE s JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID WHERE s.STYLE_NO = ? AND c.SALE_STATUS_CD = 'ON_SALE'", COAT);
+        Outcome cut = call(1, "simulate_product", "styleNo", COAT, "cutAmt", 10_000, "qtyChangeRt", 0, "targetSalesRt", 10);
+        assertThat(cut.rows().getFirst().get("newPrices").toString()).contains("newPrice=" + (now - 10_000));
+        assertThat(((Number) cut.rows().getFirst().get("salesDiffAmt")).longValue()).isEqualTo(-10_000 * (simulation.product(1, COAT, null, null, ONE, null).actual().soldQty() - simulation.product(1, COAT, null, null, ONE, null).base().droppedQty()));
+        assertThat(((Number) cut.rows().getFirst().get("neededQtyChangeRt")).doubleValue()).isGreaterThan(10);
+        Outcome raise = call(1, "simulate_product", "styleNo", COAT, "setPriceAmt", 90_000_000);
+        assertThat(raise.denial()).isNull();
+        assertThat(raise.rows()).isEmpty();
+        assertThat(raise.conditions().get("note").toString()).contains("지금 판매가보다 높거나", String.format("%,d원", now)).doesNotContain("판매가 없어");
         List<Scenario> three = simulation.product(1, COAT, null, null, List.of(new Assumption(20, 30), new Assumption(30, 50), new Assumption(0, -10)), null).scenarios();
         List<Map<String, Object>> plans = call(1, "simulate_product", "styleNo", COAT, "discountRt", 20, "qtyChangeRt", 30, "discountRtB", 30, "qtyChangeRtB", 50, "qtyChangeRtC", -10).rows();
         assertThat(plans).hasSize(3);
