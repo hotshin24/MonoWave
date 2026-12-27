@@ -84,8 +84,8 @@ public class SizeQuestionService {
                     : "Here is how your measurement compares with this garment. It wasn't sent to AI or saved. For anything else, ask again without measurements.", out, parts, null);
         }
         String message = read.kind() == SizeWords.Kind.UNSURE
-                ? korean ? "옷에 대한 질문인지 확실하지 않아 AI에 보내지 않았어요. 소재, 두께, 핏, 세탁처럼 옷만 짧게 물어 주세요. 치수는 아래 칸에 넣으면 이 옷의 실측과 견줘 드려요."
-                    : "We couldn't be sure this is only about the garment, so we didn't send it to AI. Try a short question about its fabric, thickness, fit or care, or enter a measurement below to compare."
+                ? korean ? "옷에 대한 질문인지 확실하지 않아 AI에 보내지 않았어요. 위의 질문을 눌러 보거나, 소재, 두께, 핏, 세탁처럼 옷만 짧게 물어 주세요. 치수는 아래 칸에 넣으면 이 옷의 실측과 견줘 드려요."
+                    : "We couldn't be sure this is only about the garment, so we didn't send it to AI. Choose one of the questions above, try a short one about its fabric, thickness, fit or care, or enter a measurement below to compare."
                 : read.kind() == SizeWords.Kind.BODY
                 ? korean ? "몸에 대한 이야기는 AI에 보내지 않아요. 부위와 치수를 넣으면 이 옷의 실측과 견줘 드릴게요." : "We don't send anything about your body to AI. Enter a measurement below, and we'll compare it with this garment."
                 : korean ? "숫자가 든 질문은 AI에 보내지 않아요. 어느 부위를 쟀는지와 단위를 골라 주시면 견줘 드릴게요." : "We don't send questions with numbers to AI. Choose what you measured and the unit below, and we'll compare it.";

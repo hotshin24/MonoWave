@@ -43,6 +43,9 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
       await expect(d.getByRole("status").getByText(answer)).toBeVisible();
       await expect(d.getByRole("button", { name: "Go to Compare measurements" })).toBeVisible();
     }
+    // 막혀도 막다른 길이 아니다: 정해 둔 질문 넷이 같은 자리에 그대로 있다
+    await expect(d.getByRole("status")).toContainText("Choose one of the questions above");
+    await expect(d.getByRole("group", { name: "Ask about this item" }).getByRole("button")).toHaveCount(4);
     expect(runs()).toBe(before);
     expect(calls()).toBe(called);
     expect(log()).not.toMatch(/97\.3|corpulent|shoulders are broad/);
