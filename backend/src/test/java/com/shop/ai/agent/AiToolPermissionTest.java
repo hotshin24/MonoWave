@@ -19,12 +19,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AiToolPermissionTest {
 
+     
+    private static AiCatalog catalog() {
+        return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, org.mockito.Mockito.mock(com.shop.ops.IntegrityService.class));
+    }
+
     @Test
     @DisplayName("등록 목록이 검토한 권한표와 같다: 시작 권한, 도구, 메뉴 권한, 담당 범위, 읽기 전용, 인자, 돌려주는 칸, 상한")
     void sameAsReviewed() throws Exception {
         List<String> now = new ArrayList<>();
         List<AiDefinition> all = new ArrayList<>();
-        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
+        catalog().definitions("FAKE").values().forEach(d -> {
             all.add(d);
             if (d.question() != null) all.add(d.question());   // 같은 도우미에게 글로 물을 때의 도구와 상한
         });
@@ -45,7 +50,7 @@ class AiToolPermissionTest {
     @Test
     @DisplayName("DB가 쓰기를 막아 주지 못하는(읽기 전용이 아닌) 도구는 임시 테이블을 만들 수 있는 매출·상품·가입 통계와 전체 매출 시뮬레이션뿐이다")
     void onlyThreeAreNotReadOnly() {
-        assertThat(new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().stream().flatMap(d -> d.tools().stream())
+        assertThat(catalog().definitions("FAKE").values().stream().flatMap(d -> d.tools().stream())
                 .filter(t -> !t.readOnly()).map(AiTool::name).collect(Collectors.toSet())).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "simulate_sales");
     }
 
