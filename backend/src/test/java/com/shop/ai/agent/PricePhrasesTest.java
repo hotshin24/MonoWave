@@ -73,6 +73,8 @@ class PricePhrasesTest {
         assertThat(write("REVIEWED", null, out("price_requests_review", List.of(calm, bad), Map.of(), row("approval", "전체", "waitingForMe", "전체", "from", "2026-12-01"), 14))).isEqualTo("""
                 2026-12-01부터 요청한 가격 변경 요청 14건 가운데 최근 2건을 점검했습니다. 확인할 점이 있는 요청은 1건입니다.
                 PCR-20261209-001 (MW26FWKN103 외 1개, 결재 대기, 최대 할인율 46.5%): 특별 할인 결재 대상 상품 2개, 같은 대상에 다른 요청의 예약이 있는 줄 1개.""");
+        assertThat(P.write(new Pick("REVIEWED", null, "r1", 1), out("price_requests_review", List.of(calm, bad), Map.of(), row(), 14))).as("고른 요청만").startsWith("PCR-20261209-001 (").doesNotContain("PCR-20261208-003");
+        assertThat(P.write(new Pick("REQUEST_LIST", null, "r1", 0), out("price_requests", List.of(calm, bad), Map.of(), row(), 14))).isEqualTo("PCR-20261208-003: MW26FWCT101, 승인.");
         assertThat(write("REVIEWED", null, out("price_requests_review", List.of(calm), Map.of(), row("approval", "승인"), 1))).contains("걸린 요청은 없습니다. 문제가 없다는 뜻은 아닙니다.").doesNotContain("PCR-");
         assertThat(write("REVIEWED", null, out("price_requests_review", List.of(), Map.of(), row(), 0))).startsWith("가격 변경 요청이 없습니다.");
         assertThat(write("REVIEWED", null, out("price_requests", List.of(bad), Map.of(), row(), 1))).as("목록만 읽고 점검했다고 하지 않는다").isNull();
