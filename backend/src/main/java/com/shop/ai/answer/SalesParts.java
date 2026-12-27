@@ -43,7 +43,8 @@ public final class SalesParts {
         if (text == null) return null;
         for (Outcome o : evidence) {
             String line = line(o);
-            if (line != null && says(text, o, "netSalesDiff") && !text.contains(line) && !KEYS.stream().allMatch(k -> Ko.num(o.summary().get(k)) == 0 || says(text, o, k))) text = text.stripTrailing() + " " + line;
+            String said = text;
+            if (line != null && says(said, o, "netSalesDiff") && !said.contains(line) && !KEYS.stream().allMatch(k -> Ko.num(o.summary().get(k)) == 0 || says(said, o, k))) text = said.stripTrailing() + " " + line;
         }
         return text;
     }
