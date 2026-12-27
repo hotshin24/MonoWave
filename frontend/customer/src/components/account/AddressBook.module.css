@@ -44,6 +44,7 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp10);
   margin: 0 0 var(--sp15);
@@ -51,6 +52,7 @@
 }
 
 .head input {
+  flex: none;
   width: 18px;
   height: 18px;
   margin: 0;
@@ -90,6 +92,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp10);
   flex: none;
 }
@@ -136,4 +139,17 @@
 .save {
   composes: btn dark large full from "../ui/Button.module.css";
   margin-top: var(--sp10);
+}
+
+/* 주소와 이름이 길어도 오른쪽 편집·삭제 단추는 카드 안에 둔다. */
+.card > div:first-child,
+.info,
+.info dd,
+.head label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  max-width: 100%;
 }

@@ -1,6 +1,9 @@
 /* 공용 데모 업체 창 (본인인증·PG 결제, 프론트엔드 공통 규칙): 시안 팝업과 같은 베이지 바탕·1px 선 버튼, 뒤는 --c-overlay */
 .dialog {
   width: min(440px, calc(100vw - 40px));
+  max-height: calc(100dvh - var(--sp40));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   padding: var(--sp30);
   color: var(--c-text);
   background: var(--c-bg);
@@ -13,6 +16,7 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--sp10);
@@ -70,4 +74,19 @@
 
 .secondary {
   composes: btn line from "./Button.module.css";
+}
+
+/* 긴 결제 금액·오류 안내에서도 확인과 취소 단추를 읽을 수 있게 한다. */
+.dialog > *,
+.head > * {
+  min-width: 0;
+}
+
+.buttons > button {
+  height: auto;
+  min-height: var(--sp50);
+  padding-block: var(--sp10);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

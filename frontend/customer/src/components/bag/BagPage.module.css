@@ -42,6 +42,7 @@
 /* 모바일은 위아래, 1024px부터 왼쪽 줄 + 오른쪽 요약 (시안 766 : 371) */
 .body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp30);
 }
 
@@ -398,4 +399,25 @@
 
 .alert button {
   min-height: 44px;
+}
+
+/* 긴 상품명도 삭제 단추의 자리를 밀어내지 않게 한다. */
+.lines,
+.aside,
+.top > div {
+  min-width: 0;
+}
+
+.top > div,
+.info,
+.summary dl > * {
+  overflow-wrap: anywhere;
+}
+
+.summary dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+}
+
+.summary dl > * {
+  min-width: 0;
 }

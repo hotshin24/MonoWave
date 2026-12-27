@@ -337,3 +337,14 @@
   .checks label { white-space: normal; overflow-wrap: anywhere; }
   .pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 결제 번호·요청 제목이 길어도 제목과 열람 사유는 본문 폭을 넘지 않는다. */
+.pageHead > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.title,
+.sub {
+  overflow-wrap: anywhere;
+}

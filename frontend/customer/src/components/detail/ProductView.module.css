@@ -1,6 +1,7 @@
 /* 사진 + 구매 칸 (시안.detailPageContainer > div:nth-of-type(2)). 모바일·태블릿은 위아래, PC는 사진 55% · 구매 칸 */
 .top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp30);
 }
 
@@ -38,6 +39,7 @@
 
 .price p {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--sp10);
   margin: 0 0 var(--sp05);
@@ -78,6 +80,8 @@
 
 .sizeHead {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp10);
   justify-content: space-between;
   align-items: baseline;
   margin-bottom: var(--sp10);
@@ -230,7 +234,7 @@
 
 @media (min-width: 1024px) {
   .top {
-    grid-template-columns: 55% 1fr;
+    grid-template-columns: minmax(0, 55%) minmax(0, 1fr);
     gap: var(--sp60);
     align-items: start;
   }
@@ -250,4 +254,13 @@
 .sizeHelp {
   display: block;
   margin-block: var(--sp10) var(--sp15);
+}
+
+.buy {
+  overflow-wrap: anywhere;
+}
+
+.colors,
+.sizes {
+  min-width: 0;
 }
