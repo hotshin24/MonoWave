@@ -21,7 +21,7 @@ class AiToolPermissionTest {
 
      
     private static AiCatalog catalog() {
-        return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, org.mockito.Mockito.mock(com.shop.ops.IntegrityService.class));
+        return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, org.mockito.Mockito.mock(com.shop.ops.IntegrityService.class), null, null, "");
     }
 
     @Test
