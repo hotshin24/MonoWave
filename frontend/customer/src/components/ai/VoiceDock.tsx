@@ -14,10 +14,10 @@ import { isDone, readAnswer, useAiConversation, type AiContext, type AiFollow, t
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
-import { hasLongNumber, isStopWord, listen, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
+import { hasLongNumber, isStopWord, listen, localVoices, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
 import { foundText, voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
-import { MIC_ERRORS } from "@/lib/voiceText";
+import { MIC_ERRORS, UNFINISHED } from "@/lib/voiceText";
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
 import { MicIcon } from "./MicIcon";
@@ -118,9 +118,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   const micOff = useCallback(() => {
     clearTimeout(silence.current);
+    hearing.current = false;   // 먼저: 우리가 끈 것과 인식기가 스스로 끝난 것을 onEnd가 가린다
     off.current?.();
     off.current = null;
-    hearing.current = false;
   }, []);
   /** 켜 두었고 듣는 중이 아닐 때만 읽는다 */
   const read = useCallback(
@@ -136,6 +136,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     stopSpeaking();
     setSpeaking(false);
   }, []);
+
+  // 목소리 목록은 처음 물은 뒤에야 채워진다. 미리 물어 두지 않으면 첫 답을 읽지 못한다
+  useEffect(() => void localVoices("ko-KR"), []);
 
   // 쪽이 바뀌면(도우미가 열었든 고객이 눌렀든) 접어서 그 쪽을 보인다
   if (at !== path) {
@@ -309,6 +312,21 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       c.cancel();
     }
   }
+  /** 앞의 질문과 조건을 잊고 새로 시작한다. 장바구니는 그대로다 */
+  function startOver() {
+    micOff();
+    stop();
+    c.reset();
+    setText("");
+    setError(null);
+    setDone(null);
+    setShowAll(false);
+    setBagReceipts({});
+    setAiFocus(null);
+    said.current = "";
+    readUpTo.current = 1;
+    heading.current?.focus();
+  }
   function end() {
     stop();
     closeDock();
@@ -426,26 +444,44 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     setInterim("");
     setListening(true);
     hearing.current = true;
+    let part = "", settled = false;   // 아직 확정되지 않은 글 · 확정된 글이나 오류를 이미 받았는지
     const rest = () => {
       clearTimeout(silence.current);
       // 인식기가 오류도 결과도 주지 않는 때가 실제로 있다(Chrome 159에서 봄). 말없이 꺼지지 않게 알린다
-      silence.current = setTimeout(() => (micOff(), setInterim(""), micFailed("no-speech")), SILENCE_MS);
+      silence.current = setTimeout(() => {
+        micOff();
+        if (!part) micFailed("no-speech");
+      }, SILENCE_MS);
     };
     rest();
     off.current = listen("ko-KR", {
-      onInterim: (t) => (rest(), setInterim(t)),
+      onInterim: (t) => (rest(), setInterim((part = t))),
       // 알아들은 글은 입력칸에 넣고 보낸다. "그만"과 긴 숫자는 여기서 걸러진다
       onFinal: (t) => {
+        settled = true;
         hearing.current = false;   // 한마디가 끝났다. 곧바로 읽어도 된다
         setText(t);
         latest.current(t);
       },
       onSpeech: () => (heard.current = true),
-      onError: micFailed,
+      onError: (e) => {
+        if (part) return;   // 들은 말이 있으면 끝날 때 그 말을 남긴다
+        settled = true;
+        micFailed(e);
+      },
       onEnd: () => {
         clearTimeout(silence.current);
+        const byItself = hearing.current;
         setListening(false);
+        setInterim("");
         hearing.current = false;
+        if (settled) return;
+        // 확정되기 전에 끝났다(인식기가 멈추거나 고객이 끔): 덜 들은 말을 저절로 보내지도, 말없이 버리지도 않는다
+        if (part && (isStopWord(part) || hasLongNumber(part))) latest.current(part);   // 이 둘은 send가 보내지 않고 처리한다
+        else if (part) {
+          setText(part);
+          setError(UNFINISHED);
+        } else if (byItself) micFailed("no-speech");
       },
     });
   }
@@ -531,6 +567,11 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           {c.turns.length > 1 && (
             <button type="button" className={form.textLink} aria-expanded={showAll} aria-controls="voice-log" onClick={() => setShowAll(!showAll)}>
               {showAll ? "Show last answer" : "Show whole chat"}
+            </button>
+          )}
+          {c.turns.length > 0 && !c.busy && (
+            <button type="button" className={form.textLink} onClick={startOver}>
+              Start over
             </button>
           )}
           <label className={form.check}>

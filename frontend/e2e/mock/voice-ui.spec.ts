@@ -9,7 +9,7 @@ const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePr
 const sku = { skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true, perOrderLimitQty: 2 };
 const add = { type: "ADD_TO_BAG", skuId: 11, qty: 1, needs: [] };
 
-type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; speechStart: () => void; spoken: string[] };
+type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; speechStart: () => void; stopEarly: () => void; spoken: string[] };
 /** 가짜 음성 인식기와 읽어 주기. mode: 안에서 처리할 수 있는 브라우저 / 그런 기능이 없는 브라우저 */
 async function voice(page: Page, mode: "ready" | "none" = "ready") {
   await page.addInitScript((mode) => {
@@ -19,6 +19,7 @@ async function voice(page: Page, mode: "ready" | "none" = "ready") {
     Object.defineProperty(Rec.prototype, "processLocally", { value: false, writable: true });
     for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(w, k, { configurable: true, value: mode === "ready" ? Rec : undefined });
     w.micOn = () => (live ? 1 : 0);
+    w.stopEarly = () => { const l = live; live = null; l?.onend?.(); };
     w.speechStart = () => live?.onspeechstart?.();
     w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; l?.onend?.(); } };
     w.spoken = [];
@@ -374,6 +375,78 @@ test("소리가 들어오지 않으면 지금 마이크 이름과 고치는 법�
   await page.keyboard.press("Enter");
   await expect(alert).toHaveCount(0);
   await expect.poll(() => log.starts.length).toBe(1);
+});
+
+test("듣기가 말의 도중에 끝나면 들은 말을 글 칸에 남기고 저절로 보내지 않는다. 아무것도 못 들었으면 말없이 꺼지지 않는다", async ({ page }) => {
+  await page.clock.install();
+  await memberSession(page);
+  await voice(page);
+  const log = await fakeAi(page, "members", [ok({ text: "찾았습니다." })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  const alert = dock(page).getByRole("alert"), start = dock(page).getByRole("button", { name: "Start talking" }), box = dock(page).getByRole("textbox", { name: "What are you looking for?" });
+  const part = (t: string) => page.evaluate((t) => (window as unknown as Win).say(t, false), t);
+  const stopEarly = () => page.evaluate(() => (window as unknown as Win).stopEarly());
+
+  await start.click();                                     // ① 아무 말 없이 인식기가 끝남
+  await stopEarly();
+  await expect(alert).toContainText("We didn't hear anything.");
+  await start.click();                                     // ② 말하는 도중에 인식기가 끝남
+  await part("검은색 코트");
+  await stopEarly();
+  await expect(alert).toContainText("Listening stopped before you finished.");
+  await expect(box).toHaveValue("검은색 코트");
+  await start.click();                                     // ③ 고객이 도중에 끔
+  await part("여성 니트");
+  await dock(page).getByRole("button", { name: "Stop listening" }).click();
+  await expect(box).toHaveValue("여성 니트");
+  await start.click();                                     // ④ 말한 뒤 15초 동안 확정이 오지 않음
+  await part("흰색 셔츠");
+  await page.clock.runFor(15_500);
+  expect(await micOn(page)).toBe(0);
+  await expect(box).toHaveValue("흰색 셔츠");
+  await expect(alert).not.toContainText("We didn't hear anything.");
+  await start.click();                                     // ⑤ 긴 숫자는 글 칸에도 남기지 않음
+  await part("010-1234-5678");
+  await stopEarly();
+  await expect(alert).toContainText("please don't say long numbers");
+  await expect(box).toHaveValue("");
+  expect(log.starts).toHaveLength(0);
+  await start.click();
+  await part("가방");
+  await stopEarly();
+  await dock(page).getByRole("button", { name: "Send" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect.poll(() => log.starts.length).toBe(1);
+  expect(log.starts[0].body).toMatchObject({ question: "가방" });
+});
+
+test("Start over를 누르면 로그아웃하지 않고 앞 대화를 잊고 새 대화로 묻는다. 장바구니는 그대로다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "한 가지를 찾았어요.", products: [card] })];
+  const log = await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  const over = dock(page).getByRole("button", { name: "Start over" });
+  await expect(over).toHaveCount(0);
+  await say(page, "검은색 코트 보여 줘");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toBeVisible();
+  steps[0] = ok({ text: "담을게요.", actions: [add] });
+  await say(page, "하나 담아 줘");
+  await expect.poll(() => bagQty(page)).toBe(1);
+  expect(log.starts[1].body).toMatchObject({ conversationNo: "C1" });
+  await over.click();
+  await expect(dock(page).getByRole("heading", { name: "Voice shopping" })).toBeFocused();
+  await expect(dock(page).getByRole("article")).toHaveCount(0);
+  await expect(dock(page).getByText("검은색 코트 보여 줘", { exact: true })).toHaveCount(0);
+  expect(await bagQty(page)).toBe(1);
+  steps[0] = ok({ text: "새로 찾았어요.", products: [card] });
+  await say(page, "신발 보여 줘");
+  await expect(dock(page).getByRole("article", { name: "AI answer" })).toBeVisible();
+  expect(log.starts[2].body.conversationNo).toBeUndefined();
+  expect((await dock(page).getByRole("button", { name: "End", exact: true }).boundingBox())!.x).toBeGreaterThanOrEqual(0);
+  expect(await dock(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 /** 상품 쪽을 열고 M을 손으로 골라 둔 상태 */
