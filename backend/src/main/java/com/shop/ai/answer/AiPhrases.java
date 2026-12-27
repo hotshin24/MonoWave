@@ -35,7 +35,7 @@ public interface AiPhrases {
     /** 고를 수 있는 항목 전부. 문장은 이 차례로 나온다 */
     List<Item> items();
 
-    /** @param data 근거 자료. 자료가 필요 없는 항목이면 null. 돌려주는 값이 null이면 이 자료로는 그 항목을 쓸 수 없다 */
+    /** @param data 근거 자료. 자료가 필요 없는 항목이면 null. 돌려주는 값이 null이면 이 자료로는 그 항목을 쓸 수 없고, ""이면 {@link #together}가 대신 말한다 */
     String write(Pick pick, Outcome data);
 
     
@@ -46,6 +46,17 @@ public interface AiPhrases {
 
     /** 질문의 글만 보고 서버가 늘 먼저 말할 것. 모델이 도구를 부르지 않거나 아무것도 고르지 않아도 나온다 */
     default List<String> onQuestion(String question) { return List.of(); }
+
+    /** 고른 줄이나 읽은 자료 둘 이상을 견준 말. 문장 하나는 자료 하나만 보므로 둘을 늘어놓기만 하고 견주지 않은 일이 있었다 (실제 답). 모델이 견주는 항목을 골랐으면 앞에, 고르지 않았으면 고른 것의 문장 뒤에 나온다 */
+    default Both together(List<Pick> picks, Map<String, Outcome> evidence) { return Both.NONE; }
+
+    record Both(List<String> first, List<String> last) { public static final Both NONE = new Both(List.of(), List.of()); }
+
+    /**
+     * 쓸 문장이 하나도 없을 때의 말. 무엇을 묻는지 몰라 찾지 않은 것과 자료에 없는 것을 나눈다
+     * @param looked 도구를 부르기는 했는지. 거절되거나 실패한 조회도 부른 것이다
+     */
+    default String nothing(boolean looked) { return CANNOT; }
 
     /** 고른 것과 상관없이 늘 보이는 확인할 점. 서버의 규칙이 정한 것이다 */
     List<String> checkPoints(Map<String, Outcome> evidence);

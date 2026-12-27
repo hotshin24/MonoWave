@@ -710,6 +710,15 @@ class AiBusinessToolTest {
         assertThat(every.rows()).extracting(r -> r.get("sentence")).contains("Everyone will envy you.", "Knitted in a loose gauge.", "Cable Cardigan").doesNotContain("NAVY");
         assertThat(every.rows()).filteredOn(r -> r.get("sentence").equals("Everyone will envy you.")).singleElement().satisfies(r -> assertThat(r).containsEntry("word", null).containsEntry("field", "요약 설명"));
         assertThat(every.summary()).containsEntry("readStyleCnt", 2).containsEntry("allStyleCnt", 40L);
+        Rows word = run(List.of(t), "copy_sentences", "words", "헐렁한, LOOSE gauge, waterproof");
+        assertThat(word.rows()).as("말이 든 문장만. 큰 글자와 작은 글자, 우리말과 영어를 함께 적어도 됨").extracting(r -> r.get("sentence")).containsExactly("Knitted in a loose gauge.", "100% waterproof.");
+        assertThat(word.conditions()).containsEntry("flagged", "찾는 말이 든 문장");
+        assertThat(run(List.of(t), "copy_sentences", "words", "intro").rows()).as("칸 이름에만 있는 말").isEmpty();
+        assertThat(run(List.of(t), "copy_sentences", "words", "loose", "flagged", "Y").rows()).as("훑을 때는 상품만 좁힌다").extracting(r -> r.get("sentence")).contains("Guaranteed warm.", "100% waterproof.");
+        assertThat((String) every.conditions().get("note")).contains("words에 넣어");
+        assertThat(run(List.of(t), "copy_sentences", "page", 2).rows()).isNotEmpty();
+        assertThatThrownBy(() -> run(List.of(t), "copy_sentences", "page", 3)).isInstanceOf(AiTool.BadArgument.class);
+        assertThat(run(List.of(t), "copy_sentences", "page", 3, "words", "loose").rows()).as("찾는 말이 있으면 넘길 수 있음").isNotEmpty();
         Rows flagged = run(List.of(t), "copy_sentences", "flagged", "Y");
         assertThat(flagged.rows()).extracting(r -> r.get("styleNo")).containsExactly("MW26FWKN103", "MW26FWCT101", "MW26FWKN103");
         assertThat(flagged.rows()).allSatisfy(r -> assertThat(r.get("word")).isNotNull());

@@ -63,7 +63,7 @@ final class AdPhrases implements AiPhrases {
         Map<String, Object> s = o.summary();
         long read = num(s.get("readStyleCnt")), all = num(s.get("allStyleCnt")), found = num(s.get("sentenceCnt"));
         if (all == 0) return "조건에 맞는 상품의 글을 찾지 못했습니다.";
-        String flagged = "확인할 낱말이 든 문장만".equals(o.conditions().get("flagged")) ? "확인할 낱말이 든 문장 " : "문장 ";
+        String flagged = "확인할 낱말이 든 문장만".equals(o.conditions().get("flagged")) ? "확인할 낱말이 든 문장 " : "찾는 말이 든 문장".equals(o.conditions().get("flagged")) ? "찾는 말이 든 문장 " : "문장 ";
         return "조건에 맞는 상품 " + n(all) + "개 가운데 " + n(read) + "개의 글에서 " + flagged + n(found) + "개를 찾았습니다." + (found > o.rows().size() ? " AI는 그 가운데 " + n(o.rows().size()) + "개를 읽었습니다." : "")
                 + (read < all ? " 나머지 상품 " + n(all - read) + "개는 읽지 않았습니다." : "");
     }
