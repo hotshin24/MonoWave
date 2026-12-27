@@ -123,4 +123,20 @@ class AiNoteTest {
         assertThat(AiNote.kept("The red shade feels formal.", info)).as("색이 아닌 칸은 근거가 아니다").isEmpty();
         assertThat(AiNote.kept("A simple coat for work.", info)).isNotEmpty();
     }
+
+    private static boolean kind(String name, String category, String s) { return !AiNote.kept(s, List.of(rows(List.of(Map.of("styleNo", COAT, "styleNm", name, "category", category))))).isEmpty(); }
+
+    @Test
+    @DisplayName("분류는 가장 아래 경로로 온다. OUTER/JUMPER는 점퍼·패딩이지 니트가 아니고, 티셔츠는 셔츠가 아니다")
+    void categoryPath() {
+        assertThat(kind("Belted One", "OUTER/COAT/TRENCH Trench Coat", "코트라 출근할 때 입기 좋아요.")).isTrue();
+        assertThat(kind("Soft One", "OUTER/JUMPER Jumper & Padding", "니트라 출근할 때 입기 좋아요.")).isFalse();
+        assertThat(kind("Soft One", "OUTER/JUMPER/SHORT Short Padding", "A simple knit for work.")).isFalse();
+        assertThat(kind("Soft One", "OUTER/JUMPER Jumper & Padding", "A simple jacket for work.")).isTrue();
+        assertThat(kind("Slogan Jumper", "TOP/KNIT/PULLOVER Pullover", "A simple knit for work.")).isTrue();
+        assertThat(kind("Logo One", "TOP/TSHIRT T-Shirt", "셔츠라 단정해요.")).isFalse();
+        assertThat(kind("Logo One", "TOP/TSHIRT T-Shirt", "티셔츠라 활동하기 좋아요.")).isTrue();
+        assertThat(kind("Plain One", "SHOES/FORMAL/LOAFER Loafers", "운동화라 활동하기 좋아요.")).isFalse();
+        assertThat(kind("Plain One", "SHOES/FORMAL/LOAFER Loafers", "로퍼라 단정해요.")).isTrue();
+    }
 }
