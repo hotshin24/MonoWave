@@ -800,3 +800,28 @@ for (const [reason, shown, retry] of [["BUSY", "Still answering your last questi
     await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(retry);
   });
 }
+
+test("서버의 스위치가 꺼져 있으면 음성 탭이 없고, 켜져 있으면 테스트 모델이라는 글과 글로 넣는 길이 함께 보인다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page, "none");   // 음성 인식이 없는 브라우저
+  await fakeAi(page, "members", [ok({ text: "한 개를 찾았습니다.", products: [card], actions: [] })]);
+  let agents = ["PRODUCT_FINDER"];
+  await page.route("**/api/members/ai/agents", (r) => json(r, agents.map((agentCd) => ({ agentCd }))));
+  await page.goto(CUSTOMER);
+  await openStudio(page);
+  const studio = page.getByRole("dialog", { name: "AI Studio" });
+  await expect(studio.getByRole("tab", { name: "Find products" })).toBeVisible();
+  await expect(studio.getByRole("tab", { name: "Shop by voice" })).toHaveCount(0);
+
+  agents = ["PRODUCT_FINDER", "VOICE_SHOPPING"];
+  await page.reload();
+  await openStudio(page);
+  await studio.getByRole("tab", { name: "Shop by voice" }).click();
+  await expect(studio.getByText("Demo: Test model answers. No external AI is called.")).toBeVisible();
+  await expect(studio.getByText("Voice isn't available in this browser. You can type instead.")).toBeVisible();
+  await studio.getByRole("button", { name: "Type instead" }).click();
+  await expect(dock(page).getByText("Demo: Test model answers. No external AI is called.")).toBeVisible();
+  await dock(page).getByLabel("What are you looking for?").fill("검은 코트");
+  await dock(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dock(page).getByText("한 개를 찾았습니다.")).toBeVisible();
+});

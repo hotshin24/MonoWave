@@ -7,6 +7,7 @@ import { addToBag, qtyInBag, removeFromBag, setBagQty } from "@/components/layou
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
+import { aiServiceModes } from "@/config/aiStudio";
 import { AGENT, aiApi, SIZE_ENABLED, useAgents, VOICE_ENABLED } from "@/lib/ai";
 import { addProblem, certain, createActionGate, type AiAction } from "@/lib/aiActions";
 import { isDone, readAnswer, useAiConversation, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
@@ -559,6 +560,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && (e.target as Element).closest("a[href]")) showPage();
           }}
         >
+          {aiServiceModes.voice === "demo" && c.turns.length === 0 && <p>Demo: Test model answers. No external AI is called.</p>}
           {c.turns.length === 0 && <p>Speak in Korean, or type in Korean or English. Try <span lang="ko">“검은색 코트 보여 줘”</span> or <span lang="ko">“30만 원 이하 가방 찾아 줘”</span>.</p>}
           {turns.map((t) => (
             <div key={t.key}>

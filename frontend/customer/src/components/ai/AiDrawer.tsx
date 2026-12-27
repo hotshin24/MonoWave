@@ -75,7 +75,7 @@ export function AiDrawer() {
         )}
         {ai && status === "signedIn" && (
           <>
-            <Tabs label="Assistant" idPrefix="ai" tabs={TABS.filter((t) => t.id !== "style" || agents.includes(AGENT.style))} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
+            <Tabs label="Assistant" idPrefix="ai" tabs={TABS.filter((t) => (t.id !== "style" && t.id !== "voice") || agents.includes(AGENT[t.id]))} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
               {ai.tab === "voice" ? (
                 <VoiceStart />

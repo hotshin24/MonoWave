@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { aiServiceModes } from "@/config/aiStudio";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import { installVoice, voiceSupport, type VoiceSupport } from "@/lib/voice";
@@ -37,6 +38,7 @@ export function VoiceStart() {
       <p>Voice shopping fills the screen. When it opens a page for you, it folds into a microphone button in the corner.</p>
       <p>Find products, pick a size and fill your bag by speaking in Korean. The assistant answers in Korean. You always confirm and pay yourself.</p>
       <p className={form.notice}>We ask your browser to turn your voice into text on this device. We don&apos;t record or upload audio.</p>
+      {aiServiceModes.voice === "demo" && <p className={form.notice}>Demo: Test model answers. No external AI is called.</p>}
       {support === null && <p role="status">Checking this browser…</p>}
       {support === "ready" && (
         <button type="button" className={styles.send} onClick={() => start("voice")}>
