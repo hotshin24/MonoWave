@@ -18,6 +18,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.testcontainers.mysql.MySQLContainer;
+import com.zaxxer.hikari.HikariDataSource;
+import com.shop.notification.vendor.NotificationVendorClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -50,16 +60,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 찜과 재입고·발매 알림 (회원). 회원은 테스트마다 새로 가입시킨다.
  * 재입고는 품절인 사이즈 7(컬러 5, 현재고 12), 발매는 사이즈 6의 컬러 4를 쓰고 끝나면 되돌린다.
  */
-@SpringBootTest(properties = "shop.member.product-alert.send-enabled=true")
+@SpringBootTest(properties = {"shop.member.product-alert.send-enabled=true", "shop.batch.scheduling.enabled=false"})
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import(TestcontainersConfiguration.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@Execution(ExecutionMode.SAME_THREAD)
 class WishlistAndAlertTest {
 
     static final String CH = "X-Sales-Channel", PW = "Shop!2026pw", ALERTS = "/api/members/me/product-alerts", WISH = "/api/members/me/wishlist";
     static final long SKU = 7, STOCK = 12, COLOR = 5, LAUNCH_COLOR = 4;
 
     @Autowired MockMvc mvc;
+    @Autowired MySQLContainer mysql;
+    @Autowired ApplicationContext application;
+    @Autowired ConfigurableEnvironment environment;
+    String evidenceTest;
+    static final java.util.Set<String> EVIDENCE_CONTAINERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     @Autowired JdbcTemplate jdbc;
     @Autowired FakeIdentityVerificationClient idv;
     @Autowired WishlistService wishes;
@@ -101,15 +118,15 @@ class WishlistAndAlertTest {
     private long sendIdOf(long alertId) { return (Long) row(alertId).get("NOTIFICATION_SEND_ID"); }
 
     @BeforeEach
-    void save() {
+    void save(TestInfo info) {
+        evidenceTest = info.getTestMethod().orElseThrow().getName();
+        System.out.println("C34-064\t시험\t항목\t판정\t관측(민감값 제외)");
          
         testDatabaseVerified = false;
         fixtureSaved = false;
-        // TestcontainersConfiguration 소유 DB 이름은 shop이다. 다른 DB면 정리 경로도 쓰지 않는다.
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("shop");
-        testDatabaseVerified = true;
-        assertThat(priceSwitch()).isEqualTo("N");
-        assertThat(drops.sending()).isFalse();
+         
+        verifyAdvertisingRuntime();
+        check("시작_스위치_N", "N".equals(priceSwitch()) && !drops.sending(), "DB=N, 캐시=false 필요");
         hour("12:00:00");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
@@ -124,7 +141,10 @@ class WishlistAndAlertTest {
      
     @AfterEach
     void restore() {
-        if (!testDatabaseVerified) return; // 잘못 연결한 DB에는 정리 UPDATE도 하지 않는다.
+        if (!testDatabaseVerified) {
+            AdvertisingRuntimeEvidence.row(evidenceTest, "종료_OFF_미확인", false, "시험 DB 검증 실패로 정리 쓰기0");
+            return;
+        }
         try {
             if (fixtureSaved) restoreRows();
         } finally {
@@ -132,8 +152,67 @@ class WishlistAndAlertTest {
                 ReflectionTestUtils.setField(batch, "hours", clock);
                 ReflectionTestUtils.setField(drops, "hours", clock);
             } finally {
-                switchOff();
+                switchOff("종료");
             }
+        }
+    }
+
+    private void check(String item, boolean passed, String safeDetail) {
+        AdvertisingRuntimeEvidence.require(evidenceTest, item, passed, safeDetail);
+    }
+
+    private void verifyAdvertisingRuntime() {
+        try {
+            verifyRuntimeInputs();
+        } catch (RuntimeException error) {
+            check("실행전_관측실패", false, "설정/컨테이너 관측 실패; 예외 원문 비기록");
+        }
+    }
+
+    private void verifyRuntimeInputs() {
+        // 환경 값 자체를 읽거나 출력하지 않는다. 빈 값이라도 실제 업체 설정 이름이 공급되면 중단한다.
+        long forbiddenNames = 0;
+        for (var source : environment.getPropertySources()) {
+            if (source instanceof EnumerablePropertySource<?> enumerable) {
+                for (String name : enumerable.getPropertyNames())
+                    if (AdvertisingRuntimeEvidence.realVendorSetting(name)) forbiddenNames++;
+            }
+        }
+        check("실제업체_주소키_설정없음", forbiddenNames == 0, "금지 설정 이름 수=" + forbiddenNames + "; 값 열람0");
+        var clients = application.getBeansOfType(NotificationVendorClient.class);
+        check("가짜업체_정확히1개", clients.size() == 1 && clients.values().iterator().next() == vendor
+                && org.springframework.aop.support.AopUtils.getTargetClass(vendor).equals(com.shop.notification.vendor.FakeNotificationVendorClient.class),
+                "업체 빈 수=" + clients.size());
+        check("가짜업체_설정", "fake".equals(environment.getProperty("shop.notification.vendor.client"))
+                && "DEMO_MESSAGE".equals(environment.getProperty("shop.notification.message-vendor-cd"))
+                && "DEMO_EMAIL".equals(environment.getProperty("shop.notification.email-vendor-cd")), "fake/DEMO_MESSAGE/DEMO_EMAIL 필요");
+        check("시험컨테이너_실행중", mysql.isRunning() && mysql.getContainerId() != null
+                && mysql.getContainerId().matches("[0-9a-f]{64}"), "이 Spring 시험이 소유한 MySQL 컨테이너");
+        check("신규컨테이너_재사용없음", !mysql.isShouldBeReused(), "메서드별 컨텍스트 폐기; 컨테이너 재사용 금지");
+        check("메서드별_새컨테이너", EVIDENCE_CONTAINERS.add(mysql.getContainerId()),
+                "containerId=" + mysql.getContainerId().substring(0, 12));
+        check("JDBC_종류", jdbc.getDataSource() instanceof HikariDataSource, "검증 가능한 Hikari 연결만 허용");
+        var pool = (HikariDataSource) jdbc.getDataSource();
+        try {
+            var expected = AdvertisingRuntimeEvidence.target(mysql.getJdbcUrl());
+            var configured = AdvertisingRuntimeEvidence.target(pool.getJdbcUrl());
+            check("JDBC_시험주소", expected.equals(configured)
+                    && configured.host().equals(mysql.getHost()) && configured.port() == mysql.getMappedPort(3306)
+                    && !java.util.Set.of(8401, 3401, 5401, 8403, 5403).contains(configured.port())
+                    && "shop".equals(configured.database()) && configured.database().equals(mysql.getDatabaseName()),
+                    "host=" + configured.host() + ";port=" + configured.port() + ";db=" + configured.database());
+            check("JDBC_시험계정", mysql.getUsername().equals(pool.getUsername()), "Testcontainers 계정과 연결 풀 계정 일치");
+            // 암호·전체 URL·연결 쿼리는 기록하지 않는다. 실제 연결 메타데이터도 같은 대상인지 확인한다.
+            try (var connection = pool.getConnection()) {
+                var connected = AdvertisingRuntimeEvidence.target(connection.getMetaData().getURL());
+                check("실제연결_시험주소", expected.equals(connected), "host=" + connected.host()
+                        + ";port=" + connected.port() + ";db=" + connected.database());
+                check("실제DB_이름", "shop".equals(connection.getCatalog())
+                        && "shop".equals(jdbc.queryForObject("SELECT DATABASE()", String.class)), "shop; shop_full/shop_big 아님");
+            }
+            testDatabaseVerified = true;
+        } catch (java.sql.SQLException | IllegalArgumentException error) {
+            check("JDBC_실제대조", false, "연결/주소 형식 확인 실패; 원문 비기록");
         }
     }
 
@@ -141,16 +220,22 @@ class WishlistAndAlertTest {
         return jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'", String.class);
     }
 
-    private void switchOff() {
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'");
-        codes.reload();
-        assertThat(priceSwitch()).as("시험 뒤 DB 광고 스위치").isEqualTo("N");
-        assertThat(drops.sending()).as("시험 뒤 캐시 광고 스위치").isFalse();
+    private void switchOff() { switchOff("시험조건"); }
+
+    private void switchOff(String phase) {
+        try {
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'");
+            codes.reload();
+            check(phase + "_스위치_DB_N", "N".equals(priceSwitch()), "N 저장 후 재조회");
+            check(phase + "_스위치_캐시_OFF", !drops.sending(), "서비스 sending=false");
+        } catch (RuntimeException error) {
+            check(phase + "_OFF_미확인", false, "DB/캐시 복구 확인 실패; 원문 비기록");
+        }
     }
 
     private void assertVendorCalls(long sendId, long expected) {
-        assertThat(vendor.calls().stream().filter(c -> c.requestKey().equals(Long.toString(sendId))).count())
-                .as("발송 ID %s의 실제 가짜 업체 send 진입 수", sendId).isEqualTo(expected);
+        long actual = vendor.calls().stream().filter(c -> c.requestKey().equals(Long.toString(sendId))).count();
+        check("가짜업체_호출수", actual == expected, "발송ID=" + sendId + ";expected=" + expected + ";actual=" + actual);
     }
 
     private void assertNoPriceVendorCalls(Member m) {
@@ -789,8 +874,9 @@ class WishlistAndAlertTest {
         priceDownBy(1000);
         int callsWithoutConsent = vendor.calls().size();
         drops.send();
-        assertThat(priceSends(m)).as("스위치 Y여도 동의 없는 회원 광고 행 0건").isEmpty();
-        assertThat(vendor.calls()).hasSize(callsWithoutConsent);
+        check("미동의_광고행0", priceSends(m).isEmpty(), "발송 행 수=" + priceSends(m).size());
+        check("미동의_업체호출0", vendor.calls().size() == callsWithoutConsent,
+                "이번 시도 호출 증가=" + (vendor.calls().size() - callsWithoutConsent));
         switchOff();
         priceDownBy(0);
         consents.change(m.id(), List.of(new com.shop.member.service.ConsentService.Change("ADVERTISING_EMAIL", true, null)), "PC", null);
@@ -1007,6 +1093,9 @@ class WishlistAndAlertTest {
         assertThat(priceSends(m)).as("거부한 뒤에는 만들지 않음").hasSize(1);
         deliver(m, (Long) priceSends(m).getFirst().get("NOTIFICATION_SEND_ID"));
         assertNoPriceVendorCalls(m);
+        check("수신거부_업체호출0", priceSends(m).stream().allMatch(row ->
+                vendor.calls().stream().noneMatch(c -> c.requestKey().equals(row.get("NOTIFICATION_SEND_ID").toString()))),
+                "취소된 광고와 추가 인하를 확인; 정보성 통지 제외");
 
         // 처리 결과 통지는 광고가 아니라 그대로 나간다
         long notice = jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND SEND_KEY_VAL = ?", Long.class, m.id(), "MBR_AD_CONSENT_RESULT:" + last.get("CONSENT_ID"));

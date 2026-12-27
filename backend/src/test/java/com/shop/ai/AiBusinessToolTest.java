@@ -355,6 +355,7 @@ class AiBusinessToolTest {
         assertUnits(new Rows(r, r.size(), row()));
     }
 
+     
     @Test
     @DisplayName("가격 결재의 확인할 점 (가격-2): 서버의 규칙이 고르고, 걸린 것이 없으면 비어 있다. 경계는 24시간")
     void priceChecks() {
@@ -364,7 +365,7 @@ class AiBusinessToolTest {
         Map<String, Object> soon = new java.util.LinkedHashMap<>(ok), past = new java.util.LinkedHashMap<>(ok);
         soon.putAll(row("startAt", "2026-12-07T12:00", "returnPrice", null, "otherPlannedCnt", 2L));
         past.put("startAt", "2026-12-06T12:00");
-        assertThat(AgentRules.checks(List.of(ok, soon), row("overLimitStyleCnt", 3), now)).containsExactly("할인 한도를 넘는 상품 3개", "적용 시작까지 24시간이 남지 않음. 가장 이른 시작 2026-12-07T12:00",
+        assertThat(AgentRules.checks(List.of(ok, soon), row("overLimitStyleCnt", 3), now)).containsExactly("특별 할인 결재 대상 상품 3개", "적용 시작까지 24시간이 남지 않음. 가장 이른 시작 2026-12-07T12:00",
                 "끝나는 때가 있는데 돌아올 가격을 찾지 못한 줄 1개", "같은 대상에 다른 요청의 예약이 있는 줄 1개");
         assertThat(AgentRules.checks(List.of(past), row("overLimitStyleCnt", null), now)).containsExactly("적용 시작이 지난 가격 있음. 가장 이른 시작 2026-12-06T12:00");
         past.put("state", "적용 중");

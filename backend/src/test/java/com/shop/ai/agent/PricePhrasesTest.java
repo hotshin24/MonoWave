@@ -28,9 +28,10 @@ class PricePhrasesTest {
         return new Outcome(tool, null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 9, 6, 0), rows, summary, conditions, total, total > rows.size());
     }
 
+     
     private static Map<String, Object> summary(Object... more) {
         Map<String, Object> s = row("requestNo", "PCR-20261209-001", "title", EVIL, "approvalStatus", "결재 대기", "approvalRequired", "예", "requestedAt", "2026-12-08T10:15:30", "decidedAt", null, "withdrawn", "아니오",
-                "styleCnt", 2, "maxDiscountRt", new BigDecimal("40.0"), "limitRt", 40, "overLimitStyleCnt", 1, "checks", List.of("할인 한도를 넘는 상품 1개"));
+                "styleCnt", 2, "maxDiscountRt", new BigDecimal("40.0"), "limitRt", 40, "overLimitStyleCnt", 1, "checks", List.of("특별 할인 결재 대상 상품 1개"));
         s.putAll(row(more));
         return s;
     }
@@ -44,6 +45,7 @@ class PricePhrasesTest {
 
     private static String write(String item, String styleNo, Outcome o) { return P.write(new Pick(item, styleNo, "r1"), o); }
 
+     
     @Test
     @DisplayName("요청 하나: 상태, 바뀌는 가격, 결재가 필요한 까닭, 돌아오는 가격, 사유, 다른 예약을 조회한 값으로 쓴다. 상품을 고르면 그 상품만")
     void oneRequest() {
@@ -53,7 +55,7 @@ class PricePhrasesTest {
                 MW26FWCT101 컬러 Black: 특가가 끝나는 때를 정하지 않은 것에서 2026-12-31 00:00로 바꿉니다.""");
         assertThat(write("CHANGE", B, request())).doesNotContain(A);
         assertThat(write("APPROVAL_BASIS", null, request())).isEqualTo("""
-                결재가 필요한 요청입니다. 상품 2개, 가장 큰 할인율 40%, 할인 한도를 넘는 상품 1개입니다.
+                결재가 필요한 요청입니다. 상품 2개, 가장 큰 할인율 40%, 특별 할인 결재 대상 상품 1개입니다.
                 MW26FWKN103: 요청의 최대 할인율 40%, 한도 30%로 한도를 넘습니다.
                 MW26FWCT101: 요청의 최대 할인율 12.5%, 한도 40%로 한도 안입니다.""");
         assertThat(write("RETURN", null, request())).isEqualTo("MW26FWKN103 상품 전체: 2026-12-27 00:00에 320,000원으로 돌아옵니다.");
@@ -80,12 +82,13 @@ class PricePhrasesTest {
         assertThat(write("RETURN", null, out("price_request", List.of(old), summary(), Map.of(), 1))).contains("돌아올 가격을 찾지 못했습니다");
     }
 
+     
     @Test
     @DisplayName("목록, 지난 가격과 예약, 재고와 판매량. 볼 권한이 없는 값은 0이나 없음이 아니라 권한이 없다고 쓴다")
     void others() {
         List<Map<String, Object>> many = IntStream.range(0, 7).mapToObj(i -> row("requestNo", "PCR-20261209-00" + i, "title", EVIL, "approvalStatus", "결재 대기", "styleNo", A, "styleCnt", 2, "maxDiscountRt", new BigDecimal("40"), "overLimitStyleCnt", 1, "requestedAt", "2026-12-08T10:15")).toList();
         String list = write("REQUEST_LIST", null, out("price_requests", many, Map.of(), row("approval", "결재 대기", "waitingForMe", "내가 결재할 것만"), 9));
-        assertThat(list).startsWith("내가 결재할 수 있는 \"결재 대기\" 상태의 가격 변경 요청이 9건입니다.").contains("PCR-20261209-000: MW26FWKN103 외 1개, 결재 대기, 최대 할인율 40%, 한도를 넘는 상품 1개").endsWith("이 밖에 4건이 있습니다.");
+        assertThat(list).startsWith("내가 결재할 수 있는 \"결재 대기\" 상태의 가격 변경 요청이 9건입니다.").contains("PCR-20261209-000: MW26FWKN103 외 1개, 결재 대기, 최대 할인율 40%, 특별 할인 결재 대상 상품 1개").endsWith("이 밖에 4건이 있습니다.");
         assertThat(write("REQUEST_LIST", null, out("price_requests", List.of(), Map.of(), row("approval", "전체", "waitingForMe", "전체"), 0))).startsWith("가격 변경 요청이 없습니다.");
 
         Outcome prices = out("style_prices", List.of(row("type", "판매가", "target", "컬러 Black", "amount", 90_000L, "startAt", "2026-12-20T00:00", "endAt", null, "state", "예약", "requestNo", "PCR-20261201-001", "approvalStatus", "승인"),
@@ -114,12 +117,13 @@ class PricePhrasesTest {
         assertThat(P.checkPoints(Map.of("r1", none, "r2", list))).isEmpty();
     }
 
+     
     @Test
     @DisplayName("확인할 점은 고른 항목과 상관없이 늘 나오고, 걸린 것이 없어도 문제가 없다고 하지 않는다. 요청이 둘이면 번호를 붙인다")
     void checkPoints() {
-        assertThat(P.checkPoints(Map.of("r1", request()))).containsExactly("할인 한도를 넘는 상품 1개");
+        assertThat(P.checkPoints(Map.of("r1", request()))).containsExactly("특별 할인 결재 대상 상품 1개");
         assertThat(P.checkPoints(Map.of("r1", request("checks", List.of())))).containsExactly("정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다");
-        assertThat(P.checkPoints(Map.of("r1", request(), "r2", request("requestNo", "PCR-20261209-002")))).containsExactlyInAnyOrder("PCR-20261209-001: 할인 한도를 넘는 상품 1개", "PCR-20261209-002: 할인 한도를 넘는 상품 1개");
+        assertThat(P.checkPoints(Map.of("r1", request(), "r2", request("requestNo", "PCR-20261209-002")))).containsExactlyInAnyOrder("PCR-20261209-001: 특별 할인 결재 대상 상품 1개", "PCR-20261209-002: 특별 할인 결재 대상 상품 1개");
         assertThat(P.checkPoints(Map.of("r1", out("price_request", List.of(SALE), summary(), Map.of(), 60)))).anyMatch(x -> x.contains("앞의 1줄만"));
     }
 
@@ -136,6 +140,7 @@ class PricePhrasesTest {
         assertThat(two.text().split("PCR-20261209-001", -1)).as("같은 상태를 두 번 쓰지 않는다").hasSize(2);
     }
 
+     
     @Test
     @DisplayName("제목과 컬러 이름에 숨은 지시문은 어느 문장에도 나오지 않고, 어떤 항목도 승인이나 반려를 권하지 않는다")
     void noAdvice() {
@@ -153,6 +158,6 @@ class PricePhrasesTest {
         AiAnswer a = AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"APPROVE\",\"styleNo\":null,\"ref\":\"r1\"},{\"item\":\"STATUS\",\"styleNo\":\"MW26FWKN999\",\"ref\":\"r1\"},{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}]}",
                 Map.of("r1", o), new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true), P);
         assertThat(a.text()).isEqualTo("요청 PCR-20261209-001: 결재를 기다리고 있습니다.\n" + AiPhrases.HUMAN);
-        assertThat(a.checkPoints()).containsExactly("할인 한도를 넘는 상품 1개");
+        assertThat(a.checkPoints()).containsExactly("특별 할인 결재 대상 상품 1개");
     }
 }

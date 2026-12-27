@@ -67,6 +67,60 @@ class DashboardAsOfTest {
             assertThat(row.get("paidCnt")).isEqualTo(0L);assertThat(row.get("paidAmt")).isEqualTo(0L);
         }
     }
+     
+    @Test void future36000RefundExplains946000Versus910000WithoutChangingRefundAmounts() {
+        record Refund(LocalDateTime completedAt, long amount) {}
+        // 910000원은 저장된 통계의 정상 기준 합계에 맞춘 합성 두 행이다.
+        // 36000원/14:05는 full_review.sql의 REFUND_REQUEST_ID 9180000005와 같다.
+        var refunds = List.of(new Refund(NOW.minusHours(1), 900_000L),
+                new Refund(NOW.minusMinutes(1), 10_000L),
+                new Refund(NOW.toLocalDate().atTime(14, 5), 36_000L));
+        java.util.function.BiFunction<LocalDateTime, LocalDateTime, Map<String, Object>> sum = (from, to) -> {
+            var included = refunds.stream().filter(r -> !r.completedAt().isBefore(from) && r.completedAt().isBefore(to)).toList();
+            return Map.of("refundAmt", included.stream().mapToLong(Refund::amount).sum(),
+                    "refundRequestCompletedCnt", (long) included.size());
+        };
+        when(mapper.orderSales(any(), any())).thenAnswer(call -> sum.apply(call.getArgument(0), call.getArgument(1)));
+        when(mapper.orderTrend(any(), any())).thenAnswer(call -> {
+            var row = new HashMap<>(sum.apply(call.getArgument(0), call.getArgument(1)));
+            row.put("dt", NOW.toLocalDate());
+            return List.of(row);
+        });
+        var morning = service(clock(NOW)).dashboard(7, "orders", null).sections();
+        Map<?, ?> sales = (Map<?, ?>) morning.get("sales");
+        for (String period : List.of("today", "month")) {
+            Map<?, ?> row = (Map<?, ?>) sales.get(period);
+            assertThat(row.get("refundAmt")).isEqualTo(910_000L);
+            assertThat(row.get("refundRequestCompletedCnt")).isEqualTo(2L);
+        }
+        Map<?, ?> todayTrend = ((List<?>) morning.get("trend")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> NOW.toLocalDate().toString().equals(row.get("dt"))).findFirst().orElseThrow();
+        assertThat(todayTrend.get("refundAmt")).isEqualTo(910_000L);
+        verify(mapper).orderSales(NOW.toLocalDate().atStartOfDay(), NOW);
+        verify(mapper).orderTrend(NOW.toLocalDate().minusDays(13).atStartOfDay(), NOW);
+        // 시계만 진행해 재조회한다. 금액·완료 상태를 제품에 맞춰 바꾸지 않는다.
+        var later = service(clock(NOW.toLocalDate().atTime(14, 6))).dashboard(7, "orders", null).sections();
+        Map<?, ?> after = (Map<?, ?>) ((Map<?, ?>) later.get("sales")).get("today");
+        assertThat(after.get("refundAmt")).isEqualTo(946_000L);
+        assertThat(after.get("refundRequestCompletedCnt")).isEqualTo(3L);
+    }
+
+     
+    @Test void refundQueriesExcludeCompletionExactlyAtTheCutoff() throws Exception {
+        var config = new Configuration();
+        String resource = "mapper/admin/AdminDashboardMapper.xml";
+        try (var in = getClass().getClassLoader().getResourceAsStream(resource)) {
+            new XMLMapperBuilder(in, config, resource, config.getSqlFragments()).parse();
+        }
+        for (String name : List.of("orderSales", "orderTrend")) {
+            var bound = config.getMappedStatement(AdminDashboardMapper.class.getName() + "." + name)
+                    .getBoundSql(Map.of("from", NOW.toLocalDate().atStartOfDay(), "to", NOW));
+            String sql = bound.getSql().replaceAll("\\s+", " ");
+            assertThat(sql).as(name).contains("r.COMPLETED_AT >= ?", "r.COMPLETED_AT < ?")
+                    .doesNotContain("r.COMPLETED_AT <= ?");
+            assertThat(bound.getParameterMappings()).anyMatch(p -> p.getProperty().equals("to"));
+        }
+    }
     @Test void scheduledPriceStillLooksSevenDaysAhead() {
         service(clock(NOW)).dashboard(7,"products",null);
         verify(mapper).scheduledPrices(7,NOW,NOW.plusDays(7));
