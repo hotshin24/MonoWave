@@ -33,9 +33,9 @@ class AiAnswerReaderTest {
     @DisplayName("시뮬레이터: 질문에 적힌 수는 가정이라 '조회한 자료에 없는 수'라고 적지 않는다. 가정을 있었던 일처럼 적은 문장만 빠진다. 다른 AI는 그대로 적는다")
     void assumptionsAreNotPremises() {
         Rules plain = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true);
-        String asked = "11월에 가장 많이 팔린 상품 가격을 10% 내리면 매출과 이익이 어떻게 될까?", json = "{\"text\":\"10% 내리면 매출이 어떻게 될지 보려면 상품을 정해야 합니다. 매출이 10% 늘었습니다.\"}";
+        String asked = "11월에 가장 많이 팔린 상품 가격을 10% 내리면 매출과 이익이 어떻게 될까?", json = "{\"text\":\"10% 내리면 매출이 어떻게 될지 보려면 상품을 정해야 합니다. 매출이 10% 늘었습니다. 10% 내리면 매출도 10% 줄어듭니다.\"}";
         String simulated = AiAnswerReader.read(json, asked, Map.of(), plain.assuming(true)).text();
-        assertThat(simulated).contains("10% 내리면").doesNotContain("자료에 없는 수", "늘었습니다");
+        assertThat(simulated).contains("10% 내리면").contains("상품을 정해야 합니다").doesNotContain("자료에 없는 수", "늘었습니다", "줄어듭니다");
         assertThat(AiAnswerReader.read(json, asked, Map.of(), plain).text()).contains("조회한 자료에 없는 수");
     }
 

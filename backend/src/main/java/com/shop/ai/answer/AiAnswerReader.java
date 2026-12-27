@@ -296,11 +296,12 @@ public class AiAnswerReader {
             for (String line : text.split("(?<=[.!?。])\\s+|\\n")) {
                 // 아직 아무것도 조회하지 않고 되묻는 말은 사실을 말한 것이 아니다. 조회한 뒤의 물음은 그대로 본다
                 String n = line.strip().endsWith("?") && evidence.isEmpty() ? null : ok.echoed(line);
-                if (n == null || rules.assumes() && (SUPPOSED.matcher(line).find() || !ACTUAL.matcher(line).find())) kept.add(line);
+                if (n == null || rules.assumes() && supposed(line, evidence.values())) kept.add(line);
                 else if (rules.assumes()) cut = true;   // 가정으로 준 수를 있었던 일처럼 적은 문장만 뺀다. 가정에 "조회한 자료에 없는 수"라고 적지 않는다
                 else if (echoed == null) echoed = n;
             }
             if (echoed != null || cut) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
+            if (rules.assumes()) ok.assume();   // 위에서 남긴 문장의 가정을 아래의 수 검사가 다시 빼지 않게
         }
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
@@ -408,6 +409,13 @@ public class AiAnswerReader {
             NORMAL = Pattern.compile("정상|통과|문제(?:가|는)? ?없|이상(?:이|은)? ?없"), VIOLATED = Pattern.compile("위반");
 
     private static final Pattern ASSUMED = Pattern.compile("가정|원가율");
+    private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|필요합니다|해야 합니다|없습니다|하겠습니다|드리겠습니다)[.]?)\\s*$");
+
+    /** 질문의 수를 가정으로 적은 문장인가. 계산하기 전에는 되묻거나 못 한다는 말만 된다: "10% 내리면 매출도 10% 줄어듭니다"는 계산하지 않은 값이다 */
+    private static boolean supposed(String line, Collection<Outcome> evidence) {
+        return evidence.stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? SUPPOSED.matcher(line).find() || !ACTUAL.matcher(line).find() : ASKS.matcher(line).find();
+    }
+
     /** 가정으로 말한 문장: "10% 내리면", "20% 늘어난다고 가정하면" */
     private static final Pattern SUPPOSED = Pattern.compile("가정|(?:[하이리]|으|나|르|다)면|다고 (?:하|보|할)|때");
 
@@ -952,6 +960,9 @@ public class AiAnswerReader {
             }
             return null;
         }
+
+        /** 질문의 수도 쓸 수 있다 (가정으로 물은 것) */
+        void assume() { numbers.addAll(asked); }
 
         private String quoted(String s) { return QUOTED.matcher(s).replaceAll(r -> asked.contains(number(r.group(1))) ? " " : Matcher.quoteReplacement(r.group())); }
 
