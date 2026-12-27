@@ -218,7 +218,7 @@ class ProductFinderSentDbTest {
         }
         assertThat(top).isSubsetOf("max_tokens", "messages", "model", "output_config", "system", "thinking", "tools");
         assertThat(inRow).as("상품 줄이 실제로 나갔다").contains("styleNo", "price");
-        assertThat(inRow).isSubsetOf("styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note");
+        assertThat(inRow).isSubsetOf("i", "styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note");
         System.out.println("보낸글 칸 | 본문 " + top + " | 글 조각 " + blocks + " | 도구 결과 " + inResult + " | 상품 줄 " + inRow);
         log("한 대화의 두 질문");
 
