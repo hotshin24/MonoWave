@@ -108,8 +108,9 @@
 
     <!-- 자연어 찾기 : 이미 보이는 것으로 고른 상품의 소재와 요약 설명 -->
     <select id="findStyleTexts" resultType="com.shop.product.mapper.ProductMapper$StyleText">
-        SELECT STYLE_ID, ITEM_NOTICE_JSON, SUMMARY_DESC FROM PRD_STYLE_CONTENT
-         WHERE STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        SELECT c.STYLE_ID, c.ITEM_NOTICE_JSON, c.SUMMARY_DESC, CONCAT(cat.CATEGORY_PATH_KEY_VAL, ' ', cat.CATEGORY_ENGLISH_NM) AS CATEGORY
+          FROM PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID LEFT JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+         WHERE c.STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
     <select id="findSetStyleNos" resultType="string">SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_COMPOSITION_TYPE_CD = 'SET'</select>

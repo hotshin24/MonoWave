@@ -102,7 +102,7 @@ class FindTools {
                         Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
                         Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC")),
                         Param.code("noFilter", "Only when you give no filter at all, say why. BROWSE: the shopper wants to look around, or wants ideas for an occasion, place, weather or feeling. NOT_SOLD: the shopper wants a thing no category here covers. UNCLEAR: you cannot tell what they want", false, Set.of("BROWSE", "NOT_SOLD", "UNCLEAR"))),
-                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
+                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run);
     }
 
@@ -278,7 +278,7 @@ class FindTools {
 
     private static Map<String, Object> line(Hit h, String note) {
         String text = h.summary() == null || h.summary().length() <= 200 ? h.summary() : h.summary().substring(0, 200);
-        Map<String, Object> m = row("styleNo", h.styleNo(), "styleNm", h.styleNm(), "price", h.price(), "discountRt", h.discountRt(), "colors", h.colors(), "sizesInStock", h.sizesInStock(), "materials", h.materials(), "summary", text);
+        Map<String, Object> m = row("styleNo", h.styleNo(), "styleNm", h.styleNm(), "category", h.category(), "price", h.price(), "discountRt", h.discountRt(), "colors", h.colors(), "sizesInStock", h.sizesInStock(), "materials", h.materials(), "summary", text);
         if (note != null) m.put("note", note);
         return m;
     }

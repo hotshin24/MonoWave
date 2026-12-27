@@ -135,8 +135,10 @@ public class ProductQueryService {
                 .filter(c -> c.colorCd != null && c.colorCd.equals(colorOf.get(p.styleNo))).map(c -> c.styleColorId).findFirst().orElse(null))).toList();
     }
 
-    /** @param materials 고시의 소재 글 원문. 적지 않은 상품은 null */
-    public record SearchText(Long styleId, String materials, String summary) {}
+    /** @param materials 고시의 소재 글 원문. 적지 않은 상품은 null @param category 분류의 경로와 영어 이름 */
+    public record SearchText(Long styleId, String materials, String summary, String category) {
+        public SearchText(Long styleId, String materials, String summary) { this(styleId, materials, summary, null); }
+    }
 
     private static final tools.jackson.databind.json.JsonMapper NOTICE = tools.jackson.databind.json.JsonMapper.builder().build();
 
@@ -145,7 +147,7 @@ public class ProductQueryService {
         if (styleIds.isEmpty()) return List.of();
         return mapper.findStyleTexts(styleIds).stream().map(t -> new SearchText(t.styleId(), t.itemNoticeJson() == null ? null
                 : NOTICE.readTree(t.itemNoticeJson()).properties().stream().filter(e -> e.getKey().contains("소재")).map(e -> e.getValue().asString("")).filter(v -> !v.isBlank()).findFirst().orElse(null),
-                t.summaryDesc())).toList();
+                t.summaryDesc(), t.category())).toList();
     }
 
     /** 여러 옷을 함께 파는 세트 상품의 품번. 코디에서 뺀다  */

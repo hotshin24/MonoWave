@@ -25,7 +25,7 @@ public interface ProductMapper {
     /** 자연어 찾기에 쓸 상품 글. 고시 JSON은 문자열 그대로 */
     List<StyleText> findStyleTexts(@Param("styleIds") List<Long> styleIds);
 
-    record StyleText(Long styleId, String itemNoticeJson, String summaryDesc) {}
+    record StyleText(Long styleId, String itemNoticeJson, String summaryDesc, String category) {}
 
     /** 컬러 코드 → 표준 컬러 계열 */
     List<ColorFamily> findColorFamilies();

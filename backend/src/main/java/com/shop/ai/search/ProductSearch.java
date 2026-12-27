@@ -43,7 +43,11 @@ public class ProductSearch {
     public static final int SHOWN = 4, OPTIONS = 5;
 
     /** 맞은 상품 하나. colorCd는 조건에 맞은 첫 컬러, 컬러 조건이 없으면 null. liningOnly는 찾는 소재가 안감에만 있음 */
-    public record Hit(String styleNo, String styleNm, BigDecimal price, int discountRt, String colorCd, List<String> colors, List<String> sizesInStock, String materials, String summary, boolean liningOnly, boolean seen) {}
+    public record Hit(String styleNo, String styleNm, BigDecimal price, int discountRt, String colorCd, List<String> colors, List<String> sizesInStock, String materials, String summary, boolean liningOnly, boolean seen, String category) {
+        public Hit(String styleNo, String styleNm, BigDecimal price, int discountRt, String colorCd, List<String> colors, List<String> sizesInStock, String materials, String summary, boolean liningOnly, boolean seen) {
+            this(styleNo, styleNm, price, discountRt, colorCd, colors, sizesInStock, materials, summary, liningOnly, seen, null);
+        }
+    }
 
     /** 조건 하나를 바꾸면 몇 개인지. value가 있는 REMOVE는 그 값만 뺀다 */
     public record Option(String op, Kind kind, String value, int count) {}
@@ -188,7 +192,7 @@ public class ProductSearch {
         n.children.forEach(c -> walk(c, out));
     }
 
-    private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true); }
+    private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true, h.category); }
 
     /** 분류가 여럿이면 합쳐 신상품부터. 상위와 하위 분류를 함께 줘도 한 번만 센다 */
     private List<ProductCard> load(SalesChannel channel, SearchState s, boolean[] cut) {
@@ -257,7 +261,7 @@ public class ProductSearch {
                 names.add(ch.colorDisplayNm);
             }
             if (names.isEmpty() || !buyable && anyBuyable) continue;
-            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() && !refuses ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), lining, false));
+            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() && !refuses ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), lining, false, t == null ? null : t.category()));
         }
         if (s.sort() == Sort.PRICE_ASC) out.sort(Comparator.comparing(Hit::price));
         return out;
