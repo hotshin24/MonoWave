@@ -70,6 +70,8 @@ class OutfitDbTest {
     private long one;   // 늘린 상품 하나의 값. 모두 같다
     private int n;
     private SalesChannel channel = SalesChannel.PC;
+    private int from;   // 가짜 모델의 기록은 시험이 바뀌어도 남는다. 이 시험이 보낸 것만 본다
+    @Autowired com.shop.member.service.MemberGuard guard;
 
     @BeforeEach
     void setUp() {
@@ -85,6 +87,7 @@ class OutfitDbTest {
         me = new AiSubject.Member(1, d.getFirst());
         remove();
         for (int i = 0; i < PARTS.size(); i++) grow(i, 0, 5);
+        from = model.requests().size();
         one = products.cards(SalesChannel.PC, List.of("TP0000001")).getFirst().colors.stream().flatMap(c -> c.sizes.stream()).filter(z -> z.purchasable).mapToLong(z -> z.salePriceAmt.longValueExact()).min().orElseThrow();
     }
 
@@ -231,8 +234,10 @@ class OutfitDbTest {
 
     private long rows(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class); }
 
+    private List<com.shop.ai.model.AiModelClient.Request> asked() { return model.requests().subList(from, model.requests().size()); }
+
     /** 모델에 간 도구 결과 모두 */
-    private List<JsonNode> sent() { return model.requests().stream().flatMap(r -> r.messages().stream()).flatMap(m -> m.results().stream()).map(r -> AiRunStore.JSON.readTree(r.json())).toList(); }
+    private List<JsonNode> sent() { return asked().stream().flatMap(r -> r.messages().stream()).flatMap(m -> m.results().stream()).map(r -> AiRunStore.JSON.readTree(r.json())).toList(); }
 
     @Test
     @DisplayName("보안 1·2: 연락처, 이메일, 비밀번호, 치수, 이름이 든 글은 접수하지 않는다. 실행 행도 모델 호출도 없고, 다음 질문의 앞 문맥으로도 가지 않는다")
@@ -240,9 +245,9 @@ class OutfitDbTest {
         for (String said : List.of("An outfit for me, call 010-1234-5678", "A men's outfit, mail w281.marker@example.com", "my password is W281marker! outfit please", "I am 178cm tall and 72kg, an outfit please", "My name is John Marker, an outfit please"))
             assertThat(refused(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, null, said, new Context("STYLIST", null)))))).as(said).isNotNull();
         assertThat(rows("SYS_AI_RUN")).isZero();
-        assertThat(model.requests()).isEmpty();
+        assertThat(asked()).isEmpty();
         first();
-        assertThat(model.requests().toString()).doesNotContainIgnoringCase("marker", "010-1234", "178cm", "72kg");
+        assertThat(asked().toString()).doesNotContainIgnoringCase("marker", "010-1234", "178cm", "72kg");
     }
 
     @Test
@@ -268,7 +273,7 @@ class OutfitDbTest {
         Map<String, Object> r = first();
         String conv = (String) r.get("conversationNo"), run = (String) r.get("runNo");
         List<Picked> items = answer(r).at("/outfit/items").valueStream().map(x -> new Picked(x.path("part").asString(), x.path("styleNo").asString(), x.path("colorCd").asString(null), null)).toList();
-        List<AiSubject.Member> others = new java.util.ArrayList<>(List.of(new AiSubject.Member(3, me.deviceId()), new AiSubject.Member(1, me.deviceId() + 100_000)));
+        List<AiSubject.Member> others = new java.util.ArrayList<>(List.of(new AiSubject.Member(3, me.deviceId())));
         List<Map<String, Object>> live = jdbc.queryForList("SELECT MEMBER_ID m, PARENT_DEVICE_SESSION_ID d FROM MBR_DEVICE_SESSION WHERE MEMBER_ID<>1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL AND REFRESH_TOKEN_EXPIRES_AT > '2026-12-06 12:00:00'");
         live.forEach(x -> others.add(new AiSubject.Member(((Number) x.get("m")).longValue(), ((Number) x.get("d")).longValue())));
         int calls = model.requests().size();
@@ -276,6 +281,9 @@ class OutfitDbTest {
                 () -> as(other, () -> runs.accept(other, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, conv, "cheaper please", new Context("STYLIST", null)))),
                 () -> desk.change(other, SalesChannel.PC, new OutfitDesk.Request(conv, run, items, "SHOES", null))))
             assertThat(refused(c)).as(other.toString()).isIn(com.shop.common.web.ErrorCode.AI_NOT_FOUND, com.shop.common.web.ErrorCode.AI_NOT_ALLOWED, com.shop.common.web.ErrorCode.AI_STATE_CHANGED);
+        AiSubject.Member elsewhere = new AiSubject.Member(1, me.deviceId() + 100_000);   // 본인이지만 로그인하지 않은 기기
+        assertThat(refused(() -> as(elsewhere, () -> runs.accept(elsewhere, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, conv, "cheaper please", new Context("STYLIST", null)))))).isEqualTo(com.shop.common.web.ErrorCode.AI_NOT_ALLOWED);
+        assertThat(refused(() -> desk.change(elsewhere, SalesChannel.PC, new OutfitDesk.Request(conv, run, items, "SHOES", null)))).isEqualTo(com.shop.common.web.ErrorCode.AI_NOT_ALLOWED);
         assertThat(model.requests()).hasSize(calls);
         assertThat(answer(runs.get(me, run)).at("/outfit/items").size()).as("주인은 그대로 본다").isEqualTo(3);
     }
@@ -289,8 +297,8 @@ class OutfitDbTest {
             for (JsonNode row : x.path("rows")) assertThat(row.propertyNames()).isSubsetOf("i", "part", "styleNo", "styleNm", "price", "colors", "materials", "summary");
             assertThat(x.path("summary").propertyNames()).isSubsetOf("sets", "cheapestTotal", "problem", "notApplied", "relaxed", "soldOutParts");
         });
-        model.requests().forEach(q -> assertThat(q.tools()).extracting(com.shop.ai.model.AiModelClient.ToolSpec::name).containsExactlyInAnyOrder("outfit_sets", "product_info"));
-        String all = model.requests().toString();
+        asked().forEach(q -> assertThat(q.tools()).extracting(com.shop.ai.model.AiModelClient.ToolSpec::name).containsExactlyInAnyOrder("outfit_sets", "product_info"));
+        String all = asked().toString();
         assertThat(all).doesNotContain(jdbc.queryForObject("SELECT MEMBER_NO FROM MBR_MEMBER WHERE MEMBER_ID=1", String.class), jdbc.queryForObject("SELECT MEMBER_NM FROM MBR_MEMBER WHERE MEMBER_ID=1", String.class), "memberId", "orderNo");
     }
 
@@ -308,8 +316,9 @@ class OutfitDbTest {
             String no = (String) as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, null, "A men's outfit", new Context("STYLIST", null)))).run().get("runNo");
             waitUntil(() -> engine.load().runs() == 0);
             assertThat(jdbc.queryForMap("SELECT FAILURE_REASON_CD f, ANSWER_ENC a FROM SYS_AI_RUN WHERE RUN_NO=?", no)).containsEntry("f", "SUBJECT_REVOKED").containsEntry("a", null);
-            for (Callable<?> c : List.<Callable<?>>of(() -> runs.get(me, before), () -> as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, null, "A men's outfit", new Context("STYLIST", null))))))
-                assertThat(refused(c)).isEqualTo(com.shop.common.web.ErrorCode.AI_NOT_ALLOWED);
+            assertThat(refused(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, null, "A men's outfit", new Context("STYLIST", null)))))).isEqualTo(com.shop.common.web.ErrorCode.AI_NOT_ALLOWED);
+            // 앞의 답을 읽는 요청은 서비스에 닿기 전에 회원 문지기가 막는다 (LogoutTokenTest는 HTTP로 본다)
+            assertThat(guard.check(1, me.deviceId(), null, "GET", "/api/members/ai/runs/" + before)).isNotNull().extracting("code").isEqualTo(com.shop.common.web.ErrorCode.UNAUTHORIZED);
         } finally {
             tokens.forEach(t -> jdbc.update(off, null, null, t));
         }
