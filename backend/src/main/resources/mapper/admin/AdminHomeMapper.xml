@@ -24,7 +24,8 @@
     </select>
 
     <!-- 기한이 오늘보다 앞이면 목록의 추가 조건(오늘까지 또는 입고 대기)은 항상 참이다.
-         사유·최신 출고 요청·상품 표시값은 건수에 필요 없다. 출고 합계는 목록과 동일하게 재발송 제외. -->
+         사유·최신 출고 요청·상품 표시값은 건수에 필요 없다. 출고 합계는 목록과 동일하게 재발송 제외.
+         출고 합계는 d의 번호로 찾는다. i의 번호로 찾으면 8천여 건 모두 주문 상품과 주문까지 읽은 뒤에야 거른다 -->
     <select id="countSupplyOverdue" resultType="long">
         SELECT COUNT(*)
           FROM ORD_ORDER_ITEM_DETAIL d
@@ -35,12 +36,13 @@
            AND d.SUPPLY_ACTION_DUE_DT &lt; #{today}
            AND d.ORDER_QTY - d.CANCELED_QTY &gt;
                (SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x
-                 WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND x.SHIPMENT_REQUEST_REASON_CD = 'ORDER')
+                 WHERE x.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND x.SHIPMENT_REQUEST_REASON_CD = 'ORDER')
     </select>
 
+    <!-- 완료가 아니면 완료 일시가 NULL이다 (CK_PAY_REFUND_REQUEST_COMPLETED). 완료 일시 색인으로 남은 몇 건만 읽는다. 상태만 쓰면 환불 요청을 모두 읽는다 -->
     <select id="countRefundsDue" resultType="long">
         SELECT COUNT(*) FROM PAY_REFUND_REQUEST r
-         WHERE r.REFUND_DUE_DT &lt;= #{dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
+         WHERE r.COMPLETED_AT IS NULL AND r.REFUND_DUE_DT &lt;= #{dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
     </select>
 
     <!-- 날짜마다 한 줄. 결제 완료 주문은 매출 통계와 같은 기준(결제 완료 일시, 테스트 계정 제외) -->

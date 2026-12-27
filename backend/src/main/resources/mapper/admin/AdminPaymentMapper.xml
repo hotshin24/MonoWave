@@ -105,7 +105,7 @@
             <if test="f.from != null">AND r.REQUESTED_AT &gt;= #{f.from} AND r.REQUESTED_AT &lt; #{f.to}</if>
             <if test="f.status != null">AND r.REFUND_REQUEST_STATUS_CD = #{f.status}</if>
             <if test="f.holdReasonCd != null">AND r.REFUND_HOLD_REASON_CD = #{f.holdReasonCd}</if>
-            <if test="f.dueBy != null">AND r.REFUND_DUE_DT &lt;= #{f.dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'</if>
+            <if test="f.dueBy != null">AND r.COMPLETED_AT IS NULL AND r.REFUND_DUE_DT &lt;= #{f.dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'</if>
             <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
             <if test="f.memberNo != null">AND o.MEMBER_ID = (SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_NO = #{f.memberNo})</if>
         </where>
@@ -184,7 +184,9 @@
           JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
           JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
-         WHERE d.MANUAL_CHECK_REQUIRED_YN = 'Y' <if test="!includeResolved">AND d.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+         WHERE d.MANUAL_CHECK_REQUIRED_YN = 'Y' <if test="!includeResolved">AND d.MANUAL_CHECK_RESOLVED_AT IS NULL
+           <!-- 앞 두 조건과 같은 뜻. 기존 함수 색인(MANUAL_CHECK_OPEN)을 쓰게 한다. 없으면 환불 상세를 모두 읽는다 -->
+           AND (CASE WHEN d.MANUAL_CHECK_REQUIRED_YN = 'Y' AND d.MANUAL_CHECK_RESOLVED_AT IS NULL THEN d.CREATED_AT + INTERVAL 0 SECOND END) &gt; '1000-01-01'</if>
          ORDER BY d.MANUAL_CHECK_RESOLVED_AT IS NOT NULL, d.REFUND_DUE_DT, d.UPDATED_AT
          LIMIT #{limit}
     </select>
