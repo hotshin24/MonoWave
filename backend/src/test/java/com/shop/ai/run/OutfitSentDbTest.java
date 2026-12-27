@@ -122,8 +122,9 @@ class OutfitSentDbTest {
         Map<String, Object> less = ask(SalesChannel.PC, conv, "더 싸게", vendor.tools("outfit_sets", Map.of("cheaper", "Y")), vendor.text(PICK));
         assertThat(outfit(less).path("totalAmt").asLong()).as(less.toString()).isPositive().isLessThan(total);
         assertThat(outfit(less).path("budgetAmt").asLong()).isEqualTo(total);
+        assertThat(sent() + less).as("지킨 것을 못 지켰다고 하지 않는다").doesNotContain("Lower price", "더 낮은 가격");
 
-        Map<String, Object> shoes = ask(SalesChannel.PC, conv, "신발만 바꿔 줘", vendor.tools("outfit_sets", Map.of("keep", "TOP,BOTTOM", "more", "Y")), vendor.text(PICK));
+        Map<String, Object> shoes = ask(SalesChannel.PC, conv, "신발만 바꿔 줘", vendor.tools("outfit_sets", Map.of("keep", "TOP,BOTTOM")), vendor.text(PICK));
         assertThat(styles(shoes).subList(0, 2)).as(shoes.toString()).isEqualTo(styles(less).subList(0, 2));
         assertThat(styles(shoes).get(2)).startsWith("TP2").isNotEqualTo(styles(less).get(2));
         assertThat(outfit(shoes).path("totalAmt").asLong()).as("앞의 금액 조건을 그대로 지킨다").isLessThan(total);
@@ -175,10 +176,12 @@ class OutfitSentDbTest {
         assertThat(sent()).contains(shoes, name);
         jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N' WHERE STYLE_NO=?", shoes);
         vendor.bodies.clear();
-        Map<String, Object> next = ask(SalesChannel.PC, (String) r.get("conversationNo"), "상의만 바꿔 줘", vendor.tools("outfit_sets", Map.of("keep", "BOTTOM,SHOES", "more", "Y")), vendor.text(PICK));
+        Map<String, Object> next = ask(SalesChannel.PC, (String) r.get("conversationNo"), "상의만 바꿔 줘", vendor.tools("outfit_sets", Map.of("keep", "BOTTOM,SHOES")), vendor.text(PICK));
         log("답한 뒤 숨긴 신발");
         assertThat(sent()).doesNotContain(shoes, name);
         assertThat(styles(next)).as(next.toString()).hasSize(3).doesNotContain(shoes);
+        assertThat(styles(next).get(0)).as("바꿔 달라는 상의는 바뀐다").isNotEqualTo(styles(r).get(0));
+        assertThat(styles(next).get(1)).isEqualTo(styles(r).get(1));
     }
 
     @Test

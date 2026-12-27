@@ -39,6 +39,8 @@ import static com.shop.ai.tool.AiTool.row;
 public class OutfitTools {
 
     static final int SETS = 12;
+    /** 찾기가 "더 싼 것"을 견줄 값이 없어 못 지켰다고 적는 말 ({@link Stated}) */
+    private static final String LOWER = "Lower price (comparison price unknown)";
     private static final int WON = 999_999_999;   // FindTools.WON과 같은 까닭
     private static final String PART = String.join("|", OutfitState.PARTS.keySet());
 
@@ -78,14 +80,18 @@ public class OutfitTools {
 
     private Rows run(Call c) {
         if (c.args().get("maxTotal") != null && c.args().get("totalBelow") != null) throw new BadArgument("maxTotal과 totalBelow");
-        Memo memo = c.talk().run() != null && c.talk().run().get() instanceof Memo m ? m : new Memo(c.talk().state() instanceof OutfitState x ? x : OutfitState.EMPTY, List.of(), Map.of(), 0);
+        boolean again = c.talk().run() != null && c.talk().run().get() instanceof Memo;
+        Memo memo = again ? (Memo) c.talk().run().get() : new Memo(c.talk().state() instanceof OutfitState x ? x : OutfitState.EMPTY, List.of(), Map.of(), 0);
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
         OutfitState s;
         try {
             OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(c.talk().screen().channel())));
             s = change(c, memo.state, told, notApplied);
             s = s.notApplied(told.notApplied(s));
+            int unmet = notApplied.size();
             if (c.code("cheaper") != null) s = cheaper(c, s, notApplied);
+            // 서버가 지금 합계보다 낮게 정했으면 지킨 것이다. 이번 질문의 앞 호출에서 지켰어도 같다
+            if (c.code("cheaper") != null ? notApplied.size() == unmet : again && !memo.state.notApplied().contains(LOWER)) s = s.notApplied(s.notApplied().stream().filter(x -> !x.equals(LOWER)).toList());
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
                 var d = products.detail(c.talk().screen().channel(), c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
@@ -107,6 +113,9 @@ public class OutfitTools {
         List<String> relaxed = new ArrayList<>(), soldOut = new ArrayList<>();
         Map<String, Outfits.Line> now = new LinkedHashMap<>();
         if (!keep.isEmpty()) outfits.lines(c.talk().screen().channel(), s).forEach(l -> now.put(l.item().part(), l));
+        // 하나만 바꿔 달라는 말이면 지금 것은 후보가 아니다: 그대로인 코디를 바꿨다고 하지 않게. 더 싸게 해 달라는 말은 어느 부위가 그대로여도 된다
+        List<Item> free = keep.isEmpty() || c.code("cheaper") != null || c.code("startWithThis") != null ? List.of() : s.now().stream().filter(x -> !keep.contains(x.part())).toList();
+        String changing = free.size() == 1 ? free.getFirst().styleNo() : null;
         for (String part : s.parts()) {
             Outfits.Line kept = keep.contains(part) ? now.get(part) : null;
             if (kept != null && kept.price() == null) {
@@ -121,6 +130,7 @@ public class OutfitTools {
                     s = s.wants(s.wants().stream().filter(w -> !w.part().equals(part) || w.must()).toList());
                 }
             }
+            if (kept == null && changing != null && found.stream().anyMatch(h -> !h.styleNo().equals(changing))) found = found.stream().filter(h -> !h.styleNo().equals(changing)).toList();
             if (found.isEmpty() && kept == null) return empty(c, memo.failed(s), summary, part);
             Map<String, Hit> byNo = new LinkedHashMap<>();
             found.forEach(h -> byNo.put(h.styleNo(), h));
