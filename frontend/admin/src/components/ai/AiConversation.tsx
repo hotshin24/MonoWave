@@ -22,8 +22,8 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
   const asked = useRef(false);
   useEffect(() => {
     if (!ask || asked.current || c.turns.length > 0) return;
-    asked.current = true;
-    c.ask(ask, context);
+    // 앞 대화를 다 읽기 전에는 보내지 않고 undefined가 온다. 보냈을 때만 물은 것으로 둔다: 먼저 적으면 단추를 눌러도 아무것도 묻지 않는다
+    if (c.ask(ask, context)) asked.current = true;
   });
 
   function submit() {
