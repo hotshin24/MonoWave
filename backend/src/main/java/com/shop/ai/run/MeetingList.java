@@ -220,12 +220,13 @@ final class MeetingList {
         }
         String from = was != null ? was.path("from").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[0], to = was != null ? was.path("to").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[1];
         String rankBy = was != null ? was.path("rankBy").asString(null) : now == null ? null : now.rows().stream().anyMatch(r -> r.get("rank") != null) ? AiAnswer.BY_SALES : AiAnswer.BY_QTY;
+        String category = was != null ? was.path("category").asString(null) : now == null ? null : MeetingConflicts.category(now);
         boolean stock = l.stream().anyMatch(x -> x.stockQty() != null);
         if (carried == null) {
             // 판매와 재고가 다 있을 때만 화면에 보인다. 하나뿐이면 도우미의 표와 같다. 다음 회차가 가리킬 수 있게 목록은 남긴다
             boolean both = stock && l.stream().filter(x -> x.stockQty() != null && x.soldQty() != null).count() >= 1;
             long unread = l.stream().filter(x -> x.stockQty() == null).count();
-            return new Lineup(both ? "상품 " + l.size() + "개의 판매와 재고를 나란히 놓았습니다." + basis(from, to) + (unread == 0 ? "" : " " + unread + "개는 재고를 다 읽지 못해 비워 두었습니다.") : null, l, from, to, rankBy, readAt);
+            return new Lineup(both ? "상품 " + l.size() + "개의 판매와 재고를 나란히 놓았습니다." + basis(from, to) + (unread == 0 ? "" : " " + unread + "개는 재고를 다 읽지 못해 비워 두었습니다.") : null, l, from, to, rankBy, readAt, category);
         }
         List<Line> kept = new ArrayList<>(l);
         Predicate<Line> unknown = x -> asked.conditions().stream().anyMatch(c -> value(x, c.what()) == null) || asked.order() != null && value(x, asked.order()) == null;
@@ -238,7 +239,7 @@ final class MeetingList {
         else if (!asked.any()) text += read + " 조건으로 좁히지는 않았습니다.";
         else if (lost == l.size()) text += "를 조건으로 좁히지 못했습니다. 조건에 쓸 값을 읽지 못했습니다.";
         else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + "." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
-        return new Lineup(text + (stock ? basis(from, to) : ""), List.copyOf(kept), from, to, rankBy, readAt);
+        return new Lineup(text + (stock ? basis(from, to) : ""), List.copyOf(kept), from, to, rankBy, readAt, category);
     }
 
     private static String basis(String from, String to) { return from == null || to == null ? "" : " 판매는 " + from + " ~ " + to + ", 재고는 지금 주문할 수 있는 수입니다."; }
@@ -265,6 +266,7 @@ final class MeetingList {
             if (x.rank() != null) {
                 m.put("rank", x.rank());
                 if (u.rankBy() != null) m.put("rankBy", u.rankBy());
+                if (u.category() != null) m.put("rankCategory", u.category());
                 if (u.from() != null && u.to() != null) { m.put("from", u.from()); m.put("to", u.to()); }
             }
             if (x.soldQty() != null) m.put("soldQty", x.soldQty());

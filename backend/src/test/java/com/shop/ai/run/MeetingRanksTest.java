@@ -114,6 +114,43 @@ class MeetingRanksTest {
         assertThat(MeetingRanks.fix("순매출이 가장 높았던 날은 11월 9일입니다.", List.of(read("sales_stat", List.of(), Map.of("from", "2026-11-01", "to", "2026-11-30"), Map.of("bestDate", "2026-11-02", "bestNetSales", 2_239_304_400L)))).server()).contains("2026-11-02", "2,239,304,400원");
     }
 
+    private static final String B = "Chelsea Loafer Boots In Mustard", G = "Loafer Bag In Brown";
+
+    private static Outcome month(int m, String category, int minute, Object... rows) {
+        List<Map<String, Object>> l = new java.util.ArrayList<>();
+        for (int i = 0; i < rows.length; i += 4) l.add(row(i / 4 + 1, (String) rows[i], (String) rows[i + 1], (Integer) rows[i + 2], (Integer) rows[i + 3]));
+        Map<String, Object> c = new java.util.HashMap<>(Map.of("from", "2026-" + m + "-01", "to", "2026-" + m + (m == 11 ? "-30" : "-31")));
+        if (category != null) c.put("category", category);
+        return new Outcome("product_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 22, minute), l, Map.of(), c, l.size(), false);
+    }
+
+    private static final Outcome NOV = month(11, null, 0, "MW26SSJK118", "Biker Jacket", 124, 234_360_000, "MW26SSSB101", G, 141, 204_450_000, "MW26SSBT101", B, 254, 200_660_000),
+            OCT = month(10, null, 0, "MW26SSSB101", G, 300, 400_000_000, "MW26SSBT101", B, 290, 390_000_000, "MW26SSOP105", "Silk Dress", 3, 9, "MW26SSJK118", "Biker Jacket", 1, 8);
+
+    @Test
+    @DisplayName("서버가 넣는 순위표: 물은 달, 틀린 자리의 기준, 가장 나중에 읽은 값, 그 분류 ")
+    void rightTable() {
+        assertThat(MeetingRanks.fix("판매 금액 1위는 " + B + "입니다.", "11월에 잘 팔린 상품은?", List.of(NOV, OCT)).server()).contains("2026-11-01 ~ 2026-11-30");
+        assertThat(MeetingRanks.fix("판매 금액 1위는 " + B + "입니다.", "10월에 잘 팔린 상품은?", List.of(NOV, OCT)).server()).contains("2026-10-01 ~ 2026-10-31");
+        assertThat(MeetingRanks.fix("판매 금액 1위는 " + G + "입니다.", "11월에 잘 팔린 상품은?", List.of(NOV, OCT)).server()).as("10월의 1위를 물은 11월의 1위로 읽게 두지 않는다").contains("2026-11-01");
+        assertThat(MeetingRanks.fix("11월 판매 수량 1위는 " + G + "이고 판매 금액은 204,450,000원입니다.", READ).server()).startsWith("판매 수량 순위");
+        for (String t : List.of("10월과 11월 모두 판매 금액 1위는 " + G + "입니다.", "10월보다 11월에 " + G + "가 더 팔려 판매 금액 1위입니다.")) assertThat(MeetingRanks.kept(t, List.of(NOV, OCT))).as(t).isEmpty();
+        assertThat(MeetingRanks.kept("10월과 11월 모두 판매 금액 1위는 " + G + "입니다.", List.of(OCT))).as("한 달은 읽지 않았다").isEmpty();
+        Outcome again = month(11, null, 5, "MW26SSJK105", "Khaki Jacket", 140, 264_600_000, "MW26SSJK118", "Biker Jacket", 124, 234_360_000);
+        assertThat(MeetingRanks.kept("11월 판매 금액 1위는 MW26SSJK118입니다.", List.of(NOV, again))).isEmpty();
+        assertThat(MeetingRanks.fix("11월 판매 금액 1위는 MW26SSJK118입니다.", List.of(NOV, again)).server()).contains("1위 Khaki Jacket(MW26SSJK105)", "2위 Biker Jacket(MW26SSJK118)");
+        Outcome bag = month(11, "가방", 0, "MW26SSSB101", G, 141, 204_450_000), told = read("meeting_facts", List.of(Map.of("styleNo", "MW26SSSB101", "name", G, "rank", 1L, "rankBy", "SALES_AMT", "from", "2026-11-01", "to", "2026-11-30")), Map.of(), Map.of());
+        assertThat(MeetingRanks.fix("11월 판매 금액 1위는 " + G + "입니다.", List.of(bag, told))).isEqualTo(new MeetingRanks.Fixed("", MeetingRanks.UNKNOWN));
+        assertThat(MeetingRanks.kept("11월 가방 판매 금액 1위는 " + G + "입니다.", List.of(bag, told))).isNotEmpty();
+        Outcome before = read("previous_meeting", List.of(Map.of("styleNo", "MW26SSSB101", "name", G, "rank", 1L, "rankBy", "SALES_AMT", "from", "2026-11-01", "to", "2026-11-30", "rankCategory", "가방")), Map.of(), Map.of());
+        assertThat(MeetingRanks.kept("11월 판매 금액 1위는 " + G + "입니다.", List.of(before))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MW26SSSB101 재고를 최소 30개로 채우세요.", "가장 많이 팔린 MW26SSBT101의 재고 부족이 가장 급합니다.", "11월 판매 금액 4위 MW26SSSB101의 재고를 최우선으로 확인하세요."})
+    @DisplayName("순위가 아닌 말은 둔다")
+    void notRank(String t) { assertThat(MeetingRanks.kept(t, READ)).isEqualTo(t); }
+
     @Test
     @DisplayName("분류를 좁혀 읽은 순위는 그 분류를 말한 문장에만 쓴다")
     void category() {

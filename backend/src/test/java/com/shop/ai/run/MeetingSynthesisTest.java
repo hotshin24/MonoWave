@@ -128,6 +128,39 @@ class MeetingSynthesisTest {
     @DisplayName("30번이 넣은 참말은 둔다")
     void notGone(String t) { assertThat(MeetingSynthesis.kept(t, "", DENIM, RULES)).isEqualTo(t); }
 
+    private static Map<String, Object> left(String color, String size, String place, long qty) {
+        Map<String, Object> m = new java.util.HashMap<>(Map.of("styleNo", "MW26FWDP106", "styleNm", "Denim", "color", color, "size", size, "orderableQty", qty));
+        if (place != null) m.put("warehouse", place);
+        return m;
+    }
+
+    @SafeVarargs
+    private static Outcome stock(String tool, int minute, Map<String, Object>... rows) { return new Outcome(tool, null, Map.of(), null, null, null, AT.plusMinutes(minute), List.of(rows), Map.of(), Map.of(), rows.length, false); }
+
+    /** 서버가 바로잡은 글. 그대로 두었으면 "둠", 넣지 않고 뺐으면 "뺌" */
+    private static String fixed(String t, Outcome... read) {
+        MeetingSynthesis.Checked c = MeetingSynthesis.check("{\"findings\":[" + f(t, "OPERATIONS_ASSISTANT") + "],\"actions\":[]}", "", List.of(read), Set.of("OPERATIONS_ASSISTANT"), RULES);
+        return c.synthesis() == null ? "뺌" : c.synthesis().findings().getFirst().writer() == null ? "둠" : c.synthesis().findings().getFirst().text();
+    }
+
+    @Test
+    @DisplayName("서버가 적는 재고: 같은 창고를 두 번 더하지 않고, 짚은 창고의 수를 적고, 나중에 읽은 값을 쓴다 ")
+    void rightStock() {
+        String I = "이천 출고 센터", P = "부산 보관 센터";
+        Outcome w = stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3), left("Black", "W32", P, 0), left("Black", "W32", I, 4)), again = stock("stock_search", 1, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3));
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", w, again)).isEqualTo("MW26FWDP106의 Indigo / W30 옵션은 지금 주문 가능 재고가 이천 출고 센터 8개, 부산 보관 센터 3개입니다.");
+        Outcome total = stock("meeting_facts", 2, left("Black", "W32", null, 4));
+        for (String t : List.of("부산 창고에는 Denim Black W32 재고가 없습니다.", "부산에는 Denim Black W32 재고가 없습니다.", "부산 보관 센터의 Denim Black W32 재고는 0입니다.")) assertThat(fixed(t, w, total)).as(t).isEqualTo("둠");
+        assertThat(fixed("부산 창고에는 Denim Indigo W30 재고가 없습니다.", w, total)).isEqualTo("MW26FWDP106의 Indigo / W30 옵션은 지금 주문 가능 재고가 부산 보관 센터 3개입니다.");
+        assertThat(fixed("부산 창고에는 Denim Indigo W30 재고가 없습니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11)))).as("합계만 읽었으면 수를 적지 않는다").isEqualTo("뺌");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11)), stock("selling_short", 1, left("Indigo", "W30", null, 0)))).isEqualTo("둠");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11), left("Black", "XS", null, 0), left("Black", "S", null, 0), left("Black", "M", null, 0), left("Black", "L", null, 0)))).endsWith("재고가 0인 옵션은 Black / XS, Black / S, Black / M 등 4개입니다.");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Black", "W32", P, 0)))).contains("이천 출고 센터 8개");
+        Outcome plain = stock("selling_short", 0, left("Indigo", "W30", null, 11), left("Black", "W32", null, 0));
+        for (String t : List.of("Denim Black W32는 품절이고 Indigo W30은 넉넉합니다.", "Denim은 결품 신고가 없습니다.")) assertThat(fixed(t, plain)).as(t).isEqualTo("둠");
+        assertThat(fixed("Denim Indigo W30은 잘 팔리지만 재고가 없습니다.", plain)).contains("11개 남아 있습니다");
+    }
+
     @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {

@@ -51,12 +51,16 @@ final class MeetingRanks {
             NOT_PRODUCT = Pattern.compile("^ ?(?:날|달|요일|주|분류|브랜드|컬러|색|사이즈|옵션|채널|상위|[0-9]+ ?(?:개|가지)|상품들)"), OPTION = Pattern.compile("^[^가-힣.]{0,3}[A-Za-z][A-Za-z ]* / "),
             STOCK_TOP = Pattern.compile("재고(?:가|는|량이)? ?(?:가장|제일)|(?:가장|제일) ?재고"), BEST_DAY = Pattern.compile("(?:가장|제일) ?(높|많|큰|컸|낮|적)[^.]{0,8}?(?:날|일자)"), DATE = Pattern.compile("([0-9]{1,2})월 ?([0-9]{1,2})일");
     /** 확인한 말을 지우고도 남은 견주는 말. 상품이 있는 문장에 이것이 남으면 확인하지 못한 순위다 */
-    private static final Pattern LEFT = Pattern.compile("(?:가장|제일)(?! ?(?:먼저|최근))|최고|최다|최대|최하|최저|최소|으뜸|선두|상위|하위|TOP|top|[0-9] ?등(?!급|록)|(?<![가-힣])[일이삼사오]위|번째|[0-9]위|" + HOLE + "[)가-힣 ]{0,3}보다|→|이어서?(?= )|베스트|이끌|견인|주도|잘 ?나[가갔]|효자|돋보|두드러|압도|독보|단연|순(?:입니다|으로|이며|이고|서)");
+    private static final Pattern LEFT = Pattern.compile("(?:가장|제일)(?! ?(?:먼저|최근|급|시급|중요|우선|서둘))|최고|최다|최하|최저|최[대소](?! ?[0-9])|으뜸|선두|상위|하위|TOP|top|[0-9] ?등(?!급|록)|(?<![가-힣])[일이삼사오]위|번째|[0-9]위|" + HOLE + "[)가-힣 ]{0,3}보다|→|이어서?(?= )|베스트|이끌|견인|주도|잘 ?나[가갔]|효자|돋보|두드러|압도|독보|단연|순(?:입니다|으로|이며|이고|서)");
     private static final Map<Character, Integer> ORD = Map.of('첫', 1, '둘', 2, '두', 2, '셋', 3, '세', 3, '넷', 4, '네', 4, '다', 5);
+    private static final Pattern BOTH = Pattern.compile("모두|둘 ?다|두 ?달|연속|각각|매달|내내"), THAN = Pattern.compile("(?:[0-9]{4}년 ?)?[0-9]{1,2}월(?:에|의|에는)?(?: ?(?:판매|매출|판매량))? ?(?:보다|에 ?비해|대비)");
     static final String UNKNOWN = "말하려던 순위는 조회한 자료로 확인하지 못했습니다.";
 
     /** 틀린 순위를 말한 첫 문장부터 뒤를 뺀 글. 뒤 문장은 앞 문장의 상품을 받아 말하기 쉬워 함께 뺀다 */
-    static Fixed fix(String text, Collection<Outcome> evidence) {
+    static Fixed fix(String text, Collection<Outcome> evidence) { return fix(text, "", evidence); }
+
+    /** @param question 물은 글. 문장이 기간을 말하지 않았으면 물은 기간의 표를 쓴다 */
+    static Fixed fix(String text, String question, Collection<Outcome> evidence) {
         List<Board> all = null;
         List<String> out = new ArrayList<>();
         Set<String> last = null;
@@ -65,8 +69,8 @@ final class MeetingRanks {
         for (String t : text.split("(?<=[.!?]) +")) {
             if (all == null) all = boards(evidence);
             LocalDate today = evidence.stream().map(Outcome::asOf).filter(Objects::nonNull).map(java.time.LocalDateTime::toLocalDate).max(Comparator.naturalOrder()).orElse(null);
-            List<Board> now = period(t, all, today);
-            List<Board> mine = category(t, now != null ? now : then != null ? then : all);
+            List<Board> now = period(t, all, today), asked = now == null && then == null ? period(question, all, today) : null;
+            List<Board> mine = category(t, now != null ? now : then != null ? then : asked != null && !asked.isEmpty() ? asked : all);
             List<Mention> said = mentions(t, all);
             Matcher b = BASIS.matcher(t);
             String own = null;
@@ -77,7 +81,12 @@ final class MeetingRanks {
             if (day != null && day.isEmpty()) { out.add(t); continue; }
             if (day != null) return new Fixed(String.join(" ", out), day);
             if (STOCK_TOP.matcher(t).find()) return new Fixed(String.join(" ", out), "");
-            if (wrong(t, said, was, last, mine)) return new Fixed(String.join(" ", out), table(t, basis, mine));
+            String[] at = {basis};
+            // 두 달을 함께 말했으면 달마다 맞아야 한다
+            List<LocalDate> months = now == null || !BOTH.matcher(t).find() ? List.of() : now.stream().map(Board::from).distinct().toList();
+            boolean bad = now != null && BOTH.matcher(t).find() && MONTH.matcher(t).results().map(x -> x.group(2)).distinct().count() > months.size();
+            for (LocalDate m : months) if (!bad) bad = wrong(t, said, was, last, mine.stream().filter(x -> m.equals(x.from())).toList(), at);
+            if (bad || months.isEmpty() && wrong(t, said, was, last, mine, at)) return new Fixed(String.join(" ", out), table(t, at[0], mine));
             if (now != null) then = now;
             if (!said.isEmpty()) last = said.getLast().nos();
             out.add(t);
@@ -103,13 +112,15 @@ final class MeetingRanks {
         return o == null ? UNKNOWN : (o.conditions().get("from") == null ? "조회한 기간" : o.conditions().get("from") + " ~ " + o.conditions().get("to")) + "에 순매출이 가장 높았던 날은 " + o.summary().get("bestDate") + "이고 " + Ko.won(o.summary().get("bestNetSales")) + "입니다.";
     }
 
-    private static boolean wrong(String t, List<Mention> said, String carried, Set<String> before, List<Board> boards) {
+    /** @param at 틀린 자리의 기준을 적어 준다 */
+    private static boolean wrong(String t, List<Mention> said, String carried, Set<String> before, List<Board> boards, String[] at) {
         StringBuilder masked = new StringBuilder(t);
         for (Mention m : said) for (int i = m.start(); i < m.end(); i++) masked.setCharAt(i, HOLE);
         String q = masked.toString();
         for (Pattern p : List.of(RANGE, MANY, WITHIN)) {
             Matcher m = p.matcher(q);
             while (m.find()) {
+                at[0] = basis(q, m.start(), carried);
                 boolean within = p == WITHIN;
                 long a = within ? 1 : Long.parseLong(m.group(1)), b = Long.parseLong(!within ? m.group(2) : m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3));
                 int end = m.end();
@@ -122,6 +133,7 @@ final class MeetingRanks {
         }
         Matcher m = PLACE.matcher(q);
         while (m.find()) {
+            at[0] = basis(q, m.start(), carried);
             if (!holds(Long.parseLong(m.group(1)), m.start(), m.end(), q, said, before, of(boards, basis(q, m.start(), carried)))) return true;
             q = blank(q, m);
             m = PLACE.matcher(q);
@@ -138,9 +150,10 @@ final class MeetingRanks {
             boolean adjective = m.group(1) != null, product = Pattern.compile("^ ?(?:상품|제품|것)(?:은|는) ").matcher(q.substring(m.end())).find();
             if (!NOT_PRODUCT.matcher(q.substring(m.end())).find() && !q.contains("옵션")) {
                 Mention x = near(m.start(), m.end(), adjective, said);
+                String by = m.group().contains("잘") ? null : BASIS.matcher(m.group()).find() ? basis(m.group(), m.group().length(), null) : null;
+                at[0] = by != null ? by : at[0];
                 if (x == null && product) return true;   // 조회한 상품이 아닌 이름
                 boolean option = x != null && OPTION.matcher(t.substring(x.end())).find();
-                String by = m.group().contains("잘") ? null : BASIS.matcher(m.group()).find() ? basis(m.group(), m.group().length(), null) : null;
                 if (x != null && !option && of(boards, by).stream().noneMatch(b -> b.has(x.nos(), 1, 1))) return true;
             }
             q = blank(q, m);
@@ -148,17 +161,17 @@ final class MeetingRanks {
         }
         m = NEXT.matcher(q);
         while (m.find()) {
-            int at = m.start(), end = m.end();
+            int here = m.start(), end = m.end();
             Mention x = said.stream().filter(k -> k.start() >= end && k.start() <= end + 15).findFirst().orElse(null);
-            Set<String> prev = said.stream().filter(k -> k.end() <= at).reduce((a, b) -> b).map(Mention::nos).orElse(before);
+            Set<String> prev = said.stream().filter(k -> k.end() <= here).reduce((a, b) -> b).map(Mention::nos).orElse(before);
             if (x != null && prev != null && of(boards, basis(q, m.start(), carried)).stream().noneMatch(b -> b.rank(prev) != null && b.has(x.nos(), b.rank(prev) + 1, b.rank(prev) + 1))) return true;
             q = blank(q, m);
             m = NEXT.matcher(q);
         }
         m = LISTED.matcher(q);
         if (m.find()) {
-            int at = m.start();
-            List<Mention> l = said.stream().filter(k -> k.end() <= at).toList();
+            int here = m.start();
+            List<Mention> l = said.stream().filter(k -> k.end() <= here).toList();
             if (l.size() > 1) {
                 if (of(boards, basis(q, m.start(), carried)).stream().noneMatch(b -> {
                     long was = 0;
@@ -209,6 +222,7 @@ final class MeetingRanks {
     private static List<Board> period(String t, List<Board> all, LocalDate today) {
         Set<Board> l = new java.util.LinkedHashSet<>();
         boolean said = false;
+        t = THAN.matcher(t).replaceAll(" ");   // "10월보다 11월에"의 순위는 11월의 것이다
         String rest = t;
         Periods.Asked a = today == null ? null : Periods.asked(t, today);
         if (a != null) {
@@ -238,7 +252,7 @@ final class MeetingRanks {
 
     /** 틀린 문장의 자리에 넣을 서버의 순위. 문장이 말한 순위까지, 적어도 셋 */
     private static String table(String t, String basis, List<Board> mine) {
-        Board b = of(mine, basis).stream().max(Comparator.comparingInt(x -> x.entries().size())).orElse(null);
+        Board b = of(mine, basis).stream().max(Comparator.comparing(Board::to, Comparator.nullsFirst(Comparator.naturalOrder())).thenComparingInt(x -> x.entries().size())).orElse(null);
         if (b == null) return UNKNOWN;
         Matcher m = PLACE.matcher(t);
         long most = 3;
@@ -279,28 +293,39 @@ final class MeetingRanks {
         for (int i = start; i < end; i++) rest.setCharAt(i, HOLE);
     }
 
+    /** 같은 기준과 기간과 분류는 한 표로 모은다. 나중에 읽은 줄이 이긴다: 다시 읽어 바뀐 1위의 옛 값으로 맞다고 하지 않는다 */
     private static List<Board> boards(Collection<Outcome> evidence) {
-        List<Board> l = new ArrayList<>();
-        for (Outcome o : evidence) {
-            if (o.tool().equals("product_stat")) {
-                MeetingConflicts.Seen s = MeetingConflicts.seen("", o);
-                List<Entry> e = s.rows().stream().filter(r -> r.get("styleNo") != null && MeetingConflicts.place(r) != null).map(r -> entry(r, Ko.num(MeetingConflicts.place(r)))).toList();
-                String category = o.conditions().get("category") == null ? null : o.conditions().get("category").toString();
-                LocalDate[] p = s.period() == null ? new LocalDate[2] : new LocalDate[]{date(s.period().split(" ~ ")[0]), date(s.period().split(" ~ ")[1])};
-                if (!e.isEmpty() && o.conditions().get("styleNo") == null) l.add(new Board(s.rows().stream().anyMatch(r -> r.get("rank") != null) ? AiAnswer.BY_SALES : AiAnswer.BY_QTY, category, p[0], p[1], e));
-                for (Map.Entry<String, String> k : Map.of("topBySales", AiAnswer.BY_SALES, "topByQty", AiAnswer.BY_QTY).entrySet())
-                    if (o.summary().get(k.getKey()) instanceof Map<?, ?> x && x.get("styleNo") != null && o.conditions().get("styleNo") == null) {
-                        Map<String, Object> r = new java.util.HashMap<>();
-                        x.forEach((a, b) -> r.put(a.toString(), b));
-                        l.add(new Board(k.getValue(), category, p[0], p[1], List.of(entry(r, 1))));
-                    }
-            } else if (o.tool().equals("meeting_facts") || o.tool().equals("previous_meeting")) {
-                Map<String, List<Map<String, Object>>> by = new java.util.LinkedHashMap<>();
-                for (Map<String, Object> r : o.rows()) if (r.get("styleNo") != null && r.get("rank") instanceof Number) by.computeIfAbsent(r.get("rankBy") + "|" + r.get("from") + "|" + r.get("to"), k -> new ArrayList<>()).add(r);
-                by.values().forEach(rows -> l.add(new Board(AiAnswer.BY_QTY.equals(rows.getFirst().get("rankBy")) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES, null, date(rows.getFirst().get("from")), date(rows.getFirst().get("to")), rows.stream().map(r -> entry(r, Ko.num(r.get("rank")))).distinct().toList())));
-            }
+        Map<List<Object>, Board> l = new java.util.LinkedHashMap<>();
+        List<Outcome> read = evidence.stream().filter(o -> o.tool().equals("product_stat") && o.conditions().get("styleNo") == null).sorted(Comparator.comparing(Outcome::asOf, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+        for (Outcome o : read) {
+            MeetingConflicts.Seen s = MeetingConflicts.seen("", o);
+            List<Entry> e = s.rows().stream().filter(r -> r.get("styleNo") != null && MeetingConflicts.place(r) != null).map(r -> entry(r, Ko.num(MeetingConflicts.place(r)))).toList();
+            String category = o.conditions().get("category") == null ? null : o.conditions().get("category").toString();
+            LocalDate[] p = s.period() == null ? new LocalDate[2] : new LocalDate[]{date(s.period().split(" ~ ")[0]), date(s.period().split(" ~ ")[1])};
+            if (!e.isEmpty()) put(l, new Board(s.rows().stream().anyMatch(r -> r.get("rank") != null) ? AiAnswer.BY_SALES : AiAnswer.BY_QTY, category, p[0], p[1], e));
+            for (Map.Entry<String, String> k : Map.of("topBySales", AiAnswer.BY_SALES, "topByQty", AiAnswer.BY_QTY).entrySet())
+                if (o.summary().get(k.getKey()) instanceof Map<?, ?> x && x.get("styleNo") != null) {
+                    Map<String, Object> r = new java.util.HashMap<>();
+                    x.forEach((a, b) -> r.put(a.toString(), b));
+                    put(l, new Board(k.getValue(), category, p[0], p[1], List.of(entry(r, 1))));
+                }
         }
-        return l;
+        Set<List<Object>> own = Set.copyOf(l.keySet().stream().map(k -> java.util.Arrays.<Object>asList(k.get(0), k.get(2), k.get(3)).stream().map(Objects::toString).map(x -> (Object) x).toList()).toList());
+        for (Outcome o : evidence) if (o.tool().equals("meeting_facts") || o.tool().equals("previous_meeting")) for (Map<String, Object> r : o.rows()) {
+            if (r.get("styleNo") == null || !(r.get("rank") instanceof Number)) continue;
+            Board b = new Board(AiAnswer.BY_QTY.equals(r.get("rankBy")) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES, Objects.toString(r.get("rankCategory"), null), date(r.get("from")), date(r.get("to")), List.of(entry(r, Ko.num(r.get("rank")))));
+            // 이번에 읽은 같은 기간의 순위가 있으면 그것만 쓴다. 다시 적은 줄은 어느 분류의 순위인지 잃었을 수 있다
+            if (!own.contains(List.<Object>of(b.basis(), Objects.toString(b.from()), Objects.toString(b.to())))) put(l, b);
+        }
+        return List.copyOf(l.values());
+    }
+
+    private static void put(Map<List<Object>, Board> l, Board b) {
+        l.merge(java.util.Arrays.asList(b.basis(), b.category(), b.from(), b.to()), b, (was, now) -> {
+            List<Entry> e = new ArrayList<>(now.entries());
+            was.entries().stream().filter(x -> now.entries().stream().noneMatch(y -> y.rank() == x.rank() || y.styleNo().equals(x.styleNo()))).forEach(e::add);
+            return new Board(b.basis(), b.category(), b.from(), b.to(), List.copyOf(e));
+        });
     }
 
     private static Entry entry(Map<String, Object> r, long rank) {

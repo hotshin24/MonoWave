@@ -120,8 +120,44 @@ final class MeetingSynthesis {
     /** 남은 것이 없다는 말. 수로 쓰지 않아 숫자 검사를 지나간다 */
     private static final Pattern NONE = Pattern.compile("재고(?:가|는|도|량이)? ?(?:모두 |전혀 |하나도 )?(?:0(?![0-9.,])|없|바닥|소진|동났|떨어졌)|품절|매진|완판|결품|동났|다 ?팔[렸려]|(?<![0-9.,])0 ?(?:장|개|켤레|벌)|: ?0(?![0-9.,])|(?:하나|한 ?(?:장|개|켤레|벌))도 ?(?:남지|안 ?남|없)|(?:남은|주문 ?가능|구매 ?가능) ?(?:것|재고|수량)?(?:이|가|은|는)? ?(?:없|0(?![0-9.,]))|(?:구매|주문|판매)할 수 ?없|남지 않|살 수 ?없"),
             /** 없다는 말이 아니다: 아니라고 했거나 앞으로의 일 */
-            NOT_YET = Pattern.compile("(?:품절|매진|결품|완판)(?:은|이|된 ?것은|된 ?상태는)? ?아[니닙]|(?:품절|매진|결품|소진)(?:이|은|을)? ?(?:될|되기|되지|이 ?되|위험|우려|가능|임박|직전|전에|막|피|예방|대비)"),
+            NOT_YET = Pattern.compile("(?:품절|매진|결품|완판)(?:은|이|된 ?것은|된 ?상태는)? ?아[니닙]|(?:품절|매진|결품|완판)(?:된|인)? ?(?:신고|알림|이력|기록|건|옵션|상품|사이즈)?(?:이|가|은|는|도)? ?없|(?:품절|매진|결품|소진)(?:이|은|을)? ?(?:될|되기|되지|이 ?되|위험|우려|가능|임박|직전|전에|막|피|예방|대비)"),
             EVERY = Pattern.compile("모든|모두|전부|전체|전 ?옵션"), SOME = Pattern.compile("옵션|사이즈|일부|있[습어는]|[0-9]+ ?(?:개|가지)"), PAIR = Pattern.compile("(?:[ /·,(]|컬러|색|사이즈|와|과|및)*");
+
+    /** 창고를 짚은 말. 그 창고의 줄로만 맞춰 본다 */
+    private static final Pattern PLACE = Pattern.compile("(?:창고|센터)(?! ?이동)|(?<![가-힣])(?:부산|이천)(?=[에의은는이가 ])"), TURN = Pattern.compile("(?<=[가-힣](?:고|며|나|만))[ ,]+");
+
+    /** 옵션 하나를 지금 읽은 값. @param total 창고를 나누지 않은 합계 @param places 창고 → 수 @param whole 창고의 줄을 모두 읽었는가 */
+    private record Left(String styleNo, String color, String size, Long total, Map<String, Long> places, boolean whole) {
+        boolean some() { return total != null ? total > 0 : places.values().stream().anyMatch(n -> n > 0); }
+
+        boolean none() { return total != null ? total == 0 : whole && !places.isEmpty() && places.values().stream().allMatch(n -> n == 0); }
+
+        String name() { return color + " / " + size; }
+    }
+
+     
+    private static List<Left> stocks(java.util.Collection<Outcome> evidence) {
+        Map<List<String>, Left> out = new LinkedHashMap<>();
+        // 서버가 읽은 값을 다시 적은 표는 먼저 놓는다: 도구가 직접 읽은 줄이 있으면 그것이 이긴다
+        List<Outcome> l = evidence.stream().sorted(java.util.Comparator.comparing((Outcome o) -> !o.tool().equals("meeting_facts")).thenComparing(Outcome::asOf, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))).toList();
+        for (Outcome o : l) {
+            boolean whole = !o.truncated() && (o.args() == null || !"Y".equals(o.args().get("soldOut")));
+            Map<List<String>, Map<String, Long>> places = new LinkedHashMap<>();
+            for (Map<String, Object> r : o.rows()) {
+                if (!(r.get("orderableQty") instanceof Number n) || r.get("size") == null || r.get("color") == null) continue;
+                List<String> k = List.of(Objects.toString(r.get("styleNo"), ""), r.get("color").toString(), r.get("size").toString());
+                if (r.get("warehouse") != null) places.computeIfAbsent(k, x -> new LinkedHashMap<>()).put(r.get("warehouse").toString(), n.longValue());
+                else out.merge(k, new Left(k.get(0), k.get(1), k.get(2), n.longValue(), Map.of(), true), (a, b) -> new Left(b.styleNo(), b.color(), b.size(), b.total(), a.places(), a.whole()));
+            }
+            places.forEach((k, p) -> out.merge(k, new Left(k.get(0), k.get(1), k.get(2), null, p, whole), (a, b) -> {
+                if (whole) return b;
+                Map<String, Long> m = new LinkedHashMap<>(a.places());
+                m.putAll(b.places());
+                return new Left(b.styleNo(), b.color(), b.size(), m.size() == a.places().size() && a.whole() ? null : a.total(), m, a.whole() && !a.places().isEmpty());
+            }));
+        }
+        return List.copyOf(out.values());
+    }
 
     
 
@@ -129,53 +165,81 @@ final class MeetingSynthesis {
 
     private static String none(String text, java.util.Collection<Outcome> evidence) {
         if (text == null) return null;
-        List<Map<String, Object>> rows = evidence.stream().flatMap(o -> o.rows().stream()).filter(r -> r.get("orderableQty") instanceof Number && r.get("size") != null && r.get("color") != null).toList();
+        List<Left> all = null;
         for (String t : text.split("(?<=[.!?]) +")) {
-            if (!NONE.matcher(NOT_YET.matcher(t).replaceAll(" ")).find()) continue;
+            if (!says(t)) continue;
+            if (all == null) all = stocks(evidence);
             java.util.regex.Matcher no = STYLE.matcher(t);
             Set<String> styles = new java.util.HashSet<>();
             while (no.find()) styles.add(no.group());
             // 품번 없이 이름만 적었으면 그 이름의 상품이다
             if (styles.isEmpty()) evidence.stream().flatMap(o -> o.rows().stream()).filter(r -> r.get("styleNo") != null).filter(r -> java.util.stream.Stream.of("styleNm", "name").map(r::get).anyMatch(n -> n != null && n.toString().length() > 2 && t.contains(n.toString()))).forEach(r -> styles.add(r.get("styleNo").toString()));
-            boolean warehouse = rows.stream().anyMatch(r -> r.get("warehouse") != null && t.contains(r.get("warehouse").toString()));
-            List<Map<String, Object>> mine = rows.stream().filter(r -> styles.isEmpty() || r.get("styleNo") == null || styles.contains(r.get("styleNo").toString())).filter(r -> !warehouse || r.get("warehouse") == null || t.contains(r.get("warehouse").toString())).toList();
-            boolean option = false;
-            Map<String, Object> left = null;
-            for (Map<String, Object> r : mine) {
-                String c = Pattern.quote(r.get("color").toString()), z = "(?<![A-Za-z0-9])" + Pattern.quote(r.get("size").toString()) + "(?![A-Za-z0-9])";
-                java.util.regex.Matcher m = Pattern.compile("(?<![A-Za-z])" + c + PAIR + "(?:[A-Z]{0,2}[0-9]{0,3}[ /·,와과및]+)*?" + z + "|" + z + "[ /·,(]*" + c + "(?![A-Za-z])").matcher(t);
+            List<Left> mine = all.stream().filter(x -> styles.isEmpty() || x.styleNo().isEmpty() || styles.contains(x.styleNo())).toList();
+            boolean place = PLACE.matcher(t).find(), option = false;
+            Left left = null;
+            for (String c : clauses(t, mine)) for (Left x : mine) {
+                java.util.regex.Matcher m = option(x).matcher(c);
                 while (m.find()) {
                     option = true;
-                    if (((Number) r.get("orderableQty")).longValue() > 0 && !tells(t.substring(m.end()), ((Number) r.get("orderableQty")).longValue())) left = r;
+                    if (!says(c)) continue;
+                    Map<String, Long> here = here(x, t);
+                    if (place && here.isEmpty()) {
+                        if (x.none()) continue;   // 모두 0이면 그 창고도 0이다
+                        return "";
+                    }
+                    if (place ? here.values().stream().anyMatch(n -> n > 0) : x.some()) if (!tells(c.substring(m.end()), x, here)) left = x;
                 }
             }
             // 옵션을 짚지 않고 상품이나 색 전체가 없다고 했다
             if (!option && !styles.isEmpty() && (EVERY.matcher(t).find() || !SOME.matcher(t).find())) {
-                List<Map<String, Object>> colors = mine.stream().filter(r -> Pattern.compile("(?<![A-Za-z])" + Pattern.quote(r.get("color").toString()) + "(?![A-Za-z])").matcher(t).find()).toList();
-                left = (colors.isEmpty() ? mine : colors).stream().filter(r -> r.get("styleNo") != null && ((Number) r.get("orderableQty")).longValue() > 0).findFirst().orElse(null);
+                List<Left> colors = mine.stream().filter(x -> Pattern.compile("(?<![A-Za-z])" + Pattern.quote(x.color()) + "(?![A-Za-z])").matcher(t).find()).toList(), them = (colors.isEmpty() ? mine : colors).stream().filter(x -> !x.styleNo().isEmpty()).toList();
+                if (place && them.stream().allMatch(x -> here(x, t).isEmpty())) { if (them.stream().anyMatch(Left::some)) return ""; continue; }
+                left = them.stream().filter(x -> place ? here(x, t).values().stream().anyMatch(n -> n > 0) : x.some()).findFirst().orElse(null);
             }
-            if (left != null) return stock(left, rows);
+            if (left != null) return stock(left, place ? here(left, t) : Map.of(), all);
         }
         return null;
     }
 
-    /** 바로 뒤에 그 옵션의 수를 바르게 적었고 그 마디에서 없다고 하지 않았는가 */
-    private static boolean tells(String after, long qty) {
-        java.util.regex.Matcher m = Pattern.compile("^[^0-9]{0,8}" + qty + "(?![0-9,])").matcher(after.replace(",", ""));
-        return m.find() && !NONE.matcher(NOT_YET.matcher(after.replace(",", "").substring(m.end()).split("고 |지만 |으며 |며 ", 2)[0]).replaceAll(" ")).find();
+    private static boolean says(String t) { return NONE.matcher(NOT_YET.matcher(t).replaceAll(" ")).find(); }
+
+    private static Pattern option(Left x) {
+        String c = Pattern.quote(x.color()), z = "(?<![A-Za-z0-9])" + Pattern.quote(x.size()) + "(?![A-Za-z0-9])";
+        return Pattern.compile("(?<![A-Za-z])" + c + PAIR + "(?:[A-Z]{0,2}[0-9]{0,3}[ /·,와과및]+)*?" + z + "|" + z + "[ /·,(]*" + c + "(?![A-Za-z])");
     }
 
-    private static String stock(Map<String, Object> r, List<Map<String, Object>> rows) {
-        Map<String, Long> qty = new LinkedHashMap<>();
-        // 창고마다의 줄은 더한다. 같은 옵션을 두 조회가 읽었으면 합계를 적은 줄(창고 칸이 없는 줄)이 맞다
-        for (Map<String, Object> x : rows) if (r.get("styleNo") == null || r.get("styleNo").equals(x.get("styleNo"))) {
-            String k = x.get("color") + " / " + x.get("size");
-            long n = ((Number) x.get("orderableQty")).longValue();
-            if (x.get("warehouse") == null) qty.put(k, n);
-            else if (rows.stream().noneMatch(y -> y.get("warehouse") == null && Objects.equals(y.get("styleNo"), x.get("styleNo")) && k.equals(y.get("color") + " / " + y.get("size")))) qty.merge(k, n, Long::sum);
+    /** "A는 품절이고 B는 넉넉합니다"를 나눈다. 옵션이 없는 마디는 앞의 옵션을 받아 말한 것이라 앞에 붙인다 */
+    private static List<String> clauses(String t, List<Left> mine) {
+        List<String> out = new ArrayList<>();
+        for (String c : TURN.split(t)) {
+            boolean own = mine.stream().anyMatch(x -> option(x).matcher(c).find());
+            if (out.isEmpty() || own && mine.stream().anyMatch(x -> option(x).matcher(out.getLast()).find())) out.add(c);
+            else out.set(out.size() - 1, out.getLast() + " " + c);
         }
-        String it = r.get("color") + " / " + r.get("size"), none = qty.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).limit(3).collect(java.util.stream.Collectors.joining(", "));
-        return (r.get("styleNo") == null ? "" : r.get("styleNo") + "의 ") + it + " 옵션은 지금 주문 가능 재고가 " + com.shop.ai.answer.Ko.n(qty.getOrDefault(it, ((Number) r.get("orderableQty")).longValue())) + "개 남아 있습니다." + (none.isEmpty() ? "" : " 재고가 0인 옵션은 " + none + "입니다.");
+        return out;
+    }
+
+    /** 문장이 짚은 창고의 수. "부산 보관 센터"를 "부산 창고"나 "부산"이라고도 한다 */
+    private static Map<String, Long> here(Left x, String t) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        x.places().forEach((w, n) -> { if (t.contains(w) || t.contains(w.split(" ")[0])) m.put(w, n); });
+        return m;
+    }
+
+    /** 바로 뒤에 그 옵션의 수를 바르게 적었고 그 마디에서 없다고 하지 않았는가 */
+    private static boolean tells(String after, Left x, Map<String, Long> here) {
+        long qty = !here.isEmpty() ? here.values().stream().mapToLong(Long::longValue).sum() : x.total() != null ? x.total() : x.places().values().stream().mapToLong(Long::longValue).sum();
+        java.util.regex.Matcher m = Pattern.compile("^[^0-9]{0,8}" + qty + "(?![0-9,])").matcher(after.replace(",", ""));
+        return m.find() && !says(after.replace(",", "").substring(m.end()).split("고 |지만 |으며 |며 ", 2)[0]);
+    }
+
+    private static String stock(Left x, Map<String, Long> here, List<Left> all) {
+        Map<String, Long> by = here.isEmpty() ? x.total() == null ? x.places() : Map.of() : here;
+        String it = (x.styleNo().isEmpty() ? "" : x.styleNo() + "의 ") + x.name() + " 옵션은 ";
+        it += by.isEmpty() ? "지금 주문 가능 재고가 " + com.shop.ai.answer.Ko.n(x.total()) + "개 남아 있습니다." : "지금 주문 가능 재고가 " + by.entrySet().stream().map(e -> e.getKey() + " " + com.shop.ai.answer.Ko.n(e.getValue()) + "개").collect(java.util.stream.Collectors.joining(", ")) + "입니다.";
+        if (!here.isEmpty()) return it;
+        List<String> none = all.stream().filter(y -> y.styleNo().equals(x.styleNo()) && y.none()).map(Left::name).toList();
+        return it + (none.isEmpty() ? "" : " 재고가 0인 옵션은 " + String.join(", ", none.subList(0, Math.min(3, none.size()))) + (none.size() > 3 ? " 등 " + none.size() + "개입니다." : "입니다."));
     }
 
     private static final Pattern STYLE = Pattern.compile("MW[0-9]{2}[A-Z]{4}[0-9]{3}");
@@ -187,10 +251,10 @@ final class MeetingSynthesis {
 
     private static Kept keep(String text, String given, Map<String, Outcome> evidence, AiAnswerReader.Rules rules) {
         String all = text.strip().replaceAll("\\s+", " "), some = counted(all);
-        MeetingRanks.Fixed f = MeetingRanks.fix(some, evidence.values());
+        MeetingRanks.Fixed f = MeetingRanks.fix(some, given, evidence.values());
         String t = checked(NO_SCREEN.matcher(f.text()).replaceAll(""), given, evidence, rules);
         String none = none(f.text(), evidence.values());
-        if (none != null) return new Kept(null, none, false);
+        if (none != null) return new Kept(null, none.isEmpty() ? null : none, none.isEmpty());
         String server = f.server() == null || f.server().isEmpty() ? null : f.server();
         return new Kept(t, server, !some.equals(all) || f.server() != null && server == null || server != null && t == null && !f.text().isEmpty());
     }
@@ -248,6 +312,7 @@ final class MeetingSynthesis {
             for (String c : List.of("styleNo", "name")) if (x.path(c).isString()) m.put(c, x.path(c).asString());
             for (String c : List.of("rank", "soldQty", "salesAmt")) if (x.path(c).isNumber()) m.put(c, x.path(c).asLong());
             for (String c : List.of("from", "to", "rankBy")) if (k.path(c).isString()) m.put(c, k.path(c).asString());
+            if (k.path("category").isString()) m.put("rankCategory", k.path("category").asString());
             rows.add(m);
         }
         return rows.isEmpty() ? null : outcome("previous_meeting", rows, at);

@@ -147,7 +147,7 @@ final class MeetingConflicts {
         for (Seen s : of(seen, "product_stat")) {
             List<AiAnswer.Ranked> l = s.rows().stream().filter(r -> r.get("styleNo") != null && at(r) != null).sorted(Comparator.comparingLong(r -> num(at(r)))).limit(5)
                     .map(r -> new AiAnswer.Ranked(num(at(r)), r.get("styleNo").toString(), Objects.toString(r.get("name"), null), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")))).toList();
-            AiAnswer.Ranking x = l.isEmpty() ? null : new AiAnswer.Ranking(from(s), to(s), at(s), l, s.rows().stream().anyMatch(MeetingConflicts::byQty) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES);
+            AiAnswer.Ranking x = l.isEmpty() ? null : new AiAnswer.Ranking(from(s), to(s), at(s), l, s.rows().stream().anyMatch(MeetingConflicts::byQty) ? AiAnswer.BY_QTY : AiAnswer.BY_SALES, category(s));
             if (x != null && !out.contains(x)) out.add(x);
         }
         return out;
@@ -242,6 +242,12 @@ final class MeetingConflicts {
 
     /** 무엇을 물은 조회인가. 줄 수(limit)는 범위가 아니다 */
     private static String scope(Outcome o) { return java.util.stream.Stream.of("groupBy", "category", "sortBy", "styleNo", "approval", "waitingForMe").map(k -> Objects.toString(o.conditions().get(k), "")).collect(Collectors.joining("|")); }
+
+    /** 판매를 이 분류만 읽었으면 그 이름, 전체면 null */
+    static String category(Seen s) {
+        String[] p = Objects.toString(s.head().get(SCOPE), "").split("\\|", -1);
+        return p.length < 2 || p[1].isEmpty() ? null : p[1];
+    }
 
     /**
      * 같은 조회를 같은 기간과 같은 범위로 두 번 이상 했으면 가장 나중 값을 쓴다: 다시 부른 도우미가 새로 읽었는데 처음 값으로 순위를 말하거나 목록을 거르면 안 된다.
