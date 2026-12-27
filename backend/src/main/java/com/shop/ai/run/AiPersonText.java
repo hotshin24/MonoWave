@@ -14,14 +14,17 @@ final class AiPersonText {
 
     static final String ADMIN = "[관리자]", IP = "[접속 주소]", PERSON = "[이름]";
 
-    private static final Pattern IPV4 = Pattern.compile("(?<![0-9.])(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})[.]){3}(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?![0-9]|[.][0-9])"),
+    private static final Pattern IPV4 = Pattern.compile("(?<![0-9.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![0-9]|[.][0-9])"),
             IPV6 = Pattern.compile("(?i)(?<![0-9a-z:])(?=[0-9a-f:]*::|(?:[0-9a-f]{1,4}:){7})[0-9a-f:]{3,39}(?![0-9a-z:])"),
             CALLED = Pattern.compile("(?<![가-힣])(?!고객|회원|관리자|담당자|사장|팀장|대표|손님|선생|부장|차장|과장|점장|이용자|사용자|주문자)[김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모][가-힣]{1,3} ?(?:님|씨)(?![가-힣]{2})");
 
     private AiPersonText() {}
 
+    /** 접속 주소만 가린 글. 접속 주소의 숫자를 전화번호나 계좌번호로 보고 질문을 거절하지 않게 접수할 때도 쓴다 */
+    static String address(String text) { return IPV6.matcher(IPV4.matcher(text).replaceAll(Matcher.quoteReplacement(IP))).replaceAll(Matcher.quoteReplacement(IP)); }
+
     static String hide(String text, Collection<String> admins) {
-        String s = IPV6.matcher(IPV4.matcher(text).replaceAll(Matcher.quoteReplacement(IP))).replaceAll(Matcher.quoteReplacement(IP));
+        String s = address(text);
         // 긴 것부터: 다른 이름의 일부인 짧은 이름이 먼저 바뀌지 않게
         for (String a : admins.stream().filter(x -> x != null && x.strip().length() > 1).distinct().sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
             // 영문 아이디는 다른 낱말의 일부가 아닐 때만, 이름은 조사가 바로 붙으므로 앞만 본다

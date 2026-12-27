@@ -93,6 +93,7 @@ class AiSecurityReadLogTest {
         Outcome o = call(IP, Map.of());
         assertThat(o.denial()).isNull();
         assertThat(o.rows()).isNotEmpty();
+        assertThat(o.summary()).as("읽기 전용 연결이라 모두 조회하지 못함이 되는 일이 없다").containsEntry("uncheckedAreaCnt", 0);
         assertThat(logs()).singleElement().satisfies(l -> {
             assertThat(l).as("로그인한 주소가 아니라 질문을 보낸 주소").containsEntry("ACCESS_IP", IP).containsEntry("ACCESS_TYPE_CD", "BULK_VIEW").containsEntry("RESULT_CD", "SUCCESS").containsEntry("SUBJECT_CNT", o.rows().size())
                     .containsEntry("ADMIN_SESSION_ID", session).containsEntry("SCREEN_FUNCTION_CD", "SYS_PII_ACCESS_LOG").containsEntry("ACCESS_REASON_CD", "SYSTEM_OPERATION");

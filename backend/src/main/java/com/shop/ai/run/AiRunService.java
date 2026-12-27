@@ -268,7 +268,7 @@ public class AiRunService {
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         // 저장하고 보내기 전에
         if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw privateText("For your safety, please don't share card, phone or account numbers here.");
-        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw privateText("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
+        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(def.code().equals(com.shop.ai.agent.AiCatalog.SECURITY) ? AiPersonText.address(question) : question)) throw privateText("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
         // 모양으로 알아볼 수 있는 이메일, 인증정보, 주소
         if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw privateText(subject instanceof AiSubject.Member
                 ? "For your safety, please don't share emails, passwords, codes or addresses here."

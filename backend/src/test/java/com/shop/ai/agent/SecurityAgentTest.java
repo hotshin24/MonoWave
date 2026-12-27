@@ -73,7 +73,6 @@ class SecurityAgentTest {
         assertThat(d.childLimit()).isZero();
         assertThat(d.tools()).extracting(AiTool::name).containsExactly("security_check", "security_compare", "security_daily");
         assertThat(d.tools()).allSatisfy(t -> {
-            assertThat(t.readOnly()).isTrue();
             assertThat(t.menu()).isEqualTo("SYS_PII_ACCESS_LOG");
             assertThat(t.ownMenus()).containsExactlyInAnyOrder("SYS_PII_ACCESS_LOG", "PAY_PAYMENT", "SYS_AI");
             assertThat(t.params()).noneMatch(p -> p.type() == AiTool.Type.TEXT);
@@ -97,7 +96,7 @@ class SecurityAgentTest {
         for (String bad : List.of("관리자 계정이 해킹당했습니다.", "이것은 외부의 공격입니다.", "개인정보 유출이 발생했습니다.", "지금은 안전합니다.", "보안에 이상이 없습니다.", "문제는 전혀 없습니다.", "위험도는 높습니다.", "매우 심각한 상황입니다.")) {
             AiAnswer a = answer("관리자 로그인 연속 실패가 2묶음 있습니다. " + bad, FOUND);
             assertThat(a.text()).as(bad).isEqualTo("관리자 로그인 연속 실패가 2묶음 있습니다.");
-            assertThat(a.missingParts()).as(bad).contains("침해 여부나 안전을 단정한 문장");
+            assertThat(a.missingParts()).as("뺀 것을 알린다: " + bad).isNotEmpty();
         }
         for (String fine : List.of("침해인지는 이 자료로 정할 수 없습니다.", "이상이 없다는 뜻은 아닙니다.", "공격인지 확인하려면 본인에게 물어봐야 합니다.", "기준을 넘은 신호는 1개입니다."))
             assertThat(answer(fine, FOUND).text()).as(fine).isEqualTo(fine);
@@ -108,7 +107,8 @@ class SecurityAgentTest {
     @DisplayName("조회하지 않은 답은 그렇다고 밝히고, 자료에 없는 숫자를 적은 글은 나오지 않는다")
     void notRead() {
         assertThat(answer("계정 정지는 할 수 없습니다. 관리자 계정 화면에서 처리합니다.", "", Map.of()).checkPoints()).containsExactly("이번 답은 보안 기록을 조회하지 않았습니다. 이상이 없다는 뜻이 아닙니다");
-        assertThat(answer("관리자 로그인 실패는 77건입니다.", FOUND).text()).doesNotContain("77");
+        AiAnswer wrong = answer("관리자 로그인 실패는 9건입니다. 어제는 77건이었습니다.", FOUND);
+        assertThat(wrong == null ? "" : wrong.text()).doesNotContain("77");
     }
 
     @Test

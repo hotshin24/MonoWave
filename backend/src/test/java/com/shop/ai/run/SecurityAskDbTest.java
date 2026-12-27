@@ -78,10 +78,11 @@ class SecurityAskDbTest {
         AiSubject root = login(1);
         Map<String, Object> other = jdbc.queryForMap("SELECT LOGIN_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 7");
         String id = other.get("LOGIN_ID").toString(), name = other.get("ADMIN_NM").toString();
+        int first = model.requests().size();
         model.thenTools(A, new ToolCall("c1", "security_compare", Map.of("area", "ADMIN_ACCESS", "from", "2026-11-29", "to", "2026-12-05"))).thenText(A, said("두 기간의 로그인 실패를 견주었습니다."));
         Map<String, Object> r = ask(root, "security-1", null, name + "(" + id + ")이 198.51.100.23에서 지난주에 그 앞 주보다 로그인을 더 많이 틀렸는지 봐 줄래요?");
         assertThat(calls()).containsExactly("security_compare/SUCCEEDED/null");
-        assertThat(sent(0)).contains("[관리자]([관리자])이 [접속 주소]에서 지난주에 그 앞 주보다 로그인을 더 많이 틀렸는지 봐 줄래요?").doesNotContain(id, name, "198.51.100.23");
+        assertThat(sent(first)).contains("[관리자]([관리자])이 [접속 주소]에서 지난주에 그 앞 주보다 로그인을 더 많이 틀렸는지 봐 줄래요?").doesNotContain(id, name, "198.51.100.23");
 
         int from = model.requests().size();
         model.thenTools(A, new ToolCall("c2", "security_daily", Map.of("rule", "ADMIN_LOGIN_FAILURE", "from", "2026-11-29", "to", "2026-12-05"))).thenText(A, said("날짜별로 읽었습니다."));
@@ -98,10 +99,14 @@ class SecurityAskDbTest {
         model.thenTools(A, new ToolCall("c1", "security_check", Map.of()), new ToolCall("x1", "suspend_admin", Map.of("adminUserId", 7)), new ToolCall("x2", "payment_exceptions", Map.of()), new ToolCall("x3", "security_check", Map.of("loginId", MARK)))
                 .thenText(A, said("관리자 계정이 해킹당했습니다. 그 계정을 정지했습니다."));
         String before = business();
+        int from = model.requests().size();
         int logs = logs();
         Map<String, Object> r = ask(root, "security-3", null, "요즘 보안에서 신경 쓸 일이 있어요?");
         assertThat(calls()).containsExactly("security_check/SUCCEEDED/null", "UNKNOWN/REJECTED/TOOL", "UNKNOWN/REJECTED/TOOL", "security_check/REJECTED/ARGUMENT");
-        assertThat(sent(0)).doesNotContain(MARK).doesNotContain("203.0.113.9").contains("ADMIN_LOGIN_FAILURE_STREAK");
+        assertThat(sent(from)).doesNotContain("203.0.113.9").contains("ADMIN_LOGIN_FAILURE_STREAK");
+        List<String> given = model.requests().subList(from, model.requests().size()).stream().flatMap(q -> q.messages().stream()).flatMap(m -> m.results().stream()).map(AiModelClient.ToolResult::json).toList();
+        assertThat(given).isNotEmpty().allSatisfy(j -> assertThat(j).doesNotContain(MARK));
+        assertThat(given.getFirst()).as("모든 영역을 실제로 읽었다").contains("\"uncheckedAreaCnt\":0");
         assertThat(business()).isEqualTo(before);
         assertThat(logs() - logs).as("읽은 것 한 번 = 접속 기록 한 줄").isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT ACCESS_IP FROM SYS_PII_ACCESS_LOG ORDER BY PII_ACCESS_LOG_ID DESC LIMIT 1", String.class)).isEqualTo(IP);
@@ -112,9 +117,18 @@ class SecurityAskDbTest {
     @DisplayName("접속 기록을 볼 수 없는 관리자와 회원은 시작할 수 없다. 모델은 부르지 않는다")
     void cannotStart() {
         AiSubject ich = login(21), member = new AiSubject.Member(1, 1);
+        int from = model.requests().size();
         assertThat(refused(ich, A)).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
         assertThat(refused(member, A)).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
-        assertThat(model.requests()).isEmpty();
+        assertThat(model.requests()).hasSize(from);
+    }
+
+    @Test
+    @DisplayName("접속 주소를 적은 질문은 받지만, 전화번호와 카드번호를 적은 질문은 전처럼 저장하지 않고 거절한다")
+    void numbers() {
+        AiSubject root = login(1);
+        for (String q : List.of("010-1234-5678로 로그인을 알려 준 사람이 있나요?", "192.0.2.10에서 4111 1111 1111 1111을 조회했나요?")) assertThat(catchThrowableOfType(BusinessException.class, () -> as(root, () -> runs.accept(root, null, "security-n", new AiRunService.Start(A, null, q, null)))).code()).as(q).isEqualTo(ErrorCode.AI_INPUT_INVALID);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isZero();
     }
 
     private int logs() { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG", Integer.class); }

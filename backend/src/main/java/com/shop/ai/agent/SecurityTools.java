@@ -70,8 +70,9 @@ final class SecurityTools {
                         List.of(rule(true, counted), FROM, TO), Set.of("date", "name", "count", "unit", "basis", "total"), this::daily));
     }
 
+    /** 조회만 하지만 읽기 전용 연결로는 부르지 않는다: 영역마다 저장점을 두는데 (한 영역의 실패가 나머지를 막지 않게) MySQL 연결은 읽기 전용이면 저장점을 만들지 못해 모든 영역이 "조회하지 못함"이 된다 */
     private static AiTool tool(String name, String says, List<Param> params, Set<String> fields, ToolKit.Find find) {
-        return ToolKit.tool(name, says + ". 누구인지는 나오지 않는다", params, "SYS_PII_ACCESS_LOG", Scope.NONE, true, fields, 40, find).withOwnMenus(MENUS);
+        return ToolKit.tool(name, says + ". 누구인지는 나오지 않는다", params, "SYS_PII_ACCESS_LOG", Scope.NONE, false, fields, 40, find).withOwnMenus(MENUS);
     }
 
     /** 영역마다의 권한은 부를 때마다 여기서 다시 본다 */
