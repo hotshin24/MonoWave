@@ -500,6 +500,18 @@ class StatTest {
         mvc.perform(l.with(get("/api/admin/stats/products").param("from", "2026-11-13").param("to", "2026-11-28").param("groupBy", "BRAND")))
                 .andExpect(status().isOk());
         mvc.perform(l.with(get("/api/admin/stats/members").param("from", "2026-12-01").param("to", "2026-12-06"))).andExpect(status().isOk());
+        // 자료의 경계 안내: 설정이 비면 null, 기간 안에 경계가 있을 때만 글, 매출과 주문을 모두 못 보면 거절
+        var noteCall = l.with(get("/api/admin/stats/data-note").param("from", "2026-12-14").param("to", "2026-12-27"));
+        assertThat(mvc.perform(noteCall).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).isEqualTo("{\"note\":null}");
+        StatService target = org.springframework.test.util.AopTestUtils.getTargetObject(stats);
+        try {
+            org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "dataBreaks", "2026-12-20=note");
+            assertThat(mvc.perform(l.with(get("/api/admin/stats/data-note").param("from", "2026-12-14").param("to", "2026-12-27"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).isEqualTo("{\"note\":\"note\"}");
+            assertThat(mvc.perform(l.with(get("/api/admin/stats/data-note").param("from", "2026-12-20").param("to", "2026-12-27"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).isEqualTo("{\"note\":null}");
+            assertThatThrownBy(() -> stats.dataNoteFor(21, LocalDate.parse("2026-12-14"), LocalDate.parse("2026-12-27"))).isInstanceOf(BusinessException.class);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "dataBreaks", "");
+        }
         // 회원 내려받기 권한 없음, 기간 상한 넘음
         String denied = mvc.perform(l.with(get("/api/admin/stats/members/export").param("from", "2026-12-01").param("to", "2026-12-06")))
                 .andExpect(status().isForbidden()).andReturn().getResponse().getContentAsString();

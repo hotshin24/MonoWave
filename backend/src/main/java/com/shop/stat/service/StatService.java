@@ -65,6 +65,13 @@ public class StatService {
     /** 검수용 자료의 경계가 이 기간 안에 있으면 그 안내, 없으면 null */
     public String dataNote(LocalDate from, LocalDate to) { return breaks.note(from, to); }
 
+    /** 매출 통계나 주문을 볼 수 있는 관리자에게만. 메뉴가 둘이라 주석 대신 여기서 확인한다 */
+    public String dataNoteFor(long adminUserId, LocalDate from, LocalDate to) {
+        List<String> perms = authz.permissions(adminUserId);
+        if (!perms.contains("SYS_STAT_SALES:READ") && !perms.contains("ORD_ORDER:READ")) authz.requirePermission(adminUserId, "SYS_STAT_SALES", "READ");
+        return dataNote(from, to);
+    }
+
     // ------------------------------------------------------------------ 조회
 
     /** 첫 화면 요약 카드: 오늘·어제 매출(매출 조회 권한), 오늘·어제 가입(회원 조회 권한) (반영 해석) */
