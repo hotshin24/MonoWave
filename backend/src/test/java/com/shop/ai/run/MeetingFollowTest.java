@@ -49,4 +49,13 @@ class MeetingFollowTest {
         assertThat(t).isEqualTo("갈린 판단으로 나온 상품 없음 | 다룬 상품: A1 (할인 요청 PCR-20261113-002), B2 | 판매 순위 (2026-11-10~2026-12-05): 1위 C3 7개 | 조회한 도우미: 매출 분석 도우미");
         assertThat(AiRunService.confirmed(json("{'text':'되물음'}"))).isEqualTo("갈린 판단으로 나온 상품 없음");
     }
+
+    @Test
+    @DisplayName("앞의 상품을 가리키지 않는 매출 물음은 앞의 상품으로 좁히지 않고, 가리키면 그대로 잇는다")
+    void otherTopic() {
+        for (String q : List.of("이번 주 매출은 어때?", "오늘 매일 검증은 끝났나요?", "지난달 잘 팔린 순서를 알려 주세요")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isTrue();
+        for (String q : List.of("그건 얼마나 팔렸어?", "이 상품의 이번 주 매출은?", "그중 가장 많이 팔린 것은?", "지금 할인이 꼭 필요할까요?")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isFalse();
+        assertThat(AiMeeting.otherTopic("ONE", "이번 주 매출은 어때?", List.of("SALES_ANALYST"))).isFalse();
+        assertThat(AiMeeting.otherTopic("ALL", "이번 주 매출은 어때?", List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT"))).isFalse();
+    }
 }

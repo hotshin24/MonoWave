@@ -1025,6 +1025,14 @@ class AiRunDbTest {
         model.thenText(MEETING, scoped("ALL", OPS)).thenTools(OPS, all).thenText(OPS, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
         assertStockOf(askMeeting("key-follow-4", "그건 재고가 얼마나 남았나요?", talk), knit, qty);
 
+        // 앞과 상관없는 물음: 앞의 상품에 끌려가지 않지만 잊지도 않는다
+        int other = model.requests().size();
+        model.thenText(MEETING, scoped("ALL", SALES)).thenTools(SALES, new ToolCall("s", "sales_stat", Map.of())).thenText(SALES, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        r = askMeeting("key-follow-7", "이번 주 매출은 어때?", talk);
+        assertThat(model.requests().stream().skip(other).filter(q -> q.agent().equals(SALES)).findFirst().orElseThrow().messages().toString()).doesNotContain("[대상]");
+        assertThat(meetingOf(r).get("products")).isNull();
+        assertThat(meetingOf(r).get("subject").toString()).contains(knit);
+
         // 판매만 본 회의: 갈린 판단이 없다
         model.clear();
         model.thenText(MEETING, scoped("ALL", SALES)).thenTools(SALES, new ToolCall("s", "product_stat", Map.of("from", "2026-11-10", "to", "2026-12-05"))).thenText(SALES, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");

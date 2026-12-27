@@ -169,7 +169,8 @@ class AiMeeting {
         // 가격 변경 요청을 묻는데 어느 것인지 모르면 하나를 고르지 않고 되묻는다. 글을 찾지 않고, 총괄이 고른 범위와 조회한 건수로 정한다
         // 가격을 묻지 않은 회차도 앞에서 정한 요청을 잊지 않는다. 그때는 되묻지 않고, 전체를 물었으면 좁히지도 않는다
         boolean price = tasks.stream().anyMatch(t -> t.def().code().equals("PRICE_REVIEW"));
-        String said = plan(planned.answer(), "scope"), scope = carried(said, now(asking), previous);
+        boolean other = otherTopic(plan(planned.answer(), "scope"), now(asking), tasks.stream().map(t -> t.def().code()).toList());
+        String said = plan(planned.answer(), "scope"), scope = other ? ALL : carried(said, now(asking), previous);
         boolean whole = !price && scope.equals(ALL);
         AiAnswer.Subject subject = subject(whole ? "UNKNOWN" : scope, asking, previous, store.named(now(asking)));
         // 앞에서 요청 있는 상품이 여럿 나왔고 정하지 않았으면, 가격 도우미를 부르지 않는 회차라도 아무 상품으로 옮겨 가지 않고 되묻는다
@@ -320,7 +321,7 @@ class AiMeeting {
         Set<String> toCheck = new LinkedHashSet<>();
         if (focused.styleNos() != null && good.stream().anyMatch(p -> p.task().def().code().equals("OPERATIONS_ASSISTANT"))) focused.styleNos().stream().limit(MeetingFacts.PRODUCTS).forEach(toCheck::add);
          
-        boolean byProduct = about != null || good.stream().map(p -> p.task().def().code()).anyMatch(c -> c.equals("PRICE_REVIEW") || c.equals("OPERATIONS_ASSISTANT"));
+        boolean byProduct = about != null && !other || good.stream().map(p -> p.task().def().code()).anyMatch(c -> c.equals("PRICE_REVIEW") || c.equals("OPERATIONS_ASSISTANT"));
         AiAnswer.SystemCheck check = readMore(me, own, byProduct, toCheck, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
@@ -625,6 +626,13 @@ class AiMeeting {
     }
 
     private static final java.util.regex.Pattern WHOLE = java.util.regex.Pattern.compile("전체|모두|전부|모든|나머지|각각|다른 ?(?:상품|요청|건|것)|(?i:\\b(?:all|every|others?)\\b)");
+
+    private static final java.util.regex.Pattern POINTS = java.util.regex.Pattern.compile("(?:^|[ ,(])(?:그|이|저|해당|위|앞|아까|방금|같은)(?:의|에서|에)? ?(?:상품|제품|옷|요청|할인|것|거|건|게|중|가운데|순위)|그럼|할인|요청");
+
+    /** 가격도 재고도 맡기지 않고 앞의 상품을 가리키는 말도 없는데 총괄이 전체라고 고른 물음 ("이번 주 매출은 어때?"). 앞에서 정한 상품으로 좁히지 않는다. 정한 것은 잊지 않는다 */
+    static boolean otherTopic(String scope, String now, List<String> agents) {
+        return scope.equals(ALL) && !agents.contains("PRICE_REVIEW") && !agents.contains("OPERATIONS_ASSISTANT") && !POINTS.matcher(now).find();
+    }
 
     /** 이어 묻는 회차에서 정한 상품이 있으면, 총괄이 전체라고 골라도 사람이 전체라고 말했을 때만 넓힌다. 되물었는데 고르지 않은 회차도 같다 (HX-44). 다른 회차로 넘어가며 상품이 바뀌지 않게 */
     static String carried(String scope, String now, JsonNode previous) {
