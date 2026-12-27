@@ -57,6 +57,21 @@ class SizeDirectTest {
         assertThat(say("Can I wear my zanzibar jumper under it?")).doesNotContain("zanzibar", "jumper");
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"The collar suits a medium build.", "For a close collar, go down one size.", "Collar runs small, so opt for L.", "You will love this collar.", "Best worn with the collar up in M.", "We suggest buttoning the collar.", "The collar fits everyone.", "Try the larger collar.", "A collar ideal for tall wearers.", "The collar is decorative; select medium."})
+    @DisplayName("상품 화면의 글에서 읽는 사람에게 하는 말은 옮기지 않는다 (39번 )")
+    void toReader(String said) {
+        assertThat(SizeDirect.lines("What is the collar like?", COAT, List.of(said), false)).containsExactly("Collar and neckline: not mentioned in the product details.");
+        assertThat(SizeDirect.lines("What is the collar like?", COAT, List.of(said, "A soft notched collar."), false)).containsExactly("Product page: “A soft notched collar.”");
+    }
+
+    @Test
+    @DisplayName("소매 길이를 물으면 총장은 말하지 않는다")
+    void sleevesOnly() {
+        assertThat(say("How long are the sleeves?")).isEqualTo("Laid flat: Sleeve length 60 cm (XS) to 66 cm (XL).");
+        assertThat(say("How long is it?")).isEqualTo("Laid flat: Total length 76 cm (XS) to 84 cm (XL).");
+    }
+
     @Test
     @DisplayName("벨트를 물으면 벨트만 말한다: 여미는 모양이나 허리로 대신하지 않는다 ")
     void belt() {

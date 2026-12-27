@@ -70,8 +70,11 @@ public final class SizeDirect {
     }
 
     static final int MOST = 4;
-    /** 상품 화면의 글이라도 어느 사이즈를 고르라는 문장은 옮기지 않는다 */
-    private static final Pattern ADVICE = Pattern.compile("(?i)\\b(?:your|usual|normal|right|true to|best) size\\b|\\btrue to size\\b|\\brecommend\\w*|\\bsiz(?:e|ing) (?:up|down)\\b|\\b(?:choose|take|pick|order|go for) (?:a|an|your|the|one)\\b|\\bfits? (?:you|most|everyone)\\b");
+    /**
+     * 상품 화면의 글이라도 읽는 사람에게 하는 말은 옮기지 않는다. 권하는 말을 하나씩 모으지 않고 사이즈를 말하거나, "you"라고 하거나, 하라고 시키거나, 누구에게 맞는다고 하는 문장을 모두 뺀다.
+     * 옷을 그대로 설명한 문장만 남는다. 그래서 괜찮은 문장이 빠지기도 하고, 여기에 없는 말로 돌려 권하는 문장은 남을 수 있다
+     */
+    private static final Pattern TO_READER = Pattern.compile("(?i)\\b(?:you\\w*|yours?|we|our|siz(?:e|es|ed|ing)|recommend\\w*|suggest\\w*|advis\\w*|should|must|best|ideal\\w*|perfect\\w*|flatter\\w*|suit(?:s|ed|able)?|fits|everyone|anyone|people|wearers?|tall|petite|curvy|medium|frame|build|body|bodies|choose|select|pick|opt|go|try|consider|order|buy|get|take)\\b|(?-i:\\b(?:XXS|XS|S|M|L|XL|XXL|XXXL)\\b)");
     private static final Map<String, String[]> PARTS = new LinkedHashMap<>();
     static {
         PARTS.put("CHEST_WIDTH", new String[]{"Chest width", "가슴 단면"});
@@ -93,11 +96,13 @@ public final class SizeDirect {
      */
     public static List<String> lines(String question, Map<String, Object> info, List<String> page, boolean korean) {
         String q = Normalizer.normalize(question, Normalizer.Form.NFKC);
-        List<Facet> asked = FACETS.stream().filter(f -> f.asks.matcher(q).find()).limit(3).toList();
+        List<Facet> all = FACETS.stream().filter(f -> f.asks.matcher(q).find()).toList();
+        // "How long are the sleeves?"는 소매를 물은 것이지 총장이 아니다
+        List<Facet> asked = all.stream().filter(f -> !f.english.equals("Length") || all.stream().noneMatch(x -> x != f && x.value == null && !x.parts.isEmpty())).limit(3).toList();
         LinkedHashSet<String> out = new LinkedHashSet<>();
         List<String> sizes = named(q, info);
         for (Facet f : asked) {
-            String cm = measured(f.parts, info, sizes, korean), value = value(f.value, info, korean), said = f.page == null ? null : page.stream().filter(s -> f.page.matcher(s).find() && !ADVICE.matcher(s).find()).findFirst().orElse(null);
+            String cm = measured(f.parts, info, sizes, korean), value = value(f.value, info, korean), said = f.page == null ? null : page.stream().filter(s -> f.page.matcher(s).find() && !TO_READER.matcher(s).find()).findFirst().orElse(null);
             if (cm != null) out.add(cm);
             if (value != null) out.add(value);
             if (said != null) out.add((korean ? "상품 설명: " : "Product page: ") + "“" + said + "”");
