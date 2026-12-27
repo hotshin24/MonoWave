@@ -88,12 +88,14 @@ test.describe("보안: 화면 출력", () => {
     const made = await page.request.post("/api/members/me/inquiries", { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
       multipart: { inquiry: { name: "inquiry.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "ACCOUNT", title: `S23T</script><img src=x onerror="window.__s23='T'">`, body: mark("BODY") })) } } });
     expect(made.status(), await made.text()).toBe(201);
-    await page.goto(`/account/inquiries/${(await made.json()).inquiryNo}`);
+    const inquiryNo = (await made.json()).inquiryNo as string;
+    await page.goto(`/account/inquiries/${inquiryNo}`);
     await expect(page.getByText("S23BODY</script>").first()).toBeVisible();
     await safe(page, "고객 문의");
 
     const root = await Admin.open();
-    const list = await root.call<{ items: { INQUIRY_ID: number }[] }>("GET", "/api/admin/inquiries?size=20", undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" });
+    const list = await root.call<{ items: { INQUIRY_ID: number }[] }>("GET", `/api/admin/inquiries?inquiryNo=${inquiryNo}`, undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" });
+    expect(list.items).toHaveLength(1);
     const desk = await browser.newContext({ storageState: ADMIN_STATE, baseURL: ADMIN, viewport: { width: 1280, height: 800 } });
     try {
       const a = await desk.newPage(), adminSafe = watch(desk);
