@@ -7,7 +7,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, type AiRun } from "../../../lib/aiRun";
-import { productOf, childrenOf, isEnded, isQueued, isSkipped, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
+import { productOf, childrenOf, isEnded, isQueued, isSkipped, isUnstarted, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
@@ -31,7 +31,7 @@ export const Icon = ({ name }: { name: AgentFace["icon"] }) => <svg className={s
 export const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProperties;
 
 type Lane = { agentCd: string; face: AgentFace; parts: { from: number; to: number; live: boolean; bad: boolean; text: string }[] };
-export type Clock = { lanes: Lane[]; elapsed: number; ops: Reading<RunTree> | undefined; allowed: boolean };
+export type Clock = { lanes: Lane[]; elapsed: number; ops: Reading<RunTree> | undefined; /** 관제를 읽다가 끊김 */ opsLost?: boolean; allowed: boolean };
 
 /**
  * 실행의 시각. 관제를 볼 수 있는 사람은 관제의 기록(DB에 남은 시작과 끝)을 쓰고, 아니면 회의실의 답에 시작 시각이 없으므로 이 화면이 처음 본 때부터 잰다.
@@ -64,18 +64,18 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
     const part = (s: string, e: string | null, text: string, bad = false) => ({ from: Date.parse(s) - at, to: (e ? Date.parse(e) : read) - at, live: !e, bad, text });
     const lanes: Lane[] = [{ agentCd: v.run.agentCd, face: faceOf(v.run.agentCd, ""), parts: calls.map((c, i) => part(c.startedAt, c.endedAt, i === 0 ? TEXT.assign : TEXT.merge)) }];
     for (const c of v.children) if (c.startedAt) lanes.push({ agentCd: c.agentCd, face: faceOf(c.agentCd, c.agentCd), parts: [part(c.startedAt, c.endedAt, "", c.status === "FAILED")] });
-    return { lanes, elapsed: (over ? Date.parse(v.run.endedAt!) : read) - at, ops: q.data, allowed };
+    return { lanes, elapsed: (over ? Date.parse(v.run.endedAt!) : read) - at, ops: q.data, opsLost: !!q.error, allowed };
   }
   const begin = seen.at, total = run?.startedAt && run.finishedAt ? Date.parse(run.finishedAt) - Date.parse(run.startedAt) : runNo && begin ? Math.max(0, now - begin) : 0;
   const from = Math.max(0, (seen.kids ?? now) - begin);
   const at = (c: { startedMs: number | null }) => c.startedMs ?? from;   // 서버가 준 시작 시각이 있으면 그것
-  const lanes = kids.filter((c) => !isSkipped(c) && !isQueued(c)).map((c): Lane => ({
+  const lanes = kids.filter((c) => !isSkipped(c) && !isQueued(c) && !isUnstarted(c)).map((c): Lane => ({
     agentCd: c.agentCd, face: faceOf(c.agentCd, c.name), parts: [{ from: at(c), to: c.elapsedMs !== null ? at(c) + c.elapsedMs : Math.max(at(c), now - begin), live: !isEnded(c), bad: c.status === "FAILED", text: "" }],
   }));
   // 총괄의 시간: 첫 부분이 시작할 때까지가 배정, 마지막 부분이 끝난 뒤가 종합. 서버가 시작 시각을 준 때만 그린다
-  const own = kids.filter((c) => !isSkipped(c) && !isQueued(c)), begun = own.length > 0 && own.every((c) => c.startedMs !== null), last = !kids.some(isQueued) && own.every((c) => isEnded(c) && c.elapsedMs !== null) ? Math.max(0, ...own.map((c) => (c.startedMs ?? 0) + (c.elapsedMs ?? 0))) : null;
+  const own = kids.filter((c) => !isSkipped(c) && !isQueued(c) && !isUnstarted(c)), begun = own.length > 0 && own.every((c) => c.startedMs !== null), last = !kids.some(isQueued) && own.every((c) => isEnded(c) && c.elapsedMs !== null) ? Math.max(0, ...own.map((c) => (c.startedMs ?? 0) + (c.elapsedMs ?? 0))) : null;
   if (begun) lanes.unshift({ agentCd: "OPERATIONS_MEETING", face: faceOf("OPERATIONS_MEETING", ""), parts: [{ from: 0, to: Math.min(...own.map((c) => c.startedMs!)), live: false, bad: false, text: TEXT.assign }, ...(last !== null && total > last ? [{ from: last, to: total, live: !done, bad: false, text: TEXT.merge }] : [])] });
-  return { lanes, elapsed: total, ops: undefined, allowed };
+  return { lanes, elapsed: total, ops: q.data, opsLost: !!q.error, allowed };   // 막대는 답의 시각으로 그려도, 읽어 둔 기록은 버리지 않는다
 }
 
 /** 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로. 소리로 읽는 글도 이것이다 */
@@ -115,8 +115,9 @@ export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: st
         <h2 id="ops-h">{TEXT.opsTitle} <span>실행 {runNo.slice(0, 8)}{v?.run.fake && ` · ${TEXT.fakeOps}`}</span></h2>
         <Link className={form.textLink} to={`/ops-center/ai/${encodeURIComponent(runNo)}`}>{TEXT.opsOpen}</Link>
       </div>
-      {!v ? <p className={page.muted}>실행 기록을 읽고 있습니다.</p> : (
+      {!v ? <p className={page.muted} role="status">{k.opsLost ? TEXT.opsFailed : TEXT.opsReading}</p> : (
         <>
+          {k.opsLost && <p className={form.notice} role="status">{TEXT.opsOld}</p>}
           <KpiGrid label="쓴 양" items={[
             { key: "all", label: "전체 실행 시간", value: v.run.durationMs, format: ms, empty: "실행 중" },
             { key: "model", label: "모델 호출", value: v.total.modelCallCnt, unit: "번" }, { key: "tool", label: "도구 호출", value: v.total.toolCallCnt, unit: "번" },

@@ -478,12 +478,23 @@ test("HACDS: 앞 회차를 이어 볼 수 없으면 알리고, 2차가 실패해
   await expect(follow, "다시 물을 수 있다").toBeVisible();
 });
 
-test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은 가격 요청의 대안을 볼 수 있다", async ({ page }) => {
+/** 1차에서 요청을 찾고, 2차에서는 요청을 다시 견주지 않은 회의 */
+async function prior(page: Page) {
   const only = (st: string) => [part(FOUR[0][0], FOUR[0][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined)];
   await hacds(page, [{ status: "RUNNING", children: only("RUNNING") }, { ...ok({ ...REPORT, meeting: { conflicts: [], notCompared: ["재고가 없어 견주지 못했습니다."], order: [], basis: [{ agent: "가격 결재 도우미", what: "자료", period: null, scope: null, readAt: "2026-12-25T10:09:00", whole: true }] } }, { missingParts: [], children: only("SUCCEEDED") }), status: "SUCCEEDED" }] as { status: string }[]);
   const follow = page.getByRole("form", { name: "이어 묻기" }), r2 = page.getByRole("listitem", { name: "2차", exact: true }), box = r2.getByRole("region", { name: /^대안 비교/ });
   await follow.getByRole("textbox").fill("할인율을 낮추거나 유지하는 경우를 비교해 주세요.");
   await follow.getByRole("button", { name: "보내기" }).click();
+  const now = async (body: object, status = 200) => {
+    await page.unroute(`**${PCR}`);
+    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: "PENDING", revokedAt: null, ...asked60(), ...body }, status));
+    await page.reload();
+  };
+  return { box, now };
+}
+
+test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은 가격 요청의 대안을 볼 수 있다", async ({ page }) => {
+  const { box, now } = await prior(page);
   await expect(box).toBeVisible();
   await expect(box.getByRole("listitem")).toHaveCount(3);
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
@@ -491,26 +502,26 @@ test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은
   await expect(box).not.toContainText("회의에서 본 할인율은");
   await box.getByRole("button", { name: "대안 비교 접기" }).click();
   await expect(box.getByRole("listitem")).toHaveCount(0);
-  const now = async (body: object, status = 200) => {
-    await page.unroute(`**${PCR}`);
-    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: "PENDING", revokedAt: null, ...asked60(), ...body }, status));
-    await page.reload();
-  };
   // 결재 대기인 채 할인율이 다르면 다시 읽은 값으로 셈하고 그렇다고 적는다
   await now(asked60(30));
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 30%");
   await expect(box.getByRole("note")).toHaveText("회의에서 본 할인율은 60%인데, 다시 조회한 이 상품의 할인율은 30%입니다. 다시 조회한 값으로 비교합니다.");
   await expect(box).not.toContainText("요청대로 60%");
-  // 끝난 요청, 읽지 못한 요청, 지금의 할인율을 알 수 없는 요청은 견주지 않는다
-  for (const [say, body, status] of [["철회", { revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED" }, 200], ["반려", { approvalStatusCd: "REJECTED" }, 200], ["결재 기한 경과", { approvalStatusCd: "EXPIRED" }, 200],
-    ["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404], ["결재 대기", asked60(null), 200], ["결재 대기", asked60(60, true), 200]] as [string, object, number][]) {
-    await now(body, status);
-    await expect(box.getByRole("status")).toContainText(`요청의 지금 상태: ${say}`);
-    await expect(box.getByRole("listitem")).toHaveCount(0);
-    await expect(box.getByRole("button")).toHaveCount(0);
-    await expect(box).not.toContainText(/요청대로|\d원/);
-  }
 });
+
+for (const [name, cases] of [["끝난 요청", [["철회", { revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED" }, 200], ["반려", { approvalStatusCd: "REJECTED" }, 200], ["결재 기한 경과", { approvalStatusCd: "EXPIRED" }, 200]]], ["읽지 못하거나 지금 할인율을 알 수 없는 요청", [["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404], ["결재 대기", asked60(null), 200], ["결재 대기", asked60(60, true), 200]]]] as [string, [string, object, number][]][]) {
+  test(`HACDS: ${name}은 대안을 견주지 않는다`, async ({ page }) => {
+    const { box, now } = await prior(page);
+    await expect(box).toBeVisible();
+    for (const [say, body, status] of cases) {
+      await now(body, status);
+      await expect(box.getByRole("status")).toContainText(`요청의 지금 상태: ${say}`);
+      await expect(box.getByRole("listitem")).toHaveCount(0);
+      await expect(box.getByRole("button")).toHaveCount(0);
+      await expect(box).not.toContainText(/요청대로|\d원/);
+    }
+  });
+}
 
 test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비로 견주지 않는다", async ({ page }) => {
   await hacds(page);
@@ -1006,4 +1017,29 @@ test("회의실: 서버의 글에 같은 종합이 들어 있어도 두 번 보�
   await expect(page.getByText(SYNTHESIS.findings[0].text)).toHaveCount(1);
   await expect(page.getByText("밀린 출고부터 처리하기")).toHaveCount(1);
   await expect(page.getByText("AI가 종합 글과 결과의 순서를 만들지 못해")).toBeVisible();
+});
+
+test("회의실: 앞의 일이 실패해 시작하지 않은 에이전트는 취소가 아니라 시작하지 않음이고, 까닭이 보고서에 남는다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  const why = "경영 시뮬레이터 (먼저 끝나야 하는 도우미의 결과가 없어 조회하지 않음)";
+  await fakeAi(page, "admin", [{ ...ok({ ...REPORT, meeting: PLAIN }, { children: [part("SALES_ANALYST", "매출 분석", "FAILED", { failure: "시간이 초과되었습니다.", elapsedMs: 9000, startedMs: 500 }), part("BUSINESS_SIMULATOR", "경영 시뮬레이터", "CANCELED")], missingParts: [why] }), status: "PARTIALLY_SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const lane = page.getByRole("listitem", { name: "경영 시뮬레이션 에이전트" });
+  await expect(lane).toContainText("시작하지 않음");
+  await expect(lane).not.toContainText("취소");
+  await expect(lane.locator("i")).toHaveCount(0);   // 돌지 않았으므로 시간 막대도 없다
+  await expect(page.getByText("먼저 끝나야 하는 도우미의 결과가 없어 조회하지 않음")).toBeVisible();
+});
+
+test("회의실: 관제를 읽지 못하면 읽고 있다고 하지 않고 다시 묻는다고 한다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ", "SYS_AI:READ"], ROOM, 200, true);
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => r.abort());
+  await fakeAi(page, "admin", [ok(REPORT, MEETING)]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
+  await expect(page.getByText("실행 기록을 읽지 못해 다시 묻고 있습니다. 회의의 결과는 그대로입니다.")).toBeVisible({ timeout: 15_000 });
 });

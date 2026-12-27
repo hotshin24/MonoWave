@@ -4,7 +4,7 @@ import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { readAnswer } from "../../../lib/aiRun";
-import { checksRead, earlyDiscount, isQueued, isSkipped, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
+import { checksRead, earlyDiscount, isQueued, isSkipped, isUnstarted, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { clock as hour } from "../../../lib/opsCenter";
 import type { VoiceState } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
@@ -115,7 +115,7 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
             {live ? <p className={styles.task}><small>{TEXT.target}</small>{f.target}</p>
               : num ? <p data-num><b>{num[0]}</b>{num[1]}</p>
                 : ok ? (found.length ? found.map((x, i) => <p key={x} className={i ? "" : styles.plain}>{x}</p>) : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></> : <p className={styles.plain} data-num>{finished}</p>)
-                  : c.status === "FAILED" && !read ? <p className={styles.plain}>{TEXT.failed}</p> : null}
+                  : isUnstarted(c) ? <p className={styles.plain}>{TEXT.unstarted}</p> : c.status === "FAILED" && !read ? <p className={styles.plain}>{TEXT.failed}</p> : null}
           </div>
           {(ok || answer) && !live ? <button type="button" className={styles.why} aria-expanded={open} aria-label={`${f.name} ${TEXT.detail}`} onClick={() => setOpen(!open)}>{TEXT.basisOpen}</button> : <span />}
         </>

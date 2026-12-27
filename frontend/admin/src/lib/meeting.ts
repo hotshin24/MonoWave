@@ -94,6 +94,8 @@ export const childrenOf = (r?: AiRun) => (r?.children === undefined ? [] : readC
 export const isSkipped = (c: Child) => c.status === "NOT_PERMITTED" || c.status === "NOT_AVAILABLE";
 /** 맡았으나 아직 시작하지 않은 것: 앞 에이전트의 결과나 자리를 기다린다. 멈춘 것이 아니다 */
 export const isQueued = (c: Child) => c.status === "ACCEPTED" && c.startedMs === null;
+/** 시작하지 않고 끝난 것: 먼저 끝나야 할 일이 실패했거나 회의가 멈췄다. 까닭은 서버가 "확인하지 못한 부분"에 적는다. 사람이 취소했다고 읽히지 않게 "취소"라고 하지 않는다 */
+export const isUnstarted = (c: Child) => c.status === "CANCELED" && c.startedMs === null;
 export const isEnded = (c: Child) => !["ACCEPTED", "RUNNING"].includes(c.status);
 
 /**
@@ -121,6 +123,7 @@ const READ_LABEL: Record<Read, string> = {
 const cutOff = (c: Child, r: Read | null) => r === "NOT_READ" && !wrote(c);
 /** null이면 실행 상태의 말을 쓴다. "분석 완료"는 모두 읽고 글까지 쓴 도우미에게만 한다 */
 export function readLabel(c: Child, r: Read | null, done: boolean): string | null {
+  if (isUnstarted(c)) return "시작하지 않음";
   if (!r || (r === "READ" && wrote(c))) return null;
   if (cutOff(c, r)) return "조회 전에 중단됨";
   if (r === "UNKNOWN" && !done) return "조회 확인 중";

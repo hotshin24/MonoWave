@@ -34,6 +34,8 @@ export const TEXT = {
   queued: "차례를 기다리는 중",
   synthesisNote: "AI가 에이전트들의 결과를 이어 쓴 글입니다. 수량과 금액은 아래의 DB 조회값으로 확인하고, 실행할지는 관리자가 정합니다.",
   direct: "총괄 에이전트의 답",
+  unstarted: "이번 회의에서 조사를 시작하지 않았습니다.",
+  opsReading: "실행 기록을 읽고 있습니다.", opsFailed: "실행 기록을 읽지 못해 다시 묻고 있습니다. 회의의 결과는 그대로입니다.", opsOld: "연결이 끊겨 마지막으로 읽은 기록을 보입니다. 다시 묻고 있습니다.",
   synthesis: "종합 결론", actions: "개선안", from: "근거",
   /** 드는 품은 조회한 값이 아니다 */
   effort: { LOW: "적음", MID: "보통", HIGH: "큼" }, effortNote: (x: string) => `AI의 어림 · 드는 품 ${x}`,
