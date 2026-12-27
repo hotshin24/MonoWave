@@ -19,6 +19,7 @@ import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import panel from "../../components/ui/Panel.module.css";
 import table from "../../components/ui/Table.module.css";
+import { MeetingFlow } from "./MeetingFlow";
 import { every, RefreshLine } from "./OpsFrame";
 
 // 실행 한 건: 부모와 자식이 언제 무엇을 불렀는지. 질문·답의 글, 도구에 넘긴 값, 이용자는 API가 주지 않는다.
@@ -66,6 +67,7 @@ export function AiRunOpsPage() {
           <p className={form.small}>회차마다 자료를 새로 조회하며, 이전 회차에서는 질문과 답변의 요약만 전달됩니다.</p>
         </section>
       )}
+      <MeetingFlow tree={v} />
       <section className={`${panel.card} ${page.block}`} aria-labelledby="run-time">
         <h2 id="run-time">실행 시간{children.length > 0 && " (상위 실행)"}</h2>
         <KpiGrid label="시간" items={[

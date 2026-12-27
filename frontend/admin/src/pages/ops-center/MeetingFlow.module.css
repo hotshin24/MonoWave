@@ -1,0 +1,60 @@
+/* 회의 진행 순서 : 위에서 아래로 한 단계씩, 에이전트는 색 선 하나로 가른다 */
+.steps {
+  display: grid;
+  gap: var(--sp20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  min-width: 0;
+  padding-left: var(--sp15);
+  border-left: 2px solid var(--c-line);
+}
+
+.steps h3 {
+  margin: 0;
+  font-size: var(--fs15);
+}
+
+.steps p {
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+}
+
+.agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--sp10);
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agents li {
+  display: flex;
+  gap: var(--sp10);
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--sp10) var(--sp15);
+  background: var(--c-surface-alt);
+  border-left: 3px solid var(--c);
+  border-radius: var(--radius-small);
+}
+
+.agents svg {
+  flex: none;
+  color: var(--ink);
+}
+
+.agents b,
+.agents span {
+  display: block;
+  font-size: var(--fs13);
+}
+
+.agents b {
+  color: var(--ink);
+}
