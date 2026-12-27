@@ -44,6 +44,7 @@ export const inquiries = {
     ...one, orderNo: null,
     messages: [msg, ...["UNPAID_ORDER_DELETED", "SENSITIVE_FILE_DELETED", "NEW_EVENT"].map((event, i) => ({ ...msg, messageId: 5 + i, writer: "SYSTEM", body: null, event }))], // NEW_EVENT: 모르는 값은 그리지 않음
   },
+  toRate: { ...one, status: "CLOSED", closeReason: "AGENT_CLOSED", closedAt: "2099-01-01T10:00:00", canReply: false, canWithdraw: false, messages: [msg, answer], canRate: true, satisfaction: { score: null as number | null, comment: null as string | null, submittedAt: null as string | null, until: "2099-01-08T10:00:00" } },
   withdrawn: { ...one, status: "WITHDRAWN", canReply: false, canWithdraw: false },
 };
 

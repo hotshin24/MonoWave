@@ -29,6 +29,20 @@
   object-fit: cover;
 }
 
+.file {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: var(--fs14);
+  font-weight: 700;
+}
+
+.name {
+  font-size: var(--fs14);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 .removed img {
   opacity: 0.35;
 }

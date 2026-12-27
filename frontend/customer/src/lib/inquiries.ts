@@ -5,7 +5,7 @@ import { call, photoErrorText, request, type ReviewError } from "@/lib/reviews";
 // 고객센터 API (3차). 모양은 계약. 호출 방식은 상품평과 같다.
 
 export type InquiryType = { code: string; englishName: string; group: string };
-export type Options = { groups: { code: string; englishName: string }[]; types: InquiryType[]; titleMax: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; reopenDays: number };
+export type Options = { groups: { code: string; englishName: string }[]; types: InquiryType[]; titleMax: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; reopenDays: number; /** PDF를 그림으로 바꾸는 서버가 켜져 있을 때만 true  */ pdfAllowed?: boolean; pdfPageMax?: number };
 export type InquiryRow = { inquiryNo: string; type: string; title: string; status: string; receivedAt: string; answeredAt: string | null; lastMessageAt: string; unread: boolean };
 export type Message = {
   messageId: number;
@@ -30,6 +30,9 @@ export type Inquiry = {
   canReply: boolean;
   replyUntil: string | null;
   canWithdraw: boolean;
+  /** 상담 만족도. 묻지 않는 문의는 null. canRate: 지금 남길 수 있는지(문의마다 한 번, 끝난 뒤 7일) */
+  satisfaction?: { score: number | null; comment: string | null; submittedAt: string | null; until: string } | null;
+  canRate?: boolean;
   messages: Message[];
   /** 개인정보·권리 요청일 때만. identityRequired: 비회원이 자기 정보를 요구해 본인인증이 더 필요함. 기한은 서버가 정한 날짜 그대로다 */
   rights?: { request: string; dueDate: string; result: string | null; resultReason: string | null; resultAt: string | null; identityRequired?: boolean } | null;
@@ -61,6 +64,9 @@ export const getInquiryVersion = (no: string): Promise<{ version: string | numbe
 export const withdrawInquiry = (no: string): Promise<Inquiry> => call(`${ME}/${enc(no)}/withdraw`, { method: "POST" });
 export const postInquiry = (i: NewInquiry, photos: Blob[]): Promise<Inquiry> => call(ME, { method: "POST", body: parts("inquiry", i, photos) });
 export const postReply = (no: string, body: string, photos: Blob[]): Promise<Inquiry> => call(`${ME}/${enc(no)}/messages`, { method: "POST", body: parts("message", { body }, photos) });
+/** 서버가 받는 의견의 길이 (InquiryEvaluationService.COMMENT_MAX) */
+export const RATING_COMMENT_MAX = 167;
+export const rateInquiry = (no: string, score: number, comment: string): Promise<Inquiry> => call(`${ME}/${enc(no)}/satisfaction`, { method: "POST", body: JSON.stringify({ score, comment: comment || null }) });
 /** 본인 사진은 토큰이 필요해 <img src>로 열리지 않는다 */
 export const getInquiryPhoto = async (no: string | number, id: number): Promise<Blob> => (await request(`${ME}/${enc(no)}/attachments/${id}`)).blob();
 
@@ -95,7 +101,7 @@ export const postRights = (v: RightsRequest & Partial<Contact & Proof>, guest: b
 function parts(name: string, json: object, photos: Blob[]): FormData {
   const f = new FormData();
   f.append(name, new Blob([JSON.stringify(json)], { type: "application/json" }));
-  photos.forEach((p, i) => f.append("photos", p, `photo-${i + 1}.jpg`));
+  photos.forEach((p, i) => f.append("photos", p, p instanceof File ? p.name : `photo-${i + 1}.jpg`)); // PDF만 고른 파일 그대로(이름이 쪽 이름이 됨)
   return f;
 }
 
@@ -111,11 +117,28 @@ export const faqFeedback = (id: number, helpful: boolean): Promise<void> => call
 
 export type InquiryError = ReviewError;
 
+/** 첨부를 받지 않은 까닭. 사진의 까닭은 상품평과 같다 */
+export function fileErrorText(reason?: string, max?: number): string {
+  switch (reason) {
+    case "PDF_TOO_MANY":
+      return "You can add one PDF.";
+    case "PDF_TOO_LARGE":
+      return "This PDF is too large.";
+    case "PDF_ENCRYPTED":
+      return "This PDF is locked with a password. Remove the password or add photos instead.";
+    case "PDF_TOO_MANY_PAGES":
+      return "This PDF has too many pages.";
+    case "PDF_BROKEN":
+      return "We couldn't open this PDF. Please add photos instead.";
+  }
+  return photoErrorText(reason, max);
+}
+
 /** 오류 코드 → 고객 문구. 답이 끊긴 것(status 0)은 부르는 화면이 "보냈는지 확인" 링크와 함께 보인다 */
 export function inquiryErrorText(e: InquiryError): string {
   switch (e.code) {
     case "INQUIRY_PHOTO_INVALID":
-      return photoErrorText(e.reason);
+      return fileErrorText(e.reason);
     case "INQUIRY_PHOTO_BUSY":
     case "INQUIRY_NOT_OPEN":
       return "We can't take questions right now. Please try again shortly.";

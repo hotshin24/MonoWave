@@ -54,7 +54,7 @@ function Editor({ options }: { options: Options }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [who, setWho] = useState(NOBODY);
-  const pics = usePhotos(options.photoMax, options.photoMaxBytes);
+  const pics = usePhotos(options);
   const [errors, setErrors] = useState<WhoErrors & Partial<Record<"type" | "title" | "body", string>>>({});
   const [code, setCode] = useState<Code | null>(null);
   const [done, setDone] = useState("");

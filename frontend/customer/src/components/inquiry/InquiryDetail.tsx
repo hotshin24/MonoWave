@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { INQUIRY_EVENT, INQUIRY_STATUS, RIGHTS_REQUESTS, RIGHTS_RESULT, TOPIC } from "@/config/inquiry";
 import { day } from "@/lib/day";
-import { confirmIdentity, getOptions, inquiryErrorText, memberDesk, type Desk, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
+import { confirmIdentity, getOptions, inquiryErrorText, memberDesk, RATING_COMMENT_MAX, rateInquiry, type Desk, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Loading } from "@/components/ui/Loading";
+import { RatingInput } from "@/components/ui/RatingInput";
+import { StarRating } from "@/components/ui/StarRating";
 import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
 import viewer from "@/components/review/ProductReviews.module.css";
@@ -183,6 +185,18 @@ export function InquiryDetail({ no, sent, desk = memberDesk, onLost }: { no: str
 
       <Thread no={q.inquiryNo} messages={q.messages} photo={desk.photo} />
 
+      {member && q.canRate && <Rate q={q} onRated={(v) => (setQ(v), setMessage("Thanks for your rating."))} onRefused={reload} />}
+      {q.satisfaction?.submittedAt && q.satisfaction.score && (
+        <section className={styles.rated} aria-labelledby="iq-rated-title">
+          <h2 id="iq-rated-title" className={account.sectionTitle}>
+            Your rating
+          </h2>
+          <p>
+            <StarRating value={q.satisfaction.score} /> {q.satisfaction.score} out of 5
+          </p>
+          {q.satisfaction.comment && <p className={styles.body}>{q.satisfaction.comment}</p>}
+        </section>
+      )}
       {ended ? (
         <p className={styles.tip}>
           {q.status === "WITHDRAWN" ? "You withdrew this question." : "This inquiry is closed."} <Link href={member ? `${LIST}/new?${again}` : "/inquiry"}>Ask a new question about this</Link>
@@ -273,12 +287,12 @@ function Thread({ no, messages, photo }: { no: string; messages: Message[]; phot
 const FALLBACK = { bodyMax: 2000, photoMax: 5, photoMaxBytes: 10 * 1024 * 1024, requestMaxBytes: 50 * 1024 * 1024 };
 
 function Reply({ q, desk, onLost, onSent, onClosed }: { q: Inquiry; desk: Desk; onLost?: () => void; onSent: (v: Inquiry) => void; onClosed: () => void }) {
-  const [limits, setLimits] = useState<Pick<Options, "bodyMax" | "photoMax" | "photoMaxBytes" | "requestMaxBytes">>(FALLBACK);
+  const [limits, setLimits] = useState<Pick<Options, "bodyMax" | "photoMax" | "photoMaxBytes" | "requestMaxBytes" | "pdfAllowed" | "pdfPageMax">>(FALLBACK);
   const [body, setBody] = useState("");
   const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<InquiryError | null>(null);
-  const pics = usePhotos(limits.photoMax, limits.photoMaxBytes);
+  const pics = usePhotos(limits);
   useEffect(() => {
     if (desk === memberDesk) getOptions().then(setLimits).catch(() => {});
   }, [desk]);
@@ -328,6 +342,57 @@ function Reply({ q, desk, onLost, onSent, onClosed }: { q: Inquiry; desk: Desk; 
       )}
       <button type="submit" className={account.btnDarkFull} disabled={busy || pics.picking}>
         {busy ? "Sending…" : "Send reply"}
+      </button>
+    </form>
+  );
+}
+
+/** 끝난 문의의 만족도 : 5점과 짧은 의견. 남긴 뒤에는 고치지 못하므로 누르기 전에 알린다 */
+function Rate({ q, onRated, onRefused }: { q: Inquiry; onRated: (v: Inquiry) => void; onRefused: () => void }) {
+  const [score, setScore] = useState(0);
+  const [comment, setComment] = useState("");
+  const [empty, setEmpty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<InquiryError | null>(null);
+  const refused = error?.code === "INQUIRY_STATE_CONFLICT"; // 다른 창에서 이미 남겼거나 기간이 지났다
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (busy || refused) return;
+    setError(null);
+    setEmpty(!score);
+    if (!score) return document.querySelector<HTMLElement>('input[name="iq-rate"]')?.focus();
+    setBusy(true);
+    try {
+      onRated(await rateInquiry(q.inquiryNo, score, comment.trim()));
+    } catch (x) {
+      setError(x as InquiryError);
+      setBusy(false);
+    }
+  }
+  return (
+    <form className={`${styles.form} ${styles.rated}`} noValidate onSubmit={send} aria-labelledby="iq-rate-title">
+      <div>
+        <h2 id="iq-rate-title" className={account.sectionTitle}>
+          How was our help?
+        </h2>
+        {q.satisfaction && <p className={styles.sub}>You can rate this until {day(q.satisfaction.until)}. You can&apos;t change your rating afterwards.</p>}
+      </div>
+      <fieldset disabled={busy} className={form.fieldset} aria-label="Rating">
+        <RatingInput name="iq-rate" legend="Your rating (required)" value={score} onChange={(n) => (setScore(n), setEmpty(false))} error={empty ? "Choose a rating." : undefined} />
+        <TextArea id="iq-rate-comment" label="Anything to add? (optional)" max={RATING_COMMENT_MAX} value={comment} onChange={setComment} />
+      </fieldset>
+      {error && (
+        <p className={form.alert} role="alert">
+          {refused ? "This inquiry has already been rated, or the time to rate it has passed." : inquiryErrorText(error)}{" "}
+          {refused && (
+            <button type="button" className={form.textLink} onClick={onRefused}>
+              Show this inquiry again
+            </button>
+          )}
+        </p>
+      )}
+      <button type="submit" className={account.btnDarkFull} disabled={busy || refused}>
+        {busy ? "Sending…" : "Send rating"}
       </button>
     </form>
   );
