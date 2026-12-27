@@ -260,7 +260,7 @@ class StyleRevisionMediaTest {
         // 이모지도 한 글자로 센다
         String name = "가".repeat(66) + "\uD83E\uDDE5";
         as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput(name, Map.of("SUMMARY_DESC", "나".repeat(334)), null, contentRv(id), null)));
-        as(LEAD, () -> revisions.approve(LEAD, id, null));
+        as(APPROVER, () -> revisions.approve(APPROVER, id, null));
         assertThat(style(id).get("STYLE_NM")).isEqualTo(name);
     }
 
