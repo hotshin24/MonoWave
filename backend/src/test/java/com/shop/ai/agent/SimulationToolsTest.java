@@ -116,7 +116,7 @@ class SimulationToolsTest {
         String asked = "MW26FWJK102를 20% 할인하고 주문이 30% 늘면? 원가율은 35%";
         Rows r = run("simulate_product", call(asked, "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35));
         com.shop.ai.tool.AiToolGate.Outcome o = new com.shop.ai.tool.AiToolGate.Outcome("simulate_product", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 24, 9, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false);
-        java.util.function.Function<String, String> read = t -> com.shop.ai.answer.AiAnswerReader.read("{\"text\":\"" + t + "\"}", asked, Map.of("r1", o), new com.shop.ai.answer.AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true)).text();
+        java.util.function.Function<String, String> read = t -> java.util.Optional.ofNullable(com.shop.ai.answer.AiAnswerReader.read("{\"text\":\"" + t + "\"}", asked, Map.of("r1", o), new com.shop.ai.answer.AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true))).map(com.shop.ai.answer.AiAnswer::text).orElse("");   // 남은 문장이 없으면 답 자체가 없다
         for (String t : List.of("원가율을 35%로 가정하면 원가를 뺀 금액은 1,509,300원입니다.", "원가를 뺀 금액이 그대로이려면 주문이 44.4% 늘어야 합니다.", "20% 할인하고 주문이 30% 늘어난다고 가정하면 상품 판매가 합계는 2,683,200원입니다."))
             assertThat(read.apply(t)).isEqualTo(t);
         for (String t : List.of("원가율을 38%로 가정하면 원가를 뺀 금액은 1,509,300원입니다.", "원가를 뺀 금액은 1,900,000원입니다.", "실제로 1,509,300원이 남았습니다.")) assertThat(read.apply(t)).isNotEqualTo(t);
