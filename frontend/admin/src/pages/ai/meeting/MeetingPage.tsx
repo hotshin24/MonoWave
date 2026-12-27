@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -22,12 +22,13 @@ import { Kpis } from "./Kpi";
 import { Compare, useStyleFacts } from "./Compare";
 import { AskBox, Asked, Past } from "./Rounds";
 import { AskList } from "./AskList";
+import { SynthesisCard } from "./SynthesisCard";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
 
 // 운영 회의실 (켜기-회의 A, 회의실-화면 A). 도우미 목록에 회의실이 있는 사람에게만 열린다. 읽기만 하고 처리 단추는 두지 않는다.
-const AGENTS = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"];
+const AGENTS = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "BUSINESS_SIMULATOR", "DAILY_CHECK_EXPLAINER"];
 const NONE = new Map<string, never>(), NO_CLOCK: Clock = { lanes: [], elapsed: 0, ops: undefined, allowed: false };
 const START: [string, number][] = [["아침 회의", 0], ["지난주 매출 회의", 1], ["가격 결재 전 회의", 2]];   // 서버의 예시 질문 차례
 
@@ -202,29 +203,32 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
     if (live && ok) top.current?.scrollIntoView({ block: "start" });
   }, [live, ok]);
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
-  const started = l.filter((c) => !isSkipped(c)), over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
+  const started = l.filter((c) => !isSkipped(c)), queued = started.filter(isQueued).length, over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null), found1 = over.filter((c) => usable(reads.get(c.agentCd) ?? null));
   const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good), run?.status === "PARTIALLY_SUCCEEDED");
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   // 물은 기간과 조회한 기간이 다르면 결론보다 먼저 보이고 먼저 읽는다: 뒤에 나오면 앞의 값이 물은 기간의 것처럼 들린다
-  const otherPeriod = found?.asked?.matched === false ? <p className={form.notice} role="note" data-say>{TEXT.otherPeriod(found.asked.label, found.asked.from, found.asked.to)}</p> : null;
+  const period = found?.asked?.matched === false ? <p className={form.notice} role="note" data-say>{TEXT.otherPeriod(found.asked.label, found.asked.from, found.asked.to)}</p> : null;
+  // AI의 종합이 있으면 그것이 맨 위이고, 기간이 다르다는 말과 마치지 못한 에이전트도 그 위에서 한 번만 말한다
+  const syn = found?.synthesis ?? null, otherPeriod = syn ? null : period, fakeRun = readAnswer(run?.answer)?.fake === true;
   const read = readTime(found), came = (cd: string) => l.some((c) => c.agentCd === cd && usable(reads.get(cd) ?? null));
   return (
     <div className={stage.stage} ref={top}>
       <div className={stage.nowHead}>
         {asked}
-        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, found1.length, started.length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
+        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, found1.length, started.length) : "") : TEXT.phase(again, started.length - queued, merging, queued)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
       <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {ok && first ? <Insight lead={<>{otherPeriod}{reads.get("PRICE_REVIEW") === "EMPTY" && !first.discount && <p className={form.notice} role="note" data-say>{TEXT.noRequest}</p>}</>} request={reads.get("PRICE_REVIEW") !== "EMPTY" || !!first.discount} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
+        {syn && <SynthesisCard s={syn} lead={period} fake={fakeRun} left={over.filter((c) => !good(c)).map((c) => `${faceOf(c.agentCd, c.name).name}: ${labels.get(c.agentCd) ?? TEXT.status[c.status]}`)} />}
+        {ok && first ? <Insight lead={<>{otherPeriod}{reads.get("PRICE_REVIEW") === "EMPTY" && !first.discount && <p className={form.notice} role="note" data-say>{TEXT.noRequest}</p>}</>} request={reads.get("PRICE_REVIEW") !== "EMPTY" || !!first.discount} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good) && (!syn || !!first.discount)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h">{otherPeriod}<h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && found && found.keyLines.length > 0 ? (   /* 견줄 상품이 없는 질문: 서버가 조회한 값으로 쓴 핵심 줄 (HX-49) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h">{otherPeriod}<h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>{FAKE}</span></p>}
               <ul>{found.keyLines.map((x) => <li key={x.agentCd + x.text}><b>{faceOf(x.agentCd, x.agentCd).name}</b><span data-say>{x.text}</span></li>)}</ul>
               {over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
-          : ok && l.length > 0 ? <section className={stage.incomplete}>{otherPeriod}{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
+          : syn ? null : ok && l.length > 0 ? <section className={stage.incomplete}>{otherPeriod}{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} at={ok ? read : null} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>

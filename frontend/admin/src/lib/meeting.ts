@@ -12,8 +12,10 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 /** 질문한 기간. matched: 조회한 기간과 같은가 (집계한 조회가 없으면 null) */
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
+/** 종합과 개선안. effort는 조회한 값이 아니라 AI의 어림이다 */
+export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
 export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
-  /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[] };
+  /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[]; /** AI가 여러 에이전트의 결과를 이어 쓴 글. 없으면 null */ synthesis: Synthesis | null };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
 type Obj = Record<string, unknown>;
@@ -46,6 +48,15 @@ function askOf(v: unknown): Meeting["ask"] {
   return { totalCnt: v.totalCnt, requests: (v.requests as Obj[]).map((r) => ({ requestNo: r.requestNo as string, styleNo: r.styleNo as string, styleNm: opt(r.styleNm), styleCnt: n(r.styleCnt), maxDiscountRt: n(r.maxDiscountRt), requestedAt: opt(r.requestedAt) })) };
 }
 
+/** 한 줄이라도 읽지 못하면 null: 빠진 줄이 있는데 이것이 전부로 읽히지 않게. 모르는 어림은 적지 않는다 */
+function synthesisOf(v: unknown): Synthesis | null {
+  if (!obj(v)) return null;
+  const f = v.findings ?? [], a = v.actions ?? [];
+  if (!Array.isArray(f) || !Array.isArray(a) || !(f.length + a.length) || ![...f, ...a].every((x) => obj(x) && text(x.text))) return null;
+  return { findings: (f as Obj[]).map((x) => ({ text: x.text as string, agents: Array.isArray(x.agents) ? x.agents.filter(text) : [] })),
+    actions: (a as Obj[]).map((x, i) => ({ no: nums(x.no) ? x.no : i + 1, text: x.text as string, agent: opt(x.agent), effort: x.effort === "LOW" || x.effort === "MID" || x.effort === "HIGH" ? x.effort : null })) };
+}
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -58,6 +69,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (전의 보고서)
     asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
+    synthesis: synthesisOf(m.synthesis),
     subjectStyles: obj(m.subject) && Array.isArray(m.subject.styleNos) ? m.subject.styleNos.filter(text) : [], ask: askOf(m.ask), compareText: opt(m.compareText), keyLines: (Array.isArray(m.keyLines) ? m.keyLines : []).flatMap((x) => (obj(x) && text(x.agent) && text(x.text) ? [{ agentCd: x.agent, text: x.text }] : [])).slice(0, 3), products: Array.isArray(m.products) ? m.products : [], conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
   };
 }
@@ -73,6 +85,8 @@ export const childrenOf = (r?: AiRun) => (r?.children === undefined ? [] : readC
 
 /** 권한 없음과 사용할 수 없음은 시작하지 않은 것이라 실패가 아니다  */
 export const isSkipped = (c: Child) => c.status === "NOT_PERMITTED" || c.status === "NOT_AVAILABLE";
+/** 맡았으나 아직 시작하지 않은 것: 앞 에이전트의 결과나 자리를 기다린다. 멈춘 것이 아니다 */
+export const isQueued = (c: Child) => c.status === "ACCEPTED" && c.startedMs === null;
 export const isEnded = (c: Child) => !["ACCEPTED", "RUNNING"].includes(c.status);
 
 /**

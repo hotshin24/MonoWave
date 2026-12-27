@@ -1,0 +1,51 @@
+/* AI가 이어 쓴 결론과 개선안. 아래 서버의 값 카드와 같은 폭에 쌓인다 */
+.card {
+  display: grid;
+  gap: var(--sp10);
+  margin-bottom: var(--sp15);
+  padding: var(--sp20) var(--sp25);
+  font-size: var(--fs17);
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  background: var(--c-surface);
+  border: 2px solid var(--c-text);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--fs24);
+  font-weight: 700;
+}
+
+.card p {
+  margin: 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  font-size: var(--fs14);
+}
+
+.card ul,
+.card ol {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card ol li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+.card small {
+  display: block;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+}

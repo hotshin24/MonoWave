@@ -1,6 +1,6 @@
 // 운영 회의실의 글과 에이전트의 모양 한곳. 색과 글을 바꾸려면 여기만 고친다.
 // 서버의 규칙이 찾은 것을 "AI 분석 결과"라고 하지 않는다. 값은 서버가 준 것만 넣고, 재고가 적다고 "부족"이라 단정하지 않는다.
-export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "stock" | "check"; color: string; ink: string; onNavy: string; target: string; done: string };
+export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "stock" | "check" | "simulate"; color: string; ink: string; onNavy: string; target: string; done: string };
 
 /** color: 막대와 아이콘, ink: 흰 바탕의 글자(대비 5 이상), onNavy: 남색 위의 큰 수(대비 6 이상) */
 export const AGENT_FACE: Record<string, AgentFace> = {
@@ -9,6 +9,7 @@ export const AGENT_FACE: Record<string, AgentFace> = {
   SALES_ANALYST: { name: "매출 분석 에이전트", icon: "sales", color: "var(--c-series-2)", ink: "var(--c-ink-2)", onNavy: "var(--c-hero-2)", target: "매출 · 상품 판매 순위", done: "판매 통계 조회 완료" },
   OPERATIONS_ASSISTANT: { name: "재고·운영 에이전트", icon: "stock", color: "var(--c-series-3)", ink: "var(--c-ink-3)", onNavy: "var(--c-hero-3)", target: "주문 · 출고 · 재고", done: "운영 자료 조회 완료" },
   DAILY_CHECK_EXPLAINER: { name: "시스템 검증 에이전트", icon: "check", color: "var(--c-series-4)", ink: "var(--c-ink-4)", onNavy: "var(--c-hero-4)", target: "매일 검증 · 배치 결과", done: "조회 완료, 결과는 상세에서" },
+  BUSINESS_SIMULATOR: { name: "경영 시뮬레이션 에이전트", icon: "simulate", color: "var(--c-ink-5)", ink: "var(--c-ink-5)", onNavy: "var(--c-series-5)", target: "할인과 판매량을 바꾼 계산", done: "가정으로 계산 완료" },
 };
 export const faceOf = (agentCd: string, name: string): AgentFace => AGENT_FACE[agentCd] ?? { ...AGENT_FACE.OPERATIONS_MEETING, name, target: "맡은 자료", done: "조회 완료" };
 
@@ -29,6 +30,12 @@ export const TEXT = {
     `${total}개 중 ${done}개 완료${[...new Set(others)].map((x) => ` · ${x} ${others.filter((o) => o === x).length}개`).join("")}${skipped ? ` · 참여하지 않음 ${skipped}개` : ""}${merging ? " · 결과를 종합하고 있습니다" : ""}`,
   status: { ACCEPTED: "대기", RUNNING: "분석 중", SUCCEEDED: "분석 완료", PARTIALLY_SUCCEEDED: "일부 분석 완료", FAILED: "조회 실패", CANCELED: "취소", NOT_PERMITTED: "권한 없음", NOT_AVAILABLE: "사용할 수 없음" } as Record<string, string>,
   steps: ["업무 배정", "병렬 분석", "교차 분석", "완료"],
+  /** 앞 에이전트의 결과를 받아 시작하는 일이 있다. 무엇을 기다리는지는 서버가 주지 않아 단정하지 않는다 */
+  queued: "차례를 기다리는 중",
+  synthesisNote: "AI가 에이전트들의 결과를 이어 쓴 글입니다. 수량과 금액은 아래의 DB 조회값으로 확인하고, 실행할지는 관리자가 정합니다.",
+  synthesis: "종합 결론", actions: "개선안", from: "근거",
+  /** 드는 품은 조회한 값이 아니다 */
+  effort: { LOW: "적음", MID: "보통", HIGH: "큼" }, effortNote: (x: string) => `AI의 어림 · 드는 품 ${x}`,
   empty: "조회 결과 0건", partial: "일부 자료만 조회",
   target: "분석 대상",
   assign: "업무 배정",
@@ -73,7 +80,7 @@ export const TEXT = {
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
   keyLines: "조회한 결과", otherPeriod: (label: string, from: string, to: string) => `조회 기간이 질문과 다릅니다. 질문한 기간은 ${label} (${from} ~ ${to})입니다. 아래 값은 그 기간의 것이 아닙니다.`, round: (n: number) => `${n}차`, oldMeeting: "앞 회의 ", human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
-  phase: (again: boolean, n: number, merging: boolean) => (merging ? "총괄 에이전트가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다` : "총괄 에이전트가 맡길 업무를 정하고 있습니다"),
+  phase: (again: boolean, n: number, merging: boolean, queued = 0) => (merging ? "총괄 에이전트가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다${queued ? ` · ${queued}개는 차례를 기다립니다` : ""}` : queued ? `AI 에이전트 ${queued}개에 업무를 맡겼습니다` : "총괄 에이전트가 맡길 업무를 정하고 있습니다"),
   phaseDone: (again: boolean, n: number, sent: number) => (n === 0 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 ${n < sent ? `${sent}개 중 ` : ""}${n}개가 ${again ? "다시 " : ""}조사했습니다`),
   /** 총괄의 끝난 상태. 근거를 확보한 에이전트의 수에서만 나온다 */
   chiefDone: (canceled: boolean, n: number, sent: number, whole: boolean, partial: boolean) => (canceled ? "회의가 중단됨" : n === 0 ? "종합하지 못함" : n < sent ? `확인된 ${n}개로 종합` : !whole ? "일부 자료로 종합" : partial ? "일부를 마치지 못함" : "종합 완료"),

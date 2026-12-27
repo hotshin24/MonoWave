@@ -7,7 +7,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, type AiRun } from "../../../lib/aiRun";
-import { productOf, childrenOf, isEnded, isSkipped, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
+import { productOf, childrenOf, isEnded, isQueued, isSkipped, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
@@ -25,6 +25,7 @@ const ICONS: Record<AgentFace["icon"], ReactNode> = {
   sales: <path d="M4 20v-9M10 20V5M16 20v-7M22 20H2" />,
   stock: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   check: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
+  simulate: <><path d="M4 7h9M19 7h1M4 17h2M12 17h8" /><circle cx="16" cy="7" r="2.6" /><circle cx="9" cy="17" r="2.6" /></>,
 };
 export const Icon = ({ name }: { name: AgentFace["icon"] }) => <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[name]}</svg>;
 export const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProperties;
@@ -68,11 +69,11 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
   const begin = seen.at, total = run?.startedAt && run.finishedAt ? Date.parse(run.finishedAt) - Date.parse(run.startedAt) : runNo && begin ? Math.max(0, now - begin) : 0;
   const from = Math.max(0, (seen.kids ?? now) - begin);
   const at = (c: { startedMs: number | null }) => c.startedMs ?? from;   // 서버가 준 시작 시각이 있으면 그것
-  const lanes = kids.filter((c) => !isSkipped(c)).map((c): Lane => ({
+  const lanes = kids.filter((c) => !isSkipped(c) && !isQueued(c)).map((c): Lane => ({
     agentCd: c.agentCd, face: faceOf(c.agentCd, c.name), parts: [{ from: at(c), to: c.elapsedMs !== null ? at(c) + c.elapsedMs : Math.max(at(c), now - begin), live: !isEnded(c), bad: c.status === "FAILED", text: "" }],
   }));
   // 총괄의 시간: 첫 부분이 시작할 때까지가 배정, 마지막 부분이 끝난 뒤가 종합. 서버가 시작 시각을 준 때만 그린다
-  const own = kids.filter((c) => !isSkipped(c)), begun = own.length > 0 && own.every((c) => c.startedMs !== null), last = own.every((c) => isEnded(c) && c.elapsedMs !== null) ? Math.max(0, ...own.map((c) => (c.startedMs ?? 0) + (c.elapsedMs ?? 0))) : null;
+  const own = kids.filter((c) => !isSkipped(c) && !isQueued(c)), begun = own.length > 0 && own.every((c) => c.startedMs !== null), last = !kids.some(isQueued) && own.every((c) => isEnded(c) && c.elapsedMs !== null) ? Math.max(0, ...own.map((c) => (c.startedMs ?? 0) + (c.elapsedMs ?? 0))) : null;
   if (begun) lanes.unshift({ agentCd: "OPERATIONS_MEETING", face: faceOf("OPERATIONS_MEETING", ""), parts: [{ from: 0, to: Math.min(...own.map((c) => c.startedMs!)), live: false, bad: false, text: TEXT.assign }, ...(last !== null && total > last ? [{ from: last, to: total, live: !done, bad: false, text: TEXT.merge }] : [])] });
   return { lanes, elapsed: total, ops: undefined, allowed };
 }

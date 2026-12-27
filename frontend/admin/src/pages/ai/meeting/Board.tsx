@@ -4,7 +4,7 @@ import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { readAnswer } from "../../../lib/aiRun";
-import { checksRead, earlyDiscount, isSkipped, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
+import { checksRead, earlyDiscount, isQueued, isSkipped, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { clock as hour } from "../../../lib/opsCenter";
 import type { VoiceState } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
@@ -49,7 +49,7 @@ export function Board({ list, agents, clock, status, ended, labels, reads, quest
   const box = useRef<HTMLDivElement>(null), by = new Map(list.map((c) => [c.agentCd, c]));
   const [once] = useState(() => new Set<string>());   // 이 화면이 도는 것을 본 에이전트만 도착할 때 움직인다
   for (const c of list) if (c.status === "RUNNING" || c.status === "ACCEPTED") once.add(c.agentCd);
-  const lines = useLines(box, (cd) => { const c = by.get(cd), live = c?.status === "RUNNING" || c?.status === "ACCEPTED"; return { sent: !!c && !isSkipped(c), live, back: !!c && !live && usable(reads.get(cd) ?? null), merging }; });
+  const lines = useLines(box, (cd) => { const c = by.get(cd), live = c?.status === "RUNNING" || c?.status === "ACCEPTED"; return { sent: !!c && !isSkipped(c), live: live && !isQueued(c), back: !!c && !live && usable(reads.get(cd) ?? null), merging }; });
   const max = [15_000, 30_000, 60_000, 90_000, 120_000].find((x) => x >= Math.max(clock.elapsed, ...clock.lanes.flatMap((l) => l.parts.map((p) => p.to)))) ?? 150_000;
   const pct = (n: number) => `${Math.min(100, (n / max) * 100)}%`, chief = clock.lanes.find((l) => l.agentCd === START), order = [...agents, ...list.map((c) => c.agentCd).filter((cd) => !agents.includes(cd))], sent = list.filter((c) => !isSkipped(c)).length;
   // 모이는 움직임의 출발 자리: 끝나기 전 줄의 결과
@@ -105,7 +105,7 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
   const num = !ok ? null : c.agentCd === "PRICE_REVIEW" && (m?.discount ?? early) ? [`${m?.discount ?? early}%`, TEXT.discount] : c.agentCd === "SALES_ANALYST" && m?.rank ? [`${m.rank.rank}위`, TEXT.rank(m.rank.period)] : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? [`${m.stock.qty}${unit}`, TEXT.stockOf(optionOf(m.stock.what))] : null;
   return (
     <li className={`${styles.lane} ${bad ? styles.bad : ""} ${isSkipped(c) ? styles.out : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
-      <div className={styles.id}><Icon name={f.icon} /><div><h3 id={id}>{f.name}</h3><p>{readLabel(c, read, done) ?? TEXT.status[c.status]}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p></div></div>
+      <div className={styles.id}><Icon name={f.icon} /><div><h3 id={id}>{f.name}</h3><p>{readLabel(c, read, done) ?? (isQueued(c) ? TEXT.queued : TEXT.status[c.status])}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p></div></div>
       {isSkipped(c) ? <p className={styles.outText}>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p> : (
         <>
           <div className={styles.track} aria-hidden="true">

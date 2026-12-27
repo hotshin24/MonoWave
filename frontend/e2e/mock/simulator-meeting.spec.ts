@@ -909,3 +909,62 @@ test("접수되지 않은 질문은 회차로 세지 않고, 할인 요청이 0�
   await expect(first).not.toContainText(/8개 중 8개만|다시 조사|승인할지는 관리자가/);
   await expect(page.getByText("이어지는 회의 · 다음은 2차")).toBeVisible();
 });
+
+const SIMULATOR = part("BUSINESS_SIMULATOR", "경영 시뮬레이터", "SUCCEEDED", done("할인을 바꾸면 어떻게 되나요?", "가정으로 계산했습니다."));
+const SYNTHESIS = {
+  findings: [{ text: "이번 주 매출은 출고가 밀린 상품에서 줄었습니다.", agents: ["SALES_ANALYST", "OPERATIONS_ASSISTANT"] }],
+  actions: [{ no: 1, text: "밀린 출고부터 처리하기", agent: "OPERATIONS_ASSISTANT", effort: "LOW" }, { no: 2, text: "할인 폭을 다시 계산하기", agent: "BUSINESS_SIMULATOR", effort: "HIGH" }, { no: 3, text: "새 일을 맡을 곳 정하기", agent: "NEW_AGENT", effort: "아직 모름" }],
+};
+/** 견줄 상품이 없는 회의 */
+const PLAIN = { conflicts: [], notCompared: [], basis: [{ agent: "경영 시뮬레이터", what: "할인 계산", period: null, scope: null, readAt: "2026-12-25T10:00:00", whole: true }], order: [], compared: true };
+
+test("회의실: AI의 종합과 개선안을 결론 맨 위에 보인다. 드는 품은 어림이라고 적고, 상품이 없는 질문에도 나온다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  await fakeAi(page, "admin", [{ ...ok({ ...REPORT, meeting: { ...PLAIN, synthesis: SYNTHESIS } }, { children: [SIMULATOR, part("NEW_AGENT", "새 도우미", "SUCCEEDED", done("새 일", "새 답입니다."))], missingParts: [] }) }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByLabel("무엇을 볼까요?").fill("요즘 왜 이렇게 안 팔리는지 부서끼리 따져 보고 할 일을 순서대로 알려 줘");
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const card = page.getByRole("region", { name: "종합 결론" });
+  await expect(card).toContainText("이번 주 매출은 출고가 밀린 상품에서 줄었습니다.");
+  await expect(card).toContainText("근거: 매출 분석 에이전트, 재고·운영 에이전트");
+  await expect(card.getByRole("listitem").filter({ hasText: "밀린 출고부터" })).toContainText("AI의 어림 · 드는 품 적음");
+  await expect(card.getByRole("listitem").filter({ hasText: "할인 폭을" })).toContainText("근거: 경영 시뮬레이션 에이전트 · AI의 어림 · 드는 품 큼");
+  await expect(card.getByRole("listitem").filter({ hasText: "새 일을" })).not.toContainText("어림");   // 모르는 값은 적지 않는다
+  await expect(card).toContainText("AI 작성");
+  await expect(page.getByText("교차 분석에서 확인된 상품이 없습니다.").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "새 도우미" })).toBeVisible();   // 모르는 코드도 자리가 있다
+  await expect(page.getByRole("listitem", { name: "경영 시뮬레이션 에이전트" })).not.toContainText("이번 회차 미참여");
+  await expect(page.getByRole("listitem", { name: "가격 심사 에이전트" })).toContainText("이번 회차 미참여");
+  await shot(page, "회의실_종합");
+  await noOverflow(page);
+});
+
+test("회의실: 종합의 줄을 하나라도 읽지 못하면 일부만 보이지 않고 지금 화면 그대로다. 상품의 결론이 있으면 그 위에 놓인다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ", "PRD_PRICE_CHANGE:READ"], ROOM);
+  const say = async (synthesis: unknown) => {
+    await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...REPORT.meeting, synthesis } }, MEETING)]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    if (await page.getByRole("button", { name: "새 회의" }).isVisible()) { await page.getByRole("button", { name: "새 회의" }).click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    await expect(page.locator("#insight-h")).toBeVisible();
+  };
+  await say({ findings: [{ text: "읽히는 줄", agents: [] }, { agents: [] }], actions: [] });
+  await expect(page.getByText("읽히는 줄")).toHaveCount(0);
+  await say(SYNTHESIS);
+  const card = page.getByRole("region", { name: "종합 결론" });
+  expect((await card.boundingBox())!.y).toBeLessThan((await page.locator("#insight-h").boundingBox())!.y);
+  await expect(card).toContainText("시스템 검증 에이전트: 조회 실패");   // 마치지 못한 에이전트를 숨기지 않는다
+});
+
+test("회의실: 앞 에이전트를 기다리는 에이전트는 멈춤도 분석 중도 아니고 차례를 기다리는 중이다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  await fakeAi(page, "admin", [{ status: "RUNNING", children: [part("SALES_ANALYST", "매출 분석", "RUNNING", { startedMs: 900 }), part("BUSINESS_SIMULATOR", "경영 시뮬레이터", "ACCEPTED")] }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("listitem", { name: "경영 시뮬레이션 에이전트" })).toContainText("차례를 기다리는 중");
+  await expect(page.getByText("AI 에이전트 1개가 조사하고 있습니다 · 1개는 차례를 기다립니다")).toBeVisible();
+  await expect(page.getByText("총괄 에이전트가 결과를 모으고 있습니다")).toHaveCount(0);
+  await expect(page.getByText("동시에")).toHaveCount(0);
+});
