@@ -57,7 +57,7 @@ function fold(items: TreeItem[], W: number, H: number): Placed[] {
     const rest = cur.filter((l) => l.key !== small.key).sort((a, b) => a.value - b.value), mates = rest.filter((l) => l.group === small.group);
     const mate = mates.find((l) => l.of.length > 1) ?? mates[0] ?? rest.find((l) => l.group === OTHER) ?? rest[0], of = [...mate.of, ...small.of];
     cur = [...rest.filter((l) => l.key !== mate.key), {
-      key: `other-${of[0].key}`, label: `기타 ${of.length}개`, group: mate.group === small.group ? small.group : OTHER, value: mate.value + small.value, change: undefined, of, to: of.every((x) => x.to === of[0].to) ? of[0].to : undefined,
+      key: `other-${of[0].key}`, label: `기타 ${of.length}개`, group: mate.group === small.group ? small.group : OTHER, value: mate.value + small.value, change: undefined, of, soft: of.every((x) => x.soft), /* 합친 것이 모두 옅은 칸일 때만 옅게 */ to: of.every((x) => x.to === of[0].to) ? of[0].to : undefined,
     }];
   }
 }
