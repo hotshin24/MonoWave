@@ -723,15 +723,17 @@ export const STOCK_EXCEPTION_TYPE_P1: CodeList = [
   ["INTERNAL_RECONCILIATION_COMMITMENT", "내부 대사 ② 확보"],
   ["INTERNAL_RECONCILIATION_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
   ["INTERNAL_RECONCILIATION_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECONCILIATION_FREEBIE", "내부 대사 ⑦ 사은품 예약"],
   ["FIELD_DISCOVERY", "현장 발견"],
   ["OVERDUE_INBOUND_PLAN", "예정일 지난 미입고"],
 ];
 
-/** 1차 내부 대사 유형 3개  */
+/** 날마다 도는 내부 대사 유형 넷 (InventoryReconService. 셋은 1차, 사은품은 2차) */
 export const RECON_TYPE_P1: CodeList = [
   ["INTERNAL_RECONCILIATION_COMMITMENT", "내부 대사 ② 확보"],
   ["INTERNAL_RECONCILIATION_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
   ["INTERNAL_RECONCILIATION_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECONCILIATION_FREEBIE", "내부 대사 ⑦ 사은품 예약"],
 ];
 
 /** STOCK_EXCEPTION_STATUS_CD */

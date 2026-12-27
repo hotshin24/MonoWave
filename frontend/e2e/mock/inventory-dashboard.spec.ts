@@ -12,7 +12,7 @@ const OLD = {
   stocks: [wh(1, "ICH01", "이천 출고 센터", [8200, 310, 490, 45, 12, 38, 20, 27]), wh(2, "BSN01", "부산 보관 센터", [2600, 0, 60, 5, 0, 11, 9, 6])],
   todo: { EXCEPTION_CHECKING: 4, TRANSFER_OVERDUE: 1, TRANSFER_PLANNED: 2, TRANSFER_LOSS_PENDING: 0, SHIPMENT_READY: 18, SHIPMENT_WAREHOUSE_WORKING: 31, DISPATCH_STALLED: 3, CANCEL_STALLED: 0, MISSING_OPEN: 1, DUE_SOON: 6, CUTOFF_MISSED: 2 },
   stallHours: { dispatch: 24, cancel: 4 }, dueSoonHours: 24, shipCutoff: { time: "14:00", passed: true, shipmentWorkDay: true }, trend: trend(14),
-  recon: [{ reconciliationRunId: 9, typeCd: "INTERNAL_RECONCILIATION_COMMITMENT", reconciliationDt: "2026-12-25", statusCd: "COMPLETED", outcomeCd: "MATCHED", differenceCnt: 0, newExceptionCnt: 0, startedAt: "2026-12-26T01:00:00" }],
+  recon: [{ reconciliationRunId: 9, typeCd: "INTERNAL_RECONCILIATION_COMMITMENT", reconciliationDt: "2026-12-25", statusCd: "COMPLETED", outcomeCd: "MATCHED", differenceCnt: 0, newExceptionCnt: 0, startedAt: "2026-12-26T01:00:00" }, ...["INBOUND_PLAN", "TRANSFER", "FREEBIE"].map((k, i) => ({ reconciliationRunId: 8 - i, typeCd: `INTERNAL_RECONCILIATION_${k}`, reconciliationDt: "2026-12-25", statusCd: "COMPLETED", outcomeCd: "MATCHED", differenceCnt: 0, newExceptionCnt: 0, startedAt: "2026-12-26T01:00:00" }))],   // 날마다 도는 넷 (InventoryReconService)
 };
 const share = (l: [string, string, number][]) => l.map(([key, name, available]) => ({ key, name, available, skuCnt: 10 }));
 const FULL = { ...OLD, trendDays: 14, todo: { ...OLD.todo, OVERDUE: 5 }, stages: { ready: 18, working: 22, awaitingDispatch: 9 }, shortageCnt: 27,
