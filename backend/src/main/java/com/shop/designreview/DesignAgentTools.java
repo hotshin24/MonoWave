@@ -109,7 +109,7 @@ public class DesignAgentTools {
 
     /** 표 하나의 칸, 외래 키, 색인, 검사 규칙. 이 서버가 지금 쓰는 DB의 구조라 문서가 아니라 실제다 */
     private AiTool tableFacts() {
-        return new AiTool("table_facts", "표 하나의 실제 구조. rows는 칸(kind=COLUMN), 외래 키(FK), 색인(INDEX), 검사 규칙(CHECK)이고 meaning은 설계의 설명이다. 이 서버의 DB에서 읽는다. 이름이 정확하지 않으면 이름이나 뜻이 비슷한 표를 kind=TABLE로 준다",
+        return new AiTool("table_facts", "표 하나의 실제 구조. 표와 칸이 지금 어떻게 생겼는지, 무엇과 이어지는지 볼 때 쓴다. rows는 칸(kind=COLUMN), 외래 키(FK), 색인(INDEX), 검사 규칙(CHECK)이고 meaning은 설계의 설명이다. 이 서버의 DB에서 읽는다. 이름을 모르면 이름의 일부로 찾는다. 그러면 비슷한 표를 kind=TABLE로 준다",
                 List.of(Param.no("table", "표의 이름이나 그 일부. 영문 대문자", true, TABLE)), MENU, Scope.NONE, true, Set.of("kind", "name", "shape", "nullable", "meaning", "refersTo", "table", "label", "columnCnt"), 200, c -> {
             String name = c.code("table");
             // 뺀 표와 없는 표에 똑같이 답한다. 없다고만 하면 거짓이 되고, 뺐다고 하면 무언가 있다는 것이 드러난다
@@ -135,7 +135,7 @@ public class DesignAgentTools {
     }
 
     private AiTool findings() {
-        return new AiTool("find_findings", "규칙 검사가 문서, DDL, 정책값을 견준 결과. summary는 조건에 맞는 전체를 결과마다 센 수. MISMATCH는 다름, KNOWN은 알고 둔 차이, NOT_CHECKED는 견주지 못함, ERROR는 검사가 돌지 못함. 뒤의 둘은 맞음이 아니다",
+        return new AiTool("find_findings", "규칙 검사가 문서, DDL, 정책값을 견준 결과. 서로 다른 곳을 물을 때 쓴다. summary는 조건에 맞는 전체를 결과마다 센 수. MISMATCH는 다름, KNOWN은 알고 둔 차이, NOT_CHECKED는 견주지 못함, ERROR는 검사가 돌지 못함. 뒤의 둘은 맞음이 아니다",
                 List.of(Param.no("table", "표의 이름", false, TABLE), Param.code("domain", "업무 영역", false, Set.copyOf(DesignReviewService.DOMAINS)), Param.code("area", "검사한 영역", false, ReviewFiles.AREAS),
                         Param.code("result", "결과. 없으면 맞음을 뺀 전부", false, Set.of("MISMATCH", "KNOWN", "NOT_CHECKED", "ERROR"))), MENU, Scope.NONE, true,
                 Set.of("id", "area", "table", "column", "item", "result", "designStatus", "foundBy", "note", "evidence", "path", "line", "matchCnt", "mismatchCnt", "knownCnt", "notCheckedCnt", "errorCnt"), 20, c -> {
@@ -172,7 +172,7 @@ public class DesignAgentTools {
 
     /** 이번 질문에서 다른 도구가 준 자리만 연다. 경로를 지어내면 거절한다 */
     private AiTool readCode() {
-        return new AiTool("read_code", "소스 파일의 한 곳. 이번 질문에서 find_findings나 usages가 준 path만 열 수 있다. 한 질문에 모두 " + CODE_LINES + "줄까지",
+        return new AiTool("read_code", "소스 파일의 한 곳. 자리만으로 답하기 모자랄 때 읽는다. 이번 질문에서 find_findings나 usages가 준 path만 열 수 있다. 한 질문에 모두 " + CODE_LINES + "줄까지",
                 List.of(Param.no("path", "앞의 도구가 준 path 그대로", true, "[A-Za-z0-9_./-]{5,200}"), Param.number("line", "가운데에 둘 줄 번호", true, 1, 100_000)), MENU, Scope.NONE, true, Set.of("line", "text"), CODE_LINES, c -> {
             String path = c.code("path");
             Seen s = seen(c, null);

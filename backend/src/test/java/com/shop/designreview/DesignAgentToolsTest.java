@@ -67,6 +67,14 @@ class DesignAgentToolsTest {
     }
 
     @Test
+    @DisplayName("지시문은 가장 좁게 연 서버(설계 기록만)에서도 받는 도구만 말한다. 받지 않을 수 있는 도구의 쓰는 법은 그 도구의 설명에만 있다")
+    void promptNamesOnlyGivenTools() {
+        String text = AgentTexts.system("DESIGN_DOC");
+        List<String> given = tools(true, true, "DOCS").all().stream().map(AiTool::name).toList(), all = tools(true, true).all().stream().map(AiTool::name).toList();
+        assertThat(all).filteredOn(text::contains).containsExactlyElementsOf(given);
+    }
+
+    @Test
     @DisplayName("색인이 없거나 깨졌거나 운영 환경이면 도우미가 없고 서버는 뜬다. 공개하지 않는 결함의 목록이 없으면 결함과 코드의 자리를 내지 않는다")
     void closedByDefault() throws Exception {
         assertThat(tools(false, true).ready()).isFalse();
