@@ -20,7 +20,7 @@ async function open(page: Page, unitValueAmt: number | null = 7000) {
   });
   await page.goto(`${CUSTOMER}/account/orders/O1/return`);
   await page.getByRole("checkbox", { name: /Gift test coat/ }).check();
-  await page.getByRole("combobox", { name: "Reason", exact: true }).click();
+  await page.getByRole("combobox", { name: /^Reason/ }).click();
   await page.getByRole("option", { name: "Changed my mind", exact: true }).click();
   return { saved: () => saved, posts: () => posts, reads: () => reads };
 }
