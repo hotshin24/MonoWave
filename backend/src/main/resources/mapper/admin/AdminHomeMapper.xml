@@ -98,4 +98,55 @@
     <select id="countFailedSends" resultType="long">
         SELECT COUNT(*) <include refid="finalFailed"/>
     </select>
+
+    <!-- 운영 도우미의 현황 도구. 끝난 출고는 수백만 건이라 상태 색인으로 끝나지 않은 것만 센다 -->
+    <sql id="inWarehouses"><if test="warehouseIds != null">AND <foreach collection="warehouseIds" item="id" open="x.WAREHOUSE_ID IN (" separator="," close=")">#{id}</foreach></if></sql>
+
+    <select id="countOrdersByStatus" resultType="java.util.LinkedHashMap">
+        SELECT x.ORDER_STATUS_CD, COUNT(*) AS CNT FROM ORD_ORDER x
+        <if test="from != null">WHERE x.ORDERED_AT &gt;= #{from} AND x.ORDERED_AT &lt; #{to}</if>
+         GROUP BY x.ORDER_STATUS_CD ORDER BY CNT DESC, x.ORDER_STATUS_CD
+    </select>
+
+    <select id="countOpenShipments" resultType="java.util.LinkedHashMap">
+        SELECT x.SHIPMENT_STATUS_CD, COUNT(*) AS CNT,
+               COALESCE(SUM(EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = x.SHIPMENT_ID AND w.EXPECTED_DELIVERY_DT &lt; #{today}
+                                       AND w.SHIPMENT_WAYBILL_STATUS_CD NOT IN ('INVOICE_CANCELED', 'DELIVERED', 'COURIER_RETURNED', 'LOST'))), 0) AS LATE_CNT
+          FROM DLV_SHIPMENT x
+         WHERE x.SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'COURIER_RETURNING')
+           <include refid="inWarehouses"/>
+         GROUP BY x.SHIPMENT_STATUS_CD ORDER BY CNT DESC, x.SHIPMENT_STATUS_CD
+    </select>
+
+    <select id="sumStockByWarehouse" resultType="java.util.LinkedHashMap">
+        SELECT w.WAREHOUSE_NM, COUNT(*) AS SKU_CNT, COALESCE(SUM(x.GENERAL_ORDERABLE_QTY = 0), 0) AS SOLD_OUT_CNT, COALESCE(SUM(x.NORMAL_QTY), 0) AS NORMAL_QTY,
+               COALESCE(SUM(x.RESERVED_QTY), 0) AS RESERVED_QTY, COALESCE(SUM(x.ALLOCATED_QTY), 0) AS ALLOCATED_QTY, COALESCE(SUM(x.GENERAL_ORDERABLE_QTY), 0) AS ORDERABLE_QTY
+          FROM INV_STOCK x JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = x.WAREHOUSE_ID
+         <if test="styleNo != null">JOIN PRD_SKU k ON k.SKU_ID = x.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID</if>
+         WHERE w.USE_YN = 'Y' <if test="styleNo != null">AND s.STYLE_NO = #{styleNo}</if>
+           <include refid="inWarehouses"/>
+         GROUP BY w.WAREHOUSE_ID, w.WAREHOUSE_NM ORDER BY w.WAREHOUSE_ID
+    </select>
+
+    <select id="findSellingShort" resultType="java.util.LinkedHashMap">
+        SELECT s.STYLE_NO, s.STYLE_NM, c.COLOR_DISPLAY_NM, k.SIZE_CD, z.SOLD_QTY, z.ORDERABLE_QTY, z.TOTAL_CNT
+          FROM (SELECT q.SKU_ID, q.SOLD_QTY, COALESCE(SUM(x.GENERAL_ORDERABLE_QTY), 0) AS ORDERABLE_QTY, COUNT(*) OVER () AS TOTAL_CNT
+                  FROM (SELECT SKU_ID, SUM(ORDER_QTY) AS SOLD_QTY FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SKU_ID HAVING SUM(ORDER_QTY) &gt; 0) q
+                  JOIN INV_STOCK x ON x.SKU_ID = q.SKU_ID <include refid="inWarehouses"/>
+                 GROUP BY q.SKU_ID, q.SOLD_QTY HAVING COALESCE(SUM(x.GENERAL_ORDERABLE_QTY), 0) &lt; q.SOLD_QTY) z
+          JOIN PRD_SKU k ON k.SKU_ID = z.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         ORDER BY z.SOLD_QTY DESC, z.ORDERABLE_QTY, z.SKU_ID LIMIT #{limit}
+    </select>
+
+    <select id="countOpenRefunds" resultType="java.util.LinkedHashMap">
+        SELECT x.REFUND_REQUEST_STATUS_CD, COUNT(*) AS CNT, COALESCE(SUM(x.REFUND_DUE_DT &lt; #{today}), 0) AS LATE_CNT,
+               COALESCE(SUM(x.REFUND_TOTAL_AMT - x.PAYMENT_REFUND_COMPLETED_AMT - x.POINT_RESTORE_COMPLETED_AMT - x.DEPOSIT_RESTORE_COMPLETED_AMT), 0) AS LEFT_AMT
+          FROM PAY_REFUND_REQUEST x WHERE x.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
+         GROUP BY x.REFUND_REQUEST_STATUS_CD ORDER BY CNT DESC, x.REFUND_REQUEST_STATUS_CD
+    </select>
+
+    <select id="countInquiries" resultType="java.util.LinkedHashMap">
+        SELECT x.INQUIRY_STATUS_CD, COUNT(*) AS CNT, COALESCE(SUM(x.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND x.DUE_AT &lt; #{now}), 0) AS LATE_CNT
+          FROM CLM_INQUIRY x GROUP BY x.INQUIRY_STATUS_CD ORDER BY CNT DESC, x.INQUIRY_STATUS_CD
+    </select>
 </mapper>

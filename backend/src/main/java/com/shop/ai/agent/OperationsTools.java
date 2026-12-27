@@ -76,7 +76,8 @@ public class OperationsTools {
     static Param limit() { return Param.number("limit", "줄 수", false, 1, MAX_ROWS); }
 
     public List<AiTool> all() {
-        return List.of(todo(), supplyDeadlines(), stalls(), holds(), paymentExceptions(), stockSearch());
+        return List.of(todo(), supplyDeadlines(), stalls(), holds(), paymentExceptions(), stockSearch(),
+                orderStatus(), openShipments(), warehouseStock(), sellingShort(), openRefunds(), inquiryStatus());
     }
 
     private AiTool todo() {
@@ -160,6 +161,72 @@ public class OperationsTools {
     }
 
     private static final int WHOLE = 500;
+
+    // ---- 현황 도구: "지금 몇 건인가"에 답하는 건수와 합계. 합계(summary)는 줄을 더한 값이라 모델이 더하지 않는다
+
+    private AiTool orderStatus() {
+        return new AiTool("order_status", "주문을 지금 상태로 나눈 건수. 날짜를 주지 않으면 지금까지의 모든 주문, 주면 그 기간에 들어온 주문", List.of(Param.date("from", "주문일 시작", false), Param.date("to", "주문일 끝", false)),
+                "ORD_ORDER", Scope.NONE, true, Set.of("status", "count", "total"), MAX_ROWS, c -> {
+            boolean all = c.date("from") == null && c.date("to") == null;
+            ToolKit.Period p = all ? null : ToolKit.period(c, home.today(), 366);
+            List<Map<String, Object>> rows = home.orderStatuses(all ? null : p.from(), all ? null : p.to()).stream()
+                    .map(m -> row("status", ToolKit.name(codes, "ORDER_STATUS", m.get("ORDER_STATUS_CD")), "count", ToolKit.num(m.get("CNT")))).toList();
+            Map<String, Object> cond = all ? row("period", "전체") : row("from", p.from(), "to", p.to());
+            cond.put("note", "상태는 지금 상태다. 들어온 날의 상태가 아니다.");
+            return new Rows(rows, rows.size(), row("total", total(rows, "count")), cond);
+        });
+    }
+
+    private AiTool openShipments() {
+        return new AiTool("open_shipments", "아직 끝나지 않은 출고를 상태로 나눈 건수와, 그 가운데 도착 예정일이 지난 건수(lateCnt)", List.of(), "DLV_SHIPMENT", Scope.WAREHOUSE, true, Set.of("status", "count", "lateCnt", "total"), MAX_ROWS, c -> {
+            List<Map<String, Object>> rows = home.openShipments(c.warehouses().forService()).stream()
+                    .map(m -> row("status", ToolKit.name(codes, "SHIPMENT_STATUS", m.get("SHIPMENT_STATUS_CD")), "count", ToolKit.num(m.get("CNT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "배송 완료, 취소, 분실로 끝난 출고는 세지 않았다. 도착 예정일이 지났다는 것만 알 수 있고 늦은 원인은 이 자료에 없다."));
+        });
+    }
+
+    private AiTool warehouseStock() {
+        return new AiTool("warehouse_stock", "창고별 재고 합계: SKU 수, 주문 가능 수량이 0인 SKU 수(soldOutCnt), 정상, 예약, 할당, 일반 주문 가능. 품번을 주면 그 상품만. 어느 창고에 남았는지 볼 때 쓴다", List.of(ToolKit.styleNo(false)),
+                "INV_STOCK", Scope.WAREHOUSE, true, Set.of("warehouse", "skuCnt", "soldOutCnt", "normalQty", "reservedQty", "allocatedQty", "orderableQty"), MAX_ROWS, c -> {
+            List<Map<String, Object>> rows = home.stockByWarehouse(c.code("styleNo"), c.warehouses().forService()).stream()
+                    .map(m -> row("warehouse", m.get("WAREHOUSE_NM"), "skuCnt", ToolKit.num(m.get("SKU_CNT")), "soldOutCnt", ToolKit.num(m.get("SOLD_OUT_CNT")), "normalQty", ToolKit.num(m.get("NORMAL_QTY")),
+                            "reservedQty", ToolKit.num(m.get("RESERVED_QTY")), "allocatedQty", ToolKit.num(m.get("ALLOCATED_QTY")), "orderableQty", ToolKit.num(m.get("ORDERABLE_QTY")))).toList();
+            Map<String, Object> sum = new LinkedHashMap<>();
+            for (String k : List.of("normalQty", "reservedQty", "allocatedQty", "orderableQty")) sum.put(k, total(rows, k));
+            return new Rows(rows, rows.size(), sum, row("styleNo", c.code("styleNo") == null ? "전체" : c.code("styleNo"),
+                    "note", "SKU 수는 창고마다 센 것이라 더하지 않는다. 한 창고에서 0이어도 다른 창고에 남아 있으면 품절이 아니다."));
+        });
+    }
+
+    private AiTool sellingShort() {
+        return new AiTool("selling_short", "잘 팔리는데 재고가 모자란 상품: 기간에 팔린 수량(soldQty)보다 지금 주문 가능 수량(orderableQty, 볼 수 있는 창고의 합)이 적은 사이즈를 많이 팔린 순으로",
+                List.of(Param.number("days", "어제까지 며칠의 판매 (없으면 7)", false, 1, 31), limit()), "INV_STOCK", Scope.WAREHOUSE, true,
+                Set.of("styleNo", "styleNm", "color", "size", "soldQty", "orderableQty"), MAX_ROWS, c -> {
+            java.time.LocalDate to = home.today().minusDays(1), from = to.minusDays(c.number("days", 7) - 1L);
+            List<Map<String, Object>> found = home.sellingShort(((AiSubject.Admin) c.subject()).adminUserId(), from, to, c.warehouses().forService(), c.number("limit", MAX_ROWS));
+            if (found == null) throw new AiTool.NotPermitted();
+            return new Rows(found.stream().map(m -> row("styleNo", m.get("STYLE_NO"), "styleNm", m.get("STYLE_NM"), "color", m.get("COLOR_DISPLAY_NM"), "size", m.get("SIZE_CD"),
+                    "soldQty", ToolKit.num(m.get("SOLD_QTY")), "orderableQty", ToolKit.num(m.get("ORDERABLE_QTY")))).toList(), found.isEmpty() ? 0 : ToolKit.num(found.getFirst().get("TOTAL_CNT")), Map.of(),
+                    row("from", from, "to", to, "note", "판매 수량은 결제된 수량이고 취소와 반품을 빼지 않았다. 앞으로 팔릴 수량이나 입고 예정은 이 자료에 없다."));
+        }).withOwnMenus(Set.of("SYS_STAT_PRODUCT"));
+    }
+
+    private AiTool openRefunds() {
+        return new AiTool("open_refunds", "아직 끝나지 않은 환불 요청을 상태로 나눈 건수, 아직 돌려주지 않은 금액(leftAmt), 환불 기한이 지난 건수(lateCnt)", List.of(), "PAY_PAYMENT", Scope.NONE, true, Set.of("status", "count", "leftAmt", "lateCnt", "total"), MAX_ROWS, c -> {
+            List<Map<String, Object>> rows = home.openRefunds().stream().map(m -> row("status", ToolKit.name(codes, "REFUND_REQUEST_STATUS", m.get("REFUND_REQUEST_STATUS_CD")), "count", ToolKit.num(m.get("CNT")),
+                    "leftAmt", ToolKit.won(m.get("LEFT_AMT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "leftAmt", total(rows, "leftAmt"), "lateCnt", total(rows, "lateCnt")));
+        });
+    }
+
+    private AiTool inquiryStatus() {
+        return new AiTool("inquiry_status", "고객 문의를 상태로 나눈 건수와 답변 기한이 지난 건수(lateCnt). 문의 내용은 주지 않는다", List.of(), "CLM_INQUIRY", Scope.NONE, true, Set.of("status", "count", "lateCnt", "total"), MAX_ROWS, c -> {
+            List<Map<String, Object>> rows = home.inquiryStatuses().stream().map(m -> row("status", ToolKit.name(codes, "INQUIRY_STATUS", m.get("INQUIRY_STATUS_CD")), "count", ToolKit.num(m.get("CNT")), "lateCnt", ToolKit.num(m.get("LATE_CNT")))).toList();
+            return new Rows(rows, rows.size(), row("total", total(rows, "count"), "lateCnt", total(rows, "lateCnt")), row("note", "기한이 지난 건수는 아직 답하지 않은 문의만 센다."));
+        });
+    }
+
+    private static long total(List<Map<String, Object>> rows, String key) { return rows.stream().mapToLong(m -> ToolKit.num(m.get(key))).sum(); }
 
     private static String reason(String code) { return SupplyDeadlineService.REASONS.getOrDefault(code, code); }
 

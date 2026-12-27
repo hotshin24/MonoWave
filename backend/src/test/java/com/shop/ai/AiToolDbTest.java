@@ -295,6 +295,59 @@ class AiToolDbTest {
         assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).summary()).containsOnlyKeys("refundCnt", "refundAmt");
     }
 
+    private long n(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
+
+    private static long sum(Outcome o, String key) { return ((Number) o.summary().get(key)).longValue(); }
+
+    @Test
+    @DisplayName("현황 도구의 건수와 합계 = 원본을 따로 센 값. 바뀐 자료가 다음 조회에 바로 보인다")
+    void statusTools() {
+        Outcome o = call(root, "order_status");
+        assertThat(sum(o, "total")).isEqualTo(n("SELECT COUNT(*) FROM ORD_ORDER")).isPositive();
+        Outcome day = call(root, tools, "order_status", Map.of("from", "2026-11-30", "to", "2026-12-01"));
+        assertThat(sum(day, "total")).isEqualTo(n("SELECT COUNT(*) FROM ORD_ORDER WHERE DATE(ORDERED_AT) BETWEEN '2026-11-30' AND '2026-12-01'"));
+        assertThat(call(root, tools, "order_status", Map.of("from", "2026-12-05", "to", "2026-12-01")).denial()).isEqualTo(Denial.ARGUMENT);
+
+        Outcome w = call(root, "warehouse_stock");
+        assertThat(sum(w, "normalQty")).isEqualTo(n("SELECT SUM(NORMAL_QTY) FROM INV_STOCK"));
+        assertThat(sum(w, "orderableQty")).isEqualTo(n("SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK"));
+        assertThat(call(ich, "warehouse_stock").rows()).singleElement().satisfies(r -> assertThat(((Number) r.get("normalQty")).longValue()).isEqualTo(n("SELECT SUM(NORMAL_QTY) FROM INV_STOCK WHERE WAREHOUSE_ID = 1")));
+
+        assertThat(sum(call(root, "open_refunds"), "total")).isEqualTo(n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'"));
+        assertThat(sum(call(root, "inquiry_status"), "total")).isEqualTo(n("SELECT COUNT(*) FROM CLM_INQUIRY"));
+
+        String open = "SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'COURIER_RETURNING')";
+        Outcome s = call(root, "open_shipments");
+        assertThat(sum(s, "total")).isEqualTo(n(open)).isPositive();
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT SHIPMENT_WAYBILL_ID, EXPECTED_DELIVERY_DT FROM DLV_SHIPMENT_WAYBILL");
+        try {
+            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET EXPECTED_DELIVERY_DT = '2026-12-05'");
+            assertThat(sum(call(root, "open_shipments"), "lateCnt")).as("오늘은 12-06").isPositive();
+            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET EXPECTED_DELIVERY_DT = '2026-12-06'");
+            assertThat(sum(call(root, "open_shipments"), "lateCnt")).isZero();
+        } finally {
+            for (Map<String, Object> b : before) jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET EXPECTED_DELIVERY_DT = ? WHERE SHIPMENT_WAYBILL_ID = ?", b.get("EXPECTED_DELIVERY_DT"), b.get("SHIPMENT_WAYBILL_ID"));
+        }
+    }
+
+    @Test
+    @DisplayName("모자란 재고: 담당 창고의 합으로 견주고, 팔린 만큼 남아 있으면 나오지 않고, 상품 통계 권한이 없으면 권한 거절")
+    void sellingShort() {
+        long sku = n("SELECT MIN(SKU_ID) FROM INV_STOCK st WHERE WAREHOUSE_ID = 1 AND NOT EXISTS (SELECT 1 FROM PRD_SKU_SALES_DAILY_STAT x WHERE x.SKU_ID = st.SKU_ID)"), left = n("SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK WHERE SKU_ID = ?", sku);
+        String add = "INSERT INTO PRD_SKU_SALES_DAILY_STAT (SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT, AGGREGATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT ?, k.SKU_ID, c.STYLE_ID, c.STYLE_COLOR_ID, ?, 1000, ?, 'BATCH', 'TEST' FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE k.SKU_ID = ?";
+        String no = jdbc.queryForObject("SELECT s.STYLE_NO FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE k.SKU_ID = ?", String.class, sku);
+        try {
+            jdbc.update(add, "2026-12-05", left + 1, NOW, sku);
+            assertThat(call(root, "selling_short").rows()).anySatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("soldQty", left + 1).containsEntry("orderableQty", left));
+            jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_QTY = ? WHERE CREATED_BY = 'TEST'", Math.max(left, 1));
+            if (left > 0) assertThat(call(root, "selling_short").rows()).noneSatisfy(r -> assertThat(r).containsEntry("styleNo", no).containsEntry("orderableQty", left));
+            assertThat(call(ich, "selling_short").denial()).as("물류는 상품 통계를 볼 수 없다").isEqualTo(Denial.PERMISSION);
+        } finally {
+            jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE CREATED_BY = 'TEST'");
+        }
+    }
+
     @Test
     @DisplayName("재고 도구: 이천 담당에게는 이천 행만, 전체 담당에게는 모든 창고. 합계는 줄이 아니라 조건 전체의 합")
     void stockScope() {

@@ -120,6 +120,28 @@ public class AdminHomeService {
         return queries.countShipments(s, scopes);
     }
 
+    // ---- 운영 도우미의 현황 도구가 읽는 것. 메뉴 권한과 담당 창고는 도구의 관문이 먼저 본다. warehouseIds가 null이면 전체
+
+    public List<Map<String, Object>> orderStatuses(LocalDate from, LocalDate to) {
+        return mapper.countOrdersByStatus(from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay());
+    }
+
+    public List<Map<String, Object>> openShipments(List<Long> warehouseIds) { return mapper.countOpenShipments(LocalDate.now(clock), warehouseIds); }
+
+    public List<Map<String, Object>> stockByWarehouse(String styleNo, List<Long> warehouseIds) { return mapper.sumStockByWarehouse(styleNo, warehouseIds); }
+
+    /** 판매량은 상품 통계 권한이 따로 있어야 보인다. 없으면 null */
+    public List<Map<String, Object>> sellingShort(long adminUserId, LocalDate from, LocalDate to, List<Long> warehouseIds, int limit) {
+        return authz.permissions(adminUserId).contains("SYS_STAT_PRODUCT:READ") ? mapper.findSellingShort(from, to, warehouseIds, limit) : null;
+    }
+
+    public List<Map<String, Object>> openRefunds() { return mapper.countOpenRefunds(LocalDate.now(clock)); }
+
+    public List<Map<String, Object>> inquiryStatuses() { return mapper.countInquiries(LocalDateTime.now(clock)); }
+
+    /** 도구가 "오늘"을 이 서비스와 같은 시계로 */
+    public LocalDate today() { return LocalDate.now(clock); }
+
     /** 날짜별 주문 처리 건수, 오늘까지 days일 (오래된 날짜부터, 건이 없는 날도 0으로) */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> orderFlow(int days) {

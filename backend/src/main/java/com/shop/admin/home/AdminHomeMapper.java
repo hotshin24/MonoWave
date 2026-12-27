@@ -29,6 +29,26 @@ public interface AdminHomeMapper {
 
     long countFailedSends(@Param("from") LocalDateTime from);
 
+    // ---- 운영 도우미의 현황 도구 (OperationsTools). 건수와 합계만 주고 번호와 사람을 고르지 않는다
+
+    /** 주문 상태별 건수. 기간은 주문 일시이고 없으면 모든 주문 */
+    List<Map<String, Object>> countOrdersByStatus(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** 끝나지 않은 출고의 상태별 건수와, 그 가운데 도착 예정일이 지난 건수. 끝난 출고(배송 완료 등)는 세지 않는다 */
+    List<Map<String, Object>> countOpenShipments(@Param("today") LocalDate today, @Param("warehouseIds") List<Long> warehouseIds);
+
+    /** 창고별 재고 합계. styleNo가 있으면 그 상품만 */
+    List<Map<String, Object>> sumStockByWarehouse(@Param("styleNo") String styleNo, @Param("warehouseIds") List<Long> warehouseIds);
+
+    /** 기간에 팔린 수량보다 지금 주문 가능 수량(담당 창고의 합)이 적은 SKU를 많이 팔린 순으로 */
+    List<Map<String, Object>> findSellingShort(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("warehouseIds") List<Long> warehouseIds, @Param("limit") int limit);
+
+    /** 끝나지 않은 환불 요청의 상태별 건수, 아직 돌려주지 않은 금액, 기한이 지난 건수 */
+    List<Map<String, Object>> countOpenRefunds(@Param("today") LocalDate today);
+
+    /** 문의 상태별 건수와 답변 기한이 지난 건수. 제목과 내용은 읽지 않는다 */
+    List<Map<String, Object>> countInquiries(@Param("now") LocalDateTime now);
+
     /** 지금 효력 있는 역할 이름 (홈 "내 정보") */
     String roleNames(@Param("adminUserId") long adminUserId);
 }

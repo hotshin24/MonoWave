@@ -71,7 +71,7 @@ class AiCatalogTest {
         assertThat(all.values().stream().filter(AiDefinition::noFreeText)).extracting(AiDefinition::code).containsExactly("SIZE_HELPER");
         assertThat(all.get("SIZE_HELPER").topics()).containsOnlyKeys("FIT", "FABRIC", "HOW_TO_MEASURE", "MODEL").allSatisfy((k, v) -> assertThat(v).doesNotContainPattern("(?i)\\b(?:my|me|i|your?)\\b"));
         assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
-        assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
+        assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(13);
         assertThat(AiCatalog.step("product_info", false) + AiCatalog.step("?", false)).doesNotContainPattern("[가-힣]");
     }
 }
