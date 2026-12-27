@@ -5,3 +5,23 @@
   line-height: 18px;
   color: var(--c-text-sub);
 }
+
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: var(--sp10);
+  vertical-align: -0.1em;
+  border: 2px solid var(--c-line);
+  border-top-color: var(--c-text-sub);
+  border-radius: 50%;
+  animation: loading-turn 0.9s linear infinite;
+}
+
+@keyframes loading-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}

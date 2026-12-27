@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { chartValues } from "../../lib/statReadability";
 import { StatCoverage } from "./StatCoverage";
 import { Fragment, useState } from "react";
@@ -61,6 +62,7 @@ export function SalesStatPage() {
       <StatForm keys={KEYS} defaults={defaults} hint="최대 366일" busy={q.isFetching}
         extra={(v, set) => <SelectField label="판매 채널" value={v.channel ?? ""} onChange={(x) => set("channel", x)} list={SALES_CHANNEL} empty="전체" />}
         tools={can(me, "SYS_STAT_SALES", "EXPORT") ? <ExcelExportButton path="/api/admin/stats/sales/export" query={query} /> : null} />
+      {q.isFetching && <Loading />}
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
         <>

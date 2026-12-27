@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { ScrollTable } from "../../components/ui/ScrollTable";
 import { StatCoverage } from "./StatCoverage";
 import { Link } from "react-router";
@@ -51,6 +52,7 @@ export function ProductStatPage() {
           </>
         )}
         tools={can(me, "SYS_STAT_PRODUCT", "EXPORT") ? <ExcelExportButton path="/api/admin/stats/products/export" query={query} /> : null} />
+      {q.isFetching && <Loading />}
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
         <>

@@ -30,7 +30,13 @@ export function DonutChart({ showTable = true, title, parts, format, centerForma
     if (v >= total) return `M ${p(R, a0)} A ${R} ${R} 0 1 1 ${p(R, a0 + Math.PI)} A ${R} ${R} 0 1 1 ${p(R, a0)} M ${p(r, a0)} A ${r} ${r} 0 1 0 ${p(r, a0 + Math.PI)} A ${r} ${r} 0 1 0 ${p(r, a0)} Z`;
     return `M ${p(R, a0)} A ${R} ${R} 0 ${big} 1 ${p(R, a1)} L ${p(r, a1)} A ${r} ${r} 0 ${big} 0 ${p(r, a0)} Z`;
   };
-  const pct = (v: number) => (total ? `${((v / total) * 100).toFixed(1)}%` : "-");
+  const pct = (v: number) => {
+    if (!total) return "-";
+    const share = (v / total) * 100;
+    if (share > 0 && share < 0.1) return "0.1% 미만";
+    if (share < 100 && share.toFixed(1) === "100.0") return "99.9% 초과";
+    return `${share.toFixed(1)}%`;
+  };
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.caption}>{title}</figcaption>

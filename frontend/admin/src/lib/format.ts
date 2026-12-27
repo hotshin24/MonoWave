@@ -4,8 +4,9 @@ export function won(n: unknown): string {
   return typeof n === "number" ? `${n.toLocaleString("ko-KR")}원` : "-";
 }
 
-/** 그래프 세로축 눈금용 짧은 금액: 1억 이상 "1.2억", 1만 이상 "350만"  */
+/** 그래프 눈금용 금액: 조·억·만 단위. 표와 상세의 원 단위 값은 won으로 유지한다. */
 export function shortWon(n: number): string {
+  if (Math.abs(n) >= 1e12) return `${(n / 1e12).toFixed(1)}조`;
   if (Math.abs(n) >= 1e8) return `${(n / 1e8).toFixed(1)}억`;
   if (Math.abs(n) >= 1e4) return `${Math.round(n / 1e4)}만`;
   return num(n);

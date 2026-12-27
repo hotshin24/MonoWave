@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Pagination } from "../../components/ui/Pagination";
@@ -105,6 +106,7 @@ export function StockListPage() {
         </div>
       </form>
 
+      {isFetching && <Loading />}
       {(error ?? excel.error ?? opt.error) && (
         <p className={form.alert} role="alert">
           {errorText(error ?? excel.error ?? opt.error)}
