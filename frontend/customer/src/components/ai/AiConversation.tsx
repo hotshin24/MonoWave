@@ -5,7 +5,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
 import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText, SIZE_ENABLED } from "@/lib/ai";
-import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
+import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiApi, type AiContext, type AiFollow, type AiTurn, type TurnStore } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
@@ -21,14 +21,14 @@ const MAX_QUESTION = 1000;
 export type AnswerView = { turn: AiTurn; answer: AiAnswer<ProductCardData>; partial: boolean; /** 마지막 답이고 도는 질문이 없을 때만 이어서 누를 수 있다 */ active: boolean; ask: (question: string, follow?: AiFollow) => void };
 
 /**
- * intro: 첫 질문 전에 예시 대신 보일 폼. compose: 있으면 대화 대신 이것만 보인다(사진 고르기). render: 그 도우미만의 답.
+ * intro: 첫 질문 전에 예시 대신 보일 폼. store·api: 대화를 다른 곳에 둘 때 (사진 검색은 메모리). onReset: "Start over"를 누르면 대화 대신 이것을 부른다. render: 그 도우미만의 답.
  * lead: 상품 찾기 모양의 답에서 상품들 맨 앞에 놓을 것 (사진 검색의 고객 사진).
  */
-export function AiConversation({ agentCd, label, placeholder, examples = [], context, intro, compose, render, lead }: {
+export function AiConversation({ agentCd, label, placeholder, examples = [], context, intro, api = aiApi, store, onReset, render, lead }: {
   agentCd: string; label: string; placeholder: string; examples?: string[]; context?: AiContext;
-  intro?: (ask: (question: string) => void) => ReactNode; compose?: (send: (question: string, follow: AiFollow) => void) => ReactNode; render?: (v: AnswerView) => ReactNode; lead?: (t: AiTurn) => ReactNode;
+  intro?: (ask: (question: string) => void) => ReactNode; api?: AiApi; store?: TurnStore; onReset?: () => void; render?: (v: AnswerView) => ReactNode; lead?: (t: AiTurn) => ReactNode;
 }) {
-  const c = useAiConversation(aiApi, agentCd, `${agentCd}.${context?.targetNo ?? ""}`);
+  const c = useAiConversation(api, agentCd, `${agentCd}.${context?.targetNo ?? ""}`, store);
   const [text, setText] = useState("");
   // 상품 찾기: 마지막으로 받은 상태 토큰. 더 보기와 조건을 바꾼 것까지 다음 질문에 이어진다. 메모리에만 둔다
   const token = useRef<{ turn: string; value: string } | undefined>(undefined);
@@ -47,7 +47,6 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
     }
   }
 
-  if (compose) return compose((q, f) => c.ask(q, undefined, f));
   return (
     <section className={styles.conversation} aria-label={label}>
       {c.turns.length === 0 && intro?.((q) => c.ask(q, context))}
@@ -108,7 +107,7 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
           {c.busy ? "Answering…" : "Send"}
         </button>
         {c.turns.length > 0 && !c.busy && (
-          <button type="button" className={styles.link} onClick={() => ((token.current = undefined), c.reset())}>
+          <button type="button" className={styles.link} onClick={() => ((token.current = undefined), onReset ? onReset() : c.reset())}>
             Start over
           </button>
         )}

@@ -123,7 +123,7 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
         </p>
       )}
       <p id="photo-note" className={form.notice}>
-        MONOWAVE doesn&apos;t store your photo. It leaves this page when you close this panel or reload. This is about MONOWAVE only, not our AI provider. <Link href="/privacy" className={ai.link}>Privacy notice</Link>
+        MONOWAVE doesn&apos;t store your photo. Your photo and its results stay on this page only while you look at products and come back. Both are removed when you close this panel, reload or sign out. This is about MONOWAVE only, not our AI provider. <Link href="/privacy" className={ai.link}>Privacy notice</Link>
       </p>
       {problem && (
         <p className={form.alert} role="alert">

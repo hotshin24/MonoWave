@@ -80,14 +80,6 @@
   font-weight: 700;
 }
 
-.lead .gone {
-  display: grid;
-  place-items: center;
-  min-height: 110px;
-  margin: 0;
-  background: var(--c-surface);
-}
-
 .lead small {
   font-size: var(--fs13);
 }
@@ -104,8 +96,7 @@
   }
 
   /* 상품 사진과 같은 4:5 */
-  .lead img,
-  .lead .gone {
+  .lead img {
     width: 100%;
     max-height: none;
     aspect-ratio: 4 / 5;

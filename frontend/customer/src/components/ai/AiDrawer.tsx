@@ -9,6 +9,7 @@ import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
 import { AGENT, AI_ENABLED, SIZE_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
+import { dropPhoto } from "@/lib/photoKept";
 import { FindPanel } from "./FindPanel";
 import { SizePanel } from "./SizePanel";
 import { StylistPanel } from "./StylistPanel";
@@ -45,12 +46,18 @@ export function AiDrawer() {
     shownAt.current = path;
   }, [path, closeAi]);
 
+  /** 고객이 닫음(Close, Esc, 휴대폰의 뒤로): 사진 검색의 사진과 결과도 지운다. 상품을 눌러 저절로 닫힐 때는 그 전에 open이 꺼지므로 남는다  */
+  const leave = () => {
+    dropPhoto();
+    closeAi();
+  };
+
   if (!AI_ENABLED) return null;
   return (
-    <dialog ref={ref} className={drawer.drawer} aria-labelledby="ai-title" onClose={closeAi}>
+    <dialog ref={ref} className={drawer.drawer} aria-labelledby="ai-title" onClose={() => (open ? leave() : closeAi())}>
       <div className={drawer.head}>
         <h2 id="ai-title">AI Studio</h2>
-        <button type="button" className={drawer.close} onClick={closeAi}>
+        <button type="button" className={drawer.close} onClick={leave}>
           Close
         </button>
       </div>

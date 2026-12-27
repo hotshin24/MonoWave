@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import form from "@/components/ui/Form.module.css";
 import button from "@/components/ui/Button.module.css";
 import { AGENT, PHOTO_AGENT, useAgents } from "@/lib/ai";
 import type { AiTurn } from "@/lib/aiRun";
 import { readImageFeatures } from "@/lib/aiExtras";
+import { dropPhoto, photoApi, photoTurns, startPhoto, usePhotoKept } from "@/lib/photoKept";
 import { fileProblem, PHOTO_TYPES, type PhotoProblem } from "@/lib/photo";
 import { AiConversation } from "./AiConversation";
 import { PHOTO_PROBLEMS, PhotoSearch } from "./PhotoSearch";
@@ -20,11 +21,7 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
   const [view, setView] = useState<"words" | "photo">(photoFirst ? "photo" : "words");
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<PhotoProblem | null>(null);
-  // 보낸 사진의 주소. 이 화면의 메모리에만 있고 서랍을 닫거나 새로고침하면 사라진다
-  const [hasSavedPhoto, setHasSavedPhoto] = useState(false);
-  useEffect(() => { setHasSavedPhoto(hasPhotoSearch()); }, []);
-  const [sent, setSent] = useState<string | null>(null);
-  useEffect(() => () => void (sent && URL.revokeObjectURL(sent)), [sent]);
+  const kept = usePhotoKept();   // 보낸 사진과 그 결과
 
   const choose = () => input.current?.click();
   function picked(f?: File) {
@@ -58,7 +55,7 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
             <button ref={opener} type="button" className={`${button.btn} ${button.line}`} onClick={choose}>
               Search with a photo
             </button>
-            {hasSavedPhoto && (
+            {kept.url && (
               <button type="button" className={ai.link} onClick={() => setView("photo")}>
                 See your last photo search
               </button>
@@ -71,8 +68,13 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
     );
   const close = () => {
     setFile(null);
-    if (!hasPhotoSearch()) setView("words");
+    if (!kept.url) setView("words");
     requestAnimationFrame(() => opener.current?.focus());
+  };
+  /** 사진과 결과를 모두 지우고 사진 고르기부터 */
+  const startOver = () => {
+    dropPhoto();
+    choose();
   };
   return (
     // data-wide: 넓은 화면에서 서랍을 넓힌다 (BagDrawer.module.css)
@@ -80,57 +82,47 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
       {picker}
       {!file && (
         <div className={styles.entry}>
-          <button type="button" className={`${button.btn} ${button.line}`} onClick={choose}>
-            {photoFirst && !sent && !hasSavedPhoto ? "Choose a photo" : "Choose another photo"}
+          <button type="button" className={`${button.btn} ${button.line}`} onClick={kept.url ? startOver : choose}>
+            {kept.url ? "New search" : "Choose a photo"}
           </button>
-          <button type="button" className={ai.link} onClick={() => { setHasSavedPhoto(hasPhotoSearch()); setView("words"); }}>
+          <button type="button" className={ai.link} onClick={() => setView("words")}>
             Search with words
           </button>
         </div>
       )}
       {alert}
-      <AiConversation
-        key="photo"
-        agentCd={PHOTO_AGENT}
-        label="Search with a photo"
-        placeholder="Cheaper? Another color?"
-        intro={() => <p>Choose a photo to start.</p>}
-        compose={
-          file
-            ? (send) => (
-                <PhotoSearch
-                  key={`${file.name}.${file.size}.${file.lastModified}`}
-                  file={file}
-                  onCancel={close}
-                  onSend={(question, image, url) => {
-                    send(question, { photo: { image, imageSendConfirmed: true } });
-                    setSent(url);
-                    setFile(null);
-                  }}
-                />
-              )
-            : undefined
-        }
-        lead={(t) => <PhotoLead turn={t} url={sent} />}
-      />
+      {file ? (
+        <PhotoSearch
+          key={`${file.name}.${file.size}.${file.lastModified}`}
+          file={file}
+          onCancel={close}
+          onSend={(question, image, url) => {
+            startPhoto(question, image, url);
+            setFile(null);
+          }}
+        />
+      ) : (
+        <AiConversation
+          key={kept.seq}
+          agentCd={PHOTO_AGENT}
+          api={photoApi}
+          store={photoTurns}
+          label="Search with a photo"
+          placeholder="Cheaper? Another color?"
+          intro={() => <p>Choose a photo to start.</p>}
+          onReset={startOver}
+          lead={(t) => <PhotoLead turn={t} url={kept.url} />}
+        />
+      )}
     </div>
   );
-}
-
-/** 이 탭에서 물은 사진 검색이 있는가. 사진이 아니라 실행 번호만 남아 있다 */
-function hasPhotoSearch() {
-  try {
-    return !!sessionStorage.getItem(`ai.${PHOTO_AGENT}.`);
-  } catch {
-    return false;
-  }
 }
 
 const words = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
 function PhotoLead({ turn: t, url }: { turn: AiTurn; url: string | null }) {
   const seen = readImageFeatures((t.run?.answer as { imageFeatures?: unknown } | null)?.imageFeatures);
-  if (!t.photo) return null;
+  if (!t.photo || !url) return null;
   const line = (name: string, code: string | null, unused = false) =>
     code && (
       <>
@@ -144,7 +136,7 @@ function PhotoLead({ turn: t, url }: { turn: AiTurn; url: string | null }) {
   return (
     <div className={styles.lead}>
       {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 메모리의 사진(blob:)은 next/image가 다루지 못한다 */}
-      {url ? <img src={url} alt="Your photo, selected area" /> : <p className={styles.gone}>Photo not kept.</p>}
+      <img src={url} alt="Your photo, selected area" />
       <h3>Your photo</h3>
       {seen && (
         <dl aria-label="What we saw">

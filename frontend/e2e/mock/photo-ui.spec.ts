@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { CUSTOMER, fakeAi, json, memberSession, ok, running } from "./lib";
 import { openStudio } from "../lib/ui";
 
  
@@ -32,6 +32,39 @@ async function pick(page: Page, name = "Search with a photo", file: string | { n
 /** 고객이 직접 고르기: 상자를 조금 줄인다 */
 const crop = (page: Page) => page.getByRole("button", { name: "Resize area" }).press("ArrowUp");
 const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href);
+
+/** 사진과 결과가 함께 있거나 함께 없다. 하나만 있으면 실패한다 */
+const photoOf = (page: Page) => page.getByRole("dialog", { name: "AI Studio" }).getByRole("img", { name: "Your photo, selected area" });
+const resultOf = (page: Page) => page.getByRole("dialog", { name: "AI Studio" }).getByRole("article", { name: "AI answer" });
+async function both(page: Page, there: boolean) {
+  if (there) {
+    await expect(photoOf(page).first()).toBeVisible();
+    await expect(resultOf(page).first()).toBeVisible();
+    expect(await photoOf(page).first().evaluate(async (el) => { await (el as HTMLImageElement).decode(); return (el as HTMLImageElement).naturalWidth; })).toBeGreaterThan(0);   // 주소만 남은 깨진 사진이 아니다
+  } else {
+    await page.waitForTimeout(300);
+    expect([await photoOf(page).count(), await resultOf(page).count()]).toEqual([0, 0]);
+  }
+}
+async function searchPhoto(page: Page) {
+  const d = page.getByRole("dialog", { name: "AI Studio" });
+  await pick(page);
+  await crop(page);
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+}
+/** AI STUDIO 쪽의 사진 단추로 다시 연다 */
+const reopen = (page: Page) => openStudio(page, "Search with a photo");
+/** 이 쪽이 만든 blob 주소 가운데 아직 풀지 않은 것의 수 */
+async function countBlobs(page: Page) {
+  await page.addInitScript(() => {
+    const live = new Set<string>(), make = URL.createObjectURL.bind(URL), free = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { const u = make(b); live.add(u); return u; };
+    URL.revokeObjectURL = (u) => { live.delete(u); free(u); };
+    (window as unknown as { blobs: () => number }).blobs = () => live.size;
+  });
+  return () => page.evaluate(() => (window as unknown as { blobs: () => number }).blobs());
+}
 
 test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분을 바꾸면 동의를 다시 받는다", async ({ page }) => {
   const { d, log } = await open(page);
@@ -114,7 +147,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
     await shot(page, `photo_size_${w}_answer`);
   });
 
-test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말에는 사진을 다시 보내지 않는다. 새로고침하면 사진이 없다", async ({ page }) => {
+test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말에는 사진을 다시 보내지 않는다", async ({ page }) => {
   const { d, log } = await open(page);
   const sent: unknown[] = [];
   await page.route("**/api/members/ai/product-search", (r) => (sent.push(r.request().postDataJSON()), json(r, { products: [], search: { ...search, remainingCount: 0 }, choices: null })));
@@ -130,10 +163,7 @@ test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말�
   expect(log.starts[1].body).toMatchObject({ question: "Cheaper?", conversationNo: "C1" });
   expect(log.starts[1].body).not.toHaveProperty("image");
   expect(log.starts[1].body).not.toHaveProperty("photo");
-  await page.reload();
-  await openStudio(page);
-  await d.getByRole("button", { name: "See your last photo search" }).click();
-  await expect(d.getByText("Photo not kept.")).toBeVisible();
+  await both(page, true);
   await d.getByRole("button", { name: "Style this item with Navy Knit" }).first().click();
   await expect(d.getByText("Starting with Navy Knit.")).toBeVisible();
 });
@@ -149,7 +179,7 @@ test("실패한 사진 질문은 저절로 다시 보내지 않는다. 연결이
   expect(log.starts).toHaveLength(2);
   expect(log.starts[1]).toEqual(log.starts[0]);
   await expect(d.getByRole("button", { name: /Try again|Ask again/ })).toHaveCount(0);
-  await pick(page, "Choose another photo");
+  await pick(page, "New search");
   await expect(d.getByRole("checkbox", { name: /I agree/ })).not.toBeChecked();
   await d.getByRole("button", { name: "Cancel" }).click();
   expect(log.starts).toHaveLength(2);
@@ -204,3 +234,137 @@ for (const [source, price] of [["MESSAGE", "Price: Under ₩600,000 (from your m
     else await expect(missed).toHaveCount(0);
     await expect(d.getByRole("note").filter({ hasText: "Photo suggestion:" }), "글로 말한 색이 사진과 다른 것은 알리지 않는다").toHaveCount(0);
   });
+
+// : 사진과 결과는 함께 남거나 함께 사라진다
+for (const how of ["Close", "Escape"] as const)
+  test(`고객이 닫으면(${how}) 사진과 결과가 모두 없고, 다시 열면 처음 화면이다`, async ({ page }) => {
+    const blobs = await countBlobs(page);
+    const { d } = await open(page);
+    await searchPhoto(page);
+    await both(page, true);
+    if (how === "Close") await d.getByRole("button", { name: "Close", exact: true }).click();
+    else await page.keyboard.press("Escape");
+    await expect(d).toBeHidden();
+    await expect.poll(blobs).toBe(0);
+    await reopen(page);
+    await expect(d.getByText("Choose a photo to start.")).toBeVisible();
+    await both(page, false);
+    await d.getByRole("button", { name: "Search with words" }).click();
+    await expect(d.getByRole("button", { name: "Search with a photo" })).toBeVisible();
+    await expect(d.getByRole("button", { name: "See your last photo search" })).toHaveCount(0);
+  });
+
+test("결과의 상품을 보고 돌아와 다시 열면 사진과 결과가 그대로다. 저장소와 주소에는 넣지 않는다", async ({ page }) => {
+  const { d, log } = await open(page);
+  await searchPhoto(page);
+  await both(page, true);
+  await d.getByRole("link", { name: "Navy Knit" }).first().click();
+  await expect(page).toHaveURL(/\/products\/MOCKKN001/);
+  await expect(d).toBeHidden();
+  await reopen(page);                                   // 상품 쪽에서 바로
+  await both(page, true);
+  await d.getByRole("link", { name: "Navy Knit" }).first().click();
+  await expect(d).toBeHidden();
+  await page.goBack();                                  // 뒤로 돌아와서
+  await expect(page).not.toHaveURL(/\/products\//);
+  await reopen(page);
+  await both(page, true);
+  await expect(d.getByText("Knit").first()).toBeVisible();
+  expect(log.starts).toHaveLength(1);                   // 다시 보내지 않았다
+  const all = await stored(page);
+  expect(all).not.toContain("blob:");
+  expect(all).not.toContain("IMAGE_PRODUCT_FINDER");    // 실행 번호도 남기지 않는다: 새로고침 뒤 결과만 되살아나지 않게
+  expect(all).not.toContain((log.starts[0].body as { image: string }).image.slice(0, 40));
+});
+
+test("새로고침하거나 로그아웃하면 사진과 결과가 모두 없다", async ({ page }) => {
+  const blobs = await countBlobs(page);
+  const { d } = await open(page);
+  await searchPhoto(page);
+  await both(page, true);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await reopen(page);
+  await expect(d.getByText("Choose a photo to start.")).toBeVisible();
+  await both(page, false);
+
+  // 상품을 보러 가서 남아 있는 동안 로그아웃하고, 같은 탭에서 다시 들어온다
+  await pick(page, "Choose a photo");
+  await crop(page);
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await both(page, true);
+  await d.getByRole("link", { name: "Navy Knit" }).first().click();
+  await expect(d).toBeHidden();
+  expect(await blobs()).toBe(1);
+  await page.route("**/api/members/token/logout", (r) => r.fulfill({ status: 204 }));
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(blobs).toBe(0);
+});
+
+test("New search는 닫지 않고 사진과 결과를 모두 지우고 사진 고르기로 간다. 고르기를 취소해도 되살아나지 않는다", async ({ page }) => {
+  const blobs = await countBlobs(page);
+  const { d, log } = await open(page);
+  await searchPhoto(page);
+  await both(page, true);
+  const chooser = page.waitForEvent("filechooser");
+  await d.getByRole("button", { name: "New search" }).click();
+  await chooser;                                        // 고르지 않고 둔다
+  await expect(d.getByText("Choose a photo to start.")).toBeVisible();
+  await both(page, false);
+  expect(await blobs()).toBe(0);
+  // 파일 고르기를 취소하면 cancel 이벤트가 서랍까지 올라온다. 서랍은 닫히지 않는다
+  await d.locator('input[type="file"]').evaluate((el) => el.dispatchEvent(new Event("cancel", { bubbles: true })));
+  await expect(d).toBeVisible();
+  await pick(page, "Choose a photo");
+  await crop(page);
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await both(page, true);
+  expect(log.starts).toHaveLength(2);
+  expect(log.starts[1].key).not.toBe(log.starts[0].key);
+  // "Start over"도 사진만 남기지 않는다
+  await d.getByRole("button", { name: "Start over" }).click();
+  await both(page, false);
+});
+
+test("도는 중에 닫으면 취소하고, 늦게 온 답은 나타나지 않는다", async ({ page }) => {
+  const { d, log } = await open(page, [running, running, found]);
+  await searchPhoto(page);
+  await expect(d.getByText("Checking products…")).toBeVisible();
+  await d.getByRole("button", { name: "Close", exact: true }).click();
+  await expect.poll(() => log.cancels).toBe(1);
+  await page.waitForTimeout(3_000);                     // 답이 끝날 시간
+  await reopen(page);
+  await expect(d.getByText("Choose a photo to start.")).toBeVisible();
+  await both(page, false);
+  expect(log.starts).toHaveLength(1);
+});
+
+test("접수 응답이 오기 전에 닫으면, 응답을 받은 뒤 그 실행을 취소한다", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((r) => (answer = r));
+  const { d, log } = await open(page, [found], async (n) => (n === 1 && (await wait), false));
+  await searchPhoto(page);
+  await expect.poll(() => log.starts.length).toBe(1);
+  await d.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(d).toBeHidden();
+  expect(log.cancels).toBe(0);
+  answer();
+  await expect.poll(() => log.cancels).toBe(1);
+  await reopen(page);
+  await both(page, false);
+});
+
+test("이어 묻기를 많이 해도 사진을 보낸 첫 결과는 빠지지 않는다", async ({ page }) => {
+  const { d, log } = await open(page);
+  await searchPhoto(page);
+  await both(page, true);
+  for (let i = 2; i <= 12; i++) {
+    await d.getByLabel("Your question").fill(`Cheaper ${i}?`);
+    await d.getByRole("button", { name: "Send", exact: true }).click();
+    await expect.poll(() => log.starts.length).toBe(i);
+    await expect(d.getByRole("button", { name: "Start over" })).toBeVisible();
+  }
+  await both(page, true);
+});

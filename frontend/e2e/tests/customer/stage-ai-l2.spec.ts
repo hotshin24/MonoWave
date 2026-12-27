@@ -95,7 +95,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
         for (let n = 1; n <= 3; n++) {
           s.start();
           const again = page.waitForEvent("filechooser");
-          await d.getByRole("button", { name: "Choose another photo" }).click();
+          await d.getByRole("button", { name: "New search" }).click();
           await (await again).setFiles(join(__dirname, "../../mock", photo));
           await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
           await d.getByRole("checkbox", { name: /I agree to send/ }).check();
