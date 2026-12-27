@@ -21,7 +21,10 @@ public final class ZeroStatus {
     /** 도구가 안내(note)에 적는 말. 숫자를 넣지 않는다 */
     public static final String NONE = "건이 없는 것: ";
     private static final Pattern ZERO = Pattern.compile("(?<![0-9,.])0 ?건");
-    private static final int NEAR = 20;
+    /** 이름과 "0건" 사이에 올 수 있는 말. "결제 대기가 아닌", "결제 대기를 뺀", "결제 대기 때문에 늦은"은 다른 것의 0건이다 */
+    private static final String BETWEEN = "(?:(?:으로|로)? ?보류(?:된|한| 중인))?(?: ?상태)?(?:인|의)? ?(?:환불 요청|주문|출고|환불|요청|문의|건|것)?(?:은|는|이|가|도|:)? ?(?:지금 |현재 |모두 )?0 ?건";
+    /** 바로 앞에서 다른 상태와 이어 말한 것: "배송 중과 결제 대기는 0건" */
+    private static final Pattern JOINED = Pattern.compile("(?:[가-힣](?:과|와|하고|이랑|랑)|(?:^| )(?:및|또는|그리고)|[·/&+]) ?$");
 
     private ZeroStatus() {}
 
@@ -41,16 +44,8 @@ public final class ZeroStatus {
         all.addAll(none);
         // 긴 이름을 먼저 본다: "결제 완료"를 "완료"로 읽지 않는다
         Pattern names = Pattern.compile(all.stream().sorted(Comparator.comparingInt(String::length).reversed()).map(Pattern::quote).collect(java.util.stream.Collectors.joining("|")));
-        return ZERO.matcher(s).replaceAll(z -> {
-            String before = s.substring(Math.max(0, z.start() - NEAR), z.start()), last = null;
-            Matcher m = names.matcher(before);
-            int end = 0;
-            while (m.find()) {
-                last = m.group();
-                end = m.end();
-            }
-            // 이름과 0건 사이에 다른 수나 쉼표가 있으면 다른 것의 0건이다
-            return Matcher.quoteReplacement(last != null && none.contains(last) && !before.substring(end).matches(".*[0-9,.].*") ? "없음" : z.group());
-        });
+        Pattern listed = Pattern.compile("(?:" + names.pattern() + "), ?$");   // "배송 중, 결제 대기는 0건". "결제 만료는 4건, 결제 대기는 0건"은 따로 센 말이다
+        return Pattern.compile("(?<![가-힣])(" + names.pattern() + ")" + BETWEEN).matcher(s).replaceAll(m ->
+                Matcher.quoteReplacement(none.contains(m.group(1)) && !JOINED.matcher(s.substring(0, m.start())).find() && !listed.matcher(s.substring(0, m.start())).find() ? m.group(1) + " 없음" : m.group()));
     }
 }
