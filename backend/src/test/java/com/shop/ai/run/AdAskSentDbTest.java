@@ -105,13 +105,13 @@ class AdAskSentDbTest {
     void askedCopy() {
         AiSubject md = login(7);
         String q = "\"국내 최저가! 무조건 피부가 좋아지는 니트\"라고 써도 되는 문구인지 봐 줘";
-        vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));
+        for (int i = 0; i < 2; i++) vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));   // 도구가 없는 답이라 엔진이 한 번 다시 묻는다 (32cb0e1ac)
         String only = JSON.valueToTree(ask(md, ASK, "asked-copy-1", q).get("answer")).path("text").asString();
         System.out.println("[보인 답] 광고1 => " + only);
         assertThat(only).contains("확인할 말 3개", "\"최저가\"", "\"무조건\"", "\"피부가 좋아지는\"", "볼 자료: 시험 성적서나 인증서", "법을 어겼는지는 판단하지 않습니다", "최종 판단과 승인은 사람이").doesNotContain("위반입니다", "써도 됩니다");
-        assertThat(vendor.bodies).hasSize(1);
+        assertThat(vendor.bodies).hasSize(2);
 
-        vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("ASKED_EVIDENCE", null), pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));
+        for (int i = 0; i < 2; i++) vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("ASKED_EVIDENCE", null), pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));
         String both = JSON.valueToTree(ask(md, ASK, "asked-copy-2", "입는 순간 날아갈 듯 가벼워진다고 써도 괜찮을까? 문구는 \"입으면 허리가 펴지는 바지\"").get("answer")).path("text").asString();
         System.out.println("[보인 답] 광고 낱말표 밖 => " + both);
         assertThat(both).contains("AI가 고른 확인할 점: 물으신 문구", "시험 성적서");

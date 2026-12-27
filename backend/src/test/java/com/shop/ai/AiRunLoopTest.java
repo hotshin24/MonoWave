@@ -196,6 +196,18 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("다시 묻는 호출이 업체 오류로 끝나면 앞에서 받은 답을 버리지 않는다. 업체가 거절한 것은 그대로 거절이다")
+    void askedAgainFails() {
+        model.thenText(A, "{\"text\":\"안녕하세요\"}").thenAgain(A, r -> { throw new AiModelException(Kind.BAD_REPLY); });
+        Result r = askFormed(budget(5, 5, 0), List.of(stock));
+        assertThat(r.end()).isEqualTo(AiRunLoop.End.SUCCEEDED);
+        assertThat(r.answer()).contains("안녕하세요");
+        assertThat(model.everyRequest()).hasSize(2);
+        model.thenText(A, "{\"text\":\"안녕하세요\"}").thenAgain(A, x -> { throw new AiModelException(Kind.REFUSED); });
+        assertThat(askFormed(budget(5, 5, 0), List.of(stock)).end()).isEqualTo(AiRunLoop.End.FAILED);
+    }
+
+    @Test
     @DisplayName("다시 물어도 부르지 않았는데 도구 없이 답할 수 없는 말이면 서버가 한 번 찾고, 모델이 찾은 것이 아니라고 남긴다")
     void serverLooksLast() {
         allow(List.of(1L));

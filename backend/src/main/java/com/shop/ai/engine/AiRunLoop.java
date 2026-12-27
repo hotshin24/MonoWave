@@ -214,6 +214,11 @@ public class AiRunLoop {
                     } catch (AiModelException e) {
                         recorder.modelEnded(new ModelEnd(modelSeq, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), null, e.kind(), e.vendorCode(), null, null, Duration.ofNanos(waited[0])));
                         retryOf = modelSeq;
+                        // 한 번 다시 묻는 호출이 오류로 끝나면 앞에서 받은 답을 버리지 않는다. 쓴 돈은 위에서 적었다
+                        if (skipped != null && turn == 2 && skipped.text() != null && !skipped.text().isBlank() && e.kind() != AiModelException.Kind.REFUSED && e.kind() != AiModelException.Kind.SPEND_LIMIT) {
+                            reply = skipped;
+                            break;
+                        }
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
                             case SPEND_LIMIT -> Failure.SPEND_LIMIT;
                             case REFUSED -> Failure.MODEL_REFUSED;
