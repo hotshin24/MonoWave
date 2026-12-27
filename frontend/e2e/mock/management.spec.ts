@@ -24,14 +24,14 @@ const SEASONS = { readAt: "2026-12-26T16:20:01", recordedFromDt: "2026-01-01", r
   { seasonId: 4, seasonCd: "27SS", seasonNm: "2027 봄여름", seasonStatusCd: "PLANNING", targetAmt: null, orderAmt: null, canceledAmt: null, returnedAmt: null, actualAmt: null, returnsMissingToDt: null },
   { seasonId: 3, seasonCd: "26FW", seasonNm: "2026 가을겨울", seasonStatusCd: "OPERATING", targetAmt: 230000000000, orderAmt: 176000000000, canceledAmt: 1800000000, returnedAmt: 0, actualAmt: 174200000000, returnsMissingToDt: "2026-12-01" }] };
 
-type Opt = { methods?: Row[]; baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean; catsOff?: number };
+type Opt = { annual?: Row; missing?: string[]; methods?: Row[]; baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean; catsOff?: number };
 async function open(page: Page, o: Opt = {}, query = "") {
   const asked: string[] = [], baseAt = o.baseAt ?? "2026-12-26T16:20:31", day = baseAt.slice(0, 10), perms = o.perms ?? PERMS;
   await adminSession(page, perms, []);
-  await page.route("**/api/admin/dashboards/stats", (r) => json(r, { name: "stats", baseAt, sections: { today: today(o.today),
+  await page.route("**/api/admin/dashboards/stats", (r) => json(r, { name: "stats", baseAt, sections: { ...(o.annual ? { annual: o.annual } : {}), today: today(o.today),
     trend: { daily: [], weekly: range(add(day, -11), day).map((_, i) => ({ label: add("2026-10-05", i * 7), netSalesAmt: 6.1e9 + i * 1.3e8 })), monthly: Array.from({ length: 12 }, (_, i) => ({ label: `2026-${String(i + 1).padStart(2, "0")}`, netSalesAmt: 2.1e10 + i * 9e8 })), byMethod: o.methods ?? [{ methodCd: "CARD", amt: 9e9, cnt: 31204 }, { methodCd: "EASY_PAY", amt: 7e9, cnt: 26110 }] },
     ...(perms.includes("SYS_STAT_PRODUCT:READ") ? { ranks: { weekFrom: add(day, -7), weekTo: add(day, -1), todayTop: NAMES.map(sku), weekCancelQty: NAMES.map(sku), weekCancelRate: NAMES.map(sku) } } : {}) } }));
-  await page.route("**/api/admin/stats/sales?*", (r) => { const q = new URL(r.request().url()).searchParams, f = q.get("from")!, t = q.get("to")!; asked.push(`${f}~${t}`); return json(r, (o.rows ?? normal)(f, t)); });
+  await page.route("**/api/admin/stats/sales?*", (r) => { const q = new URL(r.request().url()).searchParams, f = q.get("from")!, t = q.get("to")!; asked.push(`${f}~${t}`); const list = (o.rows ?? normal)(f, t); return json(r, o.missing ? { rows: list, coverage: { missingDates: o.missing.filter((x) => x >= f && x <= t), liveDate: null }, lateDates: [] } : list); });
   await page.route("**/api/admin/stats/products?*", (r) => (o.catsFail ? json(r, { code: "X", detail: "시험" }, 500) : (() => {
     // 두 집계의 상품 금액은 같아야 한다: 첫 분류의 주문 금액으로 맞추고 catsOff만큼 일부러 어긋나게 한다
     const q = new URL(r.request().url()).searchParams, list = cat(q.get("to") === add(day, -1)), all = (o.rows ?? normal)(q.get("from")!, q.get("to")!).reduce((a, x) => a + Number(x.productSalesAmt), 0);
@@ -210,4 +210,40 @@ test("더 보기: 이번 주와 이번 달은 진행 중으로 가른다", async
   await page.getByText(/^더 보기: 최근 12주/).click();
   await expect(region(page, "이번 달 결제 수단")).toContainText("9,000,000,000원카드 31,204건");
   await expect(region(page, "이번 달 결제 수단").getByRole("figure")).toHaveCount(0);
+});
+
+test("올해 누적이 비면 며칠이 왜 없는지, 0원이 아니라는 것과 볼 수 있는 기간을 알린다", async ({ page }, info) => {
+  const missing = [...range("2026-01-01", "2026-11-21"), "2026-12-03"];
+  const asked = await open(page, { annual: { year: 2026, netSalesAmt: null, targetAmt: null, achievementRt: null }, missing });
+  const box = region(page, "2026년 누적 순매출");
+  await expect(box).toContainText(`올해 ${missing.length}일의 매출 집계가 없어 누적을 셈하지 않았습니다.`);
+  await expect(box).toContainText("집계가 없는 날: 01-01~11-21, 12-03");
+  await expect(box).toContainText("매출이 0원이라는 뜻이 아닙니다");
+  await expect(box.getByRole("link", { name: /12월 4일부터 어제까지/ })).toHaveAttribute("href", "/stats/sales?from=2026-12-04&to=2026-12-25");
+  expect(asked).toContain("2026-01-01~2026-12-25");
+  await shot(page, "올해누적", info.project.name);
+  await open(page, { annual: { year: 2026, netSalesAmt: 1234567890, targetAmt: null, achievementRt: null } });
+  await expect(box).toContainText("1,234,567,890원");
+  await expect(box).not.toContainText("셈하지 않았습니다");
+});
+
+test("앞 기간의 집계가 통째로 없으면 매출이 없다고 적지 않는다. 12개월에서 집계가 없는 달은 0원이 아니다", async ({ page }) => {
+  const missing = range("2026-01-01", "2026-11-27");
+  await open(page, { rows: (f, t) => normal(f, t).filter((r) => String(r.salesDt) > "2026-11-27"), missing });
+  await expect(kpi(page, "4주 순매출")).toContainText("앞 4주의 집계가 28일 없어 견주지 않음");
+  await expect(kpi(page, "4주 순매출")).not.toContainText("비교할 매출 없음");
+  await page.getByText(/^더 보기: 최근 12주/).click();
+  const box = region(page, "최근 12개월");
+  await box.getByText("표로 보기").click();
+  await expect(box.getByRole("row", { name: /2026-10/ })).toContainText("집계 없음");
+  await expect(box.getByRole("row", { name: /2026-11/ })).toContainText("27일 집계 없음");
+  await expect(box.getByRole("row", { name: /2026-12/ })).not.toContainText("집계 없음");
+});
+
+test("숫자의 뜻을 펼쳐 볼 수 있다", async ({ page }, info) => {
+  await open(page);
+  await page.getByText("숫자의 뜻", { exact: true }).click();
+  await expect(page.getByText(/그날 결제한 금액에서 그날 끝난 환불을 뺀 금액/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await shot(page, "숫자의뜻", info.project.name);
 });

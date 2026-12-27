@@ -3,8 +3,9 @@ import { useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { n, rows, sec, type Dashboard, type Row } from "../../lib/dashboards";
+import { dateRanges } from "../../lib/dateRanges";
 import { num, shortWon, won } from "../../lib/format";
-import { changeRt, dayNm, daysOf, fetchSeasons, largeNm, periodOf, salesSteps, total, WEEKS, type Day, type Period } from "../../lib/management";
+import { addDays, changeRt, dayNm, daysOf, fetchSeasons, largeNm, periodOf, salesSteps, total, WEEKS, type Day, type Period } from "../../lib/management";
 import { can, useMe } from "../../lib/session";
 import { fetchProducts, fetchSalesResult, n0, SALES_SUM_KEYS } from "../../lib/stats";
 import { HalfGauge } from "../../components/ui/HalfGauge";
@@ -13,6 +14,7 @@ import { ColorKpi } from "../../components/ui/ColorKpi";
 import { CompareChart } from "../../components/ui/CompareChart";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { OpenTables } from "../../components/ui/openTables";
+import { Loading } from "../../components/ui/Loading";
 import { Panel, PanelEmpty, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
 import { Treemap, type TreeItem } from "../../components/ui/Treemap";
@@ -73,8 +75,9 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
   const gone = now?.filter((x) => !x.row).length ?? 0, prevGone = prev?.filter((x) => !x.row).length ?? 0;
   const before = `앞 ${weeks}주`, todayBox = sec<Row>(data, "today")!;
   const vs = (a: number, c: number, none: string, f: (v: number) => string): ReactNode => {
-    if (c <= 0) return none;
+    // 집계가 없는 것이 먼저다: 앞 기간이 통째로 비면 합계가 0이라 "매출 없음"으로 잘못 적힌다
     if (prevGone > 0) return `${before}의 집계가 ${prevGone}일 없어 견주지 않음`;
+    if (c <= 0) return none;
     const rt = changeRt(a, c)!, r = Math.abs(rt).toFixed(1);
     return <><span aria-hidden="true">{r === "0.0" ? "" : rt > 0 ? "▲ " : "▼ "}</span>{r === "0.0" ? "거의 같음" : `${r}% ${rt > 0 ? "늘어남" : "줄어듦"}`} ({before} {f(c)})</>;
   };
@@ -96,6 +99,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
           <span><b>{dayNm(p.from)} ~ {dayNm(p.to)}</b> (어제까지 끝난 {p.days}일)</span><span>{before} {dayNm(p.prevFrom)} ~ {dayNm(p.prevTo)}</span>
           <span>집계 기준 시각 {data.baseAt.slice(0, 10)} {clock}의 값. 이후 취소·반품에 따라 바뀔 수 있음</span><span>테스트 계정 제외</span>
         </p>
+        <details className={s.words}><summary>숫자의 뜻</summary><dl>{WORDS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>
         {gone > 0 && <p className={form.notice} role="note">이 기간에 집계가 없는 날이 {gone}일 있습니다. 그 날은 합계에 들지 않았고 매출이 0원이라는 뜻이 아닙니다.</p>}
       </section>
 
@@ -126,7 +130,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
           <CompareChart title="월 누적 순매출" height={300} name="이번 달 누적" prevName="앞 달 같은 일자" format={won} tick={shortWon} points={rows(data.sections.cumulative).map((r) => ({ label: String(r.dt).slice(5), name: String(r.dt), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null, prev: typeof r.prevNetSalesAmt === "number" ? r.prevNetSalesAmt : null }))} />
           <ChartTable label="월 누적 순매출 원자료"><thead><tr><th>날짜</th><th>이번 달 누적</th><th>앞 달 같은 일자 누적</th></tr></thead><tbody>{rows(data.sections.cumulative).map((r) => <tr key={String(r.dt)}><td>{String(r.dt)}</td><td>{typeof r.netSalesAmt === "number" ? won(r.netSalesAmt) : "미집계"}</td><td>{typeof r.prevNetSalesAmt === "number" ? won(r.prevNetSalesAmt) : "미집계"}</td></tr>)}</tbody></ChartTable>
         </Panel>}
-        {sec<Row>(data, "annual") && <Annual annual={sec<Row>(data, "annual")!} />}
+        {sec<Row>(data, "annual") && <Annual annual={sec<Row>(data, "annual")!} data={data} />}
       </div>}
       <Ranks ranks={sec<Row>(data, "ranks")} today={today} />
       <More data={data} />
@@ -134,14 +138,48 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
   );
 }
 
-function Annual({ annual }: { annual: Row }) {
+/** 최근 12개월(올해 1월 1일을 늘 포함)에서 집계가 없는 날. 서버의 판정만 쓰고, 판정을 주지 않는 서버면 undefined */
+function useGaps(data: Dashboard, enabled: boolean) {
+  const today = data.baseAt.slice(0, 10), year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7));
+  const from = month === 12 ? `${year}-01-01` : `${year - 1}-${String(month + 1).padStart(2, "0")}-01`;
+  return useQuery({ queryKey: ["mgmtGaps", from, data.baseAt], queryFn: async () => (await fetchSalesResult(q2({ from, to: addDays(today, -1) }))).coverage?.missingDates ?? null, enabled, staleTime: 60_000, refetchOnWindowFocus: false });
+}
+
+function Annual({ annual, data }: { annual: Row; data: Dashboard }) {
   const value = typeof annual.netSalesAmt === "number" ? annual.netSalesAmt : null;
   const target = typeof annual.targetAmt === "number" && annual.targetAmt > 0 ? annual.targetAmt : undefined;
   return <Panel title={`${annual.year}년 누적 순매출`} sub="1월 1일~오늘 · 서버 일 집계">
-    {value === null ? <PanelNote>연간 집계가 누락되어 누적 실적과 달성률을 표시하지 않습니다.</PanelNote> : target === undefined ? <p>{won(value)} · 연간 목표 미설정</p> : <HalfGauge label="연간 목표와 누적 실적" value={value} target={target} max={Math.max(target, value)} format={won} />}
+    {value === null ? <AnnualGap data={data} /> : target === undefined ? <p>{won(value)} · 연간 목표 미설정</p> : <HalfGauge label="연간 목표와 누적 실적" value={value} target={target} max={Math.max(target, value)} format={won} />}
     {target !== undefined && <PanelNote>{target === 470000000000 ? "연간 목표 4,700억 원 (발표용 기준)" : `서버 설정 연간 목표 ${won(target)}`}</PanelNote>}
   </Panel>;
 }
+
+/** 올해 누적이 비는 까닭: 하루라도 집계가 없으면 서버가 합계를 주지 않는다. 어느 날이 없는지와 볼 수 있는 기간을 알린다 */
+function AnnualGap({ data }: { data: Dashboard }) {
+  const q = useGaps(data, true), today = data.baseAt.slice(0, 10), yesterday = addDays(today, -1);
+  if (q.isPending) return <Loading />;
+  const gone = (q.data ?? []).filter((x) => x >= `${today.slice(0, 4)}-01-01`).sort(), from = gone.length > 0 ? addDays(gone.at(-1)!, 1) : null;
+  return (
+    <div className={s.gap}>
+      <p><b>{gone.length > 0 ? `올해 ${num(gone.length)}일의 매출 집계가 없어 누적을 셈하지 않았습니다.` : "올해 매출 집계에 빠진 날이 있어 누적을 셈하지 않았습니다."}</b></p>
+      {gone.length > 0 && <p>집계가 없는 날: {dateRanges(gone)}</p>}
+      <p>매출이 0원이라는 뜻이 아닙니다. 빠진 날을 두고 더하면 실제보다 작은 금액이 올해 실적처럼 보이므로 비워 둡니다.</p>
+      <p>매일 밤의 집계는 최근 며칠(기본 8일)만 다시 계산합니다. 그보다 오래된 날은 저절로 채워지지 않습니다.</p>
+      {from && from <= yesterday && <p><Link to={`/stats/sales?from=${from}&to=${yesterday}`}>집계가 이어진 {dayNm(from)}부터 어제까지 보기 ›</Link></p>}
+    </div>
+  );
+}
+
+/** 화면의 숫자가 무엇을 세는지. 계산은 서버의 매출 집계(결제한 날, 환불이 끝난 날)를 그대로 따른다 */
+const WORDS: [string, string][] = [
+  ["순매출", "그날 결제한 금액에서 그날 끝난 환불을 뺀 금액. 할인을 뺀 뒤의 금액이고 배송비, 적립금과 예치금으로 낸 돈도 들어 있습니다. 결제보다 환불이 많은 날은 음수입니다."],
+  ["결제 완료 주문", "그 기간에 결제를 마친 주문 수. 나중에 모두 취소해도 빠지지 않고, 돌려준 돈만 순매출에서 빠집니다."],
+  ["주문당 결제 금액", "결제 금액 ÷ 결제 완료 주문. 환불은 빼지 않습니다."],
+  ["취소·환불", "그 기간에 환불이 끝난 금액. 앞 기간에 산 주문의 환불도 들어 있습니다."],
+  ["관리 분류별 판매", "할인 전 상품 금액에서 취소·반품한 상품의 금액을 뺀 값. 할인과 배송비를 세지 않아 순매출과 다릅니다."],
+  ["오늘", "아직 끝나지 않은 날이라 어제의 같은 시각까지와 견줍니다. 1·4·13주에는 들지 않습니다."],
+  ["이번 달·올해 누적", "1일(1월 1일)부터 오늘까지 순매출을 더한 값. 하루라도 집계가 없으면 그때부터 비워 둡니다."],
+];
 
 function Trend({ p, now, prev, before }: { p: Period; now: Day[]; prev: Day[]; before: string }) {
   const amt = (x: Day) => (x.row ? n0(x.row.netSalesAmt) : null);
@@ -272,13 +310,17 @@ function Ranks({ ranks, today }: { ranks?: Row; today: string }) {
 }
 
 /** 끝나지 않은 이번 주와 이번 달은 끝난 것과 선으로 잇지 않는다 */
-function Long({ title, head, open, list, name }: { title: string; head: string; open: string; list: Row[]; name: (label: string) => string }) {
+function Long({ title, head, open, list, name, days, gaps, failed }: { title: string; head: string; open: string; list: Row[]; name: (label: string) => string; days: (label: string) => string[]; gaps: Set<string>; failed: boolean }) {
   const last = list.at(-1);
   if (!last) return null;
+  // 집계가 없는 날은 서버의 합계에 0으로 들어 있다. 모두 없으면 그리지 않고, 일부만 없으면 몇 날인지 적는다
+  const gone = (r: Row) => days(String(r.label)).filter((x) => gaps.has(x)).length, none = (r: Row) => gone(r) > 0 && gone(r) === days(String(r.label)).length, part = list.some((r) => gone(r) > 0 && !none(r));
   return (
     <Panel title={title} sub="순매출">
-      <CompareChart title={title} name="순매출" format={won} tick={shortWon} points={list.slice(0, -1).map((r) => ({ label: name(String(r.label)), name: String(r.label), value: n(r.netSalesAmt) }))} open={{ label: open, value: n(last.netSalesAmt), note: "진행 중" }} />
-      <ChartTable label={title}><thead><tr><th scope="col">{head}</th><th scope="col" className={table.num}>순매출</th></tr></thead><tbody>{[...list].reverse().map((r) => <tr key={String(r.label)}><td className={table.nowrap}>{String(r.label)}{r === last && <span className={table.badge}>진행 중</span>}</td><td className={table.num}>{won(n(r.netSalesAmt))}</td></tr>)}</tbody></ChartTable>
+      <CompareChart title={title} name="순매출" format={won} tick={shortWon} points={list.slice(0, -1).map((r) => ({ label: name(String(r.label)), name: String(r.label), value: none(r) ? null : n(r.netSalesAmt) }))} open={{ label: open, value: n(last.netSalesAmt), note: "진행 중" }} />
+      {part && <PanelNote>집계가 일부 없는 때는 실제보다 작게 보입니다. 며칠이 없는지는 표에 있습니다.</PanelNote>}
+      {failed && <PanelNote>집계가 없는 날을 확인하지 못했습니다. 0원이나 작은 값은 집계가 빠진 것일 수 있습니다.</PanelNote>}
+      <ChartTable label={title}><thead><tr><th scope="col">{head}</th><th scope="col" className={table.num}>순매출</th></tr></thead><tbody>{[...list].reverse().map((r) => <tr key={String(r.label)}><td className={table.nowrap}>{String(r.label)}{r === last && <span className={table.badge}>진행 중</span>}{gone(r) > 0 && !none(r) && <span className={table.badge}>{gone(r)}일 집계 없음</span>}</td><td className={table.num}>{none(r) ? "집계 없음" : won(n(r.netSalesAmt))}</td></tr>)}</tbody></ChartTable>
     </Panel>
   );
 }
@@ -287,14 +329,19 @@ function Long({ title, head, open, list, name }: { title: string; head: string; 
 function More({ data }: { data: Dashboard }) {
   const [open, setOpen] = useState(false);
   const trend = sec<Row>(data, "trend")!, ranks = sec<Row>(data, "ranks"), methods = rows(trend.byMethod), week = rows(trend.weekly);
+  const q = useGaps(data, open), gaps = new Set(q.data ?? []), yesterday = addDays(data.baseAt.slice(0, 10), -1);
+  const span = (from: string, more: (x: string) => boolean) => { const out: string[] = []; for (let x = from; x <= yesterday && more(x); x = addDays(x, 1)) out.push(x); return out; };
+  const common = { gaps, failed: q.isError };
   return (
     <details className={s.more} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
       <summary>더 보기: 최근 12주와 12개월, 결제 수단, 취소·반품 수량</summary>
       {open && (
         <div className={s.moreBody}>
           <div className={d.two}>
-            <Long title="최근 12주" head="주 (월요일  일요일)" open="이번 주" list={week} name={(v) => md(v)} />
-            <Long title="최근 12개월" head="월" open="이번 달" list={rows(trend.monthly)} name={(v) => v.slice(2)} />
+            {q.isPending ? <Loading /> : <>
+              <Long title="최근 12주" head="주 (월요일  일요일)" open="이번 주" list={week} name={(v) => md(v)} days={(v) => span(v, (x) => x < addDays(v, 7))} {...common} />
+              <Long title="최근 12개월" head="월" open="이번 달" list={rows(trend.monthly)} name={(v) => v.slice(2)} days={(v) => span(`${v}-01`, (x) => x.startsWith(v))} {...common} />
+            </>}
           </div>
           <div className={d.two}>
             <Panel title="이번 달 결제 수단" sub="결제 금액, 오늘 포함">

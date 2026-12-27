@@ -261,3 +261,54 @@
 .support { display: grid; gap: var(--sp20); align-items: start; }
 .wide { align-items: start; }
 .seasons { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+
+/* 올해 누적이 비는 까닭 */
+.gap {
+  display: grid;
+  gap: var(--sp10);
+  font-size: var(--fs14);
+}
+
+.gap p {
+  margin: 0;
+}
+
+.gap a {
+  color: var(--c-ink-1);
+}
+
+/* 숫자의 뜻 (접어 둠) */
+.words {
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.words summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.words dl {
+  display: grid;
+  gap: var(--sp10);
+  margin: var(--sp10) 0 0;
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+  border-radius: var(--radius-small);
+}
+
+.words dt {
+  font-weight: 700;
+}
+
+.words dd {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .words div {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: var(--sp10);
+  }
+}
