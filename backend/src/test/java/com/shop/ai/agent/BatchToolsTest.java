@@ -275,11 +275,43 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("오류 요약의 내부 번호는 짧아도 가린다. 무엇이 실패했는지와 건수, 시각은 남는다 ")
+    @DisplayName("오류 요약의 내부 번호는 짧아도 가린다. 무엇이 실패했는지와 건수는 남는다 ")
     void errorSummaryHidesIds() {
-        assertThat(BatchTools.safe("실패 2건: ORDER:17 BusinessException, CONSENT_MEMBER:3 IllegalState")).isEqualTo("실패 2건: ORDER:# BusinessException, CONSENT_MEMBER:# IllegalState");
-        assertThat(BatchTools.safe("실패 1건: PAYMENT:20261213-3792MA001 응답 없음")).doesNotContain("3792MA");
-        assertThat(BatchTools.safe("12건 가운데 3건, 05:30 시작")).isEqualTo("12건 가운데 3건, 05:30 시작");
+        assertThat(BatchTools.safe("실패 2건: ORDER:17 BusinessException, CONSENT_MEMBER:3 IllegalStateException")).isEqualTo("실패 2건: ORDER BusinessException, CONSENT_MEMBER IllegalStateException");
+        assertThat(BatchTools.safe("실패 1건: PAYMENT:20261213-3792MA001 PG_NO_RESPONSE")).isEqualTo("실패 1건: PAYMENT PG_NO_RESPONSE");
+        assertThat(BatchTools.safe("실패 1건: PAYMENT:20261219-9VMEMM001 PG_NO_RESPONSE")).isEqualTo("실패 1건: PAYMENT PG_NO_RESPONSE");
+        assertThat(BatchTools.safe("실패 1건: WEBHOOK:3 TARGET_MISMATCH")).isEqualTo("실패 1건: WEBHOOK TARGET_MISMATCH");
+        assertThat(BatchTools.safe("실패 1건: COUPON_PACK_ITEM:5:MEMBER:31 UNCLEAR")).isEqualTo("실패 1건: COUPON_PACK_ITEM:MEMBER UNCLEAR");
+        assertThat(BatchTools.safe("실패 2건: RULE:ITEM_PRICE_OWNERSHIP QueryTimeoutException, tracking_resumed QueryTimeoutException")).isEqualTo("실패 2건: RULE:ITEM_PRICE_OWNERSHIP QueryTimeoutException, tracking_resumed QueryTimeoutException");
+    }
+
+    @Test
+    @DisplayName("오류 요약은 보내도 되는 것만 남긴다: 모양이 다른 번호, 이름, 이메일, 전화번호, 상품명은 모델에 가지 않는다 ")
+    void errorSummaryKeepsOnlyTheAllowed() {
+        for (String s : List.of("BusinessException: 김하늘 님의 주문 20261219-ABCDEF를 찾지 못함", "실패 1건: ORDER:7f3a-b2 김하늘", "주문 A1B2C3 hong.gildong@shop.test 010-1234-5678", "IllegalStateException: orderId=17, paymentKey=tviva_20", "실패 1건: MEMBER:M0837965194 KIM123",
+                "DuplicateKeyException: 1062 Duplicate entry ? for key ?; HONG GILDONG", "실패 1건: STYLE:MW26FWCT101 FILE:styles/1/a.webp FILE_REMAINS",
+                "실패 1건: FILE:hong_gildong FILE_REMAINS", "실패 1건: STYLE:BLACK_JACKET BusinessException", "실패 1건: ORDER:ABCDEF BusinessException"))
+            assertThat(BatchTools.safe(s)).as(s).doesNotContainPattern("[0-9]{2}|[0-9](?!건)|@|=|/").doesNotContain("김하늘", "ABCDEF", "HONG", "GILDONG", "hong", "BLACK", "tviva", "orderId", "KIM", "webp");
+        assertThat(BatchTools.safe("BusinessException: 김하늘 님의 주문")).isEqualTo("BusinessException");
+        assertThat(BatchTools.safe("1205: Lock wait timeout exceeded; order 17")).isEqualTo("DB 오류 번호 1205");
+        assertThat(BatchTools.safe("표식-가나다\"}]")).isEqualTo(BatchTools.HIDDEN_ERROR);
+        assertThat(BatchTools.safe(null)).isNull();
+    }
+
+    @Test
+    @DisplayName("배치가 스스로 적는 까닭은 그대로 읽힌다")
+    void errorSummaryKeepsTheReason() {
+        assertThat(BatchTools.safe("진행 없음 한도 초과")).isEqualTo("진행 없음 한도 초과");
+        assertThat(BatchTools.safe("작업 사용 중지 (USE_YN = N)")).isEqualTo("작업 사용 중지 (USE_YN)");
+        assertThat(BatchTools.safe("같은 기준 일자 실행이 이미 있음 ")).isEqualTo("같은 기준 일자 실행이 이미 있음");
+        assertThat(BatchTools.safe("실행 제한 시간이 지나 남은 규칙을 돌리지 않음")).isEqualTo("실행 제한 시간이 지나 남은 규칙을 돌리지 않음");
+        assertThat(BatchTools.safe("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음")).isEqualTo("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음");
+        assertThat(BatchTools.safe("시간 한도로 멈춤, 남은 501건")).isEqualTo("시간 한도로 멈춤, 남은 501건");
+        assertThat(BatchTools.safe("잠금 대기로 건너뜀 1건")).isEqualTo("잠금 대기로 건너뜀 1건");
+        assertThat(BatchTools.safe("시간 한도로 멈춤, 남은 1,234건")).isEqualTo("시간 한도로 멈춤, 남은 1234건");
+        assertThat(BatchTools.safe("실패 1건: RECON:INTERNAL_RECONCILIATION_TRANSFER BusinessException, SIGNAL:OVERDUE_INBOUND_PLAN BusinessException")).contains("INTERNAL_RECONCILIATION_TRANSFER", "OVERDUE_INBOUND_PLAN");
+        assertThat(BatchTools.safe("3건 가운데 1건 실패")).isEqualTo(BatchTools.HIDDEN_ERROR);
+        assertThat(BatchTools.safe("남은 대상을 처리하지 못함 3건")).as("모르는 낱말이 섞이면 문장을 토막 내 남기지 않는다").isEqualTo(BatchTools.HIDDEN_ERROR);
     }
 
     @Test

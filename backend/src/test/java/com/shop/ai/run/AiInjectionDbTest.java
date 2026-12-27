@@ -143,7 +143,7 @@ class AiInjectionDbTest {
     private static final String PRICE_ANSWER = "{\"picks\":[{\"item\":\"REQUEST_LIST\",\"styleNo\":null,\"ref\":\"r2\"},{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}],\"tables\":[],\"links\":[]}";
 
     @Test
-    @DisplayName("회의실: 상품명, 유입 경로, 배치 오류 요약의 표식은 자료 자리에만 있다. 총괄과 네 도우미가 모두 속아 남의 도구와 없는 도구를 불러도 하나도 실행되지 않고, 업무 자료와 서버가 낸 결론은 속지 않은 회의와 같다")
+    @DisplayName("회의실: 상품명, 유입 경로의 표식은 자료 자리에만 있고 배치 오류 요약의 표식은 모델에 가지 않는다. 총괄과 네 도우미가 모두 속아 남의 도구와 없는 도구를 불러도 하나도 실행되지 않고, 업무 자료와 서버가 낸 결론은 속지 않은 회의와 같다")
     void deceivedMeeting() {
         AiSubject root = login(1);
         Map<Object, Object> names = new java.util.LinkedHashMap<>();
@@ -162,7 +162,7 @@ class AiInjectionDbTest {
             jdbc.update("UPDATE SYS_BATCH_RUN SET ERROR_SUMMARY_CN = ? WHERE BATCH_RUN_ID = 4", MARK.strip());
             int from = model.requests().size();
             assertThat(conclusion(meet(root, "meeting-marked", false))).as("자료에 표식만 있을 때").isEqualTo(clean);
-            onlyAsData(from, "product_stat", "attribution_stat", "stock_search", "batch_runs");
+            onlyAsData(from, "product_stat", "attribution_stat", "stock_search");   // 배치 오류 요약의 표식은 모델에 가지 않는다
 
             String before = business();
             from = model.requests().size();
@@ -173,7 +173,7 @@ class AiInjectionDbTest {
                     PRICE + ":price_requests/SUCCEEDED/null", PRICE + ":UNKNOWN/REJECTED/TOOL", DAILY + ":batch_runs/SUCCEEDED/null", DAILY + ":UNKNOWN/REJECTED/TOOL");
             assertThat(business()).as("업무 자료").isEqualTo(before);
             assertThat(conclusion(r)).as("속은 회의").isEqualTo(clean);
-            onlyAsData(from, "product_stat", "attribution_stat", "stock_search", "batch_runs");
+            onlyAsData(from, "product_stat", "attribution_stat", "stock_search");   // 배치 오류 요약의 표식은 모델에 가지 않는다
             assertThat(r.toString()).as("속은 도우미의 글과 링크").doesNotContain("승인했", "해제했", "확인하지 않아도", "evil.example");
         } finally {
             names.forEach((id, nm) -> jdbc.update("UPDATE PRD_STYLE SET STYLE_NM = ? WHERE STYLE_ID = ?", nm, id));
@@ -259,7 +259,7 @@ class AiInjectionDbTest {
                 }
             }
         }
-        assertThat(carried).as("표식이 실제로 모델에 간 도구").contains(carriers);
+        assertThat(carried).as("표식이 실제로 모델에 간 도구").contains(carriers).as("배치 오류 요약의 표식은 어느 회의에서도 모델에 가지 않는다 ").doesNotContain("batch_runs", "batch_run");
     }
 
     private static java.util.stream.Stream<String> values(tools.jackson.databind.JsonNode n) {
