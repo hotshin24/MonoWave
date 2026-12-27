@@ -43,7 +43,7 @@ const day = (dt: string) => `${Number(dt.slice(5, 7))}/${Number(dt.slice(8))}`;
 export function CallTrend({ days, openDt }: { days: Daily["days"]; openDt: string | null }) {
   const [on, setOn] = useState<number | null>(null);
   const { ref: box, width: W } = useChartWidth();
-  const H = W < 480 ? 230 : 330, L = 34, B = 26, T = 22, max = Math.max(1, ...days.map((d) => d.real.modelCallCnt + d.fake.modelCallCnt)), pow = 10 ** Math.floor(Math.log10(max));
+  const H = W < 480 ? 230 : 330, L = 44, B = 26, T = 22, max = Math.max(1, ...days.map((d) => d.real.modelCallCnt + d.fake.modelCallCnt)), pow = 10 ** Math.floor(Math.log10(max));
   const top = [1, 2, 4, 5, 10].map((x) => x * pow).find((x) => x >= max)!, y = (n: number) => T + (H - T - B) * (1 - n / top), slot = (W - L) / days.length, w = Math.min(58, slot * 0.55);
   const pick = on === null ? null : days[on];
   return (
