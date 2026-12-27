@@ -64,7 +64,7 @@ class OutfitDbTest {
     @Autowired OutfitDesk desk;
     @Autowired JdbcTemplate jdbc;
 
-    private static final List<String> PARTS = List.of("TOP", "BOTTOM", "SHOES");
+    static final List<String> PARTS = List.of("TOP", "BOTTOM", "SHOES");
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     private AiSubject.Member me;
     private long one;   // 늘린 상품 하나의 값. 모두 같다
@@ -92,7 +92,9 @@ class OutfitDbTest {
     }
 
     /** 이 시험이 늘린 행: 모두 번호가 1억을 넘는다 */
-    private void remove() {
+    private void remove() { remove(jdbc); }
+
+    static void remove(JdbcTemplate jdbc) {
         jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Object>) c -> {
             try (var st = c.createStatement()) {
                 st.execute("SET FOREIGN_KEY_CHECKS = 0");
@@ -420,7 +422,10 @@ class OutfitDbTest {
         assertThat(o.at("/items/0/styleNo").asString()).doesNotMatch("TP00000[2-9].*|TP000000[2-9]");
     }
 
-    private void grow(int part, int from, int to) {
+    private void grow(int part, int from, int to) { grow(jdbc, tx, part, from, to); }
+
+    /** 파는 상품 하나를 본떠 부위의 남성 상품을 늘린다. 품번은 TP+부위+여섯 자리. 보낸 글의 시험도 쓴다 */
+    static void grow(JdbcTemplate jdbc, org.springframework.transaction.support.TransactionTemplate tx, int part, int from, int to) {
         long style = jdbc.queryForObject("""
                 SELECT MIN(s.STYLE_ID) FROM PRD_STYLE s JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID JOIN INV_STOCK i ON i.SKU_ID = k.SKU_ID
                  WHERE s.STYLE_NO NOT LIKE 'TP%' AND s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND i.GENERAL_ORDERABLE_QTY > 0""", Long.class);
@@ -430,19 +435,19 @@ class OutfitDbTest {
         tx.executeWithoutResult(x -> {
         jdbc.execute("SET FOREIGN_KEY_CHECKS = 0");
         try {
-            copy("PRD_STYLE", "t.STYLE_ID = " + style, from, to, Map.of("STYLE_ID", "t.STYLE_ID" + id, "STYLE_NO", no + ")", "CATEGORY_ID", String.valueOf(category), "TARGET_GENDER_CD", "'MALE'"));
-            for (String t : List.of("PRD_STYLE_SALE_DETAIL", "PRD_STYLE_CONTENT")) copy(t, "t.STYLE_ID = " + style, from, to, Map.of("STYLE_ID", "t.STYLE_ID" + id));
-            copy("PRD_STYLE_COLOR", "t.STYLE_ID = " + style, from, to, Map.of("STYLE_COLOR_ID", "t.STYLE_COLOR_ID" + id, "STYLE_ID", "t.STYLE_ID" + id));
+            copy(jdbc, "PRD_STYLE", "t.STYLE_ID = " + style, from, to, Map.of("STYLE_ID", "t.STYLE_ID" + id, "STYLE_NO", no + ")", "CATEGORY_ID", String.valueOf(category), "TARGET_GENDER_CD", "'MALE'"));
+            for (String t : List.of("PRD_STYLE_SALE_DETAIL", "PRD_STYLE_CONTENT")) copy(jdbc, t, "t.STYLE_ID = " + style, from, to, Map.of("STYLE_ID", "t.STYLE_ID" + id));
+            copy(jdbc, "PRD_STYLE_COLOR", "t.STYLE_ID = " + style, from, to, Map.of("STYLE_COLOR_ID", "t.STYLE_COLOR_ID" + id, "STYLE_ID", "t.STYLE_ID" + id));
             String skus = "SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = " + style;
-            copy("PRD_SKU", "t.SKU_ID IN (SELECT x.SKU_ID FROM (" + skus + ") x)", from, to, Map.of("SKU_ID", "t.SKU_ID" + id, "STYLE_COLOR_ID", "t.STYLE_COLOR_ID" + id, "SKU_NO", no + ", '-', t.SKU_ID)", "BARCODE_NO", "NULL", "BARCODE_ASSIGNED_AT", "NULL"));
-            copy("INV_STOCK", "t.SKU_ID IN (" + skus + ")", from, to, Map.of("STOCK_ID", "t.STOCK_ID" + id, "SKU_ID", "t.SKU_ID" + id));
+            copy(jdbc, "PRD_SKU", "t.SKU_ID IN (SELECT x.SKU_ID FROM (" + skus + ") x)", from, to, Map.of("SKU_ID", "t.SKU_ID" + id, "STYLE_COLOR_ID", "t.STYLE_COLOR_ID" + id, "SKU_NO", no + ", '-', t.SKU_ID)", "BARCODE_NO", "NULL", "BARCODE_ASSIGNED_AT", "NULL"));
+            copy(jdbc, "INV_STOCK", "t.SKU_ID IN (" + skus + ")", from, to, Map.of("STOCK_ID", "t.STOCK_ID" + id, "SKU_ID", "t.SKU_ID" + id));
         } finally {
             jdbc.execute("SET FOREIGN_KEY_CHECKS = 1");
         }
         });
     }
 
-    private void copy(String table, String where, int from, int to, Map<String, String> change) {
+    private static void copy(JdbcTemplate jdbc, String table, String where, int from, int to, Map<String, String> change) {
         List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION", String.class, table);
         int rows = jdbc.update("INSERT INTO " + table + " (" + String.join(", ", cols) + ") WITH RECURSIVE n AS (SELECT " + (from + 1) + " AS N UNION ALL SELECT N + 1 FROM n WHERE N < " + to + ") SELECT "
                 + cols.stream().map(c -> change.getOrDefault(c, "t." + c)).collect(Collectors.joining(", ")) + " FROM " + table + " t JOIN n WHERE " + where);
