@@ -344,6 +344,29 @@ class AiRunStore {
         return r.aiRunId;
     }
 
+    /** 앞 도우미의 결과를 기다리는 자식. openChildren 안에서. 화면에는 처음부터 대기로 보인다 */
+    long insertWaiting(long parentId, int childSn, Long versionId, String question) {
+        Run r = run(0);
+        r.aiRunId = null;
+        r.runNo = java.util.UUID.randomUUID().toString();
+        r.parentAiRunId = parentId;
+        r.childSn = childSn;
+        r.aiAgentVersionId = versionId;
+        r.questionEnc = cipher.encrypt(question);
+        if (mapper.insertChild(r) == 0) throw new AiRunLoop.StoppedException();
+        return r.aiRunId;
+    }
+
+    /** 기다리던 자식을 시작한다. openChildren 안에서. 그사이 부모와 함께 닫혔으면 StoppedException */
+    void startWaiting(long runId) {
+        Run r = run(runId);
+        r.startedAt = now();
+        if (mapper.startRun(r) == 0) throw new AiRunLoop.StoppedException();
+    }
+
+    /** 총괄이 쓴 종합을 검사할 규칙. 부분의 답과 달리 글을 읽는다 */
+    AiAnswerReader.Rules rules(AiDefinition def, AiSubject.Admin me) { return new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true); }
+
     /** 시작하지 못한 자식. openChildren 안에서. 질문은 남기지 않는다 */
     void insertSkipped(long parentId, int childSn, long versionId, String reason) {
         Run r = run(0);

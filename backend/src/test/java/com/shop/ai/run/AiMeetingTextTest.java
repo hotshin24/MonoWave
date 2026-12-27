@@ -29,10 +29,38 @@ class AiMeetingTextTest {
     }
 
     @Test
-    @DisplayName("모으기의 답에는 글을 쓸 칸이 없고, 지시문이 글을 시키지 않는다")
-    void noWords() {
+    @DisplayName("모으기의 답에서 글은 종합과 개선안의 정해 둔 칸뿐이고, 지시문은 권유와 지어낸 까닭을 막는다")
+    void words() {
         assertThat(AiMeeting.ORDER_SCHEMA.get("additionalProperties")).isEqualTo(false);
-        assertThat(((java.util.Map<?, ?>) AiMeeting.ORDER_SCHEMA.get("properties")).keySet().stream().map(Object::toString)).containsExactlyInAnyOrder("order", "conflicts");
-        assertThat(AgentTexts.system("OPERATIONS_MEETING")).contains(AiMeeting.PLAN.strip(), AiMeeting.REPORT.strip(), "글을 쓰지 않는다").doesNotContain("checkPoints", "마지막 답의 JSON: text");
+        assertThat(((java.util.Map<?, ?>) AiMeeting.ORDER_SCHEMA.get("properties")).keySet().stream().map(Object::toString)).containsExactlyInAnyOrder("order", "conflicts", "findings", "actions");
+        assertThat(AgentTexts.system("OPERATIONS_MEETING")).contains(AiMeeting.PLAN.strip(), AiMeeting.REPORT.strip(), "권하지 않는다", "원가 자료가 없으면").doesNotContain("checkPoints", "마지막 답의 JSON: text");
+        for (String m : AiMeeting.MEMBERS) assertThat(AgentTexts.system("OPERATIONS_MEETING")).as(m).contains(m);
+    }
+
+    private static AiMeeting.Task task(String code, String... after) {
+        return new AiMeeting.Task(new com.shop.ai.agent.AiDefinition(code, code, List.of(), true, null, null, null, List.of(), List.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), null, 0, null, null, null, java.util.Map.of(), null, null), "확인", List.of(after));
+    }
+
+    private static List<List<String>> waves(AiMeeting.Task... t) { return AiMeeting.waves(List.of(t)).stream().map(w -> w.stream().map(x -> x.def().code()).toList()).toList(); }
+
+    @Test
+    @DisplayName("서로 기다리지 않는 일은 함께, 앞의 결과가 필요한 일은 뒤에. 부르지 않은 도우미나 자기를 기다리거나 서로 기다리면 멈추지 않는다")
+    void waves() {
+        assertThat(waves(task("A"), task("B"))).containsExactly(List.of("A", "B"));
+        assertThat(waves(task("A"), task("B", "A"), task("C"))).containsExactly(List.of("A", "C"), List.of("B"));
+        assertThat(waves(task("A", "X"), task("B", "B"))).containsExactly(List.of("A", "B"));
+        assertThat(waves(task("A", "B"), task("B", "A"))).containsExactly(List.of("B"), List.of("A"));
+        assertThat(waves(task("A"), task("B", "A"), task("C", "B"))).as("두 차례까지").hasSize(2);
+    }
+
+    @Test
+    @DisplayName("되물음은 숫자 없는 한국어 물음 하나만 받는다. 앞 제안을 다시 정리하는지도 읽는다. 옛 모양의 답에는 둘 다 없다")
+    void clarify() {
+        assertThat(AiMeeting.clarify("{\"clarify\":\"매출과 재고 가운데 어느 쪽을 볼까요?\",\"parts\":[]}")).isEqualTo("매출과 재고 가운데 어느 쪽을 볼까요?");
+        for (String q : List.of("", "승인했습니다.", "최근 30일인가요?", "Which one?")) assertThat(AiMeeting.clarify("{\"clarify\":\"" + q + "\"}")).as(q).isNull();
+        assertThat(AiMeeting.clarify("{\"parts\":[]}")).isNull();
+        assertThat(AiMeeting.reuse("{\"reuse\":true}")).isTrue();
+        assertThat(AiMeeting.reuse("{\"parts\":[]}")).isFalse();
+        assertThat(AiMeeting.reuse("깨진 글")).isFalse();
     }
 }

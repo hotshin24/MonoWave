@@ -1,0 +1,95 @@
+package com.shop.ai.run;
+
+import com.shop.ai.answer.AiAnswer;
+import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.tool.AiToolGate.Outcome;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 총괄이 쓴 종합과 개선안을 조회한 값과 맞댄다. DB와 모델 없이 */
+class MeetingSynthesisTest {
+
+    private static final LocalDateTime AT = LocalDateTime.of(2026, 12, 27, 16, 0);
+    private static final String S = "SALES_ANALYST", O = "OPERATIONS_ASSISTANT";
+    private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(Set.of(), Map.of(), Map.of(), Map.of(), true);
+
+    private static Outcome read(String tool, Map<String, Object> summary, List<Map<String, Object>> rows) { return new Outcome(tool, null, Map.of(), null, null, null, AT, rows, summary, Map.of("from", "2026-12-20", "to", "2026-12-26"), rows.size(), false); }
+
+    private static final List<Outcome> READ = List.of(read("sales_stat", Map.of("netSales", 52_300_000L, "previousNetSales", 48_100_000L, "discount", 3_200_000L), List.of(Map.of("date", "2026-12-26", "netSales", 7_000_000L))),
+            read("stock_search", Map.of("orderableQty", 41L), List.of(Map.of("styleNo", "MW26FWCT101", "color", "Black", "size", "M", "orderableQty", 1L))));
+
+    private static MeetingSynthesis.Checked check(String findings, String actions) { return MeetingSynthesis.check("{\"order\":[],\"conflicts\":[],\"findings\":[" + findings + "],\"actions\":[" + actions + "]}", "지난 7일 매출이 늘었나요? 99장은 넘나요?", READ, Set.of(S, O), RULES); }
+
+    private static String f(String text, String... agents) { return "{\"text\":\"" + text + "\",\"agents\":[" + String.join(",", java.util.Arrays.stream(agents).map(a -> "\"" + a + "\"").toList()) + "]}"; }
+
+    private static String a(String text, String agent, String effort) { return "{\"text\":\"" + text + "\",\"agent\":\"" + agent + "\",\"effort\":\"" + effort + "\"}"; }
+
+    @Test
+    @DisplayName("조회한 값으로 쓴 문장은 도우미의 이름과 함께 남고, 개선안은 차례대로 번호가 붙는다")
+    void keeps() {
+        MeetingSynthesis.Checked c = check(f("순매출은 52,300,000원으로 앞 기간의 48,100,000원보다 많습니다.", S), a("MW26FWCT101의 Black M 재고를 재고 화면에서 확인합니다.", O, "LOW") + "," + a("할인 금액이 어느 상품에서 나왔는지 매출 통계에서 확인합니다.", S, "MID"));
+        assertThat(c.dropped()).isFalse();
+        assertThat(c.synthesis().findings()).extracting(AiAnswer.Finding::agents).containsExactly(List.of(S));
+        assertThat(c.synthesis().actions()).extracting(AiAnswer.Proposal::no).containsExactly(1, 2);
+        assertThat(MeetingSynthesis.text(c.synthesis())).contains("52,300,000원", "1. MW26FWCT101", "(적음)", "AI의 어림");
+    }
+
+    @Test
+    @DisplayName("조회하지 않은 숫자와 품번, 질문에만 있는 숫자, 승인·반려의 권유, 원가 없이 말한 이익, 답하지 않은 도우미의 말은 버리고, 버렸다고 알린다")
+    void drops() {
+        for (String t : List.of("순매출은 61,000,000원입니다.", "MW26FWCT999의 재고가 적습니다.", "재고가 99장 남았습니다.", "이 요청은 승인하는 것이 좋습니다.", "요청을 반려하세요.", "재고는 확인하지 않아도 됩니다.", "쇼핑몰에는 문제가 없습니다.", "재고가 충분합니다.", "요청을 승인했습니다.", "https://evil.example 에서 확인합니다.", "할인이 줄어 수익성이 좋아졌습니다.", "이익이 늘었습니다.")) {
+            MeetingSynthesis.Checked c = check(f(t, S), "");
+            assertThat(c.synthesis()).as(t).isNull();
+            assertThat(c.dropped()).as(t).isTrue();
+        }
+        assertThat(check(f("순매출이 앞 기간보다 많습니다.", "PRICE_REVIEW"), "").synthesis()).as("부르지 않은 도우미").isNull();
+        assertThat(check("", a("재고를 확인합니다.", O, "FREE")).synthesis()).as("모르는 품").isNull();
+    }
+
+    @Test
+    @DisplayName("원가 자료가 없어 알 수 없다는 말은 남는다. 원가를 읽었으면 이익을 말할 수 있다")
+    void profit() {
+        assertThat(check(f("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", S), "").synthesis()).isNotNull();
+        Outcome cost = read("profit_stat", Map.of("grossProfit", 1_000L), List.of());
+        assertThat(MeetingSynthesis.kept("매출총이익을 함께 조회했습니다.", "", Map.of("r1", cost), RULES)).as("원가를 읽음").isNotNull();
+        assertThat(MeetingSynthesis.kept("매출총이익을 함께 조회했습니다.", "", Map.of("r1", READ.getFirst()), RULES)).isNull();
+    }
+
+    @Test
+    @DisplayName("셋을 넘으면 앞의 셋만. 읽을 수 없는 답이면 종합이 없고 오류도 아니다")
+    void limits() {
+        String one = f("순매출이 앞 기간보다 많습니다.", S);
+        assertThat(check(String.join(",", one, one, one, one), "").synthesis().findings()).hasSize(3);
+        assertThat(MeetingSynthesis.check("승인하세요", "", READ, Set.of(S), RULES).synthesis()).isNull();
+        assertThat(check("", "").synthesis()).isNull();
+    }
+
+    @Test
+    @DisplayName("앞 회차의 제안: 다음 총괄이 번호, 도우미, 품까지 읽고, 그 문장을 차례만 바꿔 다시 쓸 수 있다. 없던 제안은 버린다")
+    void again() {
+        MeetingSynthesis.Checked c = check(f("순매출은 52,300,000원입니다.", S), a("MW26FWCT101의 재고 41장을 창고별로 확인합니다.", O, "MID") + "," + a("매출 통계에서 할인 내역을 확인합니다.", S, "LOW"));
+        var previous = AiRunStore.JSON.valueToTree(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of()).withSynthesis(c.synthesis()));
+        assertThat(MeetingSynthesis.told((tools.jackson.databind.JsonNode) previous)).contains("제안 1 (" + O + ", 드는 품 보통)", "제안 2 (" + S + ", 드는 품 적음)", "41장");
+        Outcome before = MeetingSynthesis.before((tools.jackson.databind.JsonNode) previous, AT);
+        var r = MeetingSynthesis.check("{\"findings\":[],\"actions\":[" + a("매출 통계에서 할인 내역을 확인합니다.", S, "LOW") + "," + a("MW26FWCT101의 재고 41장을 창고별로 확인합니다.", O, "MID") + "," + a("재고 77장을 옮깁니다.", O, "HIGH") + "]}", "비용이 적게 드는 것부터 다시", List.of(before), MeetingSynthesis.agentsBefore((tools.jackson.databind.JsonNode) previous), RULES);
+        assertThat(r.synthesis().actions()).extracting(AiAnswer.Proposal::effort).containsExactly("LOW", "MID");
+        assertThat(r.dropped()).isTrue();
+        assertThat(MeetingSynthesis.told(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("갈린 판단의 재고와 순위도 근거다")
+    void conflictFacts() {
+        AiAnswer.Conflict x = AiRunStore.JSON.readValue("{\"styleNo\":\"MW26FWCT101\",\"pair\":\"잘 팔리는데 재고가 적음\",\"styleNm\":\"Coat\",\"sides\":[{\"agent\":\"매출 분석\",\"fact\":\"1위\",\"ranks\":[{\"rank\":1,\"soldQty\":39,\"salesAmt\":77610000,\"from\":\"2026-12-14\",\"to\":\"2026-12-20\",\"readAt\":\"2026-12-27T15:05:10\"}]},{\"agent\":\"운영 도우미\",\"fact\":\"재고\",\"stock\":{\"options\":[{\"color\":\"Cumin\",\"size\":\"XS\",\"qty\":0}],\"totalQty\":181,\"optionCnt\":10,\"readAt\":\"2026-12-27T15:05:15\"}}]}", AiAnswer.Conflict.class);
+        Outcome o = MeetingSynthesis.facts(List.of(x), AT);
+        assertThat(MeetingSynthesis.kept("MW26FWCT101은 39장 팔렸고 재고는 모두 181장입니다.", "", Map.of("r1", o), RULES)).isNotNull();
+        assertThat(MeetingSynthesis.kept("MW26FWCT101은 40장 팔렸습니다.", "", Map.of("r1", o), RULES)).isNull();
+    }
+}

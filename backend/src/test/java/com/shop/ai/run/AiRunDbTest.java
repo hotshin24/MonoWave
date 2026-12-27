@@ -1254,7 +1254,8 @@ class AiRunDbTest {
             model.clear();
             model.thenText(OPS, said("빈 실행")).thenText(MEETING, stock ? plan(SALES, OPS) : plan(SALES));
             model.thenTools(SALES, new ToolCall("c1", "sales_stat", Map.of("from", "2026-11-01", "to", "2026-11-30")), new ToolCall("c2", "product_stat", Map.of("from", "2026-11-01", "to", "2026-11-30"))).thenText(SALES, said("매출 정리"));
-            if (stock) model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS).thenText(MEETING, order(SALES, OPS));
+            if (stock) model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
+            model.thenText(MEETING, order(SALES, OPS));
             Map<String, Object> r = meetAfterBlank("key-sales-" + stock, 60);
             Map<?, ?> m = AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class);
             assertThat((List<?>) m.get("rankings")).as("순위에 상품이 있다: " + r).isNotEmpty();
@@ -1303,7 +1304,7 @@ class AiRunDbTest {
     void meetingBroken() {
         CountDownLatch go = new CountDownLatch(1);
         latches.add(go);
-        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY));
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY)).thenText(MEETING, order(DAILY));
         model.then(SALES, q -> { go.await(); return null; });
         reads(DAILY, "검증 정리");
         Map<String, Object> r = meetAfterBlank("key-mt-3", 4);
@@ -1317,7 +1318,7 @@ class AiRunDbTest {
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, "회의를 시작하겠습니다");
         assertThat(((Map<?, ?>) meetAfterBlank("key-mt-4", 60).get("failure")).get("code")).isEqualTo("BAD_REPLY");
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan("HR"));
-        assertThat(((Map<?, ?>) meetAfterBlank("key-mt-5", 60).get("answer")).get("text").toString()).contains("어느 부분을 볼지");
+        assertThat(((Map<?, ?>) meetAfterBlank("key-mt-5", 60).get("answer")).get("text").toString()).contains("회의실의 자료로 답할 수 없습니다", "어느 것을 볼지");
 
         java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean();
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY));
@@ -1363,7 +1364,7 @@ class AiRunDbTest {
         assertThat(((Map<?, ?>) r.get("failure")).get("code")).as("답했지만 읽은 자료가 없다").isEqualTo("BAD_REPLY");
 
         model.clear();
-        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, PRICE)).thenText(SALES, said("근거 없는 말"));
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, PRICE)).thenText(SALES, said("근거 없는 말")).thenText(MEETING, order(PRICE));
         readsPrice();
         r = meetAfterBlank(root, "key-mn-4", 60, () -> false);
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("매출 분석 (조회한 자료 없음)"));
@@ -1401,6 +1402,41 @@ class AiRunDbTest {
         } finally {
             org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", was);
         }
+    }
+
+    @Test
+    @DisplayName("회의실 자연어: 앞의 결과가 필요한 도우미는 뒤에 시작해 그 결과를 받고, 종합과 개선안은 조회한 값과 맞는 것만 남는다. 이어 물으면 앞의 제안만으로 다시 정리하고, 알 수 없는 질문은 되묻는다")
+    void meetingNatural() {
+        java.util.concurrent.atomic.AtomicReference<String> waiting = new java.util.concurrent.atomic.AtomicReference<>();
+        model.thenText(MEETING, "{\"scope\":\"ALL\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"\",\"parts\":[{\"agent\":\"" + OPS + "\",\"question\":\"앞의 상품 재고 확인\",\"after\":[\"" + SALES + "\"]},{\"agent\":\"" + SALES + "\",\"question\":\"매출 확인\",\"after\":[]}]}");
+        model.then(SALES, q -> { waiting.set(children()); return new com.shop.ai.model.AiModelClient.Reply("", List.of(new ToolCall("c1", "sales_stat", Map.of())), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f"); }).thenText(SALES, said("매출 정리"));
+        model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of())).thenText(OPS, said("재고 정리"));
+        model.thenText(MEETING, "{\"findings\":[{\"text\":\"매출과 재고를 함께 조회했습니다.\",\"agents\":[\"" + SALES + "\",\"" + OPS + "\"]},{\"text\":\"재고가 987654장 남았습니다.\",\"agents\":[\"" + OPS + "\"]}],"
+                + "\"actions\":[{\"text\":\"옵션마다 재고를 확인합니다.\",\"agent\":\"" + OPS + "\",\"effort\":\"MID\"},{\"text\":\"매출 통계를 확인합니다.\",\"agent\":\"" + SALES + "\",\"effort\":\"LOW\"},{\"text\":\"요청을 승인하세요.\",\"agent\":\"" + SALES + "\",\"effort\":\"LOW\"}],\"order\":[\"" + SALES + "\"],\"conflicts\":[]}");
+        Map<String, Object> r = askMeeting("key-nl-1", "잘 팔리는 상품의 재고는 충분해?", null);
+        assertThat(waiting.get()).as("앞이 도는 동안 뒤의 도우미는 대기로 보인다").isEqualTo("1:" + OPS + ":ACCEPTED 2:" + SALES + ":RUNNING");
+        assertThat(children()).isEqualTo("1:" + OPS + ":SUCCEEDED 2:" + SALES + ":SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT a.STARTED_AT >= b.ENDED_AT FROM SYS_AI_RUN a JOIN SYS_AI_RUN b ON b.PARENT_AI_RUN_ID = a.PARENT_AI_RUN_ID AND b.CHILD_SN = 2 WHERE a.CHILD_SN = 1", Integer.class)).as("앞이 끝난 뒤 시작했다").isEqualTo(1);
+        assertThat(model.requests().stream().filter(q -> q.agent().equals(OPS)).findFirst().orElseThrow().messages().toString()).contains("[먼저 끝난 도우미의 결과", "앞의 상품 재고 확인");
+        assertThat(model.requests().stream().filter(q -> q.agent().equals(SALES)).findFirst().orElseThrow().messages().toString()).doesNotContain("[먼저 끝난 도우미의 결과");
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of(MeetingSynthesis.DROPPED));
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출과 재고를 함께 조회했습니다.", "1. 옵션마다 재고를 확인합니다. (보통)");
+        assertThat(r.get("answer").toString()).doesNotContain("987654").doesNotContain("승인하세요");
+        assertThat(((Map<?, ?>) meetingOf(r).get("synthesis")).get("actions").toString()).contains("effort=MID", "effort=LOW");
+
+        int before = model.requests().size();
+        model.thenText(MEETING, "{\"scope\":\"ALL\",\"decide\":\"NONE\",\"reuse\":true,\"clarify\":\"\",\"parts\":[]}")
+                .thenText(MEETING, "{\"findings\":[],\"actions\":[{\"text\":\"매출 통계를 확인합니다.\",\"agent\":\"" + SALES + "\",\"effort\":\"LOW\"},{\"text\":\"옵션마다 재고를 확인합니다.\",\"agent\":\"" + OPS + "\",\"effort\":\"MID\"}],\"order\":[],\"conflicts\":[]}");
+        Map<String, Object> again = askMeeting("key-nl-2", "그중 비용이 적게 드는 것부터 다시 정리해줘", r.get("conversationNo"));
+        assertThat(model.requests().get(before).messages().toString()).as("총괄이 앞의 제안을 읽는다").contains("제안 1 (" + OPS, "옵션마다 재고를 확인합니다.");
+        assertThat(model.requests().size() - before).as("다시 조회하지 않는다").isEqualTo(2);
+        assertThat(again).containsEntry("status", "SUCCEEDED");
+        assertThat(((Map<?, ?>) again.get("answer")).get("text").toString()).contains("새로 조회하지 않았습니다", "1. 매출 통계를 확인합니다. (적음)");
+
+        model.thenText(MEETING, "{\"scope\":\"UNKNOWN\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"매출과 재고 가운데 어느 쪽을 볼까요?\",\"parts\":[]}");
+        Map<String, Object> asked = askMeeting("key-nl-3", "그건 어때?", null);
+        assertThat(asked).containsEntry("status", "SUCCEEDED");
+        assertThat(((Map<?, ?>) asked.get("answer")).get("text")).isEqualTo("매출과 재고 가운데 어느 쪽을 볼까요?");
     }
 
     @Test

@@ -540,7 +540,7 @@ public class AiRunService {
         for (Run r : old) {
             JsonNode answer = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc));
             if (def.meeting()) {
-                b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 회차에서 조회한 값. 그때의 값이라 지금 값은 다시 조회해야 한다] ").append(confirmed(answer)).append('\n');
+                b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 회차에서 조회한 값. 그때의 값이라 지금 값은 다시 조회해야 한다] ").append(confirmed(answer)).append(MeetingSynthesis.told(answer.path("meeting"))).append('\n');
                 continue;
             }
             String a = def.voice() && props.voiceServerText() ? "" : answer.path("text").asString("");
