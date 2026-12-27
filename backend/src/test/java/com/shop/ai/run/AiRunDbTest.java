@@ -328,7 +328,7 @@ class AiRunDbTest {
         model.thenError(OPS, Kind.BAD_REQUEST);
         AiRunService.Accepted a = ask(root, "key-share-1", "질문");
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("MODEL_ERROR");
-        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = '423 permission_error' WHERE AI_RUN_ID = (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_NO = ?)", no(a));
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = '423 permission_error' WHERE AI_RUN_ID = (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO = ?)", no(a));
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("SERVICE_LIMIT");
         model.thenText(OPS, "{\"text\":\"네\"}");
         assertThat(done(root, no(ask(root, "key-share-2", "다음 질문")))).doesNotContainKey("failure");
