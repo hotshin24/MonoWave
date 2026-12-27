@@ -258,6 +258,7 @@ public class StatTools {
                 }).toList());
             }
             if (split == null) return new Found(rows, rows.size(), sum, cond);
+            sum.remove("channels");   // 나눠 본 줄이 따로 있다. 결과가 길면 회의실에서 다시 부를 몫이 모자란다
             cond.put("groupBy", SPLITS.get(split));
             sum.remove("bestDate");
             sum.remove("bestNetSales");
@@ -342,13 +343,13 @@ public class StatTools {
                 case "WEEK", "MONTH" -> name(mine);
                 case "WEEKDAY" -> WEEKDAYS.get(Integer.parseInt(k) - 1);
                 default -> ToolKit.name(codes, "SALES_CHANNEL", k);
-            }, "netSales", s.netSales(), "paidAmt", s.totals().paidAmt(), "orderCnt", s.orderCnt(), "perOrderAmt", s.perOrder(), "discount", s.discount(), "canceled", s.canceled());
+            }, "netSales", s.netSales(), "orderCnt", s.orderCnt(), "perOrderAmt", s.perOrder(), "discount", s.discount(), "canceled", s.canceled());
             if (!split.equals("CHANNEL")) m.putAll(row("dayCnt", days, "dailyNetSales", days == 0 ? null : daily(s.netSales(), days)));
             if (!time) m.put("netSalesShareRt", rate(s.netSales(), whole));
             if (b != null && !time) {
                 Sum x = Sum.of(a.getOrDefault(k, List.of())), y = Sum.of(b.getOrDefault(k, List.of()));
-                m.putAll(row("previousNetSales", y.netSales(), "netSalesDiff", x.netSales() - y.netSales(), "netSalesDiffRt", rate(x.netSales() - y.netSales(), y.netSales()), "previousOrderCnt", y.orderCnt(), "orderCntDiff", x.orderCnt() - y.orderCnt(),
-                        "previousPerOrderAmt", y.perOrder(), "previousDiscount", y.discount(), "discountDiff", x.discount() - y.discount(), "previousCanceled", y.canceled(), "canceledDiff", x.canceled() - y.canceled()));
+                m.putAll(row("previousNetSales", y.netSales(), "netSalesDiff", x.netSales() - y.netSales(), "netSalesDiffRt", rate(x.netSales() - y.netSales(), y.netSales()), "orderCntDiff", x.orderCnt() - y.orderCnt(),
+                        "previousPerOrderAmt", y.perOrder(), "discountDiff", x.discount() - y.discount(), "canceledDiff", x.canceled() - y.canceled()));
                 if (split.equals("WEEKDAY") && days(b.getOrDefault(k, List.of())) > 0) m.put("previousDailyNetSales", daily(y.netSales(), days(b.get(k))));
             }
             out.add(m);
