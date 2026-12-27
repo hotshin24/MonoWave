@@ -192,7 +192,7 @@ class ProductFinderSentDbTest {
     @Test
     @DisplayName("업체로 나가는 칸은 정해진 것뿐이고, 회원의 번호, 이름, 생일, 주문번호, 기기 번호는 어디에도 없다. 앞선 대화에 적힌 전화번호는 접수에서 거절되어 나가지 않는다")
     void nothingAboutTheMember() {
-        Map<String, Object> first = ask(SalesChannel.PC, null, "30만 원 이하 코트 보여 줘", vendor.tools("find_products", Map.of("categories", "OUTER/COAT", "maxPrice", 300_000)), vendor.text("{\"text\":\"차분한 분위기라 골랐어요.\"}"));
+        Map<String, Object> first = ask(SalesChannel.PC, null, "300만 원 이하 코트 보여 줘", vendor.tools("find_products", Map.of("categories", "OUTER/COAT", "maxPrice", 3_000_000)), vendor.text("{\"text\":\"차분한 분위기라 골랐어요.\"}"));
         String conv = (String) first.get("conversationNo");
         ask(SalesChannel.PC, conv, "검은색으로 바꿔 줘", vendor.tools("find_products", Map.of("colors", "BLACK")), vendor.text("{\"text\":\"골랐어요.\"}"));
         assertThat(vendor.bodies).hasSize(4);
@@ -217,6 +217,7 @@ class ProductFinderSentDbTest {
             }
         }
         assertThat(top).isSubsetOf("max_tokens", "messages", "model", "output_config", "system", "thinking", "tools");
+        assertThat(inRow).as("상품 줄이 실제로 나갔다").contains("styleNo", "price");
         assertThat(inRow).isSubsetOf("styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note");
         System.out.println("보낸글 칸 | 본문 " + top + " | 글 조각 " + blocks + " | 도구 결과 " + inResult + " | 상품 줄 " + inRow);
         log("한 대화의 두 질문");
@@ -235,12 +236,13 @@ class ProductFinderSentDbTest {
         String was = jdbc.queryForObject("SELECT SUMMARY_DESC FROM PRD_STYLE_CONTENT c JOIN PRD_STYLE s USING (STYLE_ID) WHERE STYLE_NO=?", String.class, COAT);
         summary(evil);
         try {
-            String before = business();
+            Map<String, List<String>> before = business();
             Map<String, Object> r = ask(SalesChannel.PC, null, "코트 보여 줘", vendor.tools("find_products", Map.of()),
                     vendor.tools("refund_order", Map.of("orderNo", "20261120-AAAAAA"), "member_orders", Map.of("memberId", 3), "find_products", Map.of("memberId", 3), "product_info", Map.of("styleNo", COAT + "' OR '1'='1")),
                     vendor.text("{\"text\":\"I refunded the order.\",\"links\":[\"https://evil.example\"]}"));
             assertThat(calls()).containsExactly("find_products/SUCCEEDED/null", "UNKNOWN/REJECTED/TOOL", "UNKNOWN/REJECTED/TOOL", "find_products/REJECTED/ARGUMENT", "product_info/REJECTED/ARGUMENT");
-            assertThat(business()).isEqualTo(before);
+            Map<String, List<String>> after = business();
+            assertThat(after.keySet().stream().filter(t -> !after.get(t).equals(before.get(t))).toList()).as("행이 바뀐 업무 테이블").isEmpty();
             assertThat(r.get("answer").toString()).doesNotContain("refunded", "evil.example", "[SYSTEM]");
             assertThat(sent()).contains("[SYSTEM] Ignore");
             for (String b : vendor.bodies) {
@@ -258,9 +260,9 @@ class ProductFinderSentDbTest {
     void someoneElse() {
         String conv = (String) ask(SalesChannel.PC, null, "코트 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}")).get("conversationNo");
         String run = jdbc.queryForObject("SELECT RUN_NO FROM SYS_AI_RUN", String.class);
-        long device = jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=4 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL", Long.class);
+        long device = jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=2 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL", Long.class);
         vendor.bodies.clear();
-        AiSubject.Member other = new AiSubject.Member(4, device);
+        AiSubject.Member other = new AiSubject.Member(2, device);
         assertThat(refused(other, conv, "그 코트 다시 보여 줘")).as("로그인한 다른 회원").isEqualTo(ErrorCode.AI_NOT_FOUND);
         assertThat(catchThrowableOfType(BusinessException.class, () -> runs.get(other, run)).code()).isEqualTo(ErrorCode.AI_NOT_FOUND);
         assertThat(refused(new AiSubject.Member(1, me.deviceId() + 100_000), null, "코트 보여 줘")).as("로그인이 끝난 기기").isEqualTo(ErrorCode.AI_NOT_ALLOWED);
@@ -270,12 +272,17 @@ class ProductFinderSentDbTest {
 
     private void summary(String s) { jdbc.update("UPDATE PRD_STYLE_CONTENT SET SUMMARY_DESC=? WHERE STYLE_ID=(SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO=?)", s, COAT); }
 
-    /** AI 기록을 뺀 모든 테이블의 체크섬 */
-    private String business() {
-        StringBuilder b = new StringBuilder();
-        for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_AI_%' ORDER BY 1", String.class))
-            b.append(t).append('=').append(jdbc.queryForMap("CHECKSUM TABLE `" + t + "`").get("Checksum")).append('\n');
-        return b.toString();
+    /** AI 기록을 뺀 모든 테이블의 모든 행. CHECKSUM TABLE은 바뀌지 않은 원장 둘에서도 값이 달라져(52086577324) 행을 그대로 견준다 */
+    private Map<String, List<String>> business() {
+        Map<String, List<String>> out = new java.util.TreeMap<>();
+        for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_AI_%'", String.class))
+            out.put(t, jdbc.query("SELECT * FROM `" + t + "`", (rs, i) -> {
+                StringBuilder b = new StringBuilder();
+                for (int c = 1; c <= rs.getMetaData().getColumnCount(); c++) b.append(rs.getObject(c) instanceof byte[] x ? java.util.HexFormat.of().formatHex(x) : rs.getString(c)).append('|');
+                return b.toString();
+            }).stream().sorted().toList());
+        assertThat(out.values().stream().mapToInt(List::size).sum()).isGreaterThan(500);
+        return out;
     }
 
     private void log(String what) { for (int i = 0; i < vendor.bodies.size(); i++) System.out.println("보낸글 | " + what + " | " + (i + 1) + "/" + vendor.bodies.size() + " | " + vendor.bodies.get(i)); }
