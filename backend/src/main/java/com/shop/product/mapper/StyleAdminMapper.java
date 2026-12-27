@@ -34,6 +34,11 @@ public interface StyleAdminMapper {
     /** 관리자 목록  */
     long countStyles(@Param("f") StyleAdminRows.ListFilter f);
 
+    /** 상품의 글만. words가 비면 모두, 있으면 그 말이 하나라도 든 상품만. LIKE의 특수 글자는 부르는 쪽이 막는다 */
+    List<Map<String, Object>> listCopies(@Param("f") StyleAdminRows.ListFilter f, @Param("words") List<String> words, @Param("offset") int offset, @Param("size") int size);
+
+    long countCopies(@Param("f") StyleAdminRows.ListFilter f, @Param("words") List<String> words);
+
     List<Map<String, Object>> listStyles(@Param("f") StyleAdminRows.ListFilter f, @Param("offset") int offset, @Param("size") int size);
 
     /** 고를 값  */
