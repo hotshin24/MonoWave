@@ -363,7 +363,7 @@ class AiBusinessToolTest {
         Map<String, Long> counts = new java.util.LinkedHashMap<>();
         for (String[] x : new String[][]{{"ORDER_SHIPPED", "9"}, {"PRICE_APPROVAL", "1"}, {"NEW_BOX", "4"}, {"SHIPMENT_HOLD", "2"}, {"REFUND_DUE", "0"}, {"SUPPLY_OVERDUE", "3"}, {"PAYMENT_EXCEPTION", "5"}}) counts.put(x[0], Long.valueOf(x[1]));
         List<Map<String, Object>> r = AgentRules.urgent(counts);
-        assertThat(r).extracting(m -> m.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "출고 보류", "가격 결재 대기", "배송 중", "NEW_BOX", "환불 기한 오늘까지");
+        assertThat(r).extracting(m -> m.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "출고 보류", "가격 결재 대기", "배송 중", "NEW_BOX", "환불 기한이 오늘이거나 지남");
         assertThat(r).extracting(m -> m.get("order")).containsExactly(1, 2, 3, 4, 5, 6, null);
         assertThat(r.getFirst()).containsEntry("urgency", "법정 기한이 지남").containsEntry("count", 3L);
         assertUnits(new Rows(r, r.size(), row()));
