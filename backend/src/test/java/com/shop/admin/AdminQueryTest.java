@@ -218,6 +218,29 @@ class AdminQueryTest {
         mvc.perform(wh.with(get("/api/admin/home/failed-sends"))).andExpect(status().isForbidden());
     }
 
+    @Autowired com.shop.admin.dashboard.AdminDashboardMapper dashboard;
+
+    private String canceledReturned(LocalDate day) {
+        Map<String, Object> m = dashboard.histToday(day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        return ((Number) m.get("canceledQty")).longValue() + " " + ((Number) m.get("returnedQty")).longValue();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    @DisplayName("오늘의 취소·반품 수량: 이력에 수량 칸이 없는 고객 취소와 철회 반품은 상품 상세의 수량으로 세고, 칸이 있는 줄은 두 번 세지 않는다")
+    void canceledAndReturnedQty() {
+        assertThat(canceledReturned(LocalDate.of(2026, 11, 27))).as("철회 반품 1개, 칸이 비어 있음").isEqualTo("0 1");
+        assertThat(canceledReturned(LocalDate.of(2026, 11, 20))).as("클레임 반품 1개, 칸에 1이 있음: 상세와 더해 2가 되지 않는다").isEqualTo("0 1");
+        assertThat(canceledReturned(LocalDate.of(2026, 11, 28))).as("고객 취소 1개").isEqualTo("1 0");
+        // 주문 상품 6은 2개 가운데 1개가 앞서 결품으로 취소됐다(상태가 그대로라 이력 줄이 없다). 남은 1개를 고객이 취소해 끝나면 줄 수 1이 아니라 수량 2로 센다
+        String cols = String.join(", ", jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ORD_ORDER_ITEM_STATUS_HIST'"
+                + " AND EXTRA = '' AND COLUMN_NAME NOT IN ('ORDER_ITEM_ID', 'AFTER_ORDER_ITEM_ROW_VER')", String.class));
+        jdbc.update("INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, AFTER_ORDER_ITEM_ROW_VER, " + cols + ") SELECT 6, 99, " + cols + " FROM ORD_ORDER_ITEM_STATUS_HIST"
+                + " WHERE ORDER_ITEM_ID = 7 AND AFTER_STATUS_CD = 'CANCELED'");
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM_DETAIL c ON c.ORDER_ITEM_ID = 7 SET d.CANCELED_QTY = 2, d.ORDER_ITEM_STATUS_CD = 'CANCELED', d.FINAL_STATUS_REACHED_AT = c.FINAL_STATUS_REACHED_AT WHERE d.ORDER_ITEM_ID = 6");
+        assertThat(canceledReturned(LocalDate.of(2026, 11, 28))).isEqualTo("3 0");
+    }
+
     @Test
     @DisplayName("대시보드 8개 : 모두 열리고, 숫자는 SQL·목록과 같고, 권한 없는 구역·대시보드는 없음, 최근 가입 회원은 가림")
     void dashboards() throws Exception {
