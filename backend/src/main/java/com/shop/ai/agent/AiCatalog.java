@@ -236,7 +236,7 @@ public class AiCatalog {
     /** 운영 회의실 (켜기-회의 A): 도구가 없는 총괄 하나와 자식 넷까지. 한 부분이라도 볼 수 있으면 시작할 수 있고, 볼 수 없는 부분은 실행하지 않는다. 모델은 다시 부르는 것까지 */
     private static AiDefinition meeting(Map<String, AiDefinition> all, String vendor) {
         List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
-        // 한 번 답 2,400: 12-27의 실제 회의에서 도우미의 답이 1,600에서 잘렸다. 넷이 함께 뜰 자리는 없어, 모자라면 앞 호출의 정산을 기다린다. 총괄의 몫은 AiMeeting이 따로 짧게 정한다
+        // 한 번 답 2,400: 12-27의 실제 회의에서 도우미의 답이 1,600에서 잘렸다. 합계 16,000은 넷이 함께 떠서 저마다 도구를 고르고(400) 끝까지 답하는 몫(2,400)에 나누기 1,000, 종합 1,500, 끊긴 호출 하나를 더한 것이다. DB의 최대 40,000까지 올리지 않는다 (V374)
         Caps full = new Caps(24, 16, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
                 true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
