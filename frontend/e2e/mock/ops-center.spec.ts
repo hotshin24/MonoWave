@@ -82,8 +82,10 @@ test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, �
   await expect(rows.nth(1)).toContainText("상위 실행에 포함");
   await expect(rows.nth(2)).toContainText("대기");
   const today = page.getByRole("region", { name: "오늘의 실행 결과" }), used = page.getByRole("region", { name: "오늘의 사용량" });
-  await expect(used.locator("dl > div").filter({ hasText: "출력 토큰" })).toContainText("0");
-  await expect(used.locator("dl > div").filter({ hasText: "최대 호출 대기 시간" })).toContainText("호출 없음");
+  await expect(used.getByRole("listitem").filter({ hasText: "출력 토큰" }).locator("b")).toHaveText("0");
+  const waited = used.getByRole("listitem").filter({ hasText: "최대 호출 대기 시간" });
+  await expect(waited).toContainText("호출 없음");
+  await expect(waited.locator("b")).toHaveText("-");
   await expect(page.getByRole("row", { name: /CCCCCCCC/ })).toContainText("시간 초과");
   await expect(today.locator("dl > div").filter({ hasText: "부분 성공" })).toContainText("2");
   await expect(today).toContainText(/회의에 참여하지 않은 에이전트 3건.*권한 없음 2, 쓸 수 있는 설정 없음 1/);
@@ -192,7 +194,9 @@ test("없는 실행 번호는 404 쪽", async ({ page }) => {
 test("시스템: 0, 잴 수 없음, 요청 없음이 모두 다르게 보이고, 빈 때는 선이 끊긴다", async ({ page }) => {
   await open(page, "system");
   const now = page.getByRole("list", { name: "서버 상태" });
-  await expect(now.getByRole("listitem").filter({ hasText: "컴퓨터 전체 CPU" })).toContainText("잴 수 없음");
+  const cpu = page.getByRole("list", { name: "시스템 보조 지표" }).getByRole("listitem").filter({ hasText: "컴퓨터 전체 CPU" });
+  await expect(cpu).toContainText("잴 수 없음");
+  await expect(cpu.locator("b")).toHaveText("-");
   await expect(now.getByRole("listitem").filter({ hasText: "쓰는 DB 연결" }).locator("b")).toHaveText("0개");
   await expect(page.getByText("서버가 값을 잰 때 20:14:55 (서버는 5초마다 잼)")).toBeVisible();
   await expect(page.getByText("서버 응답 20:15:09")).toBeVisible();
@@ -363,7 +367,7 @@ test("장애 시험: 지금 상태가 아니라고 맨 위에 적고, 두 시험
   await expect(line("F8")).toContainText("판정 불가");
   await expect(line("F1")).toContainText("미검증");
   await expect(page.getByRole("group", { name: "그 밖의 시험" }).getByRole("row", { name: /CANCEL_POOL/ })).toContainText("실패");
-  await expect(page.getByRole("list", { name: "장애 시험 판정 구성" })).toContainText(/통과 1.*실패 1.*판정 불가 1.*미검증 5/);
+  await expect(page.getByRole("list", { name: "장애 시험 판정 수" }).getByRole("listitem")).toHaveText(["통과1묶음", "실패1묶음", "판정 불가1묶음", "미검증5묶음"]);
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
   await open(page, "tests", { tests: { enabled: false, items: [], unreadableLineCnt: 0 } });
   await expect(page.getByText("시험 기록을 읽지 않게 되어 있습니다.")).toBeVisible();

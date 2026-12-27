@@ -41,7 +41,7 @@ const clean = async (page: Page) => {
 test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 조건의 목록으로 간다", async ({ page }, info) => {
   await open(page, FULL);
   const top = page.getByRole("list", { name: "재고와 출고의 지금" });
-  for (const [name, value, to] of [["판매 가능 합계", "10,800개", "/stocks"], ["품절", "49건", "/stocks?soldOut=true"], ["출고 기한 지남", "5건", "/shipments?overdue=true"], ["출고 기한 임박", "6건", "/shipments?dueSoon=true"]]) {
+  for (const [name, value, to] of [["판매 가능 합계", "10,800개", "/stocks"], ["품절", "49건", "/stocks?soldOut=true"], ["출고 기한 지남", "5건", "/shipments?overdue=true"], ["출고 기한 임박 (24시간)", "6건", "/shipments?dueSoon=true"]]) {
     const link = top.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) }).getByRole("link");
     await expect(link).toContainText(value);
     await expect(link).toHaveAttribute("href", to);
@@ -59,8 +59,9 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   const urgent = page.getByRole("list", { name: "곧 품절될 상품, 남은 수량이 적은 순서" }).getByRole("listitem");
   await expect(urgent).toHaveCount(8);
   await expect(urgent).toContainText([/Wool Coat.*마지막 1개/, /Cable Knit.*마지막 1개/, /Loafer Bag.*2개 남음/, /Straight Jeans.*2개 남음/, /Argyle Jumper.*3개 남음/, /Puffer Jacket.*3개 남음/, /Satin Dress.*4개 남음/, /Leather Boots.*4개 남음/]);
-  await expect(panel(page, "최근 14일 출고·배송 완료").getByText("오늘 (진행 중)")).toHaveCount(2);
-  const ticks = (name: string) => page.getByRole("img", { name: new RegExp(`최근 14일 ${name}`) }).locator('[class*="yTick"]').allTextContents();
+  // 끝나지 않은 오늘은 그래프에 넣지 않고 따로 적는다
+  await expect(panel(page, "최근 14일 출고·배송 완료").getByRole("group", { name: "오늘 (진행 중)" })).toContainText(/창고 출발 20건\s*배송 완료 25건/);
+  const ticks = (name: string) => page.getByRole("img", { name: new RegExp(`· ${name} · 어제까지`) }).locator('[class*="yTick"]').allTextContents();
   const out = await ticks("창고 출발");
   expect(out).toEqual(["0", "10", "20", "30", "40"]);      // 창고 출발의 가장 큰 날이 32건
   expect(await ticks("배송 완료")).toEqual(out);            // 가장 큰 날이 25건이어도 같은 눈금

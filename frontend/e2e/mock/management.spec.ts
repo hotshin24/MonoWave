@@ -56,7 +56,7 @@ test("4주가 기본: 어제까지 28일, 쪽 넘침 없음, 글자 대비", asy
   await expect(region(page, "4주 요약")).toContainText("11월 28일 ~ 12월 25일");
   await expect(region(page, "4주 요약")).toContainText("집계 기준 시각 2026-12-26 16:20의 값. 이후 취소·반품에 따라 바뀔 수 있음");
   await expect(page.getByText("확정 매출")).toHaveCount(0);
-  await expect(page.getByText("달성률")).toHaveCount(0);
+  await expect(page.getByText("달성률")).toHaveText(["전체 시즌 원자료 · 목표 달성률은 계산하지 않음"]);   // 계산하지 않는다는 말뿐이고 비율은 없다
   await shot(page, "4주", info.project.name);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const bad = await new AxeBuilder({ page }).include("main").analyze();
@@ -75,7 +75,10 @@ for (const [weeks, from, to, prevFrom, prevTo, now, prev, rt] of [
   expect(asked).toEqual([`${prevFrom}~${to}`]);
   expect(add(prevTo, 1)).toBe(from);
   await expect(kpi(page, `${weeks}주 순매출`)).toContainText(rt);
-  await expect(region(page, "순매출이 되기까지").getByRole("list").getByRole("listitem").last()).toContainText(`순매출${now.toLocaleString("ko-KR")}원`);
+  const made = region(page, "순매출이 되기까지"), sum = `${now.toLocaleString("ko-KR")}원`;
+  await expect(made.locator("svg g title").last()).toHaveText(`순매출: ${sum}, 누계 ${sum}`);
+  await made.getByText("표로 보기").click();
+  await expect(made.getByRole("row").last()).toHaveText(`순매출${sum}`);
   await region(page, "순매출 추이").getByText("표로 보기").click();
   const cells = await region(page, "순매출 추이").locator("tbody tr").evaluateAll((l) => l.map((r) => [...r.children].map((c) => c.textContent)));
   expect([cells.at(-1)![0], cells[0][0], cells.at(-1)![2], cells[0][2], cells.length]).toEqual([from, to, prevFrom, prevTo, weeks * 7]);
@@ -108,7 +111,7 @@ test("집계가 없는 날은 0원이 아니라 없다고 적고, 앞 기간이 
 test("자료가 하나도 없으면 빈 문구만. 만든 숫자가 없다", async ({ page }, info) => {
   await open(page, { rows: () => [], today: Object.fromEntries(Object.keys(today()).map((k) => [k, 0])), seasons: { ...SEASONS, seasons: [] } });
   await expect(region(page, "순매출 추이")).toContainText("두 기간 모두 집계된 매출이 없습니다.");
-  await expect(region(page, "순매출이 되기까지")).toContainText("이 기간에 결제와 환불이 없습니다.");
+  await expect(region(page, "순매출이 되기까지")).toContainText("조회된 집계에 결제와 환불이 없습니다. 집계가 빠진 날의 실적은 확인할 수 없습니다.");
   await expect(region(page, "판매 채널")).toContainText("이 기간의 순매출이 없습니다.");
   await expect(region(page, "시즌 목표와 판매")).toContainText("등록된 시즌이 없습니다.");
   expect((await region(page, "시즌 목표와 판매").boundingBox())!.height).toBeLessThan(120);
@@ -118,14 +121,19 @@ test("자료가 하나도 없으면 빈 문구만. 만든 숫자가 없다", asy
 
 test("순매출이 되기까지: 단계를 더하면 순매출과 1원까지 같고, 어긋나면 그림을 그리지 않는다", async ({ page }) => {
   await open(page);
-  const box = region(page, "순매출이 되기까지"), steps = await box.getByRole("list").getByRole("listitem").evaluateAll((l) => l.map((x) => [x.children[0].textContent, x.children[2].textContent]));
+  const box = region(page, "순매출이 되기까지"), titles = box.locator("svg g title");   // 막대마다 "이름: 금액, 누계 금액"
+  await expect(titles.last()).toHaveText(/^순매출: /);
+  const steps = (await titles.allTextContents()).map((x) => /^(.+?): (.+), 누계 (.+)$/.exec(x)!.slice(1));
   const v = steps.map(([k, s]) => [k, won(s)] as [string, number]), of = (k: string) => v.find((x) => x[0] === k)![1];
   expect(v.slice(0, v.findIndex((x) => x[0] === "결제 금액")).reduce((a, x) => a + x[1], 0)).toBe(of("결제 금액"));
   expect(of("결제 금액") + of("취소·환불")).toBe(of("순매출"));
+  for (const [k, , end] of steps.slice(-3)) expect(won(end), k).toBe(k === "취소·환불" ? of("순매출") : of(k));   // 막대가 닿는 높이도 같은 금액
   await expect(box).toContainText("임직원 할인, 결제 수단 할인: 이 기간 0원");
   await open(page, { rows: (f, t) => normal(f, t).map((r, i) => (i === 100 ? { ...r, deliveryFeeAmt: 1 } : r)) });
   await expect(box.getByRole("note")).toContainText("맞지 않아 그림을 그리지 않았습니다");
-  await expect(box.getByRole("list")).toHaveCount(0);
+  await expect(box.getByRole("img")).toHaveCount(0);
+  await box.getByText("표로 보기").click();
+  await expect(box.getByRole("row", { name: /^순매출/ })).toBeVisible();   // 서버의 값은 표에 그대로 남는다
 });
 
 test("오늘은 따로: 어제 같은 시각과 견주고, 그래프에서 끝난 날과 잇지 않는다", async ({ page }) => {
@@ -137,23 +145,25 @@ test("오늘은 따로: 어제 같은 시각과 견주고, 그래프에서 끝�
   const chart = region(page, "순매출 추이").getByRole("img", { name: /날짜별 순매출/ });
   await chart.focus();
   await page.keyboard.press("End");
-  await expect(region(page, "순매출 추이")).toContainText("오늘 712,480,000원 16:20까지, 진행 중. 앞 기간과 견주지 않습니다.");
+  await expect(region(page, "순매출 추이")).toContainText(/12월 25일 [\d,]+원\s*11월 27일 [\d,]+원/);   // 그래프의 마지막은 어제
+  await expect(region(page, "순매출 추이")).not.toContainText(/오늘|12월 26일|712,480,000/);
   await page.keyboard.press("ArrowLeft");
-  await expect(region(page, "순매출 추이")).toContainText(/12월 25일 [\d,]+원\s*11월 27일 [\d,]+원/);
+  await expect(region(page, "순매출 추이")).toContainText(/12월 24일 [\d,]+원\s*11월 26일 [\d,]+원/);
 });
 
 test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 조회가 없는 서버면 한 줄로 적는다", async ({ page }) => {
-  await open(page, { seasons: SEASONS });
-  const box = region(page, "시즌 목표와 판매");
+  const box = region(page, "시즌별 판매"), list = async (seasons: unknown) => { await open(page, { seasons }); await box.getByText("시즌 2개 펼치기").click(); };
+  await list(SEASONS);
   await expect(box.getByRole("listitem").filter({ hasText: "2027 봄여름" })).toContainText(/목표 없음\s*판매 금액\s*판매 자료 없음/);
   await expect(box.getByRole("listitem").filter({ hasText: "2026 가을겨울" })).toContainText(/230,000,000,000원\s*판매 금액\s*174,200,000,000원/);
   await expect(box).toContainText("12월 1일까지 반품 미반영");
   await expect(box).toContainText("기준 미확정");
   await expect(box).not.toContainText("%");
-  await open(page, { seasons: { ...SEASONS, targetVisible: false, seasons: SEASONS.seasons.map((x) => ({ ...x, targetAmt: null })) } });
+  await list({ ...SEASONS, targetVisible: false, seasons: SEASONS.seasons.map((x) => ({ ...x, targetAmt: null })) });
   await expect(box.getByRole("listitem").filter({ hasText: "2026 가을겨울" })).toContainText("볼 권한 없음");
   await open(page, { seasonStatus: 404 });
-  await expect(box).toContainText("시즌 자료를 불러올 수 없습니다.");
+  await expect(region(page, "시즌 목표와 판매")).toContainText("시즌 자료를 불러올 수 없습니다.");
+  await expect(box).toHaveCount(0);
 });
 
 test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분류는 표에만", async ({ page }) => {
@@ -179,7 +189,7 @@ test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분�
   await expect(box.getByRole("row")).toHaveCount(CATS.length + 1);
   await expect(box.getByRole("note")).toHaveCount(0);
   await open(page, { catsOff: 12_300 });
-  await expect(box.getByRole("note")).toContainText("상품 판매가와 12,300원 다릅니다");
+  await expect(box.getByRole("note")).toContainText("상품 집계가 매출 집계의 상품 판매가보다 12,300원 작습니다");
 });
 
 test("한 조회가 실패해도 다른 칸은 보이고, 상품 권한이 없으면 그 칸들을 뺀다. 표는 한 번에 펼친다", async ({ page }) => {
@@ -208,7 +218,9 @@ test("더 보기: 이번 주와 이번 달은 진행 중으로 가른다", async
   await expect(region(page, "취소·반품 비율이 높은 상품").getByRole("row", { name: /Belted Wool Coat/ })).toContainText("6 / 1250.0%");
   await open(page, { methods: [{ methodCd: "CARD", amt: 9e9, cnt: 31204 }] });
   await page.getByText(/^더 보기: 최근 12주/).click();
-  await expect(region(page, "이번 달 결제 수단")).toContainText("9,000,000,000원카드 31,204건");
+  const only = region(page, "이번 달 결제 수단");
+  await expect(only).toContainText("90.0억원카드 31,204건. 이번 달 결제는 모두 이 수단입니다.");
+  await expect(only.locator("b")).toHaveAttribute("title", "9,000,000,000원");
   await expect(region(page, "이번 달 결제 수단").getByRole("figure")).toHaveCount(0);
 });
 

@@ -63,7 +63,9 @@ for (const [w, name] of [[1440, "1440"], [390, "390"]] as const) for (const on o
 test("결과는 다섯으로 나뉘고, 성공과 부분 성공을 더한 수는 어디에도 없다", async ({ page }) => {
   await open(page, "/ai");
   const kpi = page.getByRole("list", { name: "최근 7일 실행 현황" });
-  for (const [n, v] of [["전체 실행", "240"], ["성공", "201"], ["부분 성공", "17"], ["실패", "12"], ["취소", "8"], ["진행 중", "2"]]) await expect(kpi.getByRole("listitem").filter({ hasText: new RegExp(`^${n}`) })).toContainText(`${v}건`);
+  for (const [n, v] of [["전체 실행", "240"], ["성공", "201"], ["실패", "12"], ["진행 중", "2"]]) await expect(kpi.getByRole("listitem").filter({ hasText: new RegExp(`^${n}`) })).toContainText(`${v}건`);
+  // 위 줄은 넷만 크게 보이고, 부분 성공과 취소까지 다섯은 "실행 결과"에 모두 있다
+  await expect(card(page, "실행 결과").locator("dl > div")).toHaveText(["성공201건", "부분 성공17건", "실패12건", "취소8건", "진행 중2건"]);
   await expect(page.locator("main")).not.toContainText("218");
   await expect(kpi.getByRole("link", { name: /^실패/ })).toHaveAttribute("href", "/ai/runs?status=FAILED");
 });
@@ -73,7 +75,7 @@ test("비용은 넷으로 나뉘고 테스트 모델의 금액은 실제 비용�
   const c = card(page, "비용 및 예산");
   for (const [n, v] of [["실제 비용", "$0.0080"], ["추정 비용", "$0.0030"], ["예약 비용", "$0.0030"], ["테스트 모델 비용", "$0.0121"]]) await expect(c.locator("dl > div").filter({ hasText: n })).toContainText(v);
   await expect(c).toContainText("청구되지 않습니다");
-  await expect(c.getByRole("img", { name: /하루 한도/ })).toHaveAccessibleName(/2\.6% 사용/);
+  await expect(c.getByRole("img", { name: /^오늘 한도 사용률/ })).toHaveAccessibleName(/사용률 2\.6%\. 한도 \$1/);
 });
 
 test("오늘과, 진행 중인 실행이 남은 지난 날은 끝난 날과 다르게 적는다", async ({ page }) => {

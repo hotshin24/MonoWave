@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
 
  
-const names = ["members", "orders", "products", "inventory", "notifications", "security", "analytics", "stats"];
+// 쪽마다 볼 수 있는 메뉴 하나(ALL_DASHBOARDS의 anyOf). 최고 관리자라도 화면은 받은 권한 목록으로 판단하므로, 없으면 자료를 묻기 전에 "권한 없음" 쪽이 뜬다
+const names = { members: "MBR_MEMBER", orders: "ORD_ORDER", products: "PRD_STYLE", inventory: "INV_STOCK", notifications: "SYS_NOTIFICATION", security: "SYS_PII_ACCESS_LOG", analytics: "SYS_STAT_SALES", stats: "SYS_STAT_SALES" };
 for (const width of [390, 1440]) {
-  for (const name of names) test(`${name}: ${width}px 응답 전 제목과 본문 자리`, async ({ page }) => {
+  for (const [name, menu] of Object.entries(names)) test(`${name}: ${width}px 응답 전 제목과 본문 자리`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await adminSession(page, [], [], 200, true);
+    await adminSession(page, [`${menu}:READ`], [], 200, true);
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route(`**/api/admin/dashboards/${name}**`, async r => {

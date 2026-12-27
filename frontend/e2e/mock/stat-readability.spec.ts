@@ -55,7 +55,7 @@ for (const [sent, failed, waiting] of [[4, 0, 3], [3, 1, 3], [0, 0, 7]]) {
 
 test('채널의 큰 증감률 대신 앞 기간 금액과 생략 사유를 표시한다', async ({ page }) => {
   await adminSession(page, ['SYS_STAT_SALES:READ'], []);
-  await page.route('**/api/admin/dashboards/stats**', r => json(r, { name: 'stats', baseAt: '2026-12-26T15:00:00', sections: { today: {} } }));
+  await page.route('**/api/admin/dashboards/stats**', r => json(r, { name: 'stats', baseAt: '2026-12-26T15:00:00', sections: { today: {}, trend: { weekly: [], monthly: [], byMethod: [] } } }));   // trend는 서버가 늘 준다 (AdminDashboardService)
   const rows = Array.from({ length: 56 }, (_, index) => ({
     salesDt: new Date(Date.UTC(2026, 9, 31 + index)).toISOString().slice(0, 10), salesChannelCd: 'PC',
     netSalesAmt: index < 28 ? 100 : 100000, paidAmt: index < 28 ? 100 : 100000,
