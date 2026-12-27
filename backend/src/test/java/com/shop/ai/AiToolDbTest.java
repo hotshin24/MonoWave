@@ -316,16 +316,26 @@ class AiToolDbTest {
         assertThat(d.rows()).allSatisfy(r -> assertThat(r.keySet()).doesNotContain("memberId", "MEMBER_ID"));
         assertThat(supply.list(null, 1, 100)).isEqualTo(screen);
 
-        Map<String, Object> all = payments.exceptions(false);
-        @SuppressWarnings("unchecked") List<Map<String, Object>> paid = (List<Map<String, Object>>) all.get("payments"), back = (List<Map<String, Object>>) all.get("cancels");
-        assertThat(java.util.stream.Stream.concat(paid.stream(), back.stream()).toList()).isNotEmpty().noneMatch(m -> m.containsKey("MEMBER_ID"));
-        String no = (paid.isEmpty() ? back : paid).getFirst().get("ORDER_NO").toString();
-        Long owner = jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no);
-        Outcome p = call(root, without(owner), "payment_exceptions");
-        assertThat(p.rows()).noneMatch(r -> r.get("orderNo").equals(no));
-        assertThat(((Number) p.conditions().get("withheldOrderCnt")).longValue()).isPositive();
-        assertThat(p.totalCnt()).isLessThan(paid.size() + back.size()).isEqualTo(((Number) p.summary().get("paymentCnt")).longValue() + ((Number) p.summary().get("refundCnt")).longValue());
-        assertThat(call(root, "payment_exceptions").conditions()).doesNotContainKey("withheldOrderCnt");
+        // 시험 자료에는 미처리 예외가 없어 여기서만 연다
+        List<Long> pays = jdbc.queryForList("SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE MANUAL_CHECK_REQUIRED_YN = 'N'", Long.class), backs = jdbc.queryForList("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND_DETAIL WHERE MANUAL_CHECK_REQUIRED_YN = 'N'", Long.class);
+        try {
+            pays.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_ID = ?", id));
+            backs.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET MANUAL_CHECK_REQUIRED_YN = 'Y', REFUND_MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_REFUND_ID = ?", id));
+            Map<String, Object> all = payments.exceptions(false);
+            @SuppressWarnings("unchecked") List<Map<String, Object>> paid = (List<Map<String, Object>>) all.get("payments"), back = (List<Map<String, Object>>) all.get("cancels");
+            assertThat(java.util.stream.Stream.concat(paid.stream(), back.stream()).toList()).isNotEmpty().noneMatch(m -> m.containsKey("MEMBER_ID"));
+            String no = (paid.isEmpty() ? back : paid).getFirst().get("ORDER_NO").toString();
+            Long owner = jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no);
+            Outcome p = call(root, without(owner), "payment_exceptions");
+            assertThat(p.rows()).noneMatch(r -> r.get("orderNo").equals(no));
+            assertThat(((Number) p.conditions().get("withheldOrderCnt")).longValue()).isPositive();
+            assertThat(p.rows()).as("다른 회원의 예외는 남는다").isNotEmpty();
+            assertThat(p.totalCnt()).isLessThan(paid.size() + back.size()).isEqualTo(((Number) p.summary().get("paymentCnt")).longValue() + ((Number) p.summary().get("refundCnt")).longValue());
+            assertThat(call(root, "payment_exceptions").conditions()).doesNotContainKey("withheldOrderCnt");
+        } finally {
+            pays.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'N', MANUAL_CHECK_REASON_CD = NULL WHERE PAYMENT_ID = ?", id));
+            backs.forEach(id -> jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET MANUAL_CHECK_REQUIRED_YN = 'N', REFUND_MANUAL_CHECK_REASON_CD = NULL WHERE PAYMENT_REFUND_ID = ?", id));
+        }
     }
 
     private Map<String, AiTool> without(Long member) {
