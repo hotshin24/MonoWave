@@ -109,8 +109,8 @@ public class AdReviewChecks {
             List<Line> found = new ArrayList<>();
             for (Map<String, Object> s : p.items()) {
                 int i = 0;
-                List<Map<String, Object>> all = CopyCheck.sentences(fields(s.get("STYLE_NM"), s)), hit = words.isEmpty() ? all : all.stream().filter(m -> has(m, words)).toList();
-                for (Map<String, Object> m : hit.isEmpty() ? all : hit) {   // 문장으로 나누며 끊긴 말이면 그 상품의 글을 모두 준다
+                List<Map<String, Object>> all = CopyCheck.sentences(fields(s.get("STYLE_NM"), s)), hit = flagged || words.isEmpty() ? all : all.stream().filter(m -> has(m, words)).toList();
+                for (Map<String, Object> m : hit) {   // 훑을 때 words는 상품만 좁힌다. 찾을 때는 칸 이름처럼 고객이 읽지 않는 곳에만 있는 말을 찾은 것으로 세지 않는다
                     if (flagged && m.get("word") == null) continue;
                     Map<String, Object> r = row("styleNo", s.get("STYLE_NO"), "styleNm", s.get("STYLE_NM"));
                     r.putAll(m);

@@ -713,7 +713,8 @@ class AiBusinessToolTest {
         Rows word = run(List.of(t), "copy_sentences", "words", "헐렁한, LOOSE gauge, waterproof");
         assertThat(word.rows()).as("말이 든 문장만. 큰 글자와 작은 글자, 우리말과 영어를 함께 적어도 됨").extracting(r -> r.get("sentence")).containsExactly("Knitted in a loose gauge.", "100% waterproof.");
         assertThat(word.conditions()).containsEntry("flagged", "찾는 말이 든 문장");
-        assertThat(run(List.of(t), "copy_sentences", "words", "zzz").rows()).as("문장으로 나누며 끊긴 말이면 그 상품의 글 모두").hasSize(every.rows().size());
+        assertThat(run(List.of(t), "copy_sentences", "words", "intro").rows()).as("칸 이름에만 있는 말").isEmpty();
+        assertThat(run(List.of(t), "copy_sentences", "words", "loose", "flagged", "Y").rows()).as("훑을 때는 상품만 좁힌다").extracting(r -> r.get("sentence")).contains("Guaranteed warm.", "100% waterproof.");
         assertThat((String) every.conditions().get("note")).contains("words에 넣어");
         assertThat(run(List.of(t), "copy_sentences", "page", 2).rows()).isNotEmpty();
         assertThatThrownBy(() -> run(List.of(t), "copy_sentences", "page", 3)).isInstanceOf(AiTool.BadArgument.class);
