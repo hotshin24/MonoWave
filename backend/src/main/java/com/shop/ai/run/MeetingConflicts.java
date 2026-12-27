@@ -62,7 +62,7 @@ final class MeetingConflicts {
         boolean whole = !o.truncated() && (!o.tool().equals("stock_search") || o.warehouses() != null && o.warehouses().all() && !"Y".equals(o.args() == null ? null : o.args().get("soldOut")));
         if (o.tool().equals("selling_short")) whole = o.warehouses() != null && o.warehouses().all();   // 줄 하나하나가 그 옵션의 값이라 목록을 다 읽지 않아도 된다
         Object from = o.conditions().get("from"), to = o.conditions().get("to");
-        return new Seen(agent, o.tool(), o.tool().equals("product_stat") && BY_QTY.equals(o.conditions().get("sortBy")) ? numbered(o.rows()) : o.rows(), whole, from == null || to == null ? null : from + " ~ " + to, o.asOf(), o.tool().equals("price_request") ? o.summary() : Map.of());
+        return new Seen(agent, o.tool(), o.tool().equals("product_stat") && BY_QTY.equals(o.conditions().get("sortBy")) ? numbered(o.rows()) : o.rows(), whole, from == null || to == null ? null : from + " ~ " + to, o.asOf(), o.tool().equals("price_request") ? o.summary() : RENEWED.contains(o.tool()) ? Map.of(SCOPE, scope(o)) : Map.of());
     }
 
     /** 판매 수량이 많은 순으로 준 상품 통계에는 순위 칸이 없다(rank는 판매 금액의 순위다). 줄의 차례가 수량의 순위다. 이것을 읽지 않아 "견줄 것이 없다"고 했다 (12-27 회의10) */
@@ -109,7 +109,7 @@ final class MeetingConflicts {
 
     /** 상품이 둘 이상이라 목록에는 첫 상품만 나온 결재 대기 요청 */
     static Set<String> manyStyles(List<Seen> seen) {
-        return seen.stream().filter(s -> s.tool().equals("price_requests")).flatMap(s -> s.rows().stream()).filter(r -> PENDING.equals(r.get("approvalStatus")) && num(r.get("styleCnt")) > 1 && r.get("requestNo") != null)
+        return of(seen, "price_requests").stream().flatMap(s -> s.rows().stream()).filter(r -> PENDING.equals(r.get("approvalStatus")) && num(r.get("styleCnt")) > 1 && r.get("requestNo") != null)
                 .map(r -> r.get("requestNo").toString()).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
@@ -231,7 +231,37 @@ final class MeetingConflicts {
         return n > 1;
     }
 
-    private static List<Seen> of(List<Seen> seen, String tool) { return seen.stream().filter(s -> s.tool().equals(tool)).toList(); }
+    static List<Seen> of(List<Seen> seen, String tool) {
+        List<Seen> l = seen.stream().filter(s -> s.tool().equals(tool)).toList();
+        return RENEWED.contains(tool) ? newest(l) : l;
+    }
+
+    /** 다시 불러 새로 읽을 수 있는 조회. 재고와 요청 하나는 읽는 곳에서 이미 나중 것을 쓴다 */
+    private static final Set<String> RENEWED = Set.of("product_stat", "selling_short", "price_requests");
+    private static final String SCOPE = "scope";
+
+    /** 무엇을 물은 조회인가. 줄 수(limit)는 범위가 아니다 */
+    private static String scope(Outcome o) { return java.util.stream.Stream.of("groupBy", "category", "sortBy", "styleNo", "approval", "waitingForMe").map(k -> Objects.toString(o.conditions().get(k), "")).collect(Collectors.joining("|")); }
+
+    /**
+     * 같은 조회를 같은 기간과 같은 범위로 두 번 이상 했으면 가장 나중 값을 쓴다: 다시 부른 도우미가 새로 읽었는데 처음 값으로 순위를 말하거나 목록을 거르면 안 된다.
+     * 나중 것이 줄을 더 적게 읽었으면 겹치는 줄만 새 값으로 바꾸고 나머지는 둔다. 팔린 상품이 하나도 없다는 나중 답은 이미 읽은 판매를 지우지 않는다. 범위를 모르는 것은 합치지 않는다
+     */
+    private static List<Seen> newest(List<Seen> l) {
+        Map<Object, Seen> out = new LinkedHashMap<>();
+        l.stream().sorted(Comparator.comparing(Seen::at, Comparator.nullsFirst(Comparator.naturalOrder()))).forEach(s -> out.merge(s.head().get(SCOPE) == null ? new Object() : s.period() + "|" + s.head().get(SCOPE), s, MeetingConflicts::renewed));
+        return List.copyOf(out.values());
+    }
+
+    private static Seen renewed(Seen was, Seen now) {
+        if (now.rows().isEmpty() && !now.tool().equals("price_requests")) return was;
+        if (now.complete() && !now.tool().equals("selling_short") || now.rows().size() >= was.rows().size()) return now;
+        Map<String, Map<String, Object>> fresh = new LinkedHashMap<>();
+        now.rows().forEach(r -> fresh.put(key(r), r));
+        return new Seen(now.agent(), now.tool(), was.rows().stream().map(r -> fresh.getOrDefault(key(r), r)).toList(), was.complete(), was.period(), now.at(), was.head());
+    }
+
+    private static String key(Map<String, Object> r) { return java.util.stream.Stream.of("requestNo", "styleNo", "name", "color", "size").map(k -> Objects.toString(r.get(k), "")).collect(Collectors.joining("|")); }
 
     private record Request(String agent, String no, double rate, String fact, AiAnswer.Discount value) {}
 

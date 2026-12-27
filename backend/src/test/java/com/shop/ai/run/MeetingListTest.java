@@ -119,6 +119,34 @@ class MeetingListTest {
         assertThat(MeetingList.carried("그 상품 중 재고 적은 것", previous(null), asked("재고 적은 것"))).isNull();
     }
 
+    private static Seen again(int minute, boolean complete, String scope, Object... styleQty) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < styleQty.length; i += 2) rows.add(Map.of("styleNo", styleQty[i], "name", "x", "rank", (long) i / 2 + 1, "soldQty", ((Integer) styleQty[i + 1]).longValue(), "salesAmt", 100L));
+        return new Seen("매출 분석", "product_stat", rows, complete, "2026-12-14 ~ 2026-12-20", AT.plusMinutes(minute), Map.of("scope", scope));
+    }
+
+    @Test
+    @DisplayName("다시 불러 같은 범위의 판매를 새로 읽었으면 나중 값으로 놓고 거른다. 앞 목록의 상품은 그대로다 ")
+    void newestReading() {
+        List<Seen> stocks = List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5));
+        java.util.function.Function<List<Seen>, List<Seen>> with = l -> java.util.stream.Stream.concat(l.stream(), stocks.stream()).toList();
+        Seen first = again(0, false, "a", A, 135, B, 109, C, 94), second = again(1, false, "a", A, 150, B, 90, C, 120);
+        for (List<Seen> l : List.of(List.of(first, second), List.of(second, first)))
+            assertThat(of(with.apply(l), null, null, "x").lines()).extracting(AiAnswer.Line::soldQty).as("읽은 차례가 아니라 시각").containsExactly(150L, 90L, 120L);
+        JsonNode p = previous(of(List.of(first), null, null, "x"));
+        String q = "그중 판매 수량이 100장 이상인 것";
+        assertThat(of(with.apply(List.of(first, second)), List.of(A, B, C), p, q).lines()).extracting(AiAnswer.Line::styleNo).containsExactly(A, C);
+        assertThat(of(with.apply(List.of(first, again(1, false, "a", B, 80))), List.of(A, B, C), p, q).lines()).extracting(AiAnswer.Line::styleNo).as("나중 것이 일부만 읽었으면 그 줄만 바꾼다").containsExactly(A);
+        assertThat(of(with.apply(List.of(again(1, false, "a", B, 80))), List.of(A, B, C), p, q).lines()).extracting(AiAnswer.Line::styleNo).as("이번에 B만 읽었으면 B는 이번 값, 나머지는 앞 목록의 값").containsExactly(A);
+        assertThat(of(with.apply(List.of(first, again(1, true, "a"))), null, null, "x").lines()).as("빈 답은 읽은 판매를 지우지 않는다").hasSize(3);
+        assertThat(of(with.apply(List.of(first, again(1, false, "아우터만", A, 140))), null, null, "x").lines()).as("범위가 다르면 상품과 순위는 처음 것, 판매 수는 같은 기간의 나중 값").satisfies(l -> {
+            assertThat(l).extracting(AiAnswer.Line::styleNo).containsExactly(A, B, C);
+            assertThat(l.getFirst().soldQty()).isEqualTo(140);
+        });
+        assertThat(MeetingConflicts.rankings(List.of(first, second))).singleElement().satisfies(k -> assertThat(k.rows().getFirst().soldQty()).isEqualTo(150));
+        assertThat(MeetingConflicts.rankOf(List.of(first, second), A)).hasSize(1);
+    }
+
     @Test
     @DisplayName("상품이 나오지 않은 회차가 사이에 있어도 앞 목록을 잊지 않는다. 총괄이 읽는 줄의 숫자는 검사의 근거에도 있다")
     void keptAcrossTurns() {

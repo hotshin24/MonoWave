@@ -175,13 +175,13 @@ final class MeetingList {
         return List.of();
     }
 
-    private static List<String> in(List<Seen> seen, String tool) { return seen.stream().filter(s -> s.tool().equals(tool)).flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).toList(); }
+    private static List<String> in(List<Seen> seen, String tool) { return MeetingConflicts.of(seen, tool).stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).toList(); }
 
     private static List<String> order(Seen s) { return s.rows().stream().filter(r -> r.get("styleNo") != null && MeetingConflicts.place(r) != null).sorted(Comparator.comparingLong(r -> Ko.num(MeetingConflicts.place(r)))).map(r -> r.get("styleNo").toString()).toList(); }
 
     /** 순위가 있는 상품 통계 하나. 기간이 다른 둘의 값을 한 줄에 섞지 않는다. 앞 목록이 있으면 그 상품이 모두 든 것이어야 한다 */
     private static Seen sales(List<Seen> seen, List<String> all) {
-        return seen.stream().filter(s -> s.tool().equals("product_stat")).filter(s -> { List<String> l = order(s); return !l.isEmpty() && (all == null || l.containsAll(all)); }).findFirst().orElse(null);
+        return MeetingConflicts.of(seen, "product_stat").stream().filter(s -> { List<String> l = order(s); return !l.isEmpty() && (all == null || l.containsAll(all)); }).findFirst().orElse(null);
     }
 
     /**
@@ -195,6 +195,18 @@ final class MeetingList {
         JsonNode was = carried == null || now != null ? null : previous.path("lineup");
         Map<String, Map<String, Object>> sold = new LinkedHashMap<>();
         if (now != null) now.rows().stream().filter(r -> r.get("styleNo") != null).forEach(r -> sold.putIfAbsent(r.get("styleNo").toString(), r));
+        // 같은 기간의 판매를 다른 차례나 다른 범위로 나중에 다시 읽었으면 판매 수량과 금액은 그 값이다. 순위는 그 순위를 세운 조회의 것만 쓴다
+        if (now != null) MeetingConflicts.of(seen, "product_stat").stream().filter(s -> now.period() != null && now.period().equals(s.period()) && now.at() != null && s.at() != null && s.at().isAfter(now.at())).sorted(Comparator.comparing(Seen::at)).flatMap(s -> s.rows().stream())
+                .filter(r -> r.get("styleNo") != null && r.get("soldQty") != null && sold.containsKey(r.get("styleNo").toString())).forEach(r -> sold.computeIfPresent(r.get("styleNo").toString(), (k, v) -> {
+                    Map<String, Object> m = new LinkedHashMap<>(v);
+                    m.put("soldQty", r.get("soldQty"));
+                    if (r.get("salesAmt") != null) m.put("salesAmt", r.get("salesAmt"));
+                    return m;
+                }));
+        // 앞 목록의 상품을 이번에 다 읽지 못했어도, 읽은 상품은 같은 기간이면 이번 값이다
+        Map<String, Map<String, Object>> again = new LinkedHashMap<>();
+        if (was != null) MeetingConflicts.of(seen, "product_stat").stream().filter(s -> s.period() != null && s.period().equals(was.path("from").asString("") + " ~ " + was.path("to").asString(""))).sorted(Comparator.comparing(Seen::at, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .flatMap(s -> s.rows().stream()).filter(r -> r.get("styleNo") != null && r.get("soldQty") != null).forEach(r -> again.put(r.get("styleNo").toString(), r));
         List<Line> l = new ArrayList<>();
         String readAt = null;
         for (String no : nos) {
@@ -203,7 +215,7 @@ final class MeetingList {
             Map<String, Object> r = sold.getOrDefault(no, Map.of());
             JsonNode w = was == null ? null : was.path("lines").valueStream().filter(x -> no.equals(x.path("styleNo").asString(""))).findFirst().orElse(null);
             String name = goods.apply(no).name() != null ? goods.apply(no).name() : r.get("name") != null ? r.get("name").toString() : w != null ? w.path("name").asString(null) : null;
-            l.add(new Line(no, name, w != null ? number(w, "rank") : r.isEmpty() ? null : number(MeetingConflicts.place(r)), w != null ? number(w, "soldQty") : number(r.get("soldQty")), w != null ? number(w, "salesAmt") : number(r.get("salesAmt")),
+            l.add(new Line(no, name, w != null ? number(w, "rank") : r.isEmpty() ? null : number(MeetingConflicts.place(r)), again.containsKey(no) ? number(again.get(no).get("soldQty")) : w != null ? number(w, "soldQty") : number(r.get("soldQty")), again.containsKey(no) && again.get(no).get("salesAmt") != null ? number(again.get(no).get("salesAmt")) : w != null ? number(w, "salesAmt") : number(r.get("salesAmt")),
                     k == null ? null : k.totalQty(), k == null || k.options().isEmpty() ? null : k.options().getFirst()));
         }
         String from = was != null ? was.path("from").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[0], to = was != null ? was.path("to").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[1];
