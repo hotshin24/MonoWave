@@ -2,7 +2,7 @@
 .steps {
   display: grid;
   gap: var(--sp20);
-  margin: 0;
+  margin: var(--sp15) 0;
   padding: 0;
   list-style: none;
 }
