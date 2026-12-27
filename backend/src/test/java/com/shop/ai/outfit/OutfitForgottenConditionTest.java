@@ -46,6 +46,7 @@ class OutfitForgottenConditionTest {
 
     private static final ProductQueryService PRODUCTS = new ProductQueryService(null, null, null, null) {
         @Override public Page list(SalesChannel ch, String category, Gender g, Sort s, String cursor, int size) { return new Page(shelf(category), null, null); }
+        @Override public List<ProductCard> cards(SalesChannel ch, List<String> nos) { return OutfitState.PARTS.values().stream().flatMap(c -> shelf(c).stream()).filter(p -> nos.contains(p.styleNo)).toList(); }
         @Override public List<CategoryNode> categories(SalesChannel ch) { return List.of(); }
         @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK", "WH", "WHITE"); }
         @Override public List<SearchText> searchTexts(List<Long> ids) { return ids.stream().map(i -> new SearchText(i, i % 10 == 0 ? "100% Wool" : "100% Cotton", "plain")).toList(); }

@@ -84,4 +84,17 @@ class OutfitSaidTest {
         assertThat(turn(NOW.budget(null, false), "울은 못 입어요").sets().values().stream().flatMap(List::stream).map(OutfitState.Item::styleNo)).isNotEmpty().noneMatch(n -> n.endsWith("100"));
         assertThat(turn(NOW, "something nice", "want", "TOP:COLOR=BLACK").state().wants()).containsExactly(new OutfitState.Want("TOP", com.shop.ai.search.SearchState.Kind.COLOR, "BLACK", false));
     }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("더 싸게: 금액은 서버가 지금 코디의 합계로 정한다. 고객이 싼 것을 말하지 않았거나 지금 코디가 없으면 쓰지 않고 밝힌다")
+    void cheaperTurns() {
+        var tops = turn(NOW, "a top and bottoms");
+        var dear = tops.sets().values().stream().filter(x -> x.stream().allMatch(i -> i.styleNo().endsWith("100"))).findFirst().orElse(tops.sets().values().iterator().next());
+        OutfitState with = NOW.budget(null, false).pick(dear);
+        var t = turn(with, "keep the style but make the whole thing cheaper", "cheaper", "Y");
+        assertThat(t.state().maxTotal()).isNotNull().isLessThan(2_000_000);
+        assertThat(t.state().below()).isTrue();
+        assertThat(turn(with, "다른 색으로 보여 주세요", "cheaper", "Y").state()).satisfies(s -> { assertThat(s.maxTotal()).isNull(); assertThat(s.notApplied()).isNotNull(); });
+        assertThat(turn(NOW.budget(null, false), "더 싸게 해 주세요", "cheaper", "Y").state().maxTotal()).isNull();
+    }
 }
