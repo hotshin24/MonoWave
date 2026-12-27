@@ -113,9 +113,11 @@ test("한 명만 돈 기록: 나란히 보기라고 하지 않고, 키보드로 
 test("스스로 포기한 고객은 판정 안 됨으로 흐리지 않고, 포기한 화면을 함께 보인다", async ({ page }) => {
   await open(page, { notes: [], customers: [
     customer("P8-1", { success: null, verdictCd: "UNDECIDED", steps: [step(1), step(2), { ...step(3), path: "/bag", action: "give_up give up" }] }),
-    customer("P8-2", { success: null, verdictCd: "UNDECIDED", steps: [step(1)] }),
+    customer("P8-2", { success: null, verdictCd: "UNDECIDED", steps: [step(1)], elapsedMs: 299700 }),
+    customer("P8-3", { elapsedMs: 59970 }),
   ] });
   const t = page.getByRole("table", { name: "고객마다의 결과" });
-  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["스스로 포기함", "판정 안 됨"]);
-  await expect(t.getByRole("row", { name: /^막힌 곳/ }).getByRole("cell")).toHaveText(["3단계, /bag (여기서 포기)", "없음"]);
+  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["스스로 포기함", "판정 안 됨", "실패"]);
+  await expect(t.getByRole("row", { name: /^걸린 시간/ }).getByRole("cell")).toHaveText(["1분 42초", "5분 0초", "1분 0초"]);
+  await expect(t.getByRole("row", { name: /^막힌 곳/ }).getByRole("cell")).toHaveText(["3단계, /bag (여기서 포기)", "없음", "3단계, /checkout"]);
 });
