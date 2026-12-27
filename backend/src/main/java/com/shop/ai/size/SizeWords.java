@@ -104,10 +104,21 @@ public final class SizeWords {
     private static final Pattern KOREAN_DOES = Pattern.compile("입|신어|신을|신으|신고|걸치|세탁|빨|고르|골라|교환|반품|재면|재야|재나|관리|보관");
     private static final Pattern KOREAN_MINE = Pattern.compile("(?<![가-힣])(?:저|나|제|내|우리)(?:는|은|가|이|를|을|도|게|에게|한테)?(?![가-힣])");
 
+    private static final Pattern KOREAN_ABOUT = Pattern.compile("이거|그거|이것|그것|이건|그건|이게|그게|옷|코트|자켓|재킷|블레이저|니트|스웨터|디건|셔츠|블라우스|티|맨투맨|반팔|긴팔|후드|후디|바지|팬츠|데님|치마|스커트|원피스|드레스|패딩|신발|구두|부츠|운동화|이너|아우터|상의|하의|내의|제품|상품|소재|원단|재질|안감|겉감|울|면|캐시미어|린넨|리넨|실크|가죽|기모|소매|기장|총장|밑단|끝단|밑위|밴딩|허리|어깨|지퍼|단추|버튼|주머니|포켓|칼라|카라|깃|넥라인|트임|벨트|핏|여유|신축성|두께|무게|색|컬러|사이즈|실측|모델|세탁|드라이|다림질|빨래|건조기|보풀|구김|주름|비침|비치|보온|통풍|방수|털|촉감|입|두꺼|두껍|얇|따뜻|더울|시원|까슬|늘어|봄|여름|가을|겨울|교환|반품|재고|품절|코디|어울|보관|차이|바람");
+
+    /** 두 말의 검사를 모두 지난다. 하나를 골라 보면 다른 말로 쓴 자기 이야기가 지나간다 */
     private static boolean about(String one) {
-        if (!one.matches("(?s).*[가-힣].*")) return ABOUT.matcher(one).find() && (!SELF.matcher(one).find() || DOES.matcher(one).find());
-        return !KOREAN_MINE.matcher(one).find() || KOREAN_DOES.matcher(one).find() && !Pattern.compile("(?<![가-힣])" + KOREAN_ADJ).matcher(one).find();
+        boolean korean = HANGUL.matcher(one).find();
+        if (SELF.matcher(one).find() && !DOES.matcher(one).find()) return false;
+        if (KOREAN_MINE.matcher(one).find() && !(KOREAN_DOES.matcher(one).find() && !SHAPED.matcher(one).find())) return false;
+        // 우리말에 섞을 수 있는 영어는 사이즈 이름과 옷 낱말뿐이다. 영어 문장에 우리말을 붙인 것은 어느 쪽인지 알 수 없다
+        if (korean && Arrays.stream(one.split("[^A-Za-z']+")).filter(w -> !w.isEmpty()).anyMatch(w -> !MIXED.contains(w.toLowerCase(Locale.ROOT)))) return false;
+        return (korean ? KOREAN_ABOUT : ABOUT).matcher(one).find();
     }
+
+    private static final Pattern HANGUL = Pattern.compile("[가-힣]");
+    private static final Pattern SHAPED = Pattern.compile("(?<![가-힣])" + KOREAN_ADJ);
+    private static final Set<String> MIXED = Set.of("xxs", "xs", "s", "m", "l", "xl", "xxl", "xxxl", "size", "fit", "slim", "regular", "oversized", "wool", "cotton", "linen", "silk", "cashmere", "leather", "denim", "knit", "coat", "jacket", "shirt", "jeans");
 
     /** 글자와 보통 문장 부호만. 그림 글자로 말한 것도 모르는 말이다 */
     private static final Pattern PLAIN = Pattern.compile("[\\p{L}\\s.,!?'’\"“”()/:;&~…-]*");

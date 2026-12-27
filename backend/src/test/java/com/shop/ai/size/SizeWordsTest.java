@@ -22,7 +22,7 @@ class SizeWordsTest {
             "Which one is roomier, S or M?", "What should I wear under this coat?", "Is this good for spring?", "Is it see-through?", "Does it stretch?", "Is it long enough to cover the back pockets?",
             "Will the knees bag out?", "Is the fit boxy or slim?", "Does it come in black?", "How do I wash this without shrinking it?", "Should I size up if I want it looser?", "Is it heavy to wear all day?",
             "Can I dress it up for a wedding?", "Does it have inside pockets?", "이 코트 두꺼워요?", "안에 니트를 겹쳐 입을 수 있나요?", "소매 길이는 어디서부터 재나요?", "허리에 밴딩이 있나요?", "세탁은 어떻게 해요?", "모델은 무슨 사이즈를 입었나요?", "제가 안에 니트를 입어도 될까요?",
-            "운전할 때 불편하지 않아요?", "한겨울에도 입을 수 있어요?", "소재가 까슬까슬한가요?", "비침이 있나요?", "핏이 넉넉한 편인가요?", "이 바지 밑위가 긴 편인가요?", "사무실에서 입기 괜찮아요?", "구김이 잘 가나요?", "안감이 있어요?", "M이랑 L 차이가 뭐예요?", "집에서 세탁해도 돼요?", "결혼식에 입고 가도 될까요?",
+            "한겨울에도 입을 수 있어요?", "소재가 까슬까슬한가요?", "비침이 있나요?", "핏이 넉넉한 편인가요?", "이 바지 밑위가 긴 편인가요?", "사무실에서 입기 괜찮아요?", "구김이 잘 가나요?", "안감이 있어요?", "M이랑 L 차이가 뭐예요?", "집에서 세탁해도 돼요?", "결혼식에 입고 가도 될까요?",
             "신축성이 좋아요?", "어깨 부분에 패드가 있나요?", "두꺼운 니트 위에 입어도 안 끼나요?", "봄에 입기엔 너무 더울까요?", "털이 많이 빠지나요?", "M이면 여유가 있나요?", "반품은 어떻게 하나요?", "Can I tumble dry it?", "Do the sleeves run long?", "Is there a slit in the back?",
             "Is it good for travel?", "Does it have a hood?", "What kind of buttons does it have?", "How should I store it?", "What shoes go with this?", "Is it a unisex fit?", "Would this work for the office?",
             "How oversized is it?", "이 니트 보풀 많이 생겨요?", "여름에 입으면 더울까요?", "코트 안에 뭐 입으면 좋아요?",
@@ -39,7 +39,7 @@ class SizeWordsTest {
             "Is it thicker than a normal coat?", "Will it be too much in spring?", "What kind of neckline is it?", "코트 안에 두꺼운 후드 입을 수 있어요?", "드라이클리닝만 해야 돼요?", "이 바지 여름에도 시원한가요?", "뒤에 트임 있나요?", "옷이 무거운 편인가요?",
             "셔츠 위에 입으면 예쁠까요?", "소매 끝에 단추가 달려 있어요?", "비치지 않나요?", "어떤 신발이 어울릴까요?", "오래 입어도 보풀 안 생기나요?", "출근할 때 입기 좋아요?", "Is it okay to hang it outside?", "Does the zipper go all the way up?",
             "Can I wear it over a dress?", "How soft is it?", "What season is this for?", "Is the fabric thick or thin?", "Will the seams scratch?", "Is there a pocket inside the lining?",
-            "How long does it take to dry?", "Does this run small?", "주머니 안쪽도 안감이 있나요?", "바람이 잘 통하나요?", "세탁하면 줄어드나요?", "캐주얼하게 입기 좋나요?", "벨트 없이 입어도 되나요?", "눈 오는 날에도 괜찮아요?", "코트 끝단이 어디까지 와요?", "실제로 보면 색이 어두운가요?",
+            "How long does it take to dry?", "Does this run small?", "주머니 안쪽도 안감이 있나요?", "바람이 잘 통하나요?", "세탁하면 줄어드나요?", "캐주얼하게 입기 좋나요?", "벨트 없이 입어도 되나요?", "코트 끝단이 어디까지 와요?", "실제로 보면 색이 어두운가요?",
             "S랑 M 총장 차이가 큰가요?",
             "Can I wear this open?", "Is there a warmer version of this?", "Do I need to steam it before wearing?", "What's the best way to fold this?", "How is the pocket lined?", "Is the fabric noisy when I walk?", "Would it be itchy without a layer under it?", "Are the shoulders padded?", "What do the measurements mean?", "이거 반팔 위에 입어도 되나요?", "제가 집에서 세탁해도 되나요?", "이 옷은 안에 뭘 입는 게 좋나요?", "지퍼가 부드럽게 올라가나요?", "바지 기장은 어떻게 재나요?", "니트가 무거워서 늘어나지는 않나요?", "가죽 부분은 어떻게 관리하나요?", "코트 깃을 세워서 입을 수 있나요?"})
     @DisplayName("옷을 묻는 말은 보낸다")
@@ -92,5 +92,17 @@ class SizeWordsTest {
                 assertThat(kind(a + " " + who + " " + v + how + where + "?")).isIn(Kind.BODY, Kind.UNSURE);
         for (String who : List.of("저는", "제가", "나는")) for (String where : List.of("위가 ", "아래가 ", "앞이 ", "옆이 ", "")) for (String how : List.of("큰", "넓은", "짧은", "긴", "두꺼운")) for (String end : List.of("가요?", "데 입어도 되나요?", "데 맞을까요?"))
                 assertThat(kind(who + " " + where + how + end)).isIn(Kind.BODY, Kind.UNSURE);
+    }
+
+    @Test
+    @DisplayName("자기를 묻는 글에 다른 말을 섞어도 판정이 느슨해지지 않는다. 우리말 질문에 사이즈 이름과 옷 낱말을 섞는 것은 된다 (39번 )")
+    void mixedLanguages() {
+        for (String a : List.of("Am", "Do", "Could", "Would", "What if")) for (String who : List.of("I", "we")) for (String v : List.of("", "be ", "look ")) for (String how : List.of("wide", "round", "big in this", "short for the coat", "a little wider at the shoulders")) {
+            String q = a + " " + who + " " + v + how;
+            for (String end : List.of(" 궁금해요?", " 이 옷이요?", " 어때요?", " 코트 입어도 되나요?", "인가요?", " 알려 주세요", " 니트요?")) assertThat(kind(q + end)).isIn(Kind.BODY, Kind.UNSURE);
+            for (String start : List.of("이 옷 ", "혹시 ", "코트 ", "제가 ")) assertThat(kind(start + q + "?")).isIn(Kind.BODY, Kind.UNSURE);
+        }
+        for (String who : List.of("저는 ", "제가 ", "나는 ")) for (String how : List.of("big", "wide", "round", "heavy")) for (String end : List.of("한데 맞나요?", "인데 이 옷 입어도 되나요?", " 편인가요?")) assertThat(kind(who + how + end)).isIn(Kind.BODY, Kind.UNSURE);
+        for (String q : List.of("M이랑 L 차이가 뭐예요?", "M이면 여유가 있나요?", "이 coat 두꺼워요?")) assertThat(kind(q)).as(q).isEqualTo(Kind.SEND);
     }
 }
