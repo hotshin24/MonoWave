@@ -332,7 +332,7 @@ public class AiAnswerReader {
             "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo"), "가입", Set.of("member_stat", "attribution_stat"));
 
     private static boolean otherTopic(String text, Collection<Outcome> evidence) {
-        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n|, |(?<=고) ")) {
+        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n|, |(?<=고)(?<!출고|재고|창고|입고|광고|사고|신고|경고|최고|참고) ")) {    
             List<Set<String>> about = TOPICS.entrySet().stream().filter(e -> Pattern.compile(e.getKey()).matcher(s).find()).map(Map.Entry::getValue).toList();
             boolean refund = Pattern.compile("환불 ?(?:금액|액|합계)").matcher(s).find();
             if (about.isEmpty() && !refund) continue;

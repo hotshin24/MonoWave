@@ -44,6 +44,18 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("출고 정체, 재고 예외와 함께 적은 건수는 그 조회의 수여야 한다. '출고'와 '재고'의 '고'에서 문장을 나누지 않는다 ")
+    void topicNotSplit() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 27, 10, 0);
+        Outcome stalls = new Outcome("shipment_stalls", null, Map.of(), null, null, null, at, List.of(Map.of("cancelStalled", 1, "dispatchStalled", 2, "stalledCnt", 3)), Map.of(), Map.of(), 1, false);
+        Outcome stock = new Outcome("stock_exceptions", null, Map.of(), null, null, null, at, List.of(Map.of("exceptionCnt", 5)), Map.of(), Map.of(), 1, false);
+        Rules rules = new Rules(List.of("DLV_SHIPMENT:READ"), Map.of("stalledCnt", "멈춘 출고", "exceptionCnt", "재고 예외"), Map.of(), Map.of("shipment_stalls", "출고 지연"), true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"오늘 볼 것을 정리합니다. " + t + "\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"stalledCnt\"],\"rows\":[0]}]}", "오늘 뭐부터 봐?", Map.of("r1", stalls, "r2", stock), rules).text();
+        for (String fine : List.of("출고 정체 3건을 보세요.", "재고 예외 5건을 보세요.", "출고 정체는 3건이고 재고 예외는 5건입니다.")) assertThat(said.apply(fine)).contains(fine);
+        for (String wrong : List.of("출고 정체 5건을 보세요.", "재고 예외 3건을 보세요.", "재고 예외는 3건이고 출고 정체는 5건입니다.")) assertThat(said.apply(wrong)).doesNotContain(wrong);
+    }
+
+    @Test
     @DisplayName("표의 값과 이름표는 서버가 채우고, 모델이 준 것은 자료 번호·줄·칸뿐이다")
     void tablesAreFilledByServer() {
         AiAnswer a = read("""
