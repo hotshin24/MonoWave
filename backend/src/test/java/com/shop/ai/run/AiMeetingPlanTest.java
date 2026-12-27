@@ -97,6 +97,20 @@ class AiMeetingPlanTest {
         assertThat(AiMeeting.narrowed(said, q, java.util.Set.of("price_requests"))).as("요청을 읽었다").isSameAs(said);
         assertThat(AiMeeting.narrowed(said, "공급 기한이 지난 상품이 지난주에 얼마나 팔렸어?", java.util.Set.of("supply_deadlines"))).isSameAs(said);
         assertThat(AiMeeting.narrowed(said, "품절된 상품의 지난주 판매는?", java.util.Set.of("stock_search"))).isSameAs(said);
+        for (String x : java.util.List.of("보류 주문과 잘 팔린 상품을 알려 주세요.", "공급 기한이랑 잘 팔린 상품은?", "품절 현황과 많이 팔린 상품", "품절과 인기 상품", "보류 및 인기 상품", "지난주 매출과 결재할 할인 요청을 같이 정리해 줘", "급한 주문이랑 할인 요청 알려줘", "가격 변경 요청한 뒤로 매출이 늘었어?",
+                "결재 필요한 일 있어?", "품절이 아닌 상품 중 많이 팔린 것은?", "품절 안 된 상품의 판매는?", "재고가 부족하지 않은 상품의 판매는?", "품절되기 전에 많이 팔린 상품은?", "보류 없이 잘 나간 상품은?")) assertThat(AiMeeting.narrowed(said, x, ranked)).as("따로 물은 것이나 고른 것이 아닌 말: " + x).isSameAs(said);
+        assertThat(AiMeeting.narrowed(said, "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요.", ranked).findings()).as("그 상품은 요청의 상품이다").hasSize(2);
+        for (String t : java.util.List.of("price_requests", "price_requests_review", "price_request")) assertThat(AiMeeting.narrowed(said, q, java.util.Set.of(t))).as(t).isSameAs(said);
+        assertThat(AiMeeting.notCalled("30% 할인하면 얼마나 팔아야 손해가 없어?", java.util.Set.of("BUSINESS_SIMULATOR"), false)).isEmpty();
+        var at = java.time.LocalDateTime.of(2026, 12, 28, 1, 0);
+        java.util.function.Function<java.util.Map<String, Object>, com.shop.ai.tool.AiToolGate.Outcome> stock = args -> new com.shop.ai.tool.AiToolGate.Outcome("stock_search", null, args, null, null, null, at, java.util.List.of(), java.util.Map.of(), java.util.Map.of(), 0, false);
+        assertThat(AiMeeting.looked(java.util.List.of(stock.apply(java.util.Map.of("styleNo", "MW26FWCT101"))))).as("아는 상품의 재고를 본 것").isEmpty();
+        assertThat(AiMeeting.looked(java.util.List.of(stock.apply(java.util.Map.of("soldOutOnly", true))))).containsExactly("stock_search");
+        var before = AiRunStore.JSON.readTree(AiRunStore.JSON.writeValueAsString(java.util.Map.of("synthesis", told)));
+        assertThat(MeetingSynthesis.told(before)).as("알림은 총괄에게 주지 않는다").doesNotContain("확인하지 못했습니다").contains("코트");
+        assertThat(MeetingSynthesis.before(before, at).rows().toString()).doesNotContain("확인하지 못했습니다");
+        assertThat(MeetingSynthesis.noticed(before, said).findings()).as("다시 정리한 답에는 서버가 옮긴다").hasSize(2).first().extracting(com.shop.ai.answer.AiAnswer.Finding::writer).isEqualTo(MeetingSynthesis.NOTICE);
+        assertThat(MeetingSynthesis.noticed(before, null)).isNull();
         for (String x : java.util.List.of("지난주 많이 팔린 상품은?", "결재 대기는 빼고 매출만", "할인 금액이 얼마야?", "결제 대기 주문은 몇 건?", "결제 승인이 안 된 주문의 상품은?", "이 할인을 승인할까요?", "보류 중인 주문은 몇 건이야?", "품절된 상품은 빼고 많이 팔린 것은?", "지난주 매출과 재고를 정리해 주세요."))
             assertThat(AiMeeting.narrowed(said, x, ranked)).as(x).isSameAs(said);
         assertThat(AiMeeting.narrowed(null, q, ranked)).isNull();

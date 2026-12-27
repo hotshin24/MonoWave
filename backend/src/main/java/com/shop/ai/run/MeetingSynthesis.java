@@ -306,7 +306,7 @@ final class MeetingSynthesis {
         List<Map<String, Object>> rows = new ArrayList<>();
         JsonNode s = previous == null ? null : previous.path("synthesis");
         if (s == null || !s.isObject()) return null;
-        for (String list : List.of("findings", "actions")) for (JsonNode x : s.path(list)) rows.add(Map.of("text", x.path("text").asString("")));
+        for (String list : List.of("findings", "actions")) for (JsonNode x : s.path(list)) if (!notice(x)) rows.add(Map.of("text", x.path("text").asString("")));
         // 앞 회차가 말한 순위를 다시 말할 때 맞춰 볼 표
         for (JsonNode k : previous.path("rankings")) for (JsonNode x : k.path("rows")) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -331,13 +331,24 @@ final class MeetingSynthesis {
         JsonNode s = previous == null ? null : previous.path("synthesis");
         if (s == null || !s.isObject()) return "";
         StringBuilder b = new StringBuilder();
-        for (JsonNode f : s.path("findings")) b.append("\n- 종합: ").append(f.path("text").asString(""));
+        for (JsonNode f : s.path("findings")) if (!notice(f)) b.append("\n- 종합: ").append(f.path("text").asString(""));
         for (JsonNode x : s.path("actions")) b.append("\n- 제안 ").append(x.path("no").asInt()).append(" (").append(x.path("agent").asString("")).append(", 드는 품 ").append(effort(x.path("effort").asString(""))).append("): ").append(x.path("text").asString(""));
         return b.toString();
     }
 
     /** 서버가 알리는 문장: AI의 글을 바로잡은 것도, AI가 쓴 것도 아니다 */
     static final String NOTICE = "NOTICE";
+
+    private static boolean notice(JsonNode finding) { return NOTICE.equals(finding.path("writer").asString("")); }
+
+    /** 다시 조회하지 않고 앞의 종합만 정리한 답에는 앞의 알림도 그대로 앞에 둔다. AI에게는 주지 않으므로 서버가 옮긴다 */
+    static AiAnswer.Synthesis noticed(JsonNode previous, AiAnswer.Synthesis s) {
+        List<AiAnswer.Finding> l = new ArrayList<>();
+        if (s != null && previous != null) for (JsonNode f : previous.path("synthesis").path("findings")) if (notice(f)) l.add(new AiAnswer.Finding(f.path("text").asString(""), List.of(), NOTICE));
+        if (l.isEmpty()) return s;
+        l.addAll(s.findings());
+        return new AiAnswer.Synthesis(List.copyOf(l), s.actions());
+    }
 
     /** 이 답의 글을 누가 썼는가: 총괄의 문장이 남았는지, 서버가 바로잡은 문장이 있는지 */
     static AiAnswer.Origin origin(AiAnswer.Synthesis s) {

@@ -484,8 +484,8 @@ class AiMeeting {
             com.shop.ai.answer.Dropped.synthesis(written, c.synthesis());
             AiAnswer.Synthesis said = com.shop.ai.answer.SalesParts.add(c.synthesis(), evidence);
             // 앞에서 정한 상품이 있으면 대상은 이미 정해졌다
-            Set<String> readTools = java.util.stream.Stream.of(seen.stream(), decided.stream()).flatMap(x -> x).map(MeetingConflicts.Seen::tool).collect(java.util.stream.Collectors.toSet());
-            good.stream().flatMap(p -> p.evidence().stream()).filter(com.shop.ai.tool.AiToolGate.Outcome::ok).forEach(o -> readTools.add(o.tool()));
+            Set<String> readTools = new java.util.HashSet<>(looked(good.stream().flatMap(p -> p.evidence().stream()).toList()));
+            java.util.stream.Stream.of(seen, decided).flatMap(List::stream).map(MeetingConflicts.Seen::tool).filter(PRICE_READ::contains).forEach(readTools::add);
             found = found.withSynthesis(those != null || focused.styleNos() != null ? said : narrowed(said, now(asking), readTools));
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
@@ -572,22 +572,27 @@ class AiMeeting {
 
     static final String NOT_CALLED = " (질문에 있지만 총괄이 부르지 않아 답이 없음. 이어서 물으면 조사함)";
     private static final String LEFT_OUT = "(?![^.?!,\\n]{0,8}(?:빼|말고|제외|없이|필요 ?없))";
-    private static final String GOODS = "[^.?!,\\n]{0,12}(?:상품|제품|옷|품번)";
+    /** 앞의 조건이 고르는 상품. "보류 주문과 잘 팔린 상품"은 따로 물은 둘이고 "요청과 그 상품"은 하나다. "품절이 아닌 상품"은 품절로 고른 것이 아니다 */
+    private static final String GOODS = "(?:(?!(?:과|와|랑|하고|및|그리고) ?(?! ?(?:그|해당))|아닌|아니|않|안 ?[된나]|기 ?전|없이|[.?!,\\n]).){0,12}(?:상품|제품|옷|품번)";
+    private static final String NOT_DECIDED = "(?:을|를|이|가)? ?(?:기다리|대기|전인|안 ?[된난]|나지 ?않|되지 ?않|필요한|받을)";
+    private static final String PRICE_REQUEST = "(?:가격|할인)(?: ?변경)? ?요청|결재할|결재" + NOT_DECIDED, APPROVAL = "(?<!결제 )(?<!결제)(?:승인|심사)" + NOT_DECIDED;
     /** 결재를 기다리는 가격 변경 요청. "결제 승인"은 다른 일이고, "이 할인을 승인할까요"는 요청을 고르는 말이 아니다 */
-    private static final String WAITING_PRICE = "(?:(?:가격|할인)(?: ?변경)? ?요청|결재할|결재(?:를|을|가|이)? ?(?:기다리|대기|전인|안 ?[된난]|나지 ?않|되지 ?않|필요한|받을)|(?<!결제 )(?<!결제)(?:승인|심사)(?:을|를|이|가)? ?(?:기다리|대기|전인|안 ?[된난]|나지 ?않|되지 ?않|필요한|받을)[^.?!,\\n]{0,12}(?:상품|제품|옷|할인|가격))";
+    private static final String WAITING_PRICE = "(?:" + PRICE_REQUEST + "|" + APPROVAL + "[^.?!,\\n]{0,12}(?:상품|제품|옷|할인|가격))";
+    private static final String SOLD = "얼마나 ?(?:많이 ?)?팔(?!아야|려야)";
     private static final Map<String, java.util.regex.Pattern> NAMED_PARTS = namedParts();
 
     /** 물은 상품을 정하는 자료: 사람이 말한 조건, 알릴 이름, 그 상품을 알 수 있는 도구. 보류는 건수만 주는 도구뿐이라 어느 상품인지 알 수 없다 */
+    private static final Set<String> PRICE_READ = Set.of("price_requests", "price_requests_review", "price_request"), STOCK_READ = Set.of("stock_search", "selling_short");
     private record Target(java.util.regex.Pattern said, String name, Set<String> tools) {}
     private static final List<Target> TARGETS = List.of(
-            new Target(java.util.regex.Pattern.compile(WAITING_PRICE + LEFT_OUT), "결재를 기다리는 가격 변경 요청의 상품", Set.of("price_requests", "price_request")),
+            new Target(java.util.regex.Pattern.compile("(?:" + PRICE_REQUEST + "|" + APPROVAL + ")(?:" + GOODS + "|[^.?!,\\n]{0,12}" + SOLD + ")" + LEFT_OUT), "결재를 기다리는 가격 변경 요청의 상품", PRICE_READ),
             new Target(java.util.regex.Pattern.compile("보류" + GOODS + LEFT_OUT), "보류된 주문의 상품", Set.of()),
             new Target(java.util.regex.Pattern.compile("공급 ?기한" + GOODS + LEFT_OUT), "공급 기한으로 고른 상품", Set.of("supply_deadlines")),
-            new Target(java.util.regex.Pattern.compile("(?:품절|재고가? ?(?:적|부족|없|모자|얼마 ?안|바닥))" + GOODS + LEFT_OUT), "재고로 고른 상품", Set.of("stock_search", "selling_short")));
+            new Target(java.util.regex.Pattern.compile("(?:품절|재고가? ?(?:적|부족|없|모자|얼마 ?안|바닥))" + GOODS + LEFT_OUT), "재고로 고른 상품", STOCK_READ));
 
     private static Map<String, java.util.regex.Pattern> namedParts() {
         Map<String, java.util.regex.Pattern> m = new LinkedHashMap<>();
-        m.put("SALES_ANALYST", java.util.regex.Pattern.compile("(?:매출|판매 ?(?:순위|량|실적|금액)|얼마나 ?(?:많이 ?)?팔)" + LEFT_OUT));
+        m.put("SALES_ANALYST", java.util.regex.Pattern.compile("(?:매출|판매 ?(?:순위|량|실적|금액)|" + SOLD + ")" + LEFT_OUT));
         m.put("OPERATIONS_ASSISTANT", java.util.regex.Pattern.compile("(?:재고|급한 ?일|공급 ?기한)" + LEFT_OUT));
         m.put("PRICE_REVIEW", java.util.regex.Pattern.compile(WAITING_PRICE + LEFT_OUT));
         m.put("DAILY_CHECK_EXPLAINER", java.util.regex.Pattern.compile("(?:검증|재고 ?대사)" + LEFT_OUT));
@@ -600,6 +605,11 @@ class AiMeeting {
      */
     static List<String> notCalled(String now, Set<String> called, boolean stockRead) {
         return NAMED_PARTS.entrySet().stream().filter(e -> !called.contains(e.getKey()) && e.getValue().matcher(e.getKey().equals("OPERATIONS_ASSISTANT") ? (stockRead ? now.replace("재고", "") : now.replaceAll("재고 ?대사", "")) : now).find()).map(Map.Entry::getKey).toList();
+    }
+
+    /** 상품을 찾으려고 읽은 도구. 품번을 주고 읽은 재고는 이미 아는 상품을 본 것이라 "품절된 상품"을 찾은 것이 아니다 */
+    static Set<String> looked(List<com.shop.ai.tool.AiToolGate.Outcome> evidence) {
+        return evidence.stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).filter(o -> !STOCK_READ.contains(o.tool()) || o.args() == null || o.args().get("styleNo") == null).map(com.shop.ai.tool.AiToolGate.Outcome::tool).collect(java.util.stream.Collectors.toSet());
     }
 
     /**
@@ -953,8 +963,9 @@ class AiMeeting {
         if (r.end() != End.SUCCEEDED) return new Outcome(r.end(), r.failure(), null);
         MeetingSynthesis.Checked c = MeetingSynthesis.check(r.answer(), now(asking), List.of(MeetingSynthesis.before(previous, java.time.LocalDateTime.now())), MeetingSynthesis.agentsBefore(previous), store.rules(def, me));
         List<String> missing = c.dropped() || c.synthesis() == null ? List.of(MeetingSynthesis.DROPPED) : List.of();
-        String told = refused + "앞 회차에서 조회한 값으로 다시 정리했습니다. 새로 조회하지 않았습니다.\n" + (c.synthesis() == null ? "다시 정리하지 못해 앞 회차의 종합을 그대로 보입니다." : MeetingSynthesis.text(c.synthesis()).strip()) + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
-        AiAnswer.Meeting m = new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, List.of(), null).withSynthesis(c.synthesis() != null ? c.synthesis() : AiRunStore.JSON.treeToValue(previous.path("synthesis"), AiAnswer.Synthesis.class));
+        AiAnswer.Synthesis kept = MeetingSynthesis.noticed(previous, c.synthesis());
+        String told = refused + "앞 회차에서 조회한 값으로 다시 정리했습니다. 새로 조회하지 않았습니다.\n" + (kept == null ? "다시 정리하지 못해 앞 회차의 종합을 그대로 보입니다." : MeetingSynthesis.text(kept).strip()) + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
+        AiAnswer.Meeting m = new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, List.of(), null).withSynthesis(kept != null ? kept : AiRunStore.JSON.treeToValue(previous.path("synthesis"), AiAnswer.Synthesis.class));
         return new Outcome(c.synthesis() == null ? End.PARTIALLY_SUCCEEDED : missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, new AiAnswer(told, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missing, null, null, m));
     }
 
