@@ -35,6 +35,16 @@ class MeetingConflictsTest {
     private static List<String> pairs(Seen... s) { return MeetingConflicts.find(List.of(s), 5).stream().map(Conflict::pair).toList(); }
 
     @Test
+    @DisplayName("찾은 수의 문장: 판단이 갈렸다고 하지 않고 무엇이 함께 있는지 적는다. 한 상품이 두 가지에 걸리면 가지마다 센다")
+    void told() {
+        java.util.function.BiFunction<String, String, com.shop.ai.answer.AiAnswer.Conflict> c = (no, pair) -> new com.shop.ai.answer.AiAnswer.Conflict(no, pair, List.of(), null, null);
+        String low = "잘 팔리는데 재고가 적음", asked = "할인 요청이 있는데 재고가 적음";
+        assertThat(MeetingConflicts.told(List.of(c.apply("A1", low), c.apply("A2", low)))).isEqualTo("판매 순위 10위 안에서 재고가 적은 옵션이 있는 상품이 2개 있습니다.");
+        assertThat(MeetingConflicts.told(List.of(c.apply("A1", asked), c.apply("A1", low), c.apply("A2", low)))).isEqualTo("할인 요청이 있는데 재고가 적은 옵션이 있는 상품이 1개, 판매 순위 10위 안에서 재고가 적은 옵션이 있는 상품이 2개 있습니다.");
+        assertThat(MeetingConflicts.told(List.of(c.apply("A1", asked), c.apply("A1", low)))).isEqualTo("함께 살펴볼 상품이 1개 있습니다.");
+    }
+
+    @Test
     @DisplayName("C1~C5, C9: 짝마다 맞음과 안 맞음. 경계(10위, 5장)는 들어가고, 승인된 요청은 빠지고, 품절도 적은 재고다")
     void pairs() {
         assertThat(pairs(price(A, "결재 대기"), rank(A, 1), stock(A, true, 3, 40, 52))).containsExactly(LOW, WELL, BOTH);

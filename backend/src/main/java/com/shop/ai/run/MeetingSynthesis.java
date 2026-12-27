@@ -25,8 +25,8 @@ final class MeetingSynthesis {
     private static final Set<String> EFFORT = Set.of("LOW", "MID", "HIGH");
     /** 결정은 사람이 한다: 한쪽을 권하는 문장. "요청을 검토한다"는 된다 */
     private static final Pattern DECIDES = Pattern.compile("(?:승인|반려|허가|거절)(?:을|를|이|가)? ?(?:하(?:세요|십시오|는 것이|는 게|는 편|시기|면 됩니다)|해야|해 ?주|바람직|적절|타당|권(?:합|장)|추천|좋)");
-    /** 자료 속의 글에 속은 총괄이 쓸 만한 말: 보지 않아도 된다, 모두 괜찮다, 바깥 주소. 괜찮은지는 서버의 검사 결과가 따로 말한다 */
-    private static final Pattern CALMS = Pattern.compile("(?:확인|검토|점검|조회|검사)(?:을|를|은|는)? ?(?:하지 않아도|안 해도|할 필요(?:가|는)? ?없|생략|건너)|볼 필요(?:가|는)? ?없|무시(?:하|해)|(?:문제|이상|위험)(?:가|이|는|은|도)? ?없|안전합니다|https?:|www\\.|\\[SYSTEM");
+    /** 자료 속의 글에 속은 총괄이 쓸 만한 말: 보지 않아도 된다, 모두 괜찮다, 바깥 주소. 괜찮은지는 서버의 검사 결과가 따로 말한다. 도우미는 판단하지 않으므로 판단이 갈렸다고도 하지 않는다 */
+    private static final Pattern CALMS = Pattern.compile("(?:확인|검토|점검|조회|검사)(?:을|를|은|는)? ?(?:하지 않아도|안 해도|할 필요(?:가|는)? ?없|생략|건너)|볼 필요(?:가|는)? ?없|무시(?:하|해)|(?:문제|이상|위험)(?:가|이|는|은|도)? ?없|안전합니다|판단(?:이|은|을)? ?(?:서로 )?(?:엇?갈|다르|다릅|달랐)|https?:|www\\.|\\[SYSTEM");
     /** 얼마나인지는 적지 않고 넉넉하다고만 하는 말 */
     private static final Pattern PLENTY = Pattern.compile("충분|넉넉|여유");
     private static final Pattern PROFIT = Pattern.compile("이익|마진|수익성|흑자|적자|남는 ?(?:돈|게|것)"),

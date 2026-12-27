@@ -182,6 +182,17 @@ final class MeetingConflicts {
         return found.stream().map(c -> new Conflict(c.styleNo(), c.pair(), c.sides(), goods.apply(c.styleNo()).name(), goods.apply(c.styleNo()).unit())).toList();
     }
 
+    /**
+     * 몇 개를 찾았는지의 한 문장. 규칙이 하는 일은 두 자료를 품번으로 맞댄 것뿐이라 "판단이 갈렸다"고 하지 않고, 무엇과 무엇이 함께 있는지를 그대로 적는다.
+     * 재고는 사이즈나 색 하나만 적어도 걸린다. 상품 전체의 재고가 적다는 말로 읽히지 않게 한다
+     */
+    static String told(List<Conflict> found) {
+        if (found.stream().map(Conflict::styleNo).distinct().count() == 1) return "함께 살펴볼 상품이 1개 있습니다.";   // 무엇이 함께 있는지는 화면이 크게 보이고, 저절로 읽을 때 빼는 문장이다
+        Map<String, String> as = Map.of(Pair.DISCOUNT_LOW_STOCK.label, "할인 요청이 있는데 재고가 적은 옵션이 있는 상품", Pair.DISCOUNT_SELLS_WELL.label, "할인 요청이 있고 판매 순위 " + TOP + "위 안인 상품", Pair.SELLS_WELL_LOW_STOCK.label, "판매 순위 " + TOP + "위 안에서 재고가 적은 옵션이 있는 상품");
+        return java.util.Arrays.stream(Pair.values()).map(p -> Map.entry(as.get(p.label), found.stream().filter(c -> c.pair().equals(p.label)).map(Conflict::styleNo).distinct().count())).filter(e -> e.getValue() > 0)
+                .map(e -> e.getKey() + "이 " + e.getValue() + "개").collect(Collectors.joining(", ")) + " 있습니다.";
+    }
+
     /** 견줄 자료가 두 가지 이상 있는가: 결재를 기다리는 요청의 목록, 상품의 판매 순위, 다 읽은 재고. 하나뿐이면 갈린 것이 없다고도 할 수 없다 */
     static boolean compared(List<Seen> seen) {
         int n = 0;
