@@ -121,6 +121,20 @@ class ProductSearchDbTest {
                 .contains("We couldn't apply", "comparison price unknown");
     }
 
+    @Test
+    @DisplayName("알아듣지 못한 말로 조건 없이 찾으면 카드와 건수 없이 되묻고, 이어서 둘러보는 말을 하면 상품을 보인다 ")
+    void unclearThenBrowse() {
+        willFind(Map.of(), "{\"text\":\"We found many\"}");
+        Map<String, Object> run = ask(null, "Do you sell umbrellas?", null, null), a = (Map<String, Object>) run.get("answer");
+        assertThat(a.get("text").toString()).contains("What are you looking for?").doesNotContain("match");
+        assertThat((List<?>) a.get("products")).isEmpty();
+        assertThat(search(run).get("totalCount")).isNull();
+        willFind(Map.of(), "{\"text\":\"Hi\"}");
+        Map<String, Object> next = ask((String) run.get("conversationNo"), "What's new?", null, null);
+        assertThat((List<?>) ((Map<?, ?>) next.get("answer")).get("products")).isNotEmpty();
+        assertThat((Integer) search(next).get("totalCount")).isPositive();
+    }
+
     private void willFind(Map<String, Object> args, String reply) {
         model.thenTools(AGENT, new ToolCall("t", "find_products", args));
         model.thenText(AGENT, reply);

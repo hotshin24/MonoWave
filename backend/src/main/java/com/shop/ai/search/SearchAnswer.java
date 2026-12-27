@@ -49,8 +49,10 @@ public final class SearchAnswer {
     /** @param conditionHash 단추를 만들 때의 조건. 누를 때 다르면 거절한다 */
     public record Choices(String question, List<Button> options, String conditionHash) {}
 
-    /** 도구가 답 검사로 넘기는 것 */
-    public record Turn(Result result) {}
+    /** 도구가 답 검사로 넘기는 것 @param said 고객이 이번에 직접 쓴 글. 단추를 눌렀으면 빈 글, 모르면 null. 답을 읽는 곳이 받는 글에는 앞 대화와 분류 목록이 섞여 있어 따로 넘긴다. 저장하지 않는다 */
+    public record Turn(Result result, String said) {
+        public Turn(Result result) { this(result, null); }
+    }
 
     private SearchAnswer() {}
 
