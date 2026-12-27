@@ -329,7 +329,7 @@ test("설계 문서 도우미: 왼쪽 메뉴로 들어가 묻고, 출처와 함�
   await page.goto(ADMIN);
   if (viewport!.width < 1024) await page.getByRole("button", { name: "메뉴" }).first().click();
   const nav = page.getByRole("navigation", { name: "관리자 메뉴" });
-  const operations = nav.getByRole("button", { name: "운영", exact: true });
+  const operations = nav.getByRole("button", { name: /^운영/ });
   if (await operations.getAttribute("aria-expanded") === "false") await operations.click();
   await nav.getByRole("link", { name: "설계 문서 도우미", exact: true }).click();
   await expect(page).toHaveURL(/\/ai\/docs$/);

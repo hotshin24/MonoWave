@@ -49,7 +49,7 @@ test("홈의 메뉴 탭에도 같은 그룹이 나온다", async ({ page }) => {
   await adminSession(page, ["SYS_AI:READ"], [], 200, true);
   await page.goto(`${ADMIN}/?tab=menu`);
   await expect(page.getByRole("main").getByRole("heading", { name: "AI Control Center" })).toBeVisible();
-  const links = (scope: ReturnType<Page["getByRole"]>) => scope.locator("section").filter({ has: page.getByRole("heading", { name: "AI Control Center", exact: true }) }).getByRole("link");
+  const links = (scope: ReturnType<Page["getByRole"]>) => scope.locator("section").filter({ has: page.getByRole("heading", { name: /^AI Control Center/ }) }).getByRole("link");
   const menu = page.getByRole("button", { name: "메뉴", exact: true });
   if (await menu.isVisible()) await menu.click();
   await expect(links(page.getByRole("main"))).toHaveText(await links(nav(page)).allTextContents());
