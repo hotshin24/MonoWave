@@ -238,6 +238,30 @@ class ShipmentTrackingTest {
     @Autowired ShipmentTrackingService tracking;
     @Autowired FakeShipmentTrackingClient courier;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.shop.delivery.mapper.ShipmentTrackingMapper trackingMapper;
+
+    @Test
+    void emptyTrackingDoesNotRevertAnInTransitWaybill() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD='IN_TRANSIT' WHERE SHIPMENT_WAYBILL_ID=?", w);
+        assertThat(refresh(w).shipmentWaybillStatusCd()).isEqualTo("IN_TRANSIT");
+        assertThat(jdbc.queryForObject("SELECT API_CALL_RESULT_CD FROM DLV_COURIER_INTERFACE_LOG WHERE SHIPMENT_WAYBILL_ID=? ORDER BY COURIER_INTERFACE_LOG_ID DESC LIMIT 1", String.class, w)).isEqualTo("SUCCESS");
+    }
+
+    @Test
+    void receiveFailureClosesItsCommittedCourierCallLog() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        var failure = new org.springframework.dao.DataAccessResourceFailureException("시험 저장 실패");
+        org.mockito.Mockito.doThrow(failure).when(trackingMapper).findEvents(w);
+        try {
+            assertThatThrownBy(() -> refresh(w)).isSameAs(failure);
+            assertThat(jdbc.queryForObject("SELECT API_CALL_RESULT_CD FROM DLV_COURIER_INTERFACE_LOG WHERE SHIPMENT_WAYBILL_ID=? ORDER BY COURIER_INTERFACE_LOG_ID DESC LIMIT 1", String.class, w)).isEqualTo("FAILURE");
+        } finally { org.mockito.Mockito.reset(trackingMapper); }
+    }
+
     static final String PICKED = "11", MOVE = "41", OUT = "82", FAIL = "84", DONE = "91", BACK = "71", BACK_DONE = "72", LOST = "99";
 
     private void event(long waybillId, String code, LocalDateTime at) {

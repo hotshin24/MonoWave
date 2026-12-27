@@ -89,16 +89,23 @@ public class ShipmentTrackingService {
         log.shipmentWaybillId = waybillId;
         log.trackingNo = w.trackingNo;
         own.executeWithoutResult(t -> mapper.insertLog(log));
-        List<ShipmentTrackingClient.Event> events;
         try {
-            events = courier.track(w.trackingNo);
+            List<ShipmentTrackingClient.Event> events = courier.track(w.trackingNo);
+            TrackingResult r = receive(waybillId, events, "POLLING", log);
+            finish(log, "SUCCESS", r);
+            return r;
         } catch (CourierException e) {
-            finish(log, "FAILURE", null);
+            failed(log, e);
             throw new BusinessException(ErrorCode.CARRIER_ERROR, "택배사에서 배송 기록을 읽지 못했습니다. 잠시 뒤 다시 해 주세요.");
+        } catch (RuntimeException e) {
+            failed(log, e);
+            throw e;
         }
-        TrackingResult r = receive(waybillId, events, "POLLING", log);
-        finish(log, "SUCCESS", r);
-        return r;
+    }
+
+    private void failed(ShipmentTrackingLogRow log, RuntimeException original) {
+        try { finish(log, "FAILURE", null); }
+        catch (RuntimeException loggingFailure) { if (loggingFailure != original) original.addSuppressed(loggingFailure); }
     }
 
     private void finish(ShipmentTrackingLogRow log, String resultCd, TrackingResult r) {
@@ -233,6 +240,8 @@ public class ShipmentTrackingService {
             basis = find(all, o.basisKey());
             next = o.step();
         }
+        // 상태를 바꿀 근거가 없으면 현재 상태를 유지한다. 빈 추적 결과는 송장 발번으로 되돌리는 근거가 아니다.
+        if (basis == null) next = current;
         boolean applied = next != current;
         if (applied && next == WaybillStep.LOST) reason = "OTHER";               // 배송 사고 등록은 담당자가 한다
         if (applied && next == WaybillStep.COURIER_RETURNED) reason = "OTHER";   // 돌아온 상품의 입고 확인

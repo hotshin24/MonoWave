@@ -38,6 +38,6 @@ public class DeliveryDailyCheckService {
         // 한 번에 돌린다. 위반 알림이 실행마다 한 통이라 나누면 뒤의 위반을 알리지 못한다
         List<String> all = Stream.concat(RULES.stream(), PickupCheckMapper.RULES.stream()).toList();
         return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "배송 매일 검증", all, r -> RULES.contains(r) ? mapper.countCheck(r) : pickup.countCheck(r),
-                (r, n) -> RULES.contains(r) ? mapper.check(r, n) : pickup.check(r, n), null));
+                (r, n) -> RULES.contains(r) ? mapper.check(r, n) : pickup.check(r, n), null, List.of(), java.util.Set.of("PICKUP_TIME_UNKNOWN")));
     }
 }

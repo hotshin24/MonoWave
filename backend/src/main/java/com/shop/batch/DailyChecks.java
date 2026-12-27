@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
@@ -61,6 +62,12 @@ public class DailyChecks {
     /** @param sumRules 이어서 볼 합계 규칙. 위반을 기록하고 알리기만 하고 행에 표시하지 않는다 */
     public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
                    BiFunction<String, Integer, List<String>> sample, OnViolation onViolation, List<SumChecks.Rule> sumRules) {
+        return run(ctx, jobCd, label, rules, count, sample, onViolation, sumRules, Set.of());
+    }
+
+    /** 관찰 규칙은 건수와 표본을 남기되 위반 건수와 알림에는 넣지 않는다. */
+    public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
+                   BiFunction<String, Integer, List<String>> sample, OnViolation onViolation, List<SumChecks.Rule> sumRules, Set<String> observations) {
         Map<String, Map<String, Object>> items = new LinkedHashMap<>();
         for (String rule : Stream.concat(rules.stream(), sumRules.stream().map(SumChecks.Rule::code)).toList()) {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -76,6 +83,13 @@ public class DailyChecks {
                 Map<String, Object> item = items.get(rule);
                 try {
                     long n = count.applyAsLong(rule);
+                    if (observations.contains(rule)) {
+                        item.put("violations", 0L);
+                        item.put("observations", n);
+                        if (n > 0) item.put("rows", sample.apply(rule, SAMPLE_MAX));
+                        item.put("status", PASSED);
+                        return Outcome.SUCCESS;
+                    }
                     item.put("violations", n);
                     item.put("status", n > 0 ? VIOLATED : PASSED);
                     if (n == 0) return Outcome.SUCCESS;

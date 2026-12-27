@@ -58,6 +58,20 @@ class IntegrityServiceTest {
     private Rule rule(CheckJob j, String cd) { return service.rules(List.of(j)).stream().filter(r -> r.ruleCd().equals(cd)).findFirst().orElseThrow(); }
 
     @Test
+    void pickupTimeUnknownIsAnObservationForNewAndHistoricalResults() {
+        for (String check : List.of(
+                "[{\"rule\":\"PICKUP_TIME_UNKNOWN\",\"violations\":0,\"observations\":11,\"status\":\"PASSED\"}]",
+                "[{\"rule\":\"PICKUP_TIME_UNKNOWN\",\"violations\":11,\"status\":\"VIOLATED\"}]")) {
+            CheckJob j = job("SUCCEEDED", NOW.minusHours(1), check);
+            j.jobCd = "DLV_DAILY_CHECK";
+            Rule r = service.rules(List.of(j)).stream().filter(x -> x.ruleCd().equals("PICKUP_TIME_UNKNOWN")).findFirst().orElseThrow();
+            assertThat(r.status()).isEqualTo(Status.KNOWN_EXCEPTION);
+            assertThat(r.violations()).isZero();
+            assertThat(r.knownReason()).contains("11", "위반이 아닙니다");
+        }
+    }
+
+    @Test
     @DisplayName("0건이면 정상. 결과가 없는 규칙, 한 번도 안 돈 작업, 실패한 실행, 오래된 0건은 모두 미검증이고 정상이 아니다")
     void unverifiedIsNotNormal() {
         LocalDateTime today = NOW.minusHours(6);
