@@ -44,6 +44,7 @@ final class FinderWords {
         if (found != null) {
             Said c = two.size() < 2 ? new Said("", null) : compare(two, labels);
             String missing = found.notApplied().isEmpty() ? "" : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
+            if (Browsing.unclear(asked, found)) return new Said(((c.text().isEmpty() ? HELP : c.text()) + missing).strip(), c.table());
             return new Said((ShopTalk.result(found) + missing + " " + c.text()).strip(), c.table());
         }
         if (two.size() > 1) return compare(two, labels);

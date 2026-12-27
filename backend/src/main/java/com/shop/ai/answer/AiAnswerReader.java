@@ -178,10 +178,11 @@ public class AiAnswerReader {
             products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         if (rules.finder()) {
-            products = FinderWords.cards(products, found);
-            Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
+            boolean unclear = Browsing.unclear(given, found);   // 무엇을 찾는지 모르면 상품, 건수, 단추를 함께 뺀다. 대화의 조건은 ProductSearchConversation이 이어 적는다
+            products = unclear ? List.of() : FinderWords.cards(products, found);
+            Search search = found == null || unclear ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
             FinderWords.Said said = FinderWords.say(given, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
-            Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search));
+            Choices choices = unclear ? null : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search));
             return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
