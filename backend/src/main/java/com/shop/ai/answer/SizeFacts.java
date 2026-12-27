@@ -78,7 +78,7 @@ final class SizeFacts {
         Map<String, List<String>> colors = new LinkedHashMap<>();   // 같은 모델이 여러 컬러를 입었으면 한 번만 말한다
         for (Map<?, ?> m : all) colors.computeIfAbsent("the model is " + cm(m.get("heightCm")) + " cm tall" + (blank(m.get("size")) ? "" : " and wears " + m.get("size")), k -> new ArrayList<>()).add(String.valueOf(m.get("color")));
         String who = colors.size() == 1 ? "T" + colors.keySet().iterator().next().substring(1) : colors.entrySet().stream().map(e -> "In " + String.join(", ", e.getValue()) + ", " + e.getKey()).collect(Collectors.joining(". "));
-        return who + ". This is only a reference.";
+        return who + ". The model's height and size are only a reference.";
     }
 
     /** 부위 → 사이즈 → cm. 세트는 구성품마다 다른 부위로 본다 */
