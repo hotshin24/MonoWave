@@ -122,13 +122,13 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     off.current?.();
     off.current = null;
   }, []);
-  /** 켜 두었고 듣는 중이 아닐 때만 읽는다 */
+  /** 켜 두었고 듣는 중이 아닐 때만 읽는다. 한글이 없는 답은 영어 목소리로 읽고, 그 목소리가 없으면 읽지 않는다 */
   const read = useCallback(
     (what: string) => {
       const say = what.slice(0, MAX_SPOKEN);
       if (!say) return;
       said.current = say;
-      if (readAloud && !hearing.current) setSpeaking(speak(say, "ko-KR", () => setSpeaking(false)));
+      if (readAloud && !hearing.current) setSpeaking(speak(say, /[가-힣]/.test(say) ? "ko-KR" : "en-US", () => setSpeaking(false)));
     },
     [readAloud],
   );

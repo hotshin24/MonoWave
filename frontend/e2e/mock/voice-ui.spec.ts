@@ -9,7 +9,7 @@ const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePr
 const sku = { skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true, perOrderLimitQty: 2 };
 const add = { type: "ADD_TO_BAG", skuId: 11, qty: 1, needs: [] };
 
-type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; speechStart: () => void; stopEarly: () => void; spoken: string[] };
+type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; speechStart: () => void; stopEarly: () => void; spoken: string[]; spokenIn: string[] };
 /** 가짜 음성 인식기와 읽어 주기. mode: 안에서 처리할 수 있는 브라우저 / 그런 기능이 없는 브라우저 */
 async function voice(page: Page, mode: "ready" | "none" = "ready") {
   await page.addInitScript((mode) => {
@@ -23,8 +23,9 @@ async function voice(page: Page, mode: "ready" | "none" = "ready") {
     w.speechStart = () => live?.onspeechstart?.();
     w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; l?.onend?.(); } };
     w.spoken = [];
+    w.spokenIn = [];
     Object.defineProperty(w, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
-    Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ lang: "ko-KR", localService: true }], cancel() {}, speak: (u: { text: string; onend?: () => void }) => { w.spoken.push(u.text); setTimeout(() => u.onend?.(), 50); } } });
+    Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ name: "Yuna", lang: "ko-KR", localService: true }, { name: "Samantha", lang: "en-US", localService: true }], cancel() {}, speak: (u: { text: string; lang?: string; onend?: () => void }) => { w.spoken.push(u.text); w.spokenIn.push(u.lang ?? ""); setTimeout(() => u.onend?.(), 50); } } });
   }, mode);
 }
 // 펼친 화면(전체), 접었을 때의 마이크 단추, 마이크를 막는 쪽의 안내 줄
@@ -419,6 +420,21 @@ test("듣기가 말의 도중에 끝나면 들은 말을 글 칸에 남기고 �
   await expect(alert).toHaveCount(0);
   await expect.poll(() => log.starts.length).toBe(1);
   expect(log.starts[0].body).toMatchObject({ question: "가방" });
+});
+
+test("한글이 든 답은 한국어 목소리로, 영어뿐인 답은 영어 목소리로 읽는다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "Mock Wool Coat는 지금 살 수 있어요." })];
+  await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "이 코트 있어?");
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).spokenIn)).toEqual(["ko-KR"]);
+  steps[0] = ok({ text: "This coat is in stock." });
+  await dock(page).getByRole("textbox", { name: "What are you looking for?" }).fill("Is it in stock?");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).spokenIn)).toEqual(["ko-KR", "en-US"]);
 });
 
 test("Start over를 누르면 로그아웃하지 않고 앞 대화를 잊고 새 대화로 묻는다. 장바구니는 그대로다", async ({ page }) => {
