@@ -174,13 +174,10 @@ function FlowPanel({ me }: { me: Me }) {
   );
 }
 
-/** 오른쪽 칸 : 내 정보 · 공급 기한 · 출고 정체 · 최근 실패 배치 · 최근 발송 실패 (바로가기는 로 뺌) */
+/** 오른쪽 칸 : 내 정보 · 공급 기한 · 출고 정체 (최근 실패 배치와 발송 실패는 할 일 아래 FailPanel, 바로가기는 로 뺌) */
 function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined }) {
   const supply = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), enabled: can(me, "ORD_ORDER"), staleTime: 60_000 });
   const stall = useQuery({ queryKey: ["shipmentStallCounts"], queryFn: fetchStallCounts, enabled: can(me, "DLV_SHIPMENT"), staleTime: 60_000 });
-  const jobs = useQuery({ queryKey: ["homeBatchJobs"], queryFn: fetchJobs, enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
-  const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "5" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
-  const sends = useQuery({ queryKey: ["homeFailedSends"], queryFn: fetchFailedSends, enabled: can(me, "SYS_NOTIFICATION"), staleTime: 60_000 });
   const scopes = me.warehouseScopes.includes(-1) ? "전체 창고" : me.warehouseScopes.map((w) => WAREHOUSE[w] ?? `창고 ${w}`).join(", ") || "없음";
   return (
     <aside className={h.side} aria-label="보조 정보">
@@ -191,13 +188,11 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           <li>담당 창고 <small>{scopes}</small></li>
         </ul>
       </SectionCard>
-      {[supply, stall, runs, sends].map((query, i) => {
-        const allowed = [can(me, "ORD_ORDER"), can(me, "DLV_SHIPMENT"), can(me, "SYS_BATCH"), can(me, "SYS_NOTIFICATION")][i];
-        return allowed && query.isLoading && !query.data ? <SectionCard key={`pending-${i}`} title={["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}><LoadingPlaceholder slots={1} /></SectionCard> : null;
+      {[supply, stall].map((query, i) => {
+        const title = ["공급 기한", "출고 정체"][i], allowed = [can(me, "ORD_ORDER"), can(me, "DLV_SHIPMENT")][i];
+        if (query.error) return <SectionCard key={title} title={title}><PanelFailed retry={query.refetch} /></SectionCard>;
+        return allowed && query.isLoading && !query.data ? <SectionCard key={title} title={title}><LoadingPlaceholder slots={1} /></SectionCard> : null;
       })}
-      {[supply, stall, runs, sends].map((query, i) => query.error && (
-        <SectionCard key={i} title={["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}><PanelFailed retry={query.refetch} /></SectionCard>
-      ))}
       {supply.data && (
         <SectionCard title="공급 기한" tools={<Link className={form.textLink} to="/orders/supply-deadlines">목록</Link>}>
           <ul className={h.sideList}>
@@ -221,6 +216,23 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           </ul>
         </SectionCard>
       )}
+    </aside>
+  );
+}
+
+/** 할 일 아래의 두 칸: 최근 실패 배치 · 최근 발송 실패. 오른쪽 칸이 길어 할 일 아래가 비던 것을 채운다 */
+function FailPanel({ me }: { me: Me }) {
+  const jobs = useQuery({ queryKey: ["homeBatchJobs"], queryFn: fetchJobs, enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
+  const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "5" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
+  const sends = useQuery({ queryKey: ["homeFailedSends"], queryFn: fetchFailedSends, enabled: can(me, "SYS_NOTIFICATION"), staleTime: 60_000 });
+  if (!can(me, "SYS_BATCH") && !can(me, "SYS_NOTIFICATION")) return null;
+  return (
+    <div className={h.fails}>
+      {[runs, sends].map((query, i) => {
+        const title = ["최근 실패 배치", "최근 발송 실패"][i], allowed = [can(me, "SYS_BATCH"), can(me, "SYS_NOTIFICATION")][i];
+        if (query.error) return <SectionCard key={title} title={title}><PanelFailed retry={query.refetch} /></SectionCard>;
+        return allowed && query.isLoading && !query.data ? <SectionCard key={title} title={title}><LoadingPlaceholder slots={1} /></SectionCard> : null;
+      })}
       {runs.data && (
         <SectionCard title="최근 실패한 배치" tools={<Link className={form.textLink} to="/batches/runs?status=FAILED">목록</Link>}>
           <ul className={h.sideList}>
@@ -244,7 +256,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           </ul>
         </SectionCard>
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -257,6 +269,7 @@ export function HomeTab({ me, statCards }: { me: Me; statCards: React.ReactNode 
       <div className={h.grid}>
         <div className={h.main}>
           <TodoPanel />
+          <FailPanel me={me} />
         </div>
         <SidePanel me={me} roleNms={todo.data?.roleNms} />
       </div>

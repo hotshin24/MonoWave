@@ -1,6 +1,6 @@
 import { EmptyChart } from "./EmptyChart";
 import { useId, useState, type KeyboardEvent } from "react";
-import { niceStep } from "./chartScale";
+import { niceStep, tickText } from "./chartScale";
 import { useChartWidth } from "./useChartWidth";
 import chart from "./Chart.module.css";
 import styles from "./CompareCharts.module.css";
@@ -57,7 +57,7 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, hei
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={`${chart.svg} ${styles.svg}`} role="img" tabIndex={0} onKeyDown={onKey} onBlur={() => setHover(null)}
           aria-label={`${title}. 왼쪽·오른쪽 화살표로 값을 봅니다.`}>
           <defs><linearGradient id={grad} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--c-series-1)" stopOpacity="0.28" /><stop offset="1" stopColor="var(--c-series-1)" stopOpacity="0.02" /></linearGradient></defs>
-          {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 0 ? chart.axis : chart.grid} /><text x={L - 8} y={y(v) + 4} className={chart.yTick}>{v === 0 ? "0" : tick(v)}</text></g>)}
+          {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 0 ? chart.axis : chart.grid} /><text x={L - 8} y={y(v) + 4} className={chart.yTick}>{v === 0 ? "0" : tickText(tick(v))}</text></g>)}
           {points.map((q, i) => (showTick(i) ? <text key={i} x={x(i)} y={H - 8} className={chart.tick}>{q.label}</text> : null))}
           {runs.map((r) => (r.length > 1
             ? <path key={r[0]} fill={`url(#${grad})`} d={`M${x(r[0])},${y(0)}${r.map((i) => `L${x(i)},${y(cur[i]!)}`).join("")}L${x(r[r.length - 1])},${y(0)}Z`} />

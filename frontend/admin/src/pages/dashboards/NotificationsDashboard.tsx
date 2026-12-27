@@ -64,19 +64,21 @@ export function NotificationsDashboard() {
             <div className={d.insights}>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
               <div className={d.stack}>
+                <div className={d.two}>
                 {measured && <div>
                   <p className={d.cellSub}>처리 완료 {num(processed)}건 중 접수·도달 {num(sent)}건 (대기·발송 안 함 제외)</p>
                   <RatioGauge label="발송 성공률" used={sent} limit={processed} description={`처리 완료 ${num(processed)}건 중 접수·도달 ${num(sent)}건, 대기·발송 안 함 제외`} />
                 </div>}
-                {complete.length > 0 ? <>
+                {complete.length > 0 ? <div>
                   {complete.every((c) => n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) === 0) && <p className={d.cellSub}>오늘 집계된 발송이 없어 채널 구성비를 계산하지 않습니다.</p>}
                   <DonutChart showTable={false} title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), color: CHANNEL_COLOR[c], value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />
-                  <div className={table.wrap}><table className={table.table}>
+                  <details><summary>표로 보기</summary><div className={table.wrap}><table className={table.table}>
                     <thead><tr><th>채널</th><th>접수·도달</th><th>실패</th><th>대기</th></tr></thead>
                     <tbody>{complete.map((c) => <tr key={c}><th>{label(NOTIFICATION_CHANNEL, c)}</th><td>{num(n(ch[c].sent))}</td><td>{num(n(ch[c].failed))}</td><td>{num(n(ch[c].waiting))}</td></tr>)}</tbody>
-                  </table></div>
+                  </table></div></details>
                   <p className={d.cellSub}>접수·도달 + 실패 + 대기의 채널별 비중입니다. 대체 발송은 각 채널의 발송으로 집계합니다.</p>
-                </> : <p className={d.cellSub}>채널별 집계를 읽지 못해 구성비를 표시하지 않습니다.</p>}
+                </div> : <p className={d.cellSub}>채널별 집계를 읽지 못해 구성비를 표시하지 않습니다.</p>}
+                </div>
                 {complete.length > 0 && complete.length < channelRows.length && <p className={d.cellSub}>집계 항목이 누락된 채널은 구성비에서 제외했습니다.</p>}
 
               </div>
@@ -101,7 +103,7 @@ export function NotificationsDashboard() {
             )}
             </div>
 
-            <>
+            <div className={d.two}>
               <Section id="ntf-types" title="알림 종류" link={<Link to="/notifications/templates">템플릿 관리 ›</Link>}>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
@@ -142,7 +144,7 @@ export function NotificationsDashboard() {
                   </table>
                 </div></details>
               </Section>
-            </>
+            </div>
           </>
         );
       }}

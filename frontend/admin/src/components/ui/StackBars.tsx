@@ -10,12 +10,12 @@ export type StackPart = { name: string; value: number; color?: string; to?: stri
 export type StackBar = { key: string; name: string; sub?: string; to?: string; parts: StackPart[] };
 
 /** 누적 가로 막대 (새 공용, 재고·물류). 모든 줄이 한 눈금을 쓰고, 값은 색에 기대지 않게 막대 아래에 글자로 모두 적는다. 부분은 네 개까지 */
-export function StackBars({ label, bars, unit = "", empty }: { label: string; bars: StackBar[]; unit?: string; empty: ReactNode }) {
+export function StackBars({ label, bars, unit = "", empty, compact = false }: { label: string; bars: StackBar[]; unit?: string; /** 줄이 많을 때: 막대와 사이를 줄인다 */ compact?: boolean; empty: ReactNode }) {
   const total = (b: StackBar) => b.parts.reduce((a, p) => a + p.value, 0);
   const max = Math.max(1, ...bars.map(total));
   if (bars.length === 0) return <p className={styles.none}>{empty}</p>;
   return (
-    <ul className={styles.bars} aria-label={label}>
+    <ul className={compact ? `${styles.bars} ${styles.compact}` : styles.bars} aria-label={label}>
       {bars.map((b) => (
         <li key={b.key}>
           <p className={styles.head}>{b.to ? <Link to={b.to}>{b.name}</Link> : b.name} {b.sub && <small>{b.sub}</small>}<b>{num(total(b))}{unit}</b></p>

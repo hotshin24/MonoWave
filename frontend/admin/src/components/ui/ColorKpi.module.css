@@ -14,6 +14,7 @@
   overflow-wrap: anywhere;
   position: relative;
   display: grid;
+  align-content: start; /* 설명이 없는 카드도 이름과 숫자의 줄이 옆 카드와 맞게 */
   gap: var(--sp05);
   height: 100%;
   padding: var(--sp15);

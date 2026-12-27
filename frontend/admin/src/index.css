@@ -20,6 +20,11 @@ body {
   font-size: var(--fs13);
 }
 
+/* 링크의 기본색: 브라우저의 파랑 대신 토큰. 우선순위 0이라 색을 정한 화면 스타일이 늘 이긴다 */
+:where(a:any-link) {
+  color: var(--c-ink-1);
+}
+
 :focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;

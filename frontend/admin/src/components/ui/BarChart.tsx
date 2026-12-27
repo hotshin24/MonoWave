@@ -1,6 +1,7 @@
 import { EmptyChart } from "./EmptyChart";
 import { useState } from "react";
 import styles from "./BarChart.module.css";
+import { niceStep, tickText } from "./chartScale";
 import { useChartWidth } from "./useChartWidth";
 
 // 막대 그래프 (공용, 막대 색 --c-series-1, 끝 둥글게): SVG 직접, 라이브러리 없음. 막대에 마우스를 올리거나 초점을 두면 값이 보인다.
@@ -13,9 +14,12 @@ export function BarChart({ bars, title, format, showValues = false, wrapLabels =
   if (bars.length === 0) return <EmptyChart title={title} />;
   const W = showValues ? Math.max(width, bars.length * (wrapLabels ? 88 : 48) + 80) : width, H = wrapLabels ? 200 : 180, PAD = 24;
   const left = showValues ? 64 : PAD;
-  const min = Math.min(0, ...bars.map((b) => b.value));
+  const rawMin = Math.min(0, ...bars.map((b) => b.value));
   const rawMax = Math.max(0, ...bars.map((b) => b.value));
-  const max = showValues ? Math.max(4, Math.ceil(rawMax / 4) * 4) : rawMax || (min < 0 ? 0 : 1);   // 모두 0이면 기준선을 아래에
+  // 값을 적는 그래프는 눈금도 적으므로 반듯한 간격으로 (개수라 1보다 잘게 나누지 않음)
+  const gap = Math.max(1, niceStep(rawMax - rawMin || 1, 4));
+  const min = showValues ? Math.floor(rawMin / gap) * gap : rawMin;
+  const max = showValues ? Math.ceil(rawMax / gap) * gap || (min < 0 ? 0 : gap) : rawMax || (min < 0 ? 0 : 1);   // 모두 0이면 기준선을 아래에
   const span = max - min || 1;
   const bottom = wrapLabels ? 44 : PAD;
   const y = (v: number) => PAD + ((max - v) / span) * (H - PAD - bottom);
@@ -32,10 +36,10 @@ export function BarChart({ bars, title, format, showValues = false, wrapLabels =
       {showValues && <p className={styles.value}>세로 눈금과 막대 위에 값을 표시합니다. 좌우로 밀어 모든 항목을 확인하세요.</p>}
       <div ref={ref} className={showValues ? styles.scroll : undefined} tabIndex={showValues ? 0 : undefined} role={showValues ? "group" : undefined} aria-label={showValues ? `${title} 전체 날짜` : undefined}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={showValues ? `${styles.svg} ${styles.withValues}` : styles.svg} role="img" aria-label={title}>
-        {showValues && [0, 1, 2, 3, 4].map((i) => {
-          const v = min + (span * i) / 4;
+        {showValues && Array.from({ length: Math.round(span / gap) + 1 }, (_, i) => {
+          const v = min + gap * i;
           return <g key={i}><line x1={left} x2={W - PAD} y1={y(v)} y2={y(v)} className={styles.axis} />
-            <text x={left - 8} y={y(v) + 4} className={styles.yTick}>{format(v)}</text></g>;
+            <text x={left - 8} y={y(v) + 4} className={styles.yTick}>{tickText(format(v))}</text></g>;
         })}
         <line x1={left} x2={W - PAD} y1={y(0)} y2={y(0)} className={styles.axis} />
         {bars.map((b, i) => {

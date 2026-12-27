@@ -149,7 +149,7 @@ function Annual({ annual, data }: { annual: Row; data: Dashboard }) {
   const value = typeof annual.netSalesAmt === "number" ? annual.netSalesAmt : null;
   const target = typeof annual.targetAmt === "number" && annual.targetAmt > 0 ? annual.targetAmt : undefined;
   return <Panel title={`${annual.year}년 누적 순매출`} sub="1월 1일~오늘 · 서버 일 집계">
-    {value === null ? <AnnualGap data={data} /> : target === undefined ? <p>{won(value)} · 연간 목표 미설정</p> : <HalfGauge label="연간 목표와 누적 실적" value={value} target={target} max={Math.max(target, value)} format={won} />}
+    {value === null ? <AnnualGap data={data} /> : target === undefined ? <p><b className={d.cellNum}>{won(value)}</b> <span className={d.cellSub}>연간 목표 미설정</span></p> : <HalfGauge label="연간 목표와 누적 실적" value={value} target={target} max={Math.max(target, value)} format={won} />}
     {target !== undefined && <PanelNote>{target === 470000000000 ? "연간 목표 4,700억 원 (발표용 기준)" : `서버 설정 연간 목표 ${won(target)}`}</PanelNote>}
   </Panel>;
 }

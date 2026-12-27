@@ -132,12 +132,12 @@ function Cost({ t }: { t: OpsToday }) {
 }
 
 function Used({ t }: { t: OpsToday }) {
-  return <KpiGrid colored label="오늘의 사용량" items={[
+  return <div className={styles.pairs}><KpiGrid colored label="오늘의 사용량" items={[
     { key: "calls", label: "모델 호출", value: t.calls.modelCallCnt, unit: "회", sub: `재시도 ${num(t.calls.retryCnt)} · 실패 ${num(t.calls.failedCallCnt)}` },
     { key: "in", label: "입력 토큰", value: t.calls.inputTokens },
     { key: "out", label: "출력 토큰", value: t.calls.outputTokens },
     { key: "wait", label: "최대 호출 대기 시간", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
-  ]} />;
+  ]} /></div>;
 }
 
 function Why({ t }: { t: OpsToday }) {

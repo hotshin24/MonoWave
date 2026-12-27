@@ -125,7 +125,7 @@ export function CenterPage() {
           {!!recent.data?.items.length && <PanelNote>소요 시간은 접수부터 종료까지이며 대기 시간을 포함합니다.</PanelNote>}
         </Panel>
 
-        <Panel title="서비스별 실행 비중" sub="최근 7일" to="/ai/services" link="AI 서비스" q={usage}>
+        <Panel title="서비스별 실행 비중" sub="최근 7일" to="/ai/services" link="AI 서비스" q={usage} className={ops ? styles.wide : undefined}>
           {u && (u.agents.every((a) => a.runCnt === 0) ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : <Share agents={u.agents} total={total} />)}
         </Panel>
 

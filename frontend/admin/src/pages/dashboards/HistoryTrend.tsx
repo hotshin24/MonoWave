@@ -1,6 +1,7 @@
 import { LineChart } from "../../components/ui/LineChart";
 import { CompareChart } from "../../components/ui/CompareChart";
 import type { Row } from "../../lib/dashboards";
+import d from "./Dashboards.module.css";
 
 // 누락은 0으로 바꾸지 않고 오늘은 끝난 날의 선과 분리한다.
 export function HistoryTrend({ title, rows, today, dateKey = "dt", fields, format, tick, separate = false, height = 260 }: {
@@ -13,7 +14,7 @@ export function HistoryTrend({ title, rows, today, dateKey = "dt", fields, forma
   const range = past.length ? `${String(past[0][dateKey]).slice(5)}~${String(past.at(-1)![dateKey]).slice(5)}` : "";
   const zero = (key: string) => past.length > 0 && past.every(r => value(r, key) === 0);
   const active = fields.filter(([key]) => !zero(key));
-  return <div>
+  return <div className={d.stack}>
     {fields.filter(([key]) => zero(key)).map(([key, name]) => <p key={key}>{range} {name} {format(0)}</p>)}
     {past.length === 0 && <p>어제까지의 집계 자료가 없습니다.</p>}
     {active.length > 0 && past.length > 0 && (separate ? active.map(([key, name]) => <CompareChart key={key} title={`${title} · ${name}`} name={name} height={height} format={format} tick={tick ?? format}

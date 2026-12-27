@@ -48,8 +48,8 @@ export function ProductsDashboard() {
                 { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
                 { key: "susp", label: "판매 중지", value: n(st.SUSPENDED), unit: "개", to: go("saleStatus=SUSPENDED") },
                 { key: "disc", label: "단종", value: n(st.DISCONTINUED), unit: "개", to: go("saleStatus=DISCONTINUED") },
-                { key: "sold", label: "품절 SKU", value: n(st.SOLD_OUT_SKU), unit: "개", sub: `판매 중 SKU ${num(n(st.ON_SALE_SKU))}개 중 · 두 창고 합계 0`,
-                  help: "판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0", to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
+                { key: "sold", label: "품절 SKU", value: n(st.SOLD_OUT_SKU), unit: "개", sub: `판매 중 SKU ${num(n(st.ON_SALE_SKU))}개 중`,
+                  to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
               ]} /></div>
             </Section>
             <div className={`${d.insights} ${d.filledInsights}`}>
@@ -69,7 +69,7 @@ export function ProductsDashboard() {
             <div className={d.two}>
               <Section id="prd-season" title="시즌별 상품" note="최근 시즌 8개">
                 <div className={d.stack}>
-                  <StackBars label="시즌별 판매 상태 비교" unit="개" empty="시즌 자료 없음" bars={[...seasons].reverse().map((s) => ({ key: String(s.seasonId), name: String(s.seasonCd), parts: [{ name: "판매 중", value: n(s.onSale) }, { name: "판매 예정", value: n(s.ready) }, { name: "중지·단종", value: n(s.stopped) }] }))} />
+                  <StackBars compact label="시즌별 판매 상태 비교" unit="개" empty="시즌 자료 없음" bars={[...seasons].reverse().map((s) => ({ key: String(s.seasonId), name: String(s.seasonCd), parts: [{ name: "판매 중", value: n(s.onSale) }, { name: "판매 예정", value: n(s.ready) }, { name: "중지·단종", value: n(s.stopped) }] }))} />
                   <details><summary>표로 보기</summary><div className={table.wrap}>
                     <table className={table.table}>
                       <thead>

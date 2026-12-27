@@ -273,3 +273,8 @@
     min-height: 0;
   }
 }
+
+/* 숫자 칸 넷은 둘씩: 셋과 하나로 나뉘어 옆이 비지 않게 */
+.pairs > ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

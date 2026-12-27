@@ -75,3 +75,25 @@
   margin: 0;
   color: var(--c-text-sub);
 }
+
+.compact {
+  gap: var(--sp15);
+}
+
+.compact .head,
+.compact .head b {
+  font-size: var(--fs14);
+}
+
+.compact .head {
+  margin-bottom: var(--sp05);
+}
+
+.compact .track {
+  height: 14px;
+}
+
+.compact .parts {
+  margin-top: var(--sp05);
+  font-size: var(--fs12);
+}
