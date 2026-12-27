@@ -341,7 +341,7 @@ public class AiAnswerReader {
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) {
-                Dropped.step("답 전체 (남은 것이 없음)", text, "");
+                Dropped.step(s -> ok.text(s) ? "답 전체 (남은 것이 없음)" : "답 전체: Allowed (자료에 없는 값)", text, "");
                 return null;
             }
             Dropped.step(s -> ok.text(s) ? "글 전체 (다른 문장 때문에 함께)" : "글 전체: Allowed (자료에 없는 값)", text, "");
