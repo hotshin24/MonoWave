@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { APIResponse, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "../../lib/fixtures";
 import { mdAdmin } from "../../lib/adminFixtures";
 import { Admin, pickStyle } from "../../lib/admin";
@@ -69,16 +69,23 @@ test.describe("보안: 화면 출력", () => {
     await safe(page, "주소록");
 
     const sku = await buyableSku(page.request, 3);
-    // I3: 소수 수량은 버리지 않고 거절한다
-    for (const path of ["quote", ""]) {
-      const half = await page.request.post(`/api/members/orders${path && "/" + path}`, { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
-        data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1.5 }], expectedPaymentAmt: 1, appliedTermsVer: "x", address: ADDRESS } });
-      expect(half.status(), await half.text()).toBe(400);
-      expect((await half.json()).code).toBe("INVALID_REQUEST");
-    }
-    const q = await (await page.request.post("/api/members/orders/quote", { headers: auth, data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1 }] } })).json();
-    const order = await page.request.post("/api/members/orders", { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
-      data: { orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty: 1 }], expectedPaymentAmt: q.paymentAmt, appliedTermsVer: q.appliedTermsVer, address: { ...ADDRESS, recipientNm: name, detailAddress: mark("ORD").slice(0, 90) } } });
+    // I3: 소수 수량은 버리지 않고 거절한다. 수량만 다르고 나머지는 같은 요청이 1개로는 되어야 까닭이 수량이다
+    const lines = (qty: number) => ({ orderEntryPath: "CART", items: [{ skuId: sku.skuId, qty }] });
+    const orders = async () => await (await page.request.get("/api/members/orders", { headers: auth })).text();
+    const refused = async (r: APIResponse) => {
+      expect(r.status(), await r.text()).toBe(400);
+      expect((await r.json()).code).toBe("INVALID_REQUEST");
+    };
+    await refused(await page.request.post("/api/members/orders/quote", { headers: auth, data: lines(1.5) }));
+    const quoted = await page.request.post("/api/members/orders/quote", { headers: auth, data: lines(1) });
+    expect(quoted.status(), await quoted.text()).toBe(200);
+    const q = await quoted.json();
+    const place = (qty: number) => page.request.post("/api/members/orders", { headers: { ...auth, "Idempotency-Key": crypto.randomUUID() },
+      data: { ...lines(qty), expectedPaymentAmt: q.paymentAmt, appliedTermsVer: q.appliedTermsVer, address: { ...ADDRESS, recipientNm: name, detailAddress: mark("ORD").slice(0, 90) } } });
+    const before = await orders();
+    await refused(await place(1.5));
+    expect(await orders(), "거절된 주문이 남지 않는다").toBe(before);
+    const order = await place(1);
     expect(order.status(), await order.text()).toBe(201);
     const orderNo = (await order.json()).orderNo as string;
     await page.goto(`/account/orders/${orderNo}`);
