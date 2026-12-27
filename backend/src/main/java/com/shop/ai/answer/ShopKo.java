@@ -63,8 +63,17 @@ final class ShopKo {
     }
 
     private static final Pattern EARLIER = Pattern.compile("(?m)^\\[앞선 질문] ((?:(?!^\\[)[^\\n]*\\n?)*)");
-    /** 단추의 글자 (SearchAnswer.label). 고객이 쓴 글이 아니라 언어를 알 수 없다 */
-    private static final Pattern BUTTON = Pattern.compile("(?:Any (?:category|price|color|size|material)|Men, women and unisex|Include full price|On sale|(?:From|Up to|Under) ₩[0-9,]+|Size \\S+|[A-Z][A-Za-z'-]*(?: (?:& )?[A-Z][A-Za-z'-]*){0,3})");
+    /** 단추의 글자 (SearchAnswer.label) 가운데 모양으로 아는 것. 색, 소재, 분류의 단추는 이름이 똑같을 때만 단추로 본다: "Red Coat"는 고객이 쓴 글이다 */
+    private static final Pattern BUTTON = Pattern.compile("(?:Any (?:category|price|color|size|material)|Men, women and unisex|Men|Women|Multicolor|Include full price|On sale|(?:From|Up to|Under) ₩[0-9,]+|Size \\S+)"),
+            LISTED = Pattern.compile("(?:\\[Categories: |, )[A-Z][A-Z0-9_/]* ([^,\\]\\n]+)");
+
+    private static boolean button(String q, String given) {
+        if (BUTTON.matcher(q).matches()) return true;
+        if (java.util.stream.Stream.concat(COLOR.keySet().stream(), MATERIAL.keySet().stream()).anyMatch(v -> q.equals(v.charAt(0) + v.substring(1).toLowerCase(java.util.Locale.ROOT)))) return true;
+        int end = given.indexOf('\n');   // 분류의 이름은 첫 줄에 온다
+        for (var m = LISTED.matcher(end < 0 ? given : given.substring(0, end)); m.find(); ) if (q.equals(m.group(1).strip())) return true;
+        return false;
+    }
 
     /**
      * 답의 언어를 정할 글. 이번에 쓴 글이 있으면 그것이고, 단추만 눌렀으면 이 대화에서 마지막으로 쓴 글이다. 앞선 질문은 서버가 붙인 것(최근 셋)만 본다
@@ -77,7 +86,7 @@ final class ShopKo {
         String last = "";
         for (var m = EARLIER.matcher(at < 0 ? "" : given.substring(0, at)); m.find(); ) {
             String q = m.group(1).strip();
-            if (!q.isEmpty() && !BUTTON.matcher(q).matches()) last = q;
+            if (!q.isEmpty() && !button(q, given)) last = q;
         }
         return last;
     }

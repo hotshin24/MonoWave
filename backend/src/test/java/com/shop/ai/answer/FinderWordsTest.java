@@ -186,6 +186,11 @@ class FinderWordsTest {
         assertThat(ShopKo.tongue(ko + "[앞선 질문] Size M\n[앞선 답] x\n[앞선 질문] Any color\n[앞선 답] x\n" + now, "")).isEqualTo("네이비 코트");
         assertThat(ShopKo.korean(ShopKo.tongue(ko + en + now, ""))).as("영어로 바꾼 뒤의 단추").isFalse();
         assertThat(ShopKo.korean(ShopKo.tongue(en + ko + now, ""))).isTrue();
+        String shelf = "[Categories: OUTER Outer, OUTER/COAT Coat, OUTER/COAT/SINGLE Single-Breasted Coat, OUTER/JUMPER Jumper & Padding]\n";
+        for (String typed : List.of("Red Coat", "Navy Wool Coat", "Show Me Coats", "Black Dress"))
+            assertThat(ShopKo.tongue(shelf + ko + "[앞선 질문] " + typed + "\n[앞선 답] x\n" + now, "")).as("대문자로 직접 쓴 영어 (37번)").isEqualTo(typed);
+        for (String pressed : List.of("Red", "Wool", "Coat", "Single-Breasted Coat", "Jumper & Padding", "Women", "Multicolor", "Up to ₩200,000"))
+            assertThat(ShopKo.tongue(shelf + ko + "[앞선 질문] " + pressed + "\n[앞선 답] x\n" + now, "")).as("단추 " + pressed).isEqualTo("네이비 코트");
         assertThat(ShopKo.tongue(ko + now, "in black")).as("이번에 쓴 글이 먼저다").isEqualTo("in black");
         assertThat(ShopKo.tongue(now, "")).isEmpty();
         assertThat(ShopKo.tongue(ko + "[지금 2026-12-27 09:00 KST]\nHow much?", null)).as("모르면 지금의 글").isEqualTo("How much?");

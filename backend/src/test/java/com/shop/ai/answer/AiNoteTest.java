@@ -107,6 +107,16 @@ class AiNoteTest {
     @DisplayName("상품에 없는 색, 다른 종류, 없는 무늬는 빠진다. 함께 입을 것을 섞어 말해도 이 상품을 말한 자리는 본다")
     void wrongColorsAndKinds(String s) { assertThat(coat(s)).isEmpty(); }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"This coat pairs with a sneaker and is red.", "This coat pairs with a sneaker and it is red.", "It goes with your weekend plans and comes in red.", "It works with jeans but looks red.", "This coat matches a loafer and its red shade feels right.", "It pairs with smart things because it is a jacket."})
+    @DisplayName("함께 입을 것을 말한 뒤 이 상품의 색이나 종류를 틀리게 말하면 빠진다 (37번)")
+    void backToThisOne(String s) { assertThat(coat(s)).isEmpty(); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"This coat pairs with a white sneaker.", "It goes with a red loafer.", "It works with red things and brown things."})
+    @DisplayName("함께 입을 것의 색은 단수로 말해도 남는다")
+    void singularOthersStay(String s) { assertThat(coat(s)).isEqualTo(s); }
+
     @Test
     @DisplayName("색과 종류도 이름을 댄 상품으로, 이름이 없으면 보인 상품 모두로 본다. 색이나 분류를 읽지 못했으면 말하지 못한다")
     void whoseColor() {

@@ -103,11 +103,12 @@ public final class AiNote {
             trait("\\b(?:outerwear|outer layer)\\b|아우터|겉옷", "outer|coat|jacket|blazer|parka|vest|padding"), trait("(?<![가-힣])하의|\\bbottoms\\b", "bottom|pants|trouser|jean|denim|skirt|shorts"), trait("(?<![가-힣])상의", "\\btop|shirt|knit|sweat|blouse|(?<!outer/)jumper(?! ?&)|cardigan"));
 
     /** 함께 입을 다른 것을 말하는 자리. 여기의 색과 종류는 이 상품의 것이 아니다. "this", "the"가 붙으면 이 상품일 수 있어 지우지 않는다 */
-    private static final String WEAR_EN = "(?:coats?|jackets?|blazers?|vests?|t-?shirts?|tees?|shirts?|blouses?|knits?|knitwear|sweaters?|jumpers?|cardigans?|sweatshirts?|hoodies?|pants|trousers|slacks|chinos|shorts|jeans|denim|skirts?|dress(?:es)?|sneakers|trainers|loafers|mules|boots|sandals|shoes|bags?|totes?|hats?|scarf|scarves|gloves|bottoms|tops?|layers?|pieces?|colou?rs?|tones?|shades?|neutrals?|accessories|basics)";
+    private static final String WEAR_EN = "(?:coats?|jackets?|blazers?|vests?|t-?shirts?|tees?|shirts?|blouses?|knits?|knitwear|sweaters?|jumpers?|cardigans?|sweatshirts?|hoodies?|pants|trousers|slacks|chinos|shorts|jeans|denim|skirts?|dress(?:es)?|sneakers?|trainers?|loafers?|mules?|boots?|sandals?|shoes?|bags?|totes?|hats?|scarf|scarves|gloves|bottoms|tops?|layers?|pieces?|colou?rs?|tones?|shades?|neutrals?|accessories|basics)";
     private static final String WEAR_KO = "(?:코트|재킷|자켓|블레이저|조끼|베스트|티셔츠|셔츠|블라우스|니트|스웨터|가디건|카디건|맨투맨|바지|팬츠|슬랙스|데님|스커트|치마|원피스|스니커즈|운동화|로퍼|구두|부츠|샌들|신발|가방|모자|머플러|스카프|장갑|하의|상의|아우터|이너|색상|색|컬러|톤|아이템|옷|블랙|화이트|그레이|베이지|브라운|네이비|블루|카키|아이보리)";
+    // 함께 입을 것을 말하다가 "and is red"처럼 이 상품의 이야기로 돌아오면 거기부터는 본다
     private static final List<Pattern> OTHERS = List.of(
             Pattern.compile("\\b(?:with|over|under|underneath|beneath|alongside|on top of)\\b (?!(?:this|these|that|the|our|its?)\\b)(?:[\\w'-]+ ){0,4}?" + WEAR_EN + "\\b(?:(?:,| and| or|, and|, or) (?:[\\w'-]+ ){0,3}?" + WEAR_EN + "\\b)*", I),
-            Pattern.compile("\\b(?:pairs?|goes|go|works?|matches|match) (?:\\w+ )?with (?!(?:this|these|that|the|our|its?)\\b)[^.,;!?]*", I),
+            Pattern.compile("\\b(?:pairs?|goes|go|works?|matches|match) (?:\\w+ )?with (?!(?:this|these|that|the|our|its?)\\b)(?:(?! (?:and|but|while|though|because|since|so|which|yet) (?:(?:it|this|that|they|these) )?(?:is|are|it|its|this|they|comes?|has|have|looks?|feels?|stays?|keeps?)\\b)[^.,;!?])*", I),
             Pattern.compile("(?<![가-힣])(?<!(?:이|그|저|두) )(?:(?:검은|흰|짙은|밝은|옅은|어두운|진한|연한|[가-힣A-Za-z]*[^은는이가을를 ]) )?[가-힣]{0,6}?" + WEAR_KO + " ?(?:이?랑|와|과|하고|에도|에|위에|안에|밑에|아래)(?: ?(?:위에|안에|밑에|아래))? ?(?:(?:잘|같이|함께|도|편하게|가볍게|살짝|두루|모두) ?)*(?=어울|매치|코디|받쳐|입|걸치|걸쳐|신|레이어|겹쳐|맞춰)"));
 
     private AiNote() {}
