@@ -112,8 +112,8 @@ final class MeetingSynthesis {
     }
 
     /** 규칙이 맞댄 값(갈린 판단의 재고, 순위, 할인율)도 조회한 값이다. 도구의 결과와 같은 모양으로 바꿔 함께 견준다 */
-    static Outcome facts(List<AiAnswer.Conflict> conflicts, LocalDateTime at) {
-        List<Map<String, Object>> rows = new ArrayList<>();
+    static Outcome facts(List<AiAnswer.Conflict> conflicts, AiAnswer.Lineup lineup, LocalDateTime at) {
+        List<Map<String, Object>> rows = new ArrayList<>(MeetingList.rows(lineup));
         for (AiAnswer.Conflict c : conflicts) {
             JsonNode n = AiRunStore.JSON.valueToTree(c);
             for (JsonNode s : n.path("sides")) {

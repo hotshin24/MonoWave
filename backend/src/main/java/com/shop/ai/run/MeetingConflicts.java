@@ -156,6 +156,8 @@ final class MeetingConflicts {
     private static boolean byQty(Map<String, Object> r) { return r.get("rank") == null && r.get("qtyRank") != null; }
 
     /** 그 줄의 순위. 금액의 순위가 있으면 그것이고, 없으면 수량의 순위. 다른 차례로 준 줄(반품, 취소, 증감)에는 없다 */
+    static Object place(Map<String, Object> r) { return at(r); }
+
     private static Object at(Map<String, Object> r) { return r.get("rank") != null ? r.get("rank") : r.get("qtyRank"); }
 
     private static String from(Seen s) { return s.period() == null ? null : s.period().split(" ~ ")[0]; }
