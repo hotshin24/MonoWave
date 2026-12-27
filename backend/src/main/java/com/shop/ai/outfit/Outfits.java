@@ -84,6 +84,17 @@ public class Outfits {
         return new Line(i, c, color, best == null ? null : best.longValueExact());
     }
 
+    /** 색을 정하지 않은 상품을 화면이 어느 색으로 보일지. 묶음을 만들 때 정해 두어, 글이 말한 색과 화면의 색이 갈라지지 않게 한다 @param sizes 품번마다 고객이 말한 사이즈 */
+    Map<String, ProductCard.ColorChip> shown(SalesChannel channel, Map<String, List<String>> sizes) {
+        Map<String, ProductCard.ColorChip> out = new LinkedHashMap<>();
+        if (sizes.isEmpty()) return out;
+        for (ProductCard c : products.cards(channel, List.copyOf(sizes.keySet()))) {
+            String color = line(new Item("", c.styleNo, null), c, sizes.getOrDefault(c.styleNo, List.of())).colorCd;
+            c.colors.stream().filter(x -> x.colorCd.equals(color)).findFirst().ifPresent(x -> out.put(c.styleNo, x));
+        }
+        return out;
+    }
+
     /** 화면에 줄 코디. 하나라도 살 수 없으면 합계를 내지 않는다 */
     Map<String, Object> view(SalesChannel channel, OutfitState s) {
         List<Map<String, Object>> items = new ArrayList<>();

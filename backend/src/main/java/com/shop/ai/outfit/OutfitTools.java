@@ -169,6 +169,12 @@ public class OutfitTools {
         if (made.outfits().isEmpty()) return overBudget(c, memo.failed(s), summary, made.cheapest());
         if (fresh.isEmpty()) return none(c, new Memo(s, keep, before, memo.count), summary, "NO_MORE_SETS", null);
 
+        Map<String, List<String>> undecided = new LinkedHashMap<>();
+        for (Outfit o : fresh) for (int i = 0; i < o.pieces().size(); i++) {
+            Hit h = hits.get(s.parts().get(i)).get(o.pieces().get(i).styleNo());
+            if (h != null && h.colorCd() == null) undecided.put(h.styleNo(), s.sizes(s.parts().get(i)));
+        }
+        Map<String, com.shop.product.domain.ProductCard.ColorChip> shown = outfits.shown(c.talk().screen().channel(), undecided);
         Map<String, List<Item>> all = new LinkedHashMap<>(before);
         int count = memo.count;
         List<String> lines = new ArrayList<>();
@@ -180,8 +186,9 @@ public class OutfitTools {
                 String part = s.parts().get(i), style = o.pieces().get(i).styleNo();
                 Hit h = hits.get(part).get(style);
                 Outfits.Line k = now.get(part);
-                items.add(new Item(part, style, h != null ? h.colorCd() : k == null ? null : k.item().colorCd()));
-                rows.computeIfAbsent(style, x -> h != null ? line(part, h) : row("part", part, "styleNo", style, "styleNm", k == null || k.card() == null ? null : k.card().styleNm, "price", k == null ? null : k.price()));
+                var chip = shown.get(style);
+                items.add(new Item(part, style, h != null ? h.colorCd() != null ? h.colorCd() : chip == null ? null : chip.colorCd : k == null ? null : k.item().colorCd()));
+                rows.computeIfAbsent(style, x -> h != null ? line(part, h, chip == null ? null : chip.colorDisplayNm) : row("part", part, "styleNo", style, "styleNm", k == null || k.card() == null ? null : k.card().styleNm, "price", k == null ? null : k.price()));
             }
             all.put(no, items);
             lines.add(no + ": " + String.join(" + ", o.pieces().stream().map(Piece::styleNo).toList()) + " = " + o.total());
@@ -342,8 +349,11 @@ public class OutfitTools {
 
     private static List<String> list(Call c, String name) { return c.code(name) == null ? List.of() : Arrays.stream(c.code(name).split(",")).distinct().toList(); }
 
-    private static Map<String, Object> line(String part, Hit h) {
+    /** @param shown 색을 정하지 않았을 때 화면에 보일 색. 맨 앞에 둔다: 모델도 글의 검사도 맨 앞의 색을 이 옷의 색으로 본다 */
+    private static Map<String, Object> line(String part, Hit h, String shown) {
+        List<String> colors = new ArrayList<>(h.colors());
+        if (shown != null && colors.remove(shown)) colors.addFirst(shown);
         String text = h.summary() == null || h.summary().length() <= 120 ? h.summary() : h.summary().substring(0, 120);
-        return row("part", part, "styleNo", h.styleNo(), "styleNm", h.styleNm(), "price", h.price(), "colors", h.colors(), "materials", h.materials(), "summary", text);
+        return row("part", part, "styleNo", h.styleNo(), "styleNm", h.styleNm(), "price", h.price(), "colors", colors, "materials", h.materials(), "summary", text);
     }
 }

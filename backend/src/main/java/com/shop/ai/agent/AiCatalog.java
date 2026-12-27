@@ -147,7 +147,7 @@ public class AiCatalog {
         this.find = new FindTools(products, search);
         this.simulation = new SimulationTools(simulation);
         this.bag = new BagTools(products);
-        this.outfits = new com.shop.ai.outfit.OutfitTools(products, new com.shop.ai.outfit.Outfits(products, search));
+        this.outfits = new com.shop.ai.outfit.OutfitTools(products, new com.shop.ai.outfit.Outfits(products, search, clock));
     }
 
     public static String step(String progress, boolean forAdmin) {
