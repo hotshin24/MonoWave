@@ -102,7 +102,7 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
   const k = ok ? checksRead(c) : null, found = ok && check && c.agentCd === "DAILY_CHECK_EXPLAINER" ? systemCheckText(check) : k ? [k.violated && TEXT.violated(k.violated), k.failed && TEXT.runFailed(k.failed), k.unverified && TEXT.unverified(k.unverified)].filter((x) => !!x) : [];
   const finished = read === "EMPTY" ? TEXT.empty : read === "PARTIAL" ? TEXT.partial : f.done;
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const num = !ok ? null : c.agentCd === "PRICE_REVIEW" && (m?.discount ?? early) ? [`${m?.discount ?? early}%`, TEXT.discount] : c.agentCd === "SALES_ANALYST" && m?.rank ? [`${m.rank.rank}위`, TEXT.rank(m.rank.period)] : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? [`${m.stock.qty}${unit}`, TEXT.stockOf(optionOf(m.stock.what))] : null;
+  const num = !ok ? null : c.agentCd === "PRICE_REVIEW" && (m?.discount ?? early) ? [`${m?.discount ?? early}%`, TEXT.discount] : c.agentCd === "SALES_ANALYST" && m?.rank ? [`${m.rank.rank}위`, TEXT.rank(m.rank.period, m.rank.by)] : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? [`${m.stock.qty}${unit}`, TEXT.stockOf(optionOf(m.stock.what))] : null;
   return (
     <li className={`${styles.lane} ${bad ? styles.bad : ""} ${isSkipped(c) ? styles.out : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <div className={styles.id}><Icon name={f.icon} /><div><h3 id={id}>{f.name}</h3><p>{readLabel(c, read, done) ?? (isQueued(c) ? TEXT.queued : TEXT.status[c.status])}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p></div></div>

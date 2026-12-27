@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { refuse } from "./serverRules";
 
 export const CUSTOMER = `http://127.0.0.1:${process.env.MOCK_CUSTOMER_PORT ?? 3199}`;
@@ -50,3 +50,11 @@ export async function memberSession(page: Page) {
   await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t", identityReverificationRequired: false }));
   await page.route("**/api/members/ai/agents", (r) => json(r, ["PRODUCT_FINDER", "SIZE_HELPER", "STYLIST", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"].map((agentCd) => ({ agentCd }))));   // AI Studio의 단추를 여는 서버 목록
 }
+
+/** 단추가 화면에서 사라질 때까지 쉬지 않고 누른다. 저장이 끝난 뒤 화면이 넘어가기 전의 짧은 틈도 누르게 된다 (꺼진 단추의 누름은 브라우저가 버린다) */
+export const hammer = (button: Locator) =>
+  button.evaluate((el: HTMLElement) => {
+    const c = new MessageChannel(), end = Date.now() + 8000;
+    c.port1.onmessage = () => { if (el.isConnected && Date.now() < end) { el.click(); c.port2.postMessage(0); } };
+    c.port2.postMessage(0);
+  });

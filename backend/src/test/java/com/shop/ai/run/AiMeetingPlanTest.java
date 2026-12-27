@@ -30,6 +30,30 @@ class AiMeetingPlanTest {
     }
 
     @Test
+    @DisplayName("앞 도우미가 넘긴 것은 넘긴 글에서 그대로 읽는다: 표마다 넘긴 줄과 줄인 줄, 그 줄의 품번. 표를 넘기지 못했으면 비고, 넘긴 것이 없으면 줄이 없다")
+    void handed() {
+        java.util.function.Function<String, java.util.List<String>> days = c -> c.equals("SALES_ANALYST") ? java.util.List.of("2026-12-21 ~ 2026-12-27") : java.util.List.of();
+        assertThat(AiMeeting.handed("OPERATIONS_ASSISTANT", "", days)).isEmpty();
+        String given = AiMeeting.BEFORE + "{\"parts\":[{\"agent\":\"SALES_ANALYST\",\"text\":\"MW26FWCT999가 있습니다.\",\"tables\":[{\"title\":\"판매 순위\",\"columns\":[\"품번\",\"수량\"],\"rows\":[[\"MW26FWCT101\",\"7\"],[\"MW26FWKN102\",null],[\"MW26FWCT101\",\"1\"]],\"rowsLeftOut\":4},{\"title\":\"빈 표\",\"rows\":[],\"rowsLeftOut\":0}]},"
+                + "{\"agent\":\"PRICE_REVIEW\",\"text\":\"요약\"}]}";
+        assertThat(AiMeeting.handed("OPERATIONS_ASSISTANT", given, days)).containsExactly(
+                new com.shop.ai.answer.AiAnswer.Handed("SALES_ANALYST", "OPERATIONS_ASSISTANT", java.util.List.of(new com.shop.ai.answer.AiAnswer.HandedTable("판매 순위", 3, 4)), java.util.List.of("MW26FWCT101", "MW26FWKN102"), java.util.List.of("2026-12-21 ~ 2026-12-27")),
+                new com.shop.ai.answer.AiAnswer.Handed("PRICE_REVIEW", "OPERATIONS_ASSISTANT", java.util.List.of(), java.util.List.of(), java.util.List.of()));
+    }
+
+    @Test
+    @DisplayName("넘긴 것이 없으면 답에 칸이 없고, 그 칸이 없던 예전 답도 읽힌다. 있으면 그대로 저장되고 읽힌다")
+    void handedStored() {
+        var none = new com.shop.ai.answer.AiAnswer.Meeting(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of());
+        assertThat(AiRunStore.JSON.writeValueAsString(none)).doesNotContain("handed");
+        var old = AiRunStore.JSON.readValue("{\"conflicts\":[],\"notCompared\":[],\"basis\":[],\"order\":[\"SALES_ANALYST\"]}", com.shop.ai.answer.AiAnswer.Meeting.class);
+        assertThat(old.order()).containsExactly("SALES_ANALYST");
+        assertThat(AiRunStore.JSON.writeValueAsString(old.withSynthesis(null))).doesNotContain("handed");
+        var h = java.util.List.of(new com.shop.ai.answer.AiAnswer.Handed("SALES_ANALYST", "OPERATIONS_ASSISTANT", java.util.List.of(new com.shop.ai.answer.AiAnswer.HandedTable("판매 순위", 3, 0)), java.util.List.of("MW26FWCT101"), java.util.List.of()));
+        assertThat(AiRunStore.JSON.readValue(AiRunStore.JSON.writeValueAsString(none.withHanded(h)), com.shop.ai.answer.AiAnswer.Meeting.class).handed()).isEqualTo(h);
+    }
+
+    @Test
     @DisplayName("HX-44 되물었는데 고르지 않은 다음 회차는 총괄이 전체라고 골라도 넓히지 않는다. 사람이 전체라고 말하면 넓힌다")
     void askedButNotChosen() {
         var asked = AiRunStore.JSON.readTree("{\"ask\":{\"question\":\"어느 요청을 볼까요?\",\"totalCnt\":2,\"requests\":[]},\"products\":[]}");

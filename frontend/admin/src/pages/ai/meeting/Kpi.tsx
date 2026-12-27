@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { num, shortDateTime } from "../../../lib/format";
-import { optionOf, type Meeting, type Metrics, type Ranking } from "../../../lib/meeting";
+import { optionOf, type Meeting, type Metrics, type RankBy, type Ranking } from "../../../lib/meeting";
 import type { StyleFacts } from "./Compare";
 import { Icon } from "./Stage";
 import styles from "./Kpi.module.css";
@@ -87,10 +87,10 @@ function Trend({ daily, dates, readAt }: { daily: NonNullable<StyleFacts["daily"
 }
 
 /** 같은 조회의 앞 다섯 줄. 이 상품이 그 안에 없으면 그리지 않는다 (순위의 수는 위에 있다) */
-function RankBars({ styleNo, from }: { styleNo: string; from: Ranking[] }) {
-  const rows = from.find((x) => x.rows.some((r) => r.styleNo === styleNo))?.rows.slice(0, 5);
+function RankBars({ styleNo, by, from }: { styleNo: string; by: RankBy; from: Ranking[] }) {
+  const rows = from.find((x) => x.by === by && x.rows.some((r) => r.styleNo === styleNo))?.rows.slice(0, 5);
   if (!rows) return null;
-  return <ol className={styles.bars}>{rows.map((r) => <li key={r.styleNo} className={r.styleNo === styleNo ? styles.hot : ""}><span>{r.rank}위 {r.name}</span><i style={{ "--w": `${(r.salesAmt / Math.max(1, ...rows.map((x) => x.salesAmt))) * 100}%` } as CSSProperties} /><b>{man(r.salesAmt)}</b></li>)}</ol>;
+  return <ol className={styles.bars}>{rows.map((r) => <li key={r.styleNo} className={r.styleNo === styleNo ? styles.hot : ""}><span>{r.rank}위 {r.name}</span><i style={{ "--w": `${(r.value / Math.max(1, ...rows.map((x) => x.value))) * 100}%` } as CSSProperties} /><b>{by === "SOLD_QTY" ? `${num(r.value)}개` : man(r.value)}</b></li>)}</ol>;
 }
 
 /** 검사 작업 하나가 칸 하나. 끝난 만큼 채운다 */
@@ -156,7 +156,7 @@ export function Kpis({ m, at, facts, check, waiting, rankings, unit, before, spo
         {slot("PRICE_REVIEW")}
         {m?.discount && <Card agentCd="PRICE_REVIEW" name={TEXT.discount} value={m.discount} unit="%" sub={TEXT.discountSub + when(at)} before={was(m.discount, before?.m?.discount, "%")}><Gauge rate={Number(m.discount)} limit={m.limit ?? facts.limit} /></Card>}
         {slot("SALES_ANALYST")}
-        {m?.rank && <Card agentCd="SALES_ANALYST" name={TEXT.rank(m.rank.period)} value={m.rank.rank} unit="위" sub={TEXT.rankSub(m.rank.qty, unit, m.rank.dates)} before={was(m.rank.rank, before?.m?.rank?.rank, "위")}>{facts.daily && <Trend daily={facts.daily} dates={asked} readAt={facts.readAt} />}<RankBars styleNo={m.styleNo} from={rankings} /></Card>}
+        {m?.rank && <Card agentCd="SALES_ANALYST" name={TEXT.rank(m.rank.period, m.rank.by)} value={m.rank.rank} unit="위" sub={TEXT.rankSub(m.rank.qty, unit, m.rank.dates)} before={was(m.rank.rank, before?.m?.rank?.by === m.rank.by ? before.m.rank.rank : undefined, "위")}>{facts.daily && <Trend daily={facts.daily} dates={asked} readAt={facts.readAt} />}<RankBars styleNo={m.styleNo} by={m.rank.by} from={rankings} /></Card>}
         {slot("OPERATIONS_ASSISTANT")}
         {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}${late ? ` (${shortDateTime(facts.readAt)} 조회)` : ""}`, / 외 \d+개$/.test(m.stock.what)) + when(at)} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
         {slot("DAILY_CHECK_EXPLAINER")}

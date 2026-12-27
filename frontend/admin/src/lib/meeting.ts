@@ -5,8 +5,12 @@ import type { AiRun } from "./aiRun";
 /** 서버가 이름으로 갈라 준 값. 옛 답에는 없고, 그때는 fact의 글에서 읽는다 */
 export type Discount = { requestNo: string; maxDiscountRt: number; limitRt: number | null };
 export type StockFact = { options: { name: string; qty: number }[]; totalQty: number; /** 옵션이 모두 왔는가. 서버는 적은 것부터 셋만 준다 */ whole: boolean };
-export type Ranking = { from: string; to: string; rows: { rank: number; styleNo: string; name: string; salesAmt: number }[] };
-export type Side = { agent: string; fact: string; discount?: Discount; stock?: StockFact };
+/** 순위를 세운 기준. 칸(rankBy)이 없는 옛 기록은 판매 금액이고, 모르는 기준은 null이라 그 순위를 보이지 않는다 */
+export type RankBy = "SALES_AMT" | "SOLD_QTY";
+const rankByOf = (v: unknown): RankBy | null => (v === undefined || v === null ? "SALES_AMT" : v === "SALES_AMT" || v === "SOLD_QTY" ? v : null);
+/** value: 기준이 금액이면 판매 금액, 수량이면 판매 수량 */
+export type Ranking = { from: string; to: string; by: RankBy; rows: { rank: number; styleNo: string; name: string; value: number }[] };
+export type Side = { agent: string; fact: string; discount?: Discount; stock?: StockFact; /** 칸으로 온 첫 순위의 기준. 순위가 칸으로 오지 않으면 undefined */ rankBy?: RankBy | null };
 export type Conflict = { styleNo: string; pair: string; sides: Side[] };
 export type Basis = { agent: string; what: string; period: string | null; scope: string | null; readAt: string | null; whole: boolean };
 /** 질문한 기간. matched: 조회한 기간과 같은가 (집계한 조회가 없으면 null) */
@@ -14,7 +18,9 @@ export type Asked = { label: string; from: string; to: string; matched: boolean 
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
 /** 종합과 개선안. effort는 조회한 값이 아니라 AI의 어림이다 */
 export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
+/** 앞 에이전트가 다음 에이전트에게 실제로 넘긴 것. 서버가 넘긴 글에서 읽어 적는다. 표가 비었으면 서버가 쓴 요약만 넘긴 것이다 */
+export type Handed = { from: string; to: string; tables: { title: string; rows: number; leftOut: number }[]; styleNos: string[]; periods: string[] };
+export type Meeting = { /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
   /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[]; /** AI가 여러 에이전트의 결과를 이어 쓴 글. 없으면 null */ synthesis: Synthesis | null };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
@@ -30,15 +36,18 @@ const nums = (v: unknown): v is number => typeof v === "number" && Number.isFini
 function sideOf(s: Obj): Side {
   const l = Array.isArray(s.discounts) ? s.discounts.filter((d): d is Obj => obj(d) && text(d.requestNo) && nums(d.maxDiscountRt)) : [], k = s.stock, d = l[0];
   const options = obj(k) && Array.isArray(k.options) && k.options.every((o) => obj(o) && nums(o.qty)) ? (k.options as Obj[]).map((o) => ({ name: optionOf([o.color, o.size].filter(text).join(" / ")), qty: o.qty as number })) : null;
-  return { agent: s.agent as string, fact: s.fact as string,
+  const k0 = Array.isArray(s.ranks) ? s.ranks.find(obj) : undefined;
+  return { agent: s.agent as string, fact: s.fact as string, ...(k0 && { rankBy: rankByOf(k0.rankBy) }),
     ...(d && { discount: { requestNo: d.requestNo as string, maxDiscountRt: d.maxDiscountRt as number, limitRt: nums(d.limitRt) ? d.limitRt : null } }),
     // 옵션의 합이 전체와 다르면 일부만 온 것이라 도넛으로 그리지 않는다 (도넛은 할인 계산에서 읽은 옵션으로)
     ...(options?.length && obj(k) && nums(k.totalQty) && { stock: { options, totalQty: k.totalQty, whole: options.reduce((a, o) => a + o.qty, 0) === k.totalQty } }) };
 }
 const rankingOf = (v: unknown): Ranking | null => {
   if (!obj(v) || !text(v.from) || !text(v.to) || !Array.isArray(v.rows)) return null;
-  const rows = v.rows.filter((r): r is Obj => obj(r) && nums(r.rank) && text(r.styleNo) && nums(r.salesAmt));
-  return rows.length === v.rows.length ? { from: v.from, to: v.to, rows: rows.map((r) => ({ rank: r.rank as number, styleNo: r.styleNo as string, name: text(r.name) ? r.name : (r.styleNo as string), salesAmt: r.salesAmt as number })) } : null;
+  const by = rankByOf(v.rankBy), key = by === "SOLD_QTY" ? "soldQty" : "salesAmt";
+  if (!by) return null;
+  const rows = v.rows.filter((r): r is Obj => obj(r) && nums(r.rank) && text(r.styleNo) && nums(r[key]));
+  return rows.length === v.rows.length ? { from: v.from, to: v.to, by, rows: rows.map((r) => ({ rank: r.rank as number, styleNo: r.styleNo as string, name: text(r.name) ? r.name : (r.styleNo as string), value: r[key] as number })) } : null;
 };
 
 /** 한 줄이라도 읽지 못하면 null: 빠진 요청이 있는데 고르게 하지 않는다 */
@@ -64,6 +73,14 @@ export function withoutSynthesis(t: string, s: Synthesis | null): string {
   return t.split("\n").filter((x) => !same(x.trim())).join("\n").trim();
 }
 
+const count = (v: unknown): v is number => nums(v) && Number.isInteger(v) && v >= 0;
+/** 한 줄이라도 읽지 못하면 null: 일부만 보이면 이것만 넘긴 것으로 읽힌다 */
+function handedOf(v: unknown): Handed[] | null {
+  const strings = (l: unknown): l is string[] => Array.isArray(l) && l.every(text);
+  if (!Array.isArray(v) || !v.every((h) => obj(h) && text(h.from) && text(h.to) && strings(h.styleNos) && strings(h.periods) && Array.isArray(h.tables) && h.tables.every((t) => obj(t) && typeof t.title === "string" && count(t.rows) && count(t.leftOut)))) return null;
+  return v as Handed[];
+}
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -72,6 +89,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     && m.notCompared.every(text) && m.basis.every((b) => obj(b) && text(b.agent) && text(b.what));
   if (!good) return null;
   return {
+    handed: handedOf(m.handed),
     conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (전의 보고서)
@@ -152,7 +170,7 @@ export function systemCheckText(k: SystemCheck): string[] {
 }
 
 /** 종합 카드의 값 셋. 서버의 규칙이 정해진 모양으로 쓴 근거 문장에서만 읽고, 읽지 못하면 없는 것으로 둔다 */
-export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; period: string; dates: string }; stock?: { qty: string; what: string }; /** 요청 상세에서 읽은 한도. 읽지 않았으면 null */ limit?: number | null; /** 그 상품의 모든 옵션 */ options?: StockFact; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
+export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; by: RankBy; period: string; dates: string }; stock?: { qty: string; what: string }; /** 팔린 수량보다 재고가 적은 옵션으로 걸림. 재고가 칸이 아니라 글로만 온다 */ short?: true; /** 요청 상세에서 읽은 한도. 읽지 않았으면 null */ limit?: number | null; /** 그 상품의 모든 옵션 */ options?: StockFact; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
 /**
  * 판매 순위를 센 기간. 서버가 넘긴 조회 조건에서만 읽는다: 7일이고 끝이 오늘이나 어제일 때만 "최근 7일", 아니면 날짜를 적는다 (HX-18).
  * 기간이 다른 조회가 섞였거나 읽지 못하면 null이고, 그때는 순위를 보이지 않는다.
@@ -175,14 +193,17 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
     const m = by.get(c.styleNo) ?? { styleNo: c.styleNo, pairs: [] };
     by.set(c.styleNo, m);
     m.pairs.push(c.pair);
-    for (const { fact, discount, stock } of c.sides) {
+    for (const { fact, discount, stock, rankBy } of c.sides) {
       if (discount) m.limit = discount.limitRt;
       if (stock) m.options = stock;
       const d = /최대 할인율 ([\d.]+)%/.exec(fact), r = /^판매 순위 (\d+)위, ([\d,]+)장/.exec(fact);
       const no = /가격 변경 요청 (PCR-\d{8}-\d{3,})/.exec(fact)?.[1];
       if (d && no) m.requestNo = no;
       if (d) m.discount = d[1].replace(/\.0+$/, "");
-      if (r && period) m.rank = { rank: r[1], qty: r[2], ...period };
+      // 조회가 여럿이면 첫 줄의 순위만 쓰므로 기준도 첫 줄의 것이다. 두 기준을 섞지 않는다
+      const by = rankBy !== undefined ? rankBy : /판매 (금액|수량) 기준/.exec(fact)?.[1] === "수량" ? "SOLD_QTY" : "SALES_AMT";
+      if (r && period && by) m.rank = { rank: r[1], qty: r[2], by, ...period };
+      if (fact.startsWith("팔린 수량보다 재고가 적은")) m.short = true;
       if (fact.startsWith("재고 ")) {
         // 여러 사이즈면 가장 적은 것을 보이고 몇 개인지 적는다
         const all = [...fact.slice(3).matchAll(/(?:^|, )(.+?) (\d+)장/g)].map((x) => ({ what: x[1], qty: Number(x[2]) })).sort((a, b) => a.qty - b.qty);
@@ -204,13 +225,13 @@ export function arrived(l: Child[], question: string | undefined): Metrics | und
 
 /** 이름 있는 칸에서 한 상품의 값. 도는 중의 facts와 끝난 뒤의 products가 같은 모양이다. 상품이 하나로 정해지지 않으면 주지 않는다 */
 function ofFacts(facts: unknown[], want: string | undefined): Metrics | undefined {
-  const rows = facts.filter((f): f is Obj => obj(f) && text(f.styleNo)).map((f) => ({ no: f.styleNo as string, side: sideOf(f), rank: Array.isArray(f.ranks) ? f.ranks.find((k): k is Obj => obj(k) && nums(k.rank) && nums(k.soldQty)) : undefined }));
+  const rows = facts.filter((f): f is Obj => obj(f) && text(f.styleNo)).map((f) => ({ no: f.styleNo as string, side: sideOf(f), rank: Array.isArray(f.ranks) ? f.ranks.find((k): k is Obj => obj(k) && nums(k.rank) && nums(k.soldQty) && rankByOf(k.rankBy) !== null) : undefined }));
   const only = (x: string[]) => { const s = [...new Set(x)]; return s.length === 1 ? s[0] : undefined; };
   const no = want ?? only(rows.filter((r) => r.side.discount).map((r) => r.no)) ?? only(rows.map((r) => r.no)), mine = rows.filter((r) => r.no === no);
   if (!no || !mine.length) return undefined;
   const d = mine.find((r) => r.side.discount)?.side.discount, k = mine.find((r) => r.rank)?.rank, stock = mine.find((r) => r.side.stock)?.side.stock;
   const period = k && salesPeriod([{ agent: "", what: "상품 통계", period: `${String(k.from)} ~ ${String(k.to)}`, scope: null, readAt: opt(k.readAt), whole: true }]), low = stock && [...stock.options].sort((a, b) => a.qty - b.qty)[0];
-  return { styleNo: no, pairs: [], ...(d && { discount: String(d.maxDiscountRt), limit: d.limitRt, requestNo: d.requestNo }), ...(k && period && { rank: { rank: String(k.rank), qty: String(k.soldQty), ...period } }), ...(stock && low && { stock: { qty: String(low.qty), what: low.name }, options: stock }) };
+  return { styleNo: no, pairs: [], ...(d && { discount: String(d.maxDiscountRt), limit: d.limitRt, requestNo: d.requestNo }), ...(k && period && { rank: { rank: String(k.rank), qty: String(k.soldQty), by: rankByOf(k.rankBy)!, ...period } }), ...(stock && low && { stock: { qty: String(low.qty), what: low.name }, options: stock }) };
 }
 
 /** 갈린 상품이 없는 회차: 물은 상품이나 하나뿐인 상품의 값 */

@@ -708,6 +708,10 @@ public class AiRunService {
             List<Map<String, Object>> l = children((AiSubject.Admin) subject, r.aiRunId, r.acceptedAt);
             for (Map<String, Object> c : l) if (r.startedAt != null && c.get("startedAt") instanceof LocalDateTime s) c.put("startedMs", java.time.Duration.between(r.startedAt, s).toMillis());
             m.put("children", l);
+            // 넘긴 것에는 두 도우미의 자료가 있다: 지금 어느 한쪽을 볼 수 없으면 그 줄은 주지 않는다
+            java.util.Set<Object> shutParts = l.stream().filter(c -> "NOT_PERMITTED".equals(c.get("status"))).map(c -> c.get("agentCd")).collect(java.util.stream.Collectors.toSet());
+            if (m.get("answer") instanceof Map<?, ?> a && a.get("meeting") instanceof Map<?, ?> found && found.get("handed") instanceof List<?> h)
+                h.removeIf(x -> x instanceof Map<?, ?> one && (shutParts.contains(one.get("from")) || shutParts.contains(one.get("to"))));
             // 총괄이 이번에 부르지 않은 도우미: 실패도 권한 없음도 아니다
             java.util.Set<Object> called = l.stream().map(c -> c.get("agentCd")).collect(java.util.stream.Collectors.toSet());
             if (!l.isEmpty()) m.put("absent", AiMeeting.MEMBERS.stream().filter(c -> !called.contains(c) && engine.definitions().get(c) != null).map(c -> Map.of("agentCd", c, "name", engine.definitions().get(c).name())).toList());
