@@ -379,7 +379,8 @@ class ProductFinderSentDbTest {
         List<String> kept = new ArrayList<>(List.of(JSON.writeValueAsString(r)));
         for (Map<String, Object> row : jdbc.queryForList("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN")) row.values().forEach(v -> kept.add(cipher.decryptToString((byte[]) v)));
         for (Map<String, Object> row : jdbc.queryForList("SELECT PARAMETER_JSON, EVIDENCE_JSON, FREE_TEXT_CHARACTER_CNT, MODEL_CALL_REF_VAL FROM SYS_AI_TOOL_CALL")) kept.add(String.valueOf(row));
-        assertThat(String.join("\n", kept)).doesNotContain("163", "57kg", "몸무게");
+        // 실행과 대화의 번호는 무작위라 163이 우연히 들어갈 수 있어(52124941188) 번호만 지우고 본다. 나머지 글은 그대로 본다
+        assertThat(String.join("\n", kept).replaceAll("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "#")).doesNotContain("163", "57kg", "몸무게");
         assertThat(out.getAll()).doesNotContain("키 163", "57kg", "몸무게 57");
         assertThat(jdbc.queryForObject("SELECT EXPECTED_COST_AMT FROM SYS_AI_RUN", java.math.BigDecimal.class)).isEqualByComparingTo("0");
         assertThat(refused(me, (String) r.get("conversationNo"), "더 싼 것")).isEqualTo(ErrorCode.AI_NOT_FOUND);
