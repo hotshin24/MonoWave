@@ -249,7 +249,7 @@ class VoiceSentTest {
         List<Map.Entry<String, JsonNode>> results = results();
         assertThat(results).extracting(Map.Entry::getKey).contains("find_products", "product_info", "choose_item");
         results.forEach(e -> {
-            for (JsonNode r : e.getValue().path("rows")) assertThat(r.propertyNames()).as(e.getKey()).isSubsetOf(FIELDS.get(e.getKey()));
+            for (JsonNode r : e.getValue().path("rows")) assertThat(r.propertyNames().stream().filter(f -> !f.equals("i"))).as(e.getKey()).isSubsetOf(FIELDS.get(e.getKey()));   // i는 서버가 매긴 줄 번호
             assertThat(e.getValue().path("rows")).as(e.getKey()).isNotEmpty();
         });
         assertThat(vendor.headers).doesNotContain("cookie", "referer", "x-forwarded-for");
