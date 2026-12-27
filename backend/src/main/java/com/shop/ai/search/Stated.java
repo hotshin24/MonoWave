@@ -95,6 +95,11 @@ public final class Stated {
         UNSUPPORTED.put("Material detail", Pattern.compile("\\b(?:faux|fake|vegan|artificial)[- ](?:leather|fur|suede|down)\\b|(?:인조|페이크|비건|에코) ?(?:가죽|퍼|레더|스웨이드)|\\b(?:velvet|corduroy|tweed|satin|fleece|flannel|canvas)\\b|벨벳|코듀로이|트위드|새틴|플리스"));
         UNSUPPORTED.put("Country of origin", Pattern.compile("\\bmade in [a-z]+|국산|원산지"));
     }
+    /** 숫자로 바꾸지 못한 영어 금액은 추정하지 않고 미적용으로 알린다. 명시된 원화 단위만 본다. */
+    private static final String NUMBER_WORD = "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
+    private static final Pattern WORD_PRICE = Pattern.compile("\\b" + NUMBER_WORD
+            + "(?:[ -]+(?:" + NUMBER_WORD + "|and|a|thousand|million|billion))*\\s+(?:won|krw)\\b");
+
     /** 그 낱말이면 이 값으로 읽어도 맞다고 보는 것. 모델이 고른 값을 지우지 않는 데만 쓴다 */
     private static final Map<Pattern, Set<String>> SHADES = Map.ofEntries(shade("dark blue|deep blue|짙은 파란|진한 파란|진청|indigo|인디고", "NAVY", "BLUE"), shade("off[- ]?white|ivory|cream|ecru|오프 ?화이트|아이보리|크림", "WHITE", "BEIGE"), shade("camel|taupe|tan|sand|카멜|샌드", "BEIGE", "BROWN"),
             shade("charcoal|dark gr[ae]y|차콜|먹색|짙은 회색", "GRAY", "BLACK"), shade("burgundy|wine|maroon|버건디|와인", "RED", "PURPLE", "BROWN"), shade("olive|moss|sage|올리브", "KHAKI", "GREEN"), shade("mint|teal|turquoise|민트|청록", "GREEN", "BLUE"), shade("mustard|gold|머스터드|골드", "YELLOW", "BROWN"), shade("lavender|lilac|라벤더", "PURPLE", "PINK"),
@@ -409,6 +414,7 @@ public final class Stated {
         }
         String t = String.join(" , ", clean);
         others(out);
+        if (WORD_PRICE.matcher(t).find()) out.add("Price written in words (please use digits)");
         UNSUPPORTED.forEach((name, p) -> {
             Matcher m = p.matcher(t + " , " + idioms());
             if (m.find()) out.add(name.equals("Material detail") ? "Material detail" : name);

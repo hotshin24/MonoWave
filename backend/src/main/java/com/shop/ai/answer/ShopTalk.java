@@ -46,6 +46,8 @@ final class ShopTalk {
 
     /** @return 남긴 글. 다 빠지면 서버가 찾은 결과로 쓴 문장 */
     static String kept(String text, String given, Collection<Outcome> evidence, Result found) {
+        // 조건 없이 부른 검색의 전체 상품을 일치 결과라고 안내하지 않는다. 모델 글에도 같은 기준을 쓴다.
+        if (found != null && found.state().conditions().isEmpty()) return result(found);
         if (!ON) return text;
         Set<String> known = new HashSet<>();
         StringBuilder data = new StringBuilder();
@@ -75,6 +77,7 @@ final class ShopTalk {
 
     /** 찾은 결과로 서버가 쓰는 한 줄 */
     static String result(Result found) {
+        if (found.state().conditions().isEmpty()) return FinderWords.HELP;
         if (!found.notApplied().isEmpty()) return found.hits().isEmpty() ? "No styles matched the conditions we could apply." : "Here are results for the conditions we could apply.";
         if (found.hits().isEmpty()) return "Nothing matches all of your conditions right now. Try changing one of them.";
         if (!found.exact() || !found.relaxed().isEmpty()) return "Nothing matches everything you asked for, so here are the closest options.";
