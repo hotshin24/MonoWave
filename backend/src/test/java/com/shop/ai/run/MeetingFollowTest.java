@@ -51,10 +51,24 @@ class MeetingFollowTest {
     }
 
     @Test
+    @DisplayName("넘기는 글이 길면 품번이나 숫자의 가운데가 아니라 값과 값 사이에서 자른다")
+    void cutsBetweenValues() {
+        List<String> all = java.util.stream.IntStream.range(0, 200).mapToObj(i -> "MW26FWKN" + (100 + i)).toList();
+        for (int pad = 0; pad < 15; pad++) {   // 1,000자가 품번의 어느 글자에 닿아도
+            String first = "A".repeat(pad + 1);
+            String t = AiRunService.confirmed(json("{'meeting':{'products':[{'styleNo':'" + first + "'}," + all.stream().map(n -> "{'styleNo':'" + n + "'}").collect(java.util.stream.Collectors.joining(",")) + "]}}"));
+            assertThat(t.length()).isBetween(980, 1_000);
+            List<String> given = List.of(t.substring(t.indexOf("다룬 상품: ") + 7).split(", "));
+            assertThat(given.getFirst()).isEqualTo(first);
+            assertThat(given.subList(1, given.size())).isEqualTo(all.subList(0, given.size() - 1));
+        }
+    }
+
+    @Test
     @DisplayName("앞의 상품을 가리키지 않는 매출 물음은 앞의 상품으로 좁히지 않고, 가리키면 그대로 잇는다")
     void otherTopic() {
-        for (String q : List.of("이번 주 매출은 어때?", "오늘 매일 검증은 끝났나요?", "지난달 잘 팔린 순서를 알려 주세요")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isTrue();
-        for (String q : List.of("그건 얼마나 팔렸어?", "이 상품의 이번 주 매출은?", "그중 가장 많이 팔린 것은?", "지금 할인이 꼭 필요할까요?")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isFalse();
+        for (String q : List.of("이번 주 매출은 어때?", "그럼 이번 주 매출은?", "지난주 할인 금액은 얼마야?", "할인을 뺀 매출은?", "오늘 매일 검증은 끝났나요?", "지난달 잘 팔린 순서를 알려 주세요")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isTrue();
+        for (String q : List.of("그건 얼마나 팔렸어?", "이 상품의 이번 주 매출은?", "그중 가장 많이 팔린 것은?", "지금 할인이 꼭 필요할까요?", "할인해도 괜찮을까?", "그 할인은 얼마나 팔렸을 때야?")) assertThat(AiMeeting.otherTopic("ALL", q, List.of("SALES_ANALYST"))).as(q).isFalse();
         assertThat(AiMeeting.otherTopic("ONE", "이번 주 매출은 어때?", List.of("SALES_ANALYST"))).isFalse();
         assertThat(AiMeeting.otherTopic("ALL", "이번 주 매출은 어때?", List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT"))).isFalse();
     }

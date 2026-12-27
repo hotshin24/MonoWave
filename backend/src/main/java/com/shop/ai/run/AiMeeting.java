@@ -627,7 +627,7 @@ class AiMeeting {
 
     private static final java.util.regex.Pattern WHOLE = java.util.regex.Pattern.compile("전체|모두|전부|모든|나머지|각각|다른 ?(?:상품|요청|건|것)|(?i:\\b(?:all|every|others?)\\b)");
 
-    private static final java.util.regex.Pattern POINTS = java.util.regex.Pattern.compile("(?:^|[ ,(])(?:그|이|저|해당|위|앞|아까|방금|같은)(?:의|에서|에)? ?(?:상품|제품|옷|요청|할인|것|거|건|게|중|가운데|순위)|그럼|할인|요청");
+    private static final java.util.regex.Pattern POINTS = java.util.regex.Pattern.compile("(?:^|[ ,(])(?:그|이|저|해당|위|앞|아까|방금|같은)(?:의|에서|에)? ?(?:상품|제품|옷|요청|할인|것|거|건|게|중|가운데|순위)|할인(?:이|을|은|율이|율은|율을)? ?(?:(?:꼭|정말|더|지금|계속) ?)*(?:필요|해도|해야|할까|하면|하는 ?게|적정|적당|괜찮|맞)|요청");
 
     /** 가격도 재고도 맡기지 않고 앞의 상품을 가리키는 말도 없는데 총괄이 전체라고 고른 물음 ("이번 주 매출은 어때?"). 앞에서 정한 상품으로 좁히지 않는다. 정한 것은 잊지 않는다 */
     static boolean otherTopic(String scope, String now, List<String> agents) {

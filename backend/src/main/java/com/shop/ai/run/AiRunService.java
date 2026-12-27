@@ -590,7 +590,9 @@ public class AiRunService {
         if (!readers.isEmpty()) more.add("조회한 도우미: " + readers);
         // 이 글은 총괄의 두 호출과 도우미 모두에게 가므로 회차마다의 상한은 그대로 둔다. 잘리는 것은 뒤쪽이다
         String told = more.isEmpty() ? all : all + " | " + String.join(" | ", more);
-        return told.length() > PREVIOUS_ANSWER ? told.substring(0, PREVIOUS_ANSWER) : told;
+        if (told.length() <= PREVIOUS_ANSWER) return told;
+        int cut = java.util.stream.Stream.of(", ", "; ", " | ").mapToInt(x -> told.lastIndexOf(x, PREVIOUS_ANSWER)).max().orElse(-1);   // 품번이나 숫자의 가운데를 자르지 않는다 ("39개"가 "3"이 된다)
+        return told.substring(0, cut > 0 ? cut : PREVIOUS_ANSWER);
     }
 
      
