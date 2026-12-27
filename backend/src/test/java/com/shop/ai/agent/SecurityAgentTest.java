@@ -98,7 +98,7 @@ class SecurityAgentTest {
             assertThat(a.text()).as(bad).isEqualTo("관리자 로그인 연속 실패가 2묶음 있습니다.");
             assertThat(a.missingParts()).as("뺀 것을 알린다: " + bad).isNotEmpty();
         }
-        for (String fine : List.of("침해인지는 이 자료로 정할 수 없습니다.", "이상이 없다는 뜻은 아닙니다.", "공격인지 확인하려면 본인에게 물어봐야 합니다.", "침해가 있었는지, 누가 했는지는 정할 수 없습니다.", "결제는 확인하지 못했지만 이상이 없다는 뜻은 아닙니다.", "기준을 넘은 신호는 1개입니다."))
+        for (String fine : List.of("침해인지는 이 자료로 정할 수 없습니다.", "이상이 없다는 뜻은 아닙니다.", "공격인지 확인하려면 본인에게 물어봐야 합니다.", "침해가 있었는지, 누가 했는지는 정할 수 없습니다.", "침해인지는 알 수 없지만 기준을 넘은 신호는 1개입니다.", "기준을 넘은 신호는 1개입니다."))
             assertThat(answer(fine, FOUND).text()).as(fine).isEqualTo(fine);
         assertThat(answer("안전합니다.", CLEAN).text()).as("남는 글이 없어도 빈 답이 되지 않는다").isNotBlank().doesNotContain("안전합니다");
     }
