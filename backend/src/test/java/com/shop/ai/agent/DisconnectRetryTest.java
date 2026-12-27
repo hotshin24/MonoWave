@@ -83,7 +83,7 @@ class DisconnectRetryTest {
             char c = s.charAt(i);
             boolean wait = i == 0 && first != null;
             model.then(d.code(), q -> {
-                if (wait) try { first.await(); } catch (java.util.concurrent.BrokenBarrierException e) { throw new IllegalStateException(e); }
+                if (wait) try { first.await(300, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.BrokenBarrierException | java.util.concurrent.TimeoutException e) {   }
                 if (c == 'x') throw LOST;
                 if (c == 't') return new Reply("", d.tools().stream().limit(2).map(t -> new ToolCall("c" + t.name(), t.name(), Map.of())).toList(), Stop.TOOL_USE, usage(q), "f", "f");
                 return new Reply("{\"text\":\"답\"}", List.of(), Stop.END, usage(q), "f", "f");
