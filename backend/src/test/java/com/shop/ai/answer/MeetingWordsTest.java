@@ -49,6 +49,9 @@ class MeetingWordsTest {
                 row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "L", "orderableQty", 60));
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).isEqualTo("Wool Coat(MW26FWCT001)의 주문 가능 재고는 모든 옵션을 더해 63장입니다. 가장 적은 옵션은 Black / M로 3장 남아 있습니다.");
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).doesNotContain("부족");
+        // 한 번이라도 팔 수 있던 것만 센 수라 "재고가 없는 옵션 전체"가 아니다
+        assertThat(text(new Outcome("stock_search", null, Map.of("soldOut", "Y"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), l, row("orderableQty", 0), row(), 1275, true)))
+                .contains("팔다가 재고가 떨어진 옵션은 1,275건").doesNotContain("재고가 없는", "품절");
         assertThat(List.of(MeetingWords.unit("SHOES"), MeetingWords.unit("OUTER"), MeetingWords.unit("BAG"), MeetingWords.unit(null))).containsExactly("켤레", "장", "개", "개");
     }
 
@@ -172,10 +175,10 @@ class MeetingWordsTest {
     @Test
     @DisplayName("할 일을 일부만 읽었으면 카드와 종합 모두 읽지 못한 항목을 말하고, 남은 건이 없다고 끝내지 않는다 ")
     void todoPartlyRead() {
-        Outcome some = out("today_todo", row("unread", "출고 보류, 결제 대기"), row(), 2, List.of(row("order", 1, "code", "공급 기한 지남", "count", 3), row("order", null, "code", "환불 기한 오늘까지", "count", 0)));
+        Outcome some = out("today_todo", row("unread", "출고 보류, 결제 대기"), row(), 2, List.of(row("order", 1, "code", "공급 기한 지남", "count", 3), row("order", null, "code", "환불 기한이 오늘이거나 지남", "count", 0)));
         String said = "오늘 처리할 일이 남은 항목은 1가지입니다. 가장 먼저 볼 것은 공급 기한 지남 3건입니다. 이번에 읽지 못한 항목: 출고 보류, 결제 대기. 건수는 모릅니다.";
         assertThat(text(some)).isEqualTo(said);
         assertThat(MeetingWords.key(List.of(some), GOODS)).contains("이번에 읽지 못한 항목: 출고 보류, 결제 대기");
-        assertThat(text(out("today_todo", row("unread", "출고 보류"), row(), 1, List.of(row("order", null, "code", "환불 기한 오늘까지", "count", 0))))).isEqualTo("조회한 할 일 1가지에 남은 건이 없습니다. 이번에 읽지 못한 항목: 출고 보류. 건수는 모릅니다.");
+        assertThat(text(out("today_todo", row("unread", "출고 보류"), row(), 1, List.of(row("order", null, "code", "환불 기한이 오늘이거나 지남", "count", 0))))).isEqualTo("조회한 할 일 1가지에 남은 건이 없습니다. 이번에 읽지 못한 항목: 출고 보류. 건수는 모릅니다.");
     }
 }

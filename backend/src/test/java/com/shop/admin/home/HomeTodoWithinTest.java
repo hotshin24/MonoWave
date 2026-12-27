@@ -67,7 +67,7 @@ class HomeTodoWithinTest {
     @DisplayName("2.5초가 지나면 급한 세 칸만 읽고, 나머지는 세지 않고 이름으로 말한다")
     void readsUrgentFirstAndNamesTheRest() {
         AiTool.Rows r = ask();
-        assertThat(r.rows()).extracting(x -> x.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "환불 기한 오늘까지");
+        assertThat(r.rows()).extracting(x -> x.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "환불 기한이 오늘이거나 지남");
         assertThat(r.rows()).extracting(x -> x.get("count")).containsExactly(3L, 3L, 0L);
         assertThat(r.summary().get("unread")).isEqualTo("반품 도착 대기, 결제 대기, 배송 중, 부족 도착 확정");
         assertThat(r.conditions().get("note").toString()).contains("0건이라는 뜻이 아니다");
