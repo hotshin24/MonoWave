@@ -177,7 +177,12 @@ test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분�
     return { seen, soft: getComputedStyle(a).backgroundColor, title: a.getAttribute("title")! };
   }));
   const [dark] = tiles.map((x) => x.soft);
-  for (const x of tiles) { expect(x.seen.length, x.title).toBeGreaterThanOrEqual(2); expect(x.seen.some((v) => v.startsWith("▼")), x.title).toBe(x.soft !== dark); }
+  for (const x of tiles) {
+    expect(x.seen.length, x.title).toBeGreaterThanOrEqual(2);
+    // 기타에는 하나의 ▼가 없다. 묶인 분류가 모두 줄었을 때만 옅다 (title은 "이름, 이름 합계 금액")
+    const down = /^기타 \d+개$/.test(x.seen[0]) ? x.title.split(" 합계 ")[0].split(", ").every((n) => CATS.some(([, nm, now, before]) => nm === n && now < before)) : x.seen.some((v) => v.startsWith("▼"));
+    expect(down, x.title).toBe(x.soft !== dark);
+  }
   expect(tiles.some((x) => /^기타 \d+개$/.test(x.seen[0]))).toBe(true);
   expect(tiles.reduce((a, x) => a + Number(/([\d.]+)억원/.exec(x.title)![1]) * 10, 0)).toBe(CATS.reduce((a, c) => a + Math.max(0, c[2]) * 10, 0));
   await expect(box.getByRole("link", { name: /머플러/ })).toHaveCount(0);
