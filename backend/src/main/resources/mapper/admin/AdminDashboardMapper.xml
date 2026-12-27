@@ -323,6 +323,8 @@
              WHERE c.CURRENT_YN = 'Y'
                AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
                AND c.CONSENT_CHANGED_AT &lt; (SELECT fromAt FROM bounds)
+               -- 그날 바뀌지 않은 거부 행은 세 숫자 어디에도 더해지지 않아 읽지 않는다 (회원 50만 명이면 150만 행)
+               AND c.AGREED_YN = 'Y'
             UNION ALL
             SELECT e.MEMBER_ID, e.CONSENT_ITEM_CD, e.AGREED_YN, e.CONSENT_CHANGED_AT
               FROM changedKeys k
