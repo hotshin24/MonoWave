@@ -41,7 +41,7 @@ export const fetchVersions = (kind: DisplayKind, id: string): Promise<Version[]>
 export const saveDisplay = <T>(kind: DisplayKind, id: string | null, body: unknown): Promise<T> => (id === null ? send("POST", `/api/admin/${kind}`, body) : send("PUT", at(kind, id), body));
 export const displayCall = (kind: DisplayKind, id: string, path: string, body: unknown) => send<DisplayHead>("POST", at(kind, id, `/${path}`), body);
 export const deleteDisplay = (kind: DisplayKind, id: string, rowVersion: number): Promise<void> => adminCall(`${at(kind, id)}?rowVersion=${rowVersion}`, { method: "DELETE" });
-export const useDisplayAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["display", "displays", "displayVersions"], fn, onDone);
+export const useDisplayAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => unknown) => useSafeAction<undefined, R>(["display", "displays", "displayVersions"], fn, onDone);
 
 /** 고르는 값은 메뉴마다의 경로로 읽는다. 기획전 권한만, 매거진 권한만 있는 사람이 있다 */
 type PickKind = Exclude<DisplayKind, "notices">;
