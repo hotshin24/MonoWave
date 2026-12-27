@@ -231,10 +231,19 @@ class ProductFinderSentDbTest {
         log("한 대화의 두 질문");
 
         vendor.bodies.clear();
-        for (String q : List.of("제 번호는 010-1234-5678 이에요. 코트 보여 줘", "a.kim@example.test 로 알려 줘", "카드 4111 1111 1111 1111 로 살게", "키 172cm 몸무게 60kg인데 코트 골라 줘", "제 이름은 김지은이에요. 코트 보여 줘"))
+        for (String q : List.of("제 번호는 010-1234-5678 이에요. 코트 보여 줘", "a.kim@example.test 로 알려 줘", "카드 4111 1111 1111 1111 로 살게", "키 172cm 몸무게 60kg이에요", "제 이름은 김지은이에요. 코트 보여 줘"))
             assertThat(refused(me, null, q)).as(q).isIn(ErrorCode.AI_INPUT_INVALID, ErrorCode.AI_MEASUREMENT_NOT_SENT, ErrorCode.AI_NAME_NOT_SENT);
         assertThat(vendor.bodies).as("거절한 질문은 하나도 나가지 않음").isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).as("저장도 하지 않음").isEqualTo(2);
+
+         
+        Map<String, Object> body = ask(SalesChannel.PC, null, "키 172cm 몸무게 60kg인데 코트 골라 줘");
+        assertThat(vendor.bodies).as("서버만 찾은 질문은 하나도 나가지 않음").isEmpty();
+        assertThat(JSON.valueToTree(body).at("/answer/origin/lookup").asString("")).isEqualTo("SERVER_ONLY");
+        Map<String, Object> kept = jdbc.queryForMap("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN ORDER BY AI_RUN_ID DESC LIMIT 1");
+        assertThat(cipher.decryptToString((byte[]) kept.get("QUESTION_ENC"))).as("남은 질문은 정해 둔 한 줄").isEqualTo(AiRunService.BODY_KO).doesNotContain("172", "60");
+        assertThat(cipher.decryptToString((byte[]) kept.get("ANSWER_ENC"))).doesNotContain("172cm", "60kg", "몸무게");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isEqualTo(3);
     }
 
     @Test
