@@ -69,7 +69,7 @@ final class SizeFacts {
     private static String how(Map<String, Object> info) {
         Map<String, Map<String, BigDecimal>> parts = parts(info);
         return parts.isEmpty() ? "No garment measurements are listed for this product, so there are no parts to compare."
-                : "Lay a similar garment flat and measure the same parts: " + parts.keySet().stream().map(p -> p.toLowerCase(java.util.Locale.ROOT)).collect(Collectors.joining(", ")) + ". Then compare those numbers with the table.";
+                : "Lay a similar garment flat and measure the same parts as in the table: " + parts.keySet().stream().map(p -> p.toLowerCase(java.util.Locale.ROOT)).collect(Collectors.joining(", ")) + ".";
     }
 
     private static String model(Map<String, Object> info) {

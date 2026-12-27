@@ -90,15 +90,15 @@ class SizeFactsTest {
     }
 
     @Test
-    @DisplayName("물은 것을 먼저 말한다. 서버가 쓴 글도 권하는 말을 막는 검사를 지난다")
+    @DisplayName("물은 것을 먼저 말한다. 서버가 쓴 글에는 고객에게 하는 말도 권하는 말도 없다")
     void askedFirst() {
-        Map<String, String> first = Map.of("FIT", "Listed fit: Regular.", "FABRIC", "Listed materials: 90% Wool, 10% Cashmere.", "HOW_TO_MEASURE", "Lay a similar garment flat and measure the same parts: chest width, total length, sleeve length, shoulder width.", "MODEL", "In Black, the model is 175 cm tall and wears M. In Beige, the model is 180 cm tall and wears M.");
+        Map<String, String> first = Map.of("FIT", "Listed fit: Regular.", "FABRIC", "Listed materials: 90% Wool, 10% Cashmere.", "HOW_TO_MEASURE", "Lay a similar garment flat and measure the same parts as in the table: chest width, total length, sleeve length, shoulder width.", "MODEL", "In Black, the model is 175 cm tall and wears M. In Beige, the model is 180 cm tall and wears M.");
         assertThat(first.keySet()).isEqualTo(AiCatalog.SIZE_TOPICS.keySet());
         first.forEach((topic, start) -> {
             String text = answer("Choose size M.", topic, coat()).text();
             assertThat(text).as(topic).startsWith(start);
             assertThat(text.lines().distinct().count()).as("같은 말을 두 번 하지 않는다").isEqualTo(text.lines().count());
-            for (String line : text.split("\n")) assertThat(answer(line, topic, coat()).text()).as(line).isEqualTo(line);
+            assertThat(text).as("권하는 말").doesNotContainPattern("(?i)\\b(?:you|your|choose|pick|take|should|recommend\\w*|suits?|best|right|perfect|ideal|go for|size up|size down)\\b");
         });
     }
 
