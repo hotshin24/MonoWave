@@ -58,7 +58,7 @@ public class AiCatalog {
     /** 도구 이름. 답의 출처와 "조회 중" 표시에 쓴다. 고객 도구는 영어 */
     public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"), Map.entry("data_checks", "자료 검증 결과"),
-            Map.entry("order_status", "주문 상태"), Map.entry("open_shipments", "진행 중인 출고"), Map.entry("warehouse_stock", "창고별 재고"), Map.entry("selling_short", "잘 팔리는데 모자란 재고"), Map.entry("open_refunds", "끝나지 않은 환불"), Map.entry("inquiry_status", "고객 문의"),
+            Map.entry("copy_sentences", "상품의 글"), Map.entry("price_requests_review", "여러 가격 변경 요청 점검"), Map.entry("order_status", "주문 상태"), Map.entry("open_shipments", "진행 중인 출고"), Map.entry("warehouse_stock", "창고별 재고"), Map.entry("selling_short", "잘 팔리는데 모자란 재고"), Map.entry("open_refunds", "끝나지 않은 환불"), Map.entry("inquiry_status", "고객 문의"),
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"), Map.entry("style_facts", "상품의 재고와 판매량"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
@@ -150,12 +150,14 @@ public class AiCatalog {
         List<AiTool> forOperations = new ArrayList<>(operations.all());
         forOperations.add(stats.all().stream().filter(t -> t.name().equals("sales_stat")).findFirst().orElseThrow());
         List<AiTool> forDraft = styles.all(), forStats = stats.all(), forSimulation = simulation.all();
+        // 상품 이름으로 품번을 찾게 한다. 시작할 수 있는 권한은 넓히지 않는다: 상품만 볼 수 있는 관리자에게 시뮬레이터를 열지 않는다
+        List<AiTool> withNames = java.util.stream.Stream.concat(forSimulation.stream(), forDraft.stream().filter(t -> t.name().equals("styles"))).toList();
         Map<String, AiDefinition> m = new LinkedHashMap<>();
         for (AiDefinition d : List.of(
                 admin("OPERATIONS_ASSISTANT", "운영 도우미", List.of("오늘 급한 일부터 알려 주세요.", "공급 기한이 지난 주문이 있나요?", "품절된 재고를 보여 주세요."), forOperations, readMenus(forOperations), Map.of(), 64_000, 8_000, vendor),
                 admin("DAILY_CHECK_EXPLAINER", "매일 검증 해설", List.of("이 실행 결과를 설명해 주세요.", "어젯밤 실패한 작업이 있나요?", "주문, 결제, 재고 자료에 문제가 있나요?"), batches.all(), List.of("SYS_BATCH:READ"), Map.of(), 64_000, 8_000, vendor),
                 admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 64_000, 8_000, vendor),
-                admin("BUSINESS_SIMULATOR", "경영 시뮬레이터", List.of("세 안을 견줘 주세요.", "빠뜨린 점이 있나요?"), forSimulation, readMenus(forSimulation), Map.of(), 64_000, 8_000, vendor),
+                admin("BUSINESS_SIMULATOR", "경영 시뮬레이터", List.of("세 안을 견줘 주세요.", "빠뜨린 점이 있나요?"), withNames, readMenus(forSimulation), Map.of(), 64_000, 8_000, vendor),
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), java.util.stream.Stream.concat(prices.all().stream(), java.util.stream.Stream.of(facts.facts())).toList(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 64_000, 8_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 64_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
