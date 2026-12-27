@@ -18,9 +18,20 @@ export type Flow = {
   /** 권한이나 설정이 없어 부르지 못함 */ absent: RunNode[];
   /** 배정 단계의 모델 호출 */ plan: Call[];
   /** 모든 에이전트가 끝난 뒤의 모델 호출. 아직이거나 없으면 비었다 */ merge: Call[];
-  /** 종합에 넘어간 에이전트 */ merged: RunNode[];
+  /** 마지막 종합 호출이 지금 어떤가. 호출이 끝난 것과 답을 쓸 수 있는 것은 다르다 */ merging: Merging;
+  /** 종합에 넘긴 에이전트 */ merged: RunNode[];
   /** 총괄 단계에서 서버가 직접 읽은 조회: 배정 전후와 종합 전 */ readBefore: number; readAfter: number;
 };
+
+/** NONE 부르지 않음, OPEN 도는 중, DONE 답을 받음, CUT 답이 길이 상한에서 끊김, FAILED 실패하거나 거절함, LOST 회의는 끝났는데 호출의 끝이 없음 */
+export type Merging = "NONE" | "OPEN" | "DONE" | "CUT" | "FAILED" | "LOST";
+function mergingOf(last: Call | undefined, run: RunNode): Merging {
+  if (!last) return "NONE";
+  if (!run.endedAt && (!last.endedAt || last.status !== "SUCCEEDED")) return "OPEN";   // 실패한 호출도 회의가 도는 동안에는 다시 부를 수 있다
+  if (!last.endedAt) return "LOST";
+  const stop = last.kind === "MODEL" ? last.stopCd : null;
+  return last.status !== "SUCCEEDED" || stop === "REFUSED" ? "FAILED" : stop === "LENGTH" ? "CUT" : "DONE";
+}
 
 /** 회의가 아니거나 하위 실행이 없으면 null */
 export function meetingFlow({ run, children }: Pick<RunTree, "run" | "children">): Flow | null {
@@ -38,7 +49,7 @@ export function meetingFlow({ run, children }: Pick<RunTree, "run" | "children">
   const before = (c: Call) => !first || gap(c.startedAt, first) >= 0, after = (c: Call) => !!end && gap(end, c.startedAt) >= 0;
   const models = run.calls.filter((c) => c.kind === "MODEL"), reads = run.calls.filter((c) => c.kind === "TOOL" && c.askedBySn == null), merge = models.filter(after);
   return {
-    steps, absent, merge, plan: models.filter((c) => before(c) && !after(c)),
+    steps, absent, merge, merging: mergingOf(merge[merge.length - 1], run), plan: models.filter((c) => before(c) && !after(c)),
     waiting: rest.filter((c) => !c.startedAt && !c.endedAt), stopped: rest.filter((c) => !c.startedAt && c.endedAt),
     merged: merge.length > 0 ? started.filter((c) => produced(c) && read(c)) : [],
     readBefore: reads.filter((c) => !after(c)).length, readAfter: reads.filter(after).length,

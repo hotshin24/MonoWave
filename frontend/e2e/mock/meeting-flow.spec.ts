@@ -30,7 +30,7 @@ test("앞 결과를 받은 에이전트가 다음 차례로 보이고, 재시도
   await expect(row(flow, "1차 분석")).toContainText("매출 분석 에이전트");
   await expect(row(flow, "2차 분석")).toContainText("매출 분석 에이전트의 결과를 받아 시작했습니다.");
   await expect(row(flow, "2차 분석")).toContainText("모델 재시도 1번");
-  await expect(row(flow, "종합")).toContainText("서버가 비교에 필요한 자료를 1번 더 조회했습니다. 총괄 에이전트가 매출 분석 에이전트, 재고·운영 에이전트의 결과를 받아 종합했습니다.");
+  await expect(row(flow, "종합")).toContainText("서버가 비교에 필요한 자료를 1번 더 조회했습니다. 매출 분석 에이전트, 재고·운영 에이전트의 결과를 넘겨 총괄 에이전트의 종합 답을 받았습니다.");
   await expect(flow).toContainText("실행 기록이 없는 에이전트: 가격 심사 에이전트, 시스템 검증 에이전트, 경영 시뮬레이션 에이전트.");
   await expect(flow).toContainText("고른 이유는 저장하지 않습니다");
   expect((await new AxeBuilder({ page }).include("section[aria-labelledby=run-flow]").analyze()).violations).toEqual([]);
@@ -65,4 +65,22 @@ test("앞 결과가 없어 부르지 않은 것, 권한이 없는 것, 회의 �
   flow = await open(page, node({ agentCd: "SALES_ANALYST", calls: [model(0, 2)] }), []);
   await expect(page.getByRole("heading", { name: "사용량", exact: true })).toBeVisible();
   await expect(flow).toHaveCount(0);
+});
+
+test("종합 호출이 도는 중이거나 실패하거나 끊겼으면 종합 답을 받았다고 하지 않는다", async ({ page }) => {
+  const kids = [child(1, "SALES_ANALYST", 3, 9)], failed = { status: "FAILED", stopCd: null, failureCd: "MODEL_ERROR" };
+  for (const [run, merge, text] of [
+    [{ status: "RUNNING", endedAt: null, durationMs: null }, [{ endedAt: null, durationMs: null, status: "REQUESTED", stopCd: null }], "총괄 에이전트가 종합하고 있습니다."],
+    [{ status: "RUNNING", endedAt: null, durationMs: null }, [failed], "총괄 에이전트가 종합하고 있습니다."],
+    [{ status: "PARTIALLY_SUCCEEDED" }, [failed], "종합을 요청했지만 실패했습니다."],
+    [{ status: "PARTIALLY_SUCCEEDED" }, [{ stopCd: "LENGTH" }], "종합을 요청했지만 답이 길이 상한에서 끊겼습니다."],
+    [{ status: "FAILED", failureCd: "SERVER_STOPPED" }, [{ endedAt: null, durationMs: null, status: "REQUESTED", stopCd: null }], "종합을 요청했지만 끝난 기록이 없습니다."],
+    [{}, [failed, { attempt: 2, sn: 4 }], "종합 답을 받았습니다."],
+    [{ status: "PARTIALLY_SUCCEEDED" }, [{}], "종합이 다 쓰이지 않았을 수 있습니다."],
+  ] as [O, O[], string][]) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const flow = await open(page, node({ ...run, calls: [model(0, 2), ...merge.map((m, i) => model(32 + i, 33 + i, { sn: 3, turn: 2, ...m }))] }), kids);
+    await expect(row(flow, "종합")).toContainText(text);
+    if (!text.includes("받았습니다") && !text.includes("다 쓰이지")) await expect(row(flow, "종합")).not.toContainText("답을 받았습니다");
+  }
 });

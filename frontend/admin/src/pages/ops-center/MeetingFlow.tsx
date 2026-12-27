@@ -4,7 +4,7 @@ import { AGENT_FACE, faceOf } from "../../config/meetingText";
 import { label } from "../../config/codes";
 import { AI_RUN_STATUS } from "../../lib/aiAdmin";
 import { num } from "../../lib/format";
-import { MEETING, meetingFlow, retried, whyStopped, type Step } from "../../lib/meetingFlow";
+import { MEETING, meetingFlow, retried, whyStopped, type Flow, type Step } from "../../lib/meetingFlow";
 import { ms, notJoined, type RunNode, type RunTree } from "../../lib/opsCenter";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
@@ -34,7 +34,7 @@ export function MeetingFlow({ tree }: { tree: RunTree }) {
         {f.stopped.length > 0 && <Row name="시작하지 않음" note="AI를 호출하지 않아 비용이 없습니다.">{f.stopped.map((r) => <Agent key={r.runNo} r={r} did={[whyStopped(run)]} />)}</Row>}
         {f.absent.length > 0 && <Row name="참여하지 않음" note="배정됐지만 부를 수 없었습니다.">{f.absent.map((r) => <Agent key={r.runNo} r={r} did={[notJoined(r.failureCd)]} />)}</Row>}
         <Row name="종합" note={[f.readAfter > 0 && `서버가 비교에 필요한 자료를 ${num(f.readAfter)}번 더 조회했습니다.`,
-          f.merge.length > 0 ? (f.merged.length > 0 ? `총괄 에이전트가 ${names(f.merged)}의 결과를 받아 종합했습니다.` : "총괄 에이전트를 호출했습니다.") : run.endedAt ? "종합을 위한 모델 호출 기록이 없습니다." : "에이전트의 분석이 모두 끝나면 시작합니다."].filter(Boolean).join(" ")} />
+          mergeText(f, run)].filter(Boolean).join(" ")} />
       </ol>
       <p className={form.small}>
         {others.length > 0 && `이번 회의에 실행 기록이 없는 에이전트: ${others.map((cd) => faceOf(cd, cd).name).join(", ")}. `}
@@ -43,6 +43,15 @@ export function MeetingFlow({ tree }: { tree: RunTree }) {
       </p>
     </section>
   );
+}
+
+/** 부른 것과 답을 받은 것을 나눠 말한다. 받은 답을 서버가 다 쓰지 못할 수 있어, 회의가 일부만 성공했으면 그렇다고 덧붙인다 */
+function mergeText(f: Flow, run: RunNode): string {
+  if (f.merging === "NONE") return run.endedAt ? "종합을 위한 모델 호출 기록이 없습니다." : "에이전트의 분석이 모두 끝나면 시작합니다.";
+  const from = f.merged.length > 0 ? `${names(f.merged)}의 결과를 넘겨 ` : "";
+  if (f.merging === "OPEN") return `${from}총괄 에이전트가 종합하고 있습니다.`;
+  if (f.merging === "DONE") return `${from}총괄 에이전트의 종합 답을 받았습니다.${run.status === "PARTIALLY_SUCCEEDED" ? " 회의가 일부만 성공해 종합이 다 쓰이지 않았을 수 있습니다." : ""}`;
+  return `${from}종합을 요청했지만 ${{ CUT: "답이 길이 상한에서 끊겼습니다", FAILED: "실패했습니다", LOST: "끝난 기록이 없습니다" }[f.merging]}.`;
 }
 
 function noteOf(s: Step, i: number): string {
