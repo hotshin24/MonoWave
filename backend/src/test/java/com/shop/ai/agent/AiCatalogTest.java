@@ -48,6 +48,17 @@ class AiCatalogTest {
     }
 
     @Test
+    @DisplayName("도우미마다 늘 나가는 글(지시문, 도구의 정의, 답의 모양)에 비용의 문이 전화번호로 읽는 수가 없다. 하나라도 있으면 그 도우미의 질문은 모두 막힌다")
+    void nothingLooksLikeAPhone() {
+        assertThat(com.shop.ai.run.GateRule.in(Map.of("maximum", 100_000_000))).as("이 시험이 그 결함을 잡는다").hasSize(1);
+        Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
+        Stream.concat(all.values().stream(), Stream.of(SecurityAgentTest.on().get(AiCatalog.SECURITY))).forEach(d -> {
+            assertThat(com.shop.ai.run.GateRule.in(Map.of("system", d.instruction(), "output", d.resultSchema() == null ? Map.of() : d.resultSchema()))).as(d.code()).isEmpty();
+            d.tools().forEach(t -> assertThat(com.shop.ai.run.GateRule.in(Map.of("description", t.description(), "properties", t.schema()))).as(d.code() + " " + t.name()).isEmpty());
+        });
+    }
+
+    @Test
     @DisplayName("등록 목록: 모든 도구에 이름이 있고, 상품 등록 도우미는 수정 권한으로만 시작하며, 고객 도우미에는 관리자 메뉴를 쓰는 도구가 없다")
     void definitions() {
         Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");

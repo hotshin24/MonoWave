@@ -86,8 +86,8 @@ public class SimulationTools {
             String which = i == 0 ? "" : PLAN.get(i) + "의 ";
             l.add(Param.number("discountRt" + SUFFIX.get(i), which + "할인율 가정(%). 지금 판매가에서. 사용자가 말한 값만, 말하지 않았으면 비운다", false, 0, SalesSimulation.DISCOUNT_MAX));
             if (product) {
-                l.add(Param.number("cutAmt" + SUFFIX.get(i), which + "한 장에 깎는 금액(원). 할인율 대신 금액으로 말했을 때만", false, 1, 100_000_000));
-                l.add(Param.number("setPriceAmt" + SUFFIX.get(i), which + "새 판매가(원). 얼마에 팔면이라고 말했을 때만", false, 1, 100_000_000));
+                l.add(Param.number("cutAmt" + SUFFIX.get(i), which + "한 장에 깎는 금액(원). 할인율 대신 금액으로 말했을 때만", false, 1, 99_999_999));
+                l.add(Param.number("setPriceAmt" + SUFFIX.get(i), which + "새 판매가(원). 얼마에 팔면이라고 말했을 때만", false, 1, 99_999_999));
             }
             if (i > 0) l.add(Param.number("costRt" + SUFFIX.get(i), which + "원가율이 costRt와 다를 때만(%). 원가율만 다른 안이면 이것만 넣는다", false, 1, 99).notKept());
             l.add(Param.number("qtyChangeRt" + SUFFIX.get(i), which + "주문량 변화 가정(%). 30% 늘면 30, 10% 줄면 -10, 두 배면 100, 그대로면 0. 사용자가 말한 값만, 말하지 않았으면 비운다", false, SalesSimulation.CHANGE_MIN, SalesSimulation.CHANGE_MAX));

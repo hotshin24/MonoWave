@@ -66,9 +66,10 @@ public interface OpsMapper {
     record PolicyRef(String group, String code) {}
 
     class CheckJob {
-        public String jobCd, jobNm, useYn, scheduleDesc, batchRunStatusCd, checksJson, successChecksJson;
+        public String jobCd, jobNm, useYn, scheduleDesc, batchRunStatusCd, checksJson, successChecksJson, failedItemJson;
         public int expectedIntervalMinuteCnt;
         public Long batchRunId;
+        public int failureCnt;
         public LocalDateTime startedAt, endedAt, successStartedAt, successEndedAt;
         public boolean running;
     }

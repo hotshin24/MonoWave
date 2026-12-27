@@ -34,6 +34,34 @@ test("메뉴는 한 번만 보인다: PC는 분류 줄의 끝, 휴대폰은 메�
   await expect(link).toHaveAttribute("aria-current", "page");
 });
 
+test("로그인했던 브라우저: 로그인 확인이 끝나도 휴대폰의 AI STUDIO가 밀리지 않고, 확인하는 동안 눌러도 옮겨 간다", async ({ page }, info) => {
+  test.skip(!info.project.name.endsWith("mobile"), "PC의 AI STUDIO는 분류 줄에 있어 밀리지 않는다");
+  await memberSession(page);
+  await page.goto(CUSTOMER);
+  const out = page.getByRole("button", { name: "Sign out" }), link = page.getByRole("link", { name: "AI STUDIO", exact: true });
+  await expect(out).toBeVisible();
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route("**/api/members/token/refresh", async (r) => (await held, await json(r, { accessToken: "t", identityReverificationRequired: false })));
+  const asked = page.waitForRequest("**/api/members/token/refresh");
+  await page.reload();
+  await asked;                                             // 화면이 붙었고 로그인 확인은 아직 끝나지 않음
+  await expect(out).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))));
+  const before = (await link.boundingBox())!.x;
+  release();
+  await expect(out).toBeVisible();
+  expect(Math.abs((await link.boundingBox())!.x - before)).toBeLessThan(1);
+
+  await page.unroute("**/api/members/token/refresh");
+  await page.route("**/api/members/token/refresh", async (r) => { await new Promise((ok) => setTimeout(ok, 1_500)); await json(r, { accessToken: "t", identityReverificationRequired: false }); });
+  const again = page.waitForRequest("**/api/members/token/refresh");
+  await page.reload();
+  await again;
+  await link.click();
+  await expect(page).toHaveURL(`${CUSTOMER}/ai-studio`);
+});
+
 test("허브: 다섯 서비스와 시험용 답 표시를 보이고, 서버가 열지 않은 서비스에는 단추가 없다. 접근성 위반 0, 넘침 0", async ({ page }) => {
   await memberSession(page);
   await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER", fake: true }]));

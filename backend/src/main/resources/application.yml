@@ -107,7 +107,7 @@ shop:
     enabled: ${SHOP_DESIGN_REVIEW_ENABLED:false}
     dir: ${SHOP_DESIGN_REVIEW_DIR:}
     commit: ${SHOP_BUILD_COMMIT:}
-    # 설계·아키텍처 검토 도우미(#21)의 자료. docs-file은 만든 색인이고, 비면 도우미가 없다. code-dir은 커밋된 소스를 푼 폴더로, 비면 코드 줄을 보이는 도구만 없다
+    # 설계·아키텍처 검토 도우미(#21)의 자료. docs-file은 만든 색인이고, 비면 도우미가 없다. "자리#SHA-256"으로 적으면 검사를 마친 그 파일일 때만 연다. code-dir은 커밋된 소스를 푼 폴더로, 비면 코드 줄을 보이는 도구만 없다
     docs-file: ${SHOP_DESIGN_DOCS_FILE:}
     code-dir: ${SHOP_DESIGN_CODE_DIR:}
      
@@ -136,6 +136,8 @@ shop:
     product-photos: ${SHOP_AI_PRODUCT_PHOTOS:}
      
     size-typed: ${SHOP_AI_SIZE_TYPED:false}
+    # 회의실의 총괄이 첫 답들을 본 뒤 도우미 하나를 한 번만 더 부른다. 지시문의 지문에는 들지 않으므로, 실제 모델로 확인하기 전에는 끈다
+    meeting-again: ${SHOP_AI_MEETING_AGAIN:false}
     # 고객의 사진 검색을 여는 스위치. false면 가짜 모델이어도 보이지 않는다
     photo-open: ${SHOP_AI_PHOTO_OPEN:true}
     # 아래 둘은 발표 전 임시 안정화 정책이다 (사용자 2026-12-26 08:42). 발표 뒤의 개선 과제:
@@ -293,6 +295,8 @@ shop:
     max-member-days: 366
     max-product-days: 92
     product-limit-max: 500
+    # 검수용으로 만든 자료의 경계 "날짜=안내 글"을 ;로 잇는다. 그 날을 사이에 둔 매출과 상품 판매의 AI 답에 안내를 붙인다. 숫자는 바꾸지 않는다. 운영에서는 비운다. 잘못 적으면 켜지지 않는다
+    data-breaks: ${SHOP_STAT_DATA_BREAKS:}
   # 상품 검색 (3차). 적는 동안의 상품 보이기는 성능 시험을 통과한 뒤에 켠다. 끄면 엔터를 눌러 찾는 방식만 남는다 (조건부 B)
   search:
     preview-enabled: ${SHOP_SEARCH_PREVIEW_ENABLED:false}

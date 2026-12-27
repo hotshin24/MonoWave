@@ -35,6 +35,19 @@ test("안내 쪽: 내가 쓸 수 있는 도우미만 있는 곳과 함께 나온
   await expect(page.getByRole("row")).toHaveCount(3);
 });
 
+test("안내 쪽: 매출 분석은 볼 수 있는 통계로만 이어진다", async ({ page }) => {
+  const row = page.getByRole("row", { name: /매출 분석/ }), sales = [{ agentCd: "SALES_ANALYST", agentNm: "매출 분석 도우미" }];
+  for (const [perm, name, to] of [["SYS_STAT_SALES:READ", "매출 통계", "/stats/sales"], ["SYS_STAT_PRODUCT:READ", "상품 판매 통계", "/stats/products"]]) {
+    await adminSession(page, [perm], sales);
+    await page.goto(`${ADMIN}/ai/agents`);
+    await expect(row.getByRole("link", { name, exact: true })).toHaveAttribute("href", to);
+  }
+  await adminSession(page, ["PRD_STYLE:READ"], sales);
+  await page.goto(`${ADMIN}/ai/agents`);
+  await expect(row).toContainText("매출 통계");
+  await expect(row.getByRole("link")).toHaveCount(0);
+});
+
 test("권한이 없는 그룹은 나오지 않는다. 최고 관리자가 아니면 관제센터가 없다", async ({ page }) => {
   await adminSession(page, ["SYS_BATCH:READ"], []);
   await open(page, "/");

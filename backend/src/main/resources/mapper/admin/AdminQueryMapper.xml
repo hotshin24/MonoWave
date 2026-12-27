@@ -144,22 +144,24 @@
 
     <select id="findOrderShipments" resultType="java.util.LinkedHashMap">
         SELECT <include refid="shipmentCols"/>
-          FROM DLV_SHIPMENT s
-         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL wb
-                                   JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = wb.SHIPMENT_WAYBILL_ID
-                                   JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
-                                   JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
-                                  WHERE r.ORDER_ID = #{orderId})
+          FROM (SELECT DISTINCT wb.SHIPMENT_ID
+                  FROM DLV_SHIPMENT_REQUEST r
+                 STRAIGHT_JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                 STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                 STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+                 WHERE r.ORDER_ID = #{orderId}) k
+         STRAIGHT_JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = k.SHIPMENT_ID
          ORDER BY s.SHIPMENT_ID
     </select>
 
     <select id="findOrderWaybills" resultType="java.util.LinkedHashMap">
-        SELECT DISTINCT <include refid="waybillCols"/>
-          FROM DLV_SHIPMENT_WAYBILL w
-          JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
-          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
-          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
-         WHERE r.ORDER_ID = #{orderId}
+        SELECT <include refid="waybillCols"/>
+          FROM (SELECT DISTINCT wi.SHIPMENT_WAYBILL_ID
+                  FROM DLV_SHIPMENT_REQUEST r
+                 STRAIGHT_JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                 STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                 WHERE r.ORDER_ID = #{orderId}) k
+         STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = k.SHIPMENT_WAYBILL_ID
          ORDER BY w.SHIPMENT_WAYBILL_ID
     </select>
 
@@ -408,29 +410,37 @@
          WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId} ORDER BY ri.SHIPMENT_REQUEST_ITEM_ID
     </select>
 
-    <sql id="requestWaybillIds">
-        SELECT wi.SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM wi
-          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
-         WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+    <!-- 요청 한 건의 운송장과 출고. IN (하위 조회)로 쓰면 출고나 운송장 전체(169만 줄)를 읽는 계획이 가끔 나온다. 몇 줄뿐인 번호를 먼저 정하고(DISTINCT 파생 표), 본 표는 뒤에서 기본 키로 찾는다 -->
+    <sql id="requestWaybills">
+        DLV_SHIPMENT_REQUEST_ITEM ri
+                 STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+    </sql>
+
+    <sql id="requestShipmentKeys">
+        (SELECT DISTINCT wb.SHIPMENT_ID
+                  FROM <include refid="requestWaybills"/>
+                 STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+                 WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}) k
     </sql>
 
     <select id="findRequestShipments" resultType="java.util.LinkedHashMap">
         SELECT <include refid="shipmentCols"/>
-          FROM DLV_SHIPMENT s
-         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL wb WHERE wb.SHIPMENT_WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
+          FROM <include refid="requestShipmentKeys"/>
+         STRAIGHT_JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = k.SHIPMENT_ID
          ORDER BY s.SHIPMENT_ID
     </select>
 
     <select id="findRequestWaybills" resultType="java.util.LinkedHashMap">
         SELECT <include refid="waybillCols"/>
-          FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_WAYBILL_ID IN (<include refid="requestWaybillIds"/>) ORDER BY w.SHIPMENT_WAYBILL_ID
+          FROM (SELECT DISTINCT wi.SHIPMENT_WAYBILL_ID FROM <include refid="requestWaybills"/> WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}) k
+         STRAIGHT_JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = k.SHIPMENT_WAYBILL_ID
+         ORDER BY w.SHIPMENT_WAYBILL_ID
     </select>
 
     <select id="findRequestWaybillItems" resultType="java.util.LinkedHashMap">
         SELECT wi.SHIPMENT_WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.NET_SHIPPED_QTY, wi.NET_DELIVERED_QTY, wi.CONFIRMED_SHORTAGE_QTY,
                wi.SHORTAGE_DAMAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPMENT_REQUEST_QTY, wi.CANCELED_INSTEAD_OF_RESHIPMENT_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
-          FROM DLV_SHIPMENT_WAYBILL_ITEM wi
-          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+          FROM <include refid="requestWaybills"/>
          WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
          ORDER BY wi.SHIPMENT_WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID
     </select>
@@ -455,8 +465,8 @@
     <select id="findRequestShipmentPii" resultType="java.util.LinkedHashMap">
         SELECT s.SHIPMENT_ID, s.SHIPMENT_NO, s.RECIPIENT_NM, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, s.POSTAL_CODE_VAL, s.ROAD_ADDR, s.LOT_NUMBER_ADDR,
                s.DETAIL_ADDRESS_ENC, s.DELIVERY_REQUEST_ENC
-          FROM DLV_SHIPMENT s
-         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL wb WHERE wb.SHIPMENT_WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
+          FROM <include refid="requestShipmentKeys"/>
+         STRAIGHT_JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = k.SHIPMENT_ID
          ORDER BY s.SHIPMENT_ID
     </select>
     <!-- 지금 보류 중인 주문을 사유로 묶은 건수 (AI 도구 hold_reasons). 보류 조건은 목록의 holdOnly와 같은 식 -->

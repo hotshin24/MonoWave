@@ -59,7 +59,8 @@ public final class MeetingWords {
 
     /** 매일 검증은 조회한 줄 수가 아니라 서버가 센 오늘의 검사로 */
     public static String key(AiAnswer.SystemCheck c) {
-        if (c.doneCnt() == 0) return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 끝난 것이 없어, 위반이 있는지는 아직 모릅니다.";
+        // 하나도 끝나지 않았으면 "위반 0건"이 아니라 모르는 것이다
+        if (c.jobCnt() > 0 && c.doneCnt() == 0 && c.violatedCnt() == 0) return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 끝난 것이 없어, 위반이 있는지 아직 확인하지 못했습니다.";
         return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 " + Ko.n(c.doneCnt()) + "개가 끝났고, 찾은 위반은 " + Ko.n(c.violatedCnt()) + "건입니다." + (c.unverifiedCnt() > 0 ? " 확인하지 못한 검사가 " + Ko.n(c.unverifiedCnt()) + "개 있습니다." : "");
     }
 
@@ -175,7 +176,13 @@ public final class MeetingWords {
         if (s.get("netSalesDiff") instanceof Number d) {
             long n = Ko.num(d);
             b.append(n == 0 ? " 앞 기간과 순매출이 같습니다." : " 앞 기간보다 순매출이 " + Ko.won(Math.abs(n)) + (s.get("netSalesDiffRt") == null ? "" : "(" + s.get("netSalesDiffRt").toString().replace("-", "") + "%)") + (n > 0 ? " 많습니다." : " 적습니다."));
-            b.append(otherWay(s, n));
+            // 결제 금액의 차이 = 주문 수의 몫 + 주문당 금액의 몫. 순매출만 말하면 덜 팔았는데 더 판 것으로 읽힌다
+            if (s.get("orderPart") instanceof Number && s.get("perOrderPart") instanceof Number && s.get("cancelPart") instanceof Number) {
+                long sold = Ko.num(s.get("orderPart")) + Ko.num(s.get("perOrderPart")), refund = -Ko.num(s.get("cancelPart"));
+                boolean crossed = n > 0 && sold < 0 || n < 0 && sold > 0;
+                if (sold != 0 && refund != 0) b.append(crossed ? " 다만 결제 금액은 " : " 결제 금액은 ").append(Ko.won(Math.abs(sold))).append(sold > 0 ? " 많고" : " 적고").append(", 취소·환불은 ").append(Ko.won(Math.abs(refund))).append(refund > 0 ? " 많습니다." : " 적습니다.");
+                if (crossed) b.append(n > 0 ? " 더 팔아서가 아니라 취소·환불이 줄어서 순매출이 많습니다." : " 덜 팔아서가 아니라 취소·환불이 늘어서 순매출이 적습니다.");
+            } else b.append(otherWay(s, n));   // 몫이 없는 조회
         }
         if (s.get("bestDate") != null && o.rows().size() > 1) {
             LocalDate d = LocalDate.parse(s.get("bestDate").toString());
@@ -210,10 +217,11 @@ public final class MeetingWords {
         Map<String, Object> top = o.rows().stream().min(Comparator.comparingLong(r -> Ko.num(r.get("rank")))).orElseThrow();
         boolean style = top.get("styleNo") != null;
         String who = Objects.toString(top.get("name"), "") + (style ? "(" + top.get("styleNo") + ")" : ""), unit = style ? goods.apply(top.get("styleNo").toString()).unit() : "개";
-        if (o.conditions().get("sortBy") != null) return period(o) + " 판매를 " + o.conditions().get("sortBy") + "으로 세우면 첫째는 " + who + "입니다. " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다." + today(o);   // 판매 금액의 순위가 아니다
-        if (o.conditions().get("styleNo") != null) return period(o) + "에 " + who + "의 판매는 " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "입니다." + today(o);
+        String all = style ? "모든 컬러를 더해 " : "";    
+        if (o.conditions().get("sortBy") != null) return period(o) + " 판매를 " + o.conditions().get("sortBy") + "으로 세우면 첫째는 " + who + "입니다. " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다." + today(o);   // 판매 금액의 순위가 아니다
+        if (o.conditions().get("styleNo") != null) return period(o) + "에 " + who + "의 판매는 " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "입니다." + today(o);
         String of = o.conditions().get("category") == null ? "" : " " + o.conditions().get("category") + "에서";
-        return period(o) + of + " 판매 금액이 가장 큰 " + Ko.topic(by) + " " + who + "입니다. " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다."
+        return period(o) + of + " 판매 금액이 가장 큰 " + Ko.topic(by) + " " + who + "입니다. " + all + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다."
                 + (o.totalCnt() > 1 && !o.summary().isEmpty() ? " 팔린 " + Ko.topic(by) + " 모두 " + Ko.n(o.totalCnt()) + "개입니다." : "") + today(o);
     }
 
@@ -270,7 +278,10 @@ public final class MeetingWords {
         String scope = o.warehouses() == null || o.warehouses().all() ? "" : "담당 창고 기준으로 ";
         if (o.rows().isEmpty()) return scope + (soldOut ? "품절된 옵션이 없습니다." : "조회한 조건의 재고 자료가 없습니다.");
         List<Object> styles = o.rows().stream().map(r -> r.get("styleNo")).filter(Objects::nonNull).distinct().toList();
-        if (soldOut) return scope + "주문 가능 재고가 없는 창고별 옵션은 " + Ko.n(o.totalCnt()) + "건입니다.";
+        if (soldOut) return scope + "창고마다 따로 세면 팔다가 재고가 떨어진 옵션은 " + Ko.n(o.totalCnt()) + "건입니다.";
+         
+        if (o.truncated() && styles.size() == 1 && styles.getFirst().equals(o.conditions().get("styleNo"))) return scope + Objects.toString(o.rows().getFirst().get("styleNm"), "이 상품") + "(" + styles.getFirst() + ") 한 상품의 주문 가능 재고는 모든 옵션을 더해 "
+                + Ko.n(o.summary().get("orderableQty")) + goods.apply(styles.getFirst().toString()).unit() + "입니다. 창고별 옵션 " + Ko.n(o.totalCnt()) + "건을 더한 값입니다.";
         if (styles.size() != 1 || o.truncated()) return scope + "재고를 창고별 옵션으로 " + Ko.n(o.totalCnt()) + "건 조회했습니다. 주문 가능 재고를 모두 더하면 " + Ko.n(o.summary().get("orderableQty")) + "개입니다.";
         Map<String, Long> options = new LinkedHashMap<>();
         for (Map<String, Object> r : o.rows()) options.merge((Objects.toString(r.get("color"), "") + " / " + Objects.toString(r.get("size"), "")).replaceAll("^ / | / $", ""), Ko.num(r.get("orderableQty")), Long::sum);

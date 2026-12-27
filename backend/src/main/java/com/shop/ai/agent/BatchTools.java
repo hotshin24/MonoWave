@@ -326,7 +326,7 @@ public class BatchTools {
     private AiTool dataChecks() {
         return new AiTool("data_checks", "주문, 결제, 재고 같은 자료의 정합성 검증 결과. 영역마다 한 줄이고 언제 돌았든 마지막 결과를 준다. verdict가 판정, resultAt이 그 결과가 나온 때다. 검증을 새로 돌리지 않는다",
                 List.of(Param.code("area", "한 영역만 볼 때: ORDER 주문, PAYMENT 결제와 환불, STOCK 재고, DELIVERY 배송, PRODUCT 상품, MEMBER 회원, SYSTEM 시스템, AI", false, AREAS.keySet())),
-                "SYS_BATCH", Scope.NONE, true, Set.of("area", "verdict", "resultAt", "oldestResultAt", "ageDays", "ruleCnt", "noResultAreas", "passedCnt", "pastPassedCnt", "violatedCnt", "unverifiedCnt", "notBuiltCnt", "openExceptionCnt", "detail"), AREAS.size(), c -> {
+                "SYS_BATCH", Scope.NONE, true, Set.of("area", "verdict", "resultAt", "oldestResultAt", "ageDays", "ruleCnt", "noResultAreas", "passedCnt", "pastPassedCnt", "violatedCnt", "unverifiedCnt", "notBuiltCnt", "knownExceptionCnt", "openExceptionCnt", "detail"), AREAS.size(), c -> {
             var read = integrity.view();
             if (read.value() == null || read.stale()) throw new IllegalStateException("검증 결과를 읽지 못함");   // 0줄로 주면 "없다"가 된다
             LocalDateTime now = LocalDateTime.now(clock);
@@ -336,15 +336,15 @@ public class BatchTools {
             List<Map<String, Object>> rows = domains.stream().filter(d -> asked == null || asked.equals(d.get("domain"))).map(d -> area(d, exceptions, now)).toList();
             boolean normal = !rows.isEmpty() && rows.stream().allMatch(r -> "정상".equals(r.get("verdict")));
             return new Rows(rows, rows.size(), total(rows, normal), row("area", asked == null ? "전체" : AREAS.get(asked), "note",
-                    "지금은 " + ToolKit.at(now) + "이다. summary의 수는 모든 영역을 더한 것이고, 영역의 수는 그 영역의 것이다. ruleCnt는 규칙의 수(아직 만들지 않은 검사도 셈)다. noResultAreas는 결과가 한 번도 나오지 않은 영역이라 resultAt을 말할 때 함께 빼고 말한다. 정상은 정해 둔 규칙을 모두 통과했다는 뜻이다. violatedCnt는 위반이 나온 규칙, unverifiedCnt는 지금 상태를 모르는 규칙의 수다. pastPassedCnt는 오래된 결과에서만 통과한 규칙이라 지금도 맞는지는 모른다. "
-                            + "notBuiltCnt는 아직 만들지 않은 검사다. 오래된 결과는 resultAt의 날짜와 함께 그때의 결과로만 말한다."));
+                    "지금은 " + ToolKit.at(now) + "이다. summary의 수는 모든 영역을 더한 것이고, 영역의 수는 그 영역의 것이다. ruleCnt는 규칙의 수(아직 만들지 않은 검사도 셈)다. noResultAreas는 결과가 한 번도 나오지 않은 영역이라 resultAt을 말할 때 함께 빼고 말한다. 정상은 정해 둔 규칙을 모두 통과했다는 뜻이다. violatedCnt는 위반이 나온 규칙, unverifiedCnt는 지금 상태를 모르는 규칙의 수다. pastPassedCnt는 unverifiedCnt 가운데 오래된 결과에서만 통과한 규칙이라 지금도 맞는지는 모른다. unverifiedCnt에 이미 들어 있으니 나머지라고 하거나 따로 더하지 않는다. "
+                            + "notBuiltCnt는 아직 만들지 않은 검사, knownExceptionCnt는 확인해 둔 예외만 남은 규칙이다. 오래된 결과는 resultAt의 날짜와 함께 그때의 결과로만 말한다."));
         });
     }
 
     /** 물은 영역을 모두 더한 수. 모델이 한 영역의 수를 전체의 수로 말하지 않게 서버가 준다 */
     private static Map<String, Object> total(List<Map<String, Object>> rows, boolean normal) {
         Map<String, Object> m = row("verdict", normal ? "정상" : "정상이라고 할 수 없음");
-        for (String k : List.of("ruleCnt", "passedCnt", "pastPassedCnt", "violatedCnt", "unverifiedCnt", "notBuiltCnt")) m.put(k, rows.stream().mapToLong(r -> r.get(k) instanceof Number n ? n.longValue() : 0).sum());
+        for (String k : List.of("ruleCnt", "passedCnt", "pastPassedCnt", "violatedCnt", "unverifiedCnt", "notBuiltCnt", "knownExceptionCnt")) m.put(k, rows.stream().mapToLong(r -> r.get(k) instanceof Number n ? n.longValue() : 0).sum());
         List<String> none = rows.stream().filter(r -> r.get("resultAt") == null).map(r -> (String) r.get("area")).toList();
         m.put("noResultAreas", none.isEmpty() ? null : String.join(", ", none));
         return m;
@@ -376,7 +376,7 @@ public class BatchTools {
         return row("area", AREAS.get((String) d.get("domain")), "verdict", verdict, "resultAt", at.isEmpty() ? null : ToolKit.at(at.getLast()),
                 "oldestResultAt", at.isEmpty() || at.getFirst().toLocalDate().equals(at.getLast().toLocalDate()) ? null : ToolKit.at(at.getFirst()),
                 "ageDays", at.isEmpty() ? null : java.time.temporal.ChronoUnit.DAYS.between(at.getLast().toLocalDate(), now.toLocalDate()),
-                "ruleCnt", rules.size(), "passedCnt", rules.stream().filter(r -> r.status() == IntegrityService.Status.NORMAL).count(), "pastPassedCnt", past, "violatedCnt", bad.size(), "unverifiedCnt", d.get("unverifiedCnt"), "notBuiltCnt", d.get("notBuiltCnt"),
+                "ruleCnt", rules.size(), "passedCnt", rules.stream().filter(r -> r.status() == IntegrityService.Status.NORMAL).count(), "pastPassedCnt", past, "violatedCnt", bad.size(), "unverifiedCnt", d.get("unverifiedCnt"), "notBuiltCnt", d.get("notBuiltCnt"), "knownExceptionCnt", rules.stream().filter(r -> r.status() == IntegrityService.Status.KNOWN_EXCEPTION).count(),
                 "openExceptionCnt", d.get("openExceptionCnt"), "detail", detail.isEmpty() ? null : String.join("; ", detail));
     }
 }

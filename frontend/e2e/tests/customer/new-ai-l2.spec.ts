@@ -53,6 +53,13 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await d.getByRole("button", { name: "How does it fit?" }).click();
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     await expect(d.getByText("Test model answer (no external AI is called)")).toBeVisible();
+    // 실측 표는 모델의 글과 상관없이 서버가 상품 자료에서 붙인다
+    const facts = d.getByRole("article", { name: "AI answer" }).getByRole("table", { name: "Garment measurements, laid flat" });
+    await expect(facts.locator("tbody tr")).toHaveCount(sizes.length);
+    for (const [size, cm] of sizes) await expect(facts.locator("tbody tr").filter({ has: page.getByRole("cell", { name: size, exact: true }) })).toContainText(String(cm));
+    // 머리글이 낱말 가운데서 꺾이지 않는다: 가장 긴 낱말보다 칸의 글 자리가 좁지 않다
+    expect(await facts.locator("th").evaluateAll((all) => all.filter((h) => { const r = document.createRange(), t = h.firstChild!; return [...t.textContent!.matchAll(/\S+/g)].some((w) => (r.setStart(t, w.index), r.setEnd(t, w.index + w[0].length), r.getClientRects().length > 1)); }).map((h) => h.textContent))).toEqual([]);
+    await facts.scrollIntoViewIfNeeded();
     await shot(page, "live_size");
     expect(sent.some((x) => x.includes("/fit-notes/FIT"))).toBe(true);
     expect(sent.filter((x) => x.includes(mine.toFixed(1)))).toEqual([]);

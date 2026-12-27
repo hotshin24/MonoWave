@@ -36,6 +36,7 @@ function set(next: Session) {
     member = next.owner;
     keepPayingFor(next.owner);
   } else if (next.status === "signedOut" && !next.expired) member = undefined;
+  if (next.status !== "unknown") store(WAS_IN, next.status === "signedIn" ? "1" : null);
   if (was !== undefined && member !== was) {
     epoch += 1;
     clearAiStorage();
@@ -59,6 +60,10 @@ const MARK = "monowave.session";
 /** 장바구니를 담은 회원의 번호 (주문) */
 const BAG_BY = "monowave.bag.by";
 let mark: string | null = null;
+/** 이 브라우저에서 마지막으로 본 상태가 로그인이었는지. 확인하는 동안 머리글이 어느 너비를 잡아 둘지에만 쓴다. 회원 정보는 없고, 로그인의 근거가 아니다 */
+const WAS_IN = "monowave.session.was";
+/** 첫 그림은 서버와 같게(false) 그리고, 붙자마자 바꾼다 */
+export const useWasSignedIn = (): boolean => useSyncExternalStore(() => () => {}, () => stored(WAS_IN) === "1", () => false);
 
 const stored = (k: string): string | null => {
   try {

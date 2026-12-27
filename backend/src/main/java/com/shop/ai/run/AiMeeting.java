@@ -99,8 +99,11 @@ class AiMeeting {
     private final com.shop.ai.tool.AiToolGate gate;
     /** 규칙이 직접 읽는 도구  */
     private final Map<String, com.shop.ai.tool.AiTool> reads;
+    /** 첫 답들을 본 뒤 도우미 하나를 한 번 더 부를 수 있는가 ({@link MeetingFollowUp}). 끄면 모델에 가는 글과 답의 모양이 없을 때와 같다 */
+    private final BooleanSupplier followUp;
 
-    AiMeeting(AiRunStore store, AiRunLoop loop, com.shop.ai.tool.AiToolGate gate, Map<String, com.shop.ai.tool.AiTool> reads, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions, java.util.function.IntSupplier lowStock) {
+    AiMeeting(AiRunStore store, AiRunLoop loop, com.shop.ai.tool.AiToolGate gate, Map<String, com.shop.ai.tool.AiTool> reads, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions, java.util.function.IntSupplier lowStock, BooleanSupplier followUp) {
+        this.followUp = followUp;
         this.lowStock = lowStock;
         this.gate = gate;
         this.reads = reads;
@@ -121,6 +124,19 @@ class AiMeeting {
     }
 
     private record Outcome(End end, Failure failure, AiAnswer answer) {}
+
+    /** 한 번 모은 것. @param more 더 볼 것, 없으면 null @param ordered 총괄이 종합과 차례를 냈는가 */
+    private record Gathered(Outcome outcome, MeetingFollowUp.More more, boolean ordered) {
+        Gathered(Outcome outcome) { this(outcome, null, false); }
+    }
+
+    /** 앞에서 정해져 모으기가 되풀이되어도 바뀌지 않는 것 */
+    private record Setting(AiDefinition def, AiSubject.Admin me, String asking, String prompt, JsonNode previous, String refused, boolean price, boolean other, AiAnswer.Subject about, com.shop.ai.answer.Periods.Asked period, MeetingConflicts.Focus focused, List<String> those, MeetingList.Asked narrow,
+                           List<MeetingConflicts.Seen> decided, List<String> notices, List<AiAnswer.Handed> handed, long end, long forReport, BooleanSupplier canceled, AiRunAllowance allowance, Numbered own) {
+        Setting withAllowance(AiRunAllowance a) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, notices, handed, end, forReport, canceled, a, own); }
+
+        Setting withHanded(List<AiAnswer.Handed> h) { return new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, notices, h, end, forReport, canceled, allowance, own); }
+    }
 
     void run(long runId, AiDefinition def, AiSubject.Admin me, String prompt, BooleanSupplier canceled) throws Exception { run(runId, def, me, prompt, null, canceled); }
 
@@ -240,9 +256,9 @@ class AiMeeting {
         List<Part> parts = new ArrayList<>();
         List<Task> chosen = tasks;
         List<List<Task>> inOrder = new ArrayList<>();   // 시작할 수 있는 도우미의 차례
+        int[] sn = {0};   // 자식 행의 순번: 부르지 못한 도우미의 행도 하나를 쓴다
         Boolean alive = store.openChildren(() -> {
             if (!store.alive(me)) return false;
-            int sn = 0;
             Map<Task, Long> version = new LinkedHashMap<>();
             Map<Task, Skip> skipped = new LinkedHashMap<>();
             for (Task t : chosen) {
@@ -261,10 +277,10 @@ class AiMeeting {
                 // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
                 if (skip == null && able.indexOf(t) >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
                 else if (skip == null && !go.contains(t)) missing.add(t.def().name() + UNREADY);
-                else if (skip == null) parts.add(new Part(t, !inOrder.getFirst().contains(t) ? store.insertWaiting(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code()), null), null, null, false));
+                else if (skip == null) parts.add(new Part(t, !inOrder.getFirst().contains(t) ? store.insertWaiting(runId, ++sn[0], version.get(t), ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn[0], version.get(t), ASSIGNED.get(t.def().code()), null), null, null, false));
                 else {
                     missing.add(t.def().name() + skip.told);
-                    if (rows-- > 0) store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
+                    if (rows-- > 0) store.insertSkipped(runId, ++sn[0], versions.registered(t.def()), skip.name());
                 }
             }
             return true;
@@ -326,7 +342,94 @@ class AiMeeting {
         List<Part> good = parts.stream().filter(Part::produced).toList();
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
-        // 3. 모으기: 총괄은 차례만 고른다. 고를 것이 없으면 부르지 않는다
+        // 3. 모으기. 켜졌으면 총괄이 더 볼 것을 고를 수 있고, 그때만 한 번 더 부르고 다시 모은다
+        Setting set = new Setting(def, me, asking, prompt, previous, refused, price, other, about, period, focused, those, narrow, decided, List.copyOf(notices), List.copyOf(handed), end, forReport, canceled, allowance, own);
+        Gathered first = gather(set, good, tasks, missing, followUp.getAsBoolean());
+        if (first.more() == null || first.outcome().answer() == null) return first.outcome();
+        return askAgain(runId, set, first, parts, good, tasks, missing, children, sn[0]);
+    }
+
+    /**
+     * 도우미 하나를 한 번만 더 부르고 다시 모은다. 기간과 상품은 첫 물음의 것을 그대로 물려준다. 부르지 못했거나, 답이 없거나, 다시 모으지 못하면 첫 결론을 그대로 쓰고 까닭을 적는다.
+     * 취소와 권한이 거두어진 것은 첫 결론으로 덮지 않는다
+     */
+    private Outcome askAgain(long runId, Setting set, Gathered first, List<Part> parts, List<Part> good, List<Task> tasks, List<String> missing, List<Long> children, int rows) throws Exception {
+        MeetingFollowUp.More more = first.more();
+        AiDefinition d = definitions.get(more.agent());
+        long now = System.nanoTime();
+        MeetingFollowUp.Result no = d == null ? MeetingFollowUp.Result.NOT_AVAILABLE
+                : rows >= set.def().childLimit() ? MeetingFollowUp.Result.NO_BUDGET   // 회의 하나의 자식은 정한 수를 넘지 않는다 (매일 검증 AI_CHILD_OVER_LIMIT)
+                : MeetingFollowUp.blocked(set.def().caps(), set.allowance().modelCalls(), set.allowance().inputTokens(), set.allowance().outputTokens(), REPORT_INPUT, REPORT_REPLY, set.end() - now, set.def().timing().total().toNanos());
+        // 총괄이 쓴 물음은 도우미에게만 가고 답과 자식 행에 남기지 않는다. 무엇을 더 물었는지는 서버가 정해 둔 글로 보인다
+        if (no != null) return told(first.outcome(), more, no);
+        Task t = new Task(d, more.question(), good.stream().map(p -> p.task().def().code()).distinct().toList());
+        Long[] child = {null};
+        Boolean alive = store.openChildren(() -> {
+            if (!store.alive(set.me())) return false;
+            Long v = versions.usable(d);
+            if (v == null || !d.model().equals(set.def().model()) || !d.vendor().equals(set.def().vendor()) || d.startPermissions().stream().noneMatch(p -> store.permitted(set.me(), p))) return true;
+            child[0] = store.insertChild(runId, rows + 1, v, ASSIGNED.get(d.code()), null);
+            return true;
+        });
+        if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
+        if (child[0] == null) return told(first.outcome(), more, MeetingFollowUp.Result.NOT_AVAILABLE);
+        children.add(child[0]);
+        Part asked = new Part(t, child[0], null, null, false);
+        Keep keep = new Keep(1, REPORT_INPUT, REPORT_REPLY);
+        String given = results(t, good);
+        List<AiRunExecutor.Branch<Part>> done = executor.fork(List.<Callable<Part>>of(() -> answer(asked, set.allowance().share(MeetingFollowUp.CHILD_CALLS, keep), set.me(), set.prompt(), given, set.focused(), set.canceled())),
+                Duration.ofNanos(Math.max(1_000_000, set.end() - set.forReport() / 2 - System.nanoTime())));
+        if (set.canceled().getAsBoolean()) return new Outcome(End.CANCELED, null, null);
+        if (!done.getFirst().ok()) {
+            store.endChild(child[0], End.FAILED, Failure.TIMEOUT, null);
+            return told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
+        }
+        Part got = done.getFirst().value();
+        if (got.failure() == Failure.SUBJECT_REVOKED) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
+        if (!got.produced()) return told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
+        List<Part> all = new ArrayList<>(good);
+        all.add(got);
+        List<String> left = new ArrayList<>(missing);
+        // 처음에 답하지 못한 도우미가 이번에 답했으면 "답을 만들지 못함"을 남기지 않는다
+        if (parts.stream().noneMatch(p -> p.produced() && p.task().def().code().equals(d.code()))) left.removeIf(m -> m.startsWith(d.name() + " ("));
+        if (got.failure() != null) left.add(d.name() + "의 설명 (조회한 값만 보임)");
+        List<Task> asks = new ArrayList<>(tasks);
+        asks.add(t);
+        List<AiAnswer.Handed> handed = new ArrayList<>(set.handed());
+        handed.addAll(handed(d.code(), given, c -> good.stream().filter(p -> p.task().def().code().equals(c)).flatMap(p -> p.basis().stream()).map(AiAnswer.Basis::period).filter(Objects::nonNull).distinct().toList()));
+        // 다시 모으는 호출은 끊겨도 다시 부르지 않는다: 도우미 (다시 시도까지 넣어)과 여기 으로, 이 때문에 더 쓰는 호출은 을 넘지 못한다
+        Gathered second = gather(set.withHanded(List.copyOf(handed)).withAllowance(set.allowance().share(1, new Keep(0, 0, 0))), all, asks, left, false);
+        if (second.outcome().end() == End.CANCELED || second.outcome().failure() == Failure.SUBJECT_REVOKED) return second.outcome();
+        return second.ordered() ? told(second.outcome(), more, MeetingFollowUp.Result.DONE) : told(first.outcome(), more, MeetingFollowUp.Result.FAILED);
+    }
+
+    /** 다시 부른 까닭, 맡긴 일, 결과를 답에 남긴다 */
+    private Outcome told(Outcome o, MeetingFollowUp.More more, MeetingFollowUp.Result result) {
+        AiAnswer.FollowUp f = new AiAnswer.FollowUp(more.agent(), more.why().name(), more.why().told, ASSIGNED.get(more.agent()), result.name(), result.told);
+        String said = more.why().told + " " + (definitions.containsKey(more.agent()) ? definitions.get(more.agent()).name() : "도우미") + " 쪽에 한 번 더 물으려 했습니다. " + result.told, text = o.answer().text(), end = "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
+        text = text.endsWith(end) ? text.substring(0, text.length() - end.length()) + "\n" + said + end : text + "\n" + said;
+        return new Outcome(o.end(), o.failure(), o.answer().withText(text).withMeeting(o.answer().meeting().withFollowUp(f)));
+    }
+
+    /** @param first 앞에서 이미 적은 확인하지 못한 부분. 바꾸지 않는다: 다시 모을 때 처음부터 다시 적는다 @param mayAsk 더 볼 것을 고르게 하는가 */
+    private Gathered gather(Setting set, List<Part> good, List<Task> tasks, List<String> first, boolean mayAsk) throws Exception {
+        AiDefinition def = set.def();
+        AiSubject.Admin me = set.me();
+        String asking = set.asking(), prompt = set.prompt(), refused = set.refused();
+        JsonNode previous = set.previous();
+        boolean price = set.price(), other = set.other();
+        AiAnswer.Subject about = set.about();
+        com.shop.ai.answer.Periods.Asked period = set.period();
+        MeetingConflicts.Focus focused = set.focused();
+        List<String> those = set.those();
+        MeetingList.Asked narrow = set.narrow();
+        List<MeetingConflicts.Seen> decided = set.decided();
+        List<String> notices = new ArrayList<>(set.notices()), missing = new ArrayList<>(first);
+        long end = set.end(), forReport = set.forReport();
+        BooleanSupplier canceled = set.canceled();
+        AiRunAllowance allowance = set.allowance();
+        Numbered own = set.own();
+        // 총괄은 차례만 고른다. 고를 것이 없으면 부르지 않는다
         List<MeetingConflicts.Seen> seen = new ArrayList<>(good.stream().flatMap(p -> p.seen().stream()).map(focused::narrow).filter(Objects::nonNull).toList());
         if (price) seen.addAll(decided);
         List<AiAnswer.Basis> basis = new ArrayList<>(good.stream().flatMap(p -> p.basis().stream()).toList());
@@ -354,14 +457,18 @@ class AiMeeting {
             products = products.stream().map(p -> p.noticed(refused.strip(), MeetingFacts.DECIDE)).toList();
             if (compareText != null) compareText = refused + compareText;
         }
-        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText).withHanded(List.copyOf(handed)).withLineup(lineup);
+        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText).withHanded(set.handed()).withLineup(lineup);
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
-        AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup), canceled, own);
-        if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
-        order = r.end() != End.SUCCEEDED ? null : order(r.answer());
+        List<String> dataNotes = com.shop.ai.answer.DataNotes.of(good.stream().flatMap(p -> p.evidence().stream()).toList());
+        AiRunLoop.Result r = loop.run(chief(def, mayAsk ? MeetingFollowUp.schema(ORDER_SCHEMA, MEMBERS) : ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다.") + (mayAsk ? MeetingFollowUp.ASK : ""), canceled, own);
+        MeetingFollowUp.More more = !mayAsk || r.end() != End.SUCCEEDED ? null : MeetingFollowUp.read(r.answer(), MEMBERS);
+        if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Gathered(new Outcome(r.end(), r.failure(), null));
+        String written = r.end() != End.SUCCEEDED ? null : mayAsk ? MeetingFollowUp.without(r.answer()) : r.answer();
+        order = written == null ? null : order(written);
+        boolean ordered = order != null;
         if (order == null) {
             missing.add(NOT_ORDERED);
             order = Order.NONE;
@@ -371,11 +478,12 @@ class AiMeeting {
             if (!found.conflicts().isEmpty() || lineup != null && lineup.text() != null) evidence.add(MeetingSynthesis.facts(found.conflicts(), lineup, at));
             com.shop.ai.tool.AiToolGate.Outcome before = MeetingSynthesis.before(previous, at);
             if (before != null) evidence.add(before);
-            MeetingSynthesis.Checked c = MeetingSynthesis.check(r.answer(), now(asking), evidence, called, store.rules(def, me));
+            MeetingSynthesis.Checked c = MeetingSynthesis.check(written, now(asking), evidence, called, store.rules(def, me));
             found = found.withSynthesis(c.synthesis());
             if (c.dropped()) missing.add(MeetingSynthesis.DROPPED);
         }
-        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found, notices));
+        dataNotes.forEach(n -> notices.add("자료 안내: " + n));   // 결론보다 먼저 읽힌다
+        return new Gathered(new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found, notices)), more, ordered);
     }
 
     private static final String SERVER = "교차 분석";
@@ -866,10 +974,10 @@ class AiMeeting {
     }
 
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found, List<String> notices) {
-        List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
+        List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().flatMap(c -> good.stream().filter(p -> p.task().def().code().equals(c))).toList();   // 다시 부른 도우미는 둘이다
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis()).withHanded(found.handed()).withLineup(found.lineup());
-        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.lineup() == null || meeting.lineup().text() == null ? "" : meeting.lineup().text() + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다."
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).distinct().toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis()).withHanded(found.handed()).withLineup(found.lineup());
+        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.lineup() == null || meeting.lineup().text() == null ? "" : meeting.lineup().text() + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).distinct().toList()) + "의 답을 모았습니다."
                 + (!Boolean.TRUE.equals(meeting.compared()) && parts.size() < 2 ? "" : " ")   // 도우미 하나의 답에는 견줄 것이 없다
                 + (!Boolean.TRUE.equals(meeting.compared()) ? parts.size() < 2 ? "" : missing.stream().allMatch(x -> x.equals(NOT_ORDERED) || x.equals(MeetingSynthesis.DROPPED)) ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 함께 살펴볼 상품을 찾지 못했습니다." : MeetingConflicts.told(meeting.conflicts()))
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;

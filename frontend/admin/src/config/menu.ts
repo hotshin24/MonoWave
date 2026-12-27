@@ -148,3 +148,17 @@ export function menuActive(m: MenuItem, pathname: string): boolean {
   if (MENUS.some((o) => o.code !== m.code && o.tabOf !== m.code && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
   return [m.path, ...(m.also ?? [])].some(on);
 }
+
+/** 같은 도우미가 여러 통계에 있다: 매출 통계를 볼 수 없으면 볼 수 있는 통계로 */
+const INSTEAD: Record<string, string[]> = { "/stats/sales": ["/stats/products", "/stats/members"] };
+/** 이 화면을 여는 권한 (하나라도 있으면 열림). 메뉴에 없는 화면이면 null: 서버나 그 화면이 따로 정한다 */
+function readersOf(path: string): string[] | null {
+  if (path === "/stats/simulator") return ["SYS_STAT_SALES", "SYS_STAT_PRODUCT"];   // App.tsx와 같음
+  const shared = [...ALL_DASHBOARDS, ...SHARED_PAGES].find((p) => p.path === path), m = MENUS.find((x) => menuActive(x, path));
+  return shared?.anyOf ?? (m ? [m.code] : null);
+}
+/** 안내에 거는 링크: 권한이 없어 막힐 주소는 주지 않는다. 대신 갈 곳이 있으면 그 주소와 이름 */
+export function linkFor(path: string, allow: (code: string) => boolean): { to: string; name?: string } | null {
+  const to = [path, ...(INSTEAD[path] ?? [])].find((p) => readersOf(p)?.some(allow) ?? true);
+  return to ? { to, name: to === path ? undefined : MENUS.find((m) => m.path === to)?.name } : null;
+}

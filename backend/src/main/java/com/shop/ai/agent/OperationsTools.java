@@ -37,17 +37,17 @@ public class OperationsTools {
     private final AdminStockQueryService stocks;
     private final CodeCache codes;
 
-    /** 오늘 할 일 칸의 이름. 관리자 홈(frontend/admin/src/lib/home.ts)과 같다 */
+    /** 오늘 할 일 칸의 이름. 관리자 홈(frontend/admin/src/lib/home.ts)과 같은 칸이다. 환불은 기한이 지난 것까지 세므로 이름에 적는다 */
     static final Map<String, String> TODO = Map.ofEntries(Map.entry("PAYMENT_PENDING", "결제 대기"), Map.entry("SUPPLY_OVERDUE", "공급 기한 지남"), Map.entry("ORDER_SHIPPED", "배송 중"),
             Map.entry("RETURN_WAITING", "반품 도착 대기"), Map.entry("TRANSFER_SHORTAGE", "부족 도착 확정"), Map.entry("SHIPMENT_READY", "출고 대기"), Map.entry("SHIPMENT_WAITING_STOCK", "재고 입고 대기"),
-            Map.entry("SHIPMENT_WAREHOUSE_WORKING", "창고 작업 중"), Map.entry("SHIPMENT_HOLD", "출고 보류"), Map.entry("REFUND_DUE", "환불 기한 오늘까지"),
+            Map.entry("SHIPMENT_WAREHOUSE_WORKING", "창고 작업 중"), Map.entry("SHIPMENT_HOLD", "출고 보류"), Map.entry("REFUND_DUE", "환불 기한이 오늘이거나 지남"),
             Map.entry("PAYMENT_EXCEPTION", "결제 예외 미처리"), Map.entry("STOCK_EXCEPTION", "재고 예외 확인 중"), Map.entry("STYLE_INSPECTION", "상품 심사 대기"),
             Map.entry("STYLE_REVISION", "수정 심사 대기"), Map.entry("PRICE_APPROVAL", "가격 결재 대기"));
     public static final Set<String> TODO_CODES = TODO.keySet();
 
     /** 급한 순서와 까닭. 급한 정도는 회사의 규칙이라 모델이 정하지 않는다. 여기에 없는 새 칸은 맨 뒤다 */
     private record Urgency(String label, List<String> codes) {}
-    private static final List<Urgency> URGENCY = List.of(new Urgency("법정 기한이 지남", List.of("SUPPLY_OVERDUE")), new Urgency("오늘까지", List.of("REFUND_DUE")), new Urgency("돈이 묶여 있음", List.of("PAYMENT_EXCEPTION")),
+    private static final List<Urgency> URGENCY = List.of(new Urgency("법정 기한이 지남", List.of("SUPPLY_OVERDUE")), new Urgency("기한이 오늘이거나 이미 지남", List.of("REFUND_DUE")), new Urgency("돈이 묶여 있음", List.of("PAYMENT_EXCEPTION")),
             new Urgency("출고가 막혀 있음", List.of("SHIPMENT_HOLD", "SHIPMENT_WAITING_STOCK", "STOCK_EXCEPTION")), new Urgency("심사나 결재를 기다림", List.of("PRICE_APPROVAL", "STYLE_INSPECTION", "STYLE_REVISION")),
             new Urgency("진행 중", List.of("SHIPMENT_READY", "SHIPMENT_WAREHOUSE_WORKING", "RETURN_WAITING", "PAYMENT_PENDING", "ORDER_SHIPPED")));
 
@@ -146,8 +146,8 @@ public class OperationsTools {
     }
 
     private AiTool stockSearch() {
-        return new AiTool("stock_search", "담당 창고의 재고. 일반 주문 가능 수량이 적은 순. summary는 조건에 맞는 전체의 합계",
-                List.of(ToolKit.styleNo(false), Param.code("soldOut", "품절만 보려면 Y", false, Set.of("Y")), limit()),
+        return new AiTool("stock_search", "담당 창고의 재고. 일반 주문 가능 수량이 적은 순. summary는 조건에 맞는 전체의 합계. styleNm에 든 컬러는 대표 컬러다. 그 줄의 실제 컬러는 color이므로, 문장과 표에 상품을 적을 때 color를 함께 적는다.",
+                List.of(ToolKit.styleNo(false), Param.code("soldOut", "팔다가 그 창고에서 재고가 떨어진 것만 보려면 Y", false, Set.of("Y")), limit()),
                 "INV_STOCK", Scope.WAREHOUSE, true, Set.of("warehouse", "styleNo", "skuNo", "styleNm", "color", "size", "orderableQty", "reservedQty", "allocatedQty"), MAX_ROWS, c -> stock(c, c.number("limit", MAX_ROWS)));
     }
 
@@ -158,7 +158,7 @@ public class OperationsTools {
                     "color", m.get("COLOR_DISPLAY_NM"), "size", m.get("SIZE_CD"), "orderableQty", m.get("GENERAL_ORDERABLE_QTY"), "reservedQty", m.get("RESERVED_QTY"),
                     "allocatedQty", m.get("ALLOCATED_QTY"))).toList(), p.totalCnt(),
                     row("orderableQty", p.totals().get("GENERAL_ORDERABLE_QTY"), "reservedQty", p.totals().get("RESERVED_QTY"), "allocatedQty", p.totals().get("ALLOCATED_QTY")),
-                    row("styleNo", c.code("styleNo") == null ? "전체" : c.code("styleNo"), "soldOut", "Y".equals(c.code("soldOut")) ? "품절만" : "전체"));
+                    row("styleNo", c.code("styleNo") == null ? "전체" : c.code("styleNo"), "soldOut", "Y".equals(c.code("soldOut")) ? "팔다가 그 창고에서 재고가 떨어진 것만. 한 번도 팔 수 없던 옵션은 세지 않음" : "전체"));
     }
 
     /** 회의실의 규칙이 상품 하나의 재고를 모두 읽을 때 (HX-17). 모델에는 주지 않는다. 이름과 권한과 담당 창고는 위의 도구와 같고 줄 수의 한도만 다르다 */
@@ -206,7 +206,7 @@ public class OperationsTools {
     }
 
     private AiTool sellingShort() {
-        return new AiTool("selling_short", "잘 팔리는데 재고가 모자란 상품: 기간에 팔린 수량(soldQty)보다 지금 주문 가능 수량(orderableQty, 볼 수 있는 창고의 합)이 적은 사이즈를 많이 팔린 순으로",
+        return new AiTool("selling_short", "잘 팔리는데 재고가 모자란 상품: 기간에 팔린 수량(soldQty)보다 지금 주문 가능 수량(orderableQty, 볼 수 있는 창고의 합)이 적은 사이즈를 많이 팔린 순으로. styleNm에 든 컬러는 대표 컬러다. 그 줄의 실제 컬러는 color이므로, 문장과 표에 상품을 적을 때 color를 함께 적는다.",
                 StatTools.period(limit()), "INV_STOCK", Scope.WAREHOUSE, true,
                 Set.of("styleNo", "styleNm", "color", "size", "soldQty", "soldPeriod", "orderableQty"), MAX_ROWS, c -> {
             java.time.LocalDate today = home.today();

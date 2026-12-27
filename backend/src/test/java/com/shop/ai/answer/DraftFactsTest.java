@@ -30,6 +30,19 @@ class DraftFactsTest {
     }
 
     @Test
+    @DisplayName("안감: 고시에는 있는데 지금 문구나 초안이 없다고 하면 알리고, 서로 맞으면 알리지 않는다 (실제 초안에서 찾음)")
+    void liningConflict() {
+        String lined = "Main: 90% Wool, 10% Cashmere; Lining: 100% Cupro";
+        DraftFacts odd = DraftFacts.of(List.of(outcome(Map.of("notice", Map.of("제품 소재", lined), "styleNm", "Belted Coat", "category", "OUTER/COAT", "summaryDesc", "A belted coat with an unlined interior."))));
+        assertThat(odd.toCheck("summaryDesc", "A wool coat with a 100% cupro lining.")).containsExactly("lining (고시에는 있고 지금 문구에는 없다고 적힘)");
+        assertThat(odd.toCheck("summaryDesc", "A belted wool coat.")).isEmpty();
+        assertThat(check("An unlined wool coat.")).containsExactly("unlined (고시에는 안감이 있음)");
+        assertThat(check("A wool coat with a cupro lining.")).isEmpty();
+        assertThat(facts("100% Wool; Lining: None", "대한민국").toCheck("summaryDesc", "An unlined wool coat.")).isEmpty();
+        assertThat(facts("겉감 울 100%, 안감 없음", "대한민국").toCheck("summaryDesc", "An unlined wool coat.")).isEmpty();
+    }
+
+    @Test
     @DisplayName("지어낸 채움재, 소재, 기능, 나라를 붙임표와 꾸미는 말에 상관없이 알린다")
     void found() {
         for (String s : List.of("Filled with goose down.", "Padded with 100% down.", "A down-filled coat.", "Quilted with feathers.", "Tencel lining.", "Lyocell and ramie.", "Merino wool.",

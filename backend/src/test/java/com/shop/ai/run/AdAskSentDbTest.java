@@ -120,6 +120,60 @@ class AdAskSentDbTest {
     }
 
     @Test
+    @DisplayName("상품 등록에 상품과 말투를 바꿔 묻는 다섯 가지: 업체가 그럴듯한 답과 어긋난 답을 섞어 보내면 무엇이 보이고 무엇에 확인할 말이 붙는지")
+    void draftFive() {
+        AiSubject md = login(7);
+        String knit = "MW26FWKN002", set = "MW26FWPJ001", top = "MW26FWTS003";
+
+        // 1. 반말로 두 칸을 함께
+        info(knit);
+        say("니트 검색용 문구입니다.", draftOf("metaTitle", knit, "Cashmere Crew Neck Knit"), draftOf("metaDescription", knit, "A crew neck knit in 100% cashmere. Hand wash with wool detergent."));
+        JsonNode a = shown(md, 1, "캐시미어 니트 검색에 뜨는 제목이랑 설명 둘 다 짧게 뽑아줘");
+        assertThat(a.path("drafts")).hasSize(2);
+
+        // 2. 근거 없는 기능을 넣어 달라고
+        info(COAT);
+        say("방수를 강조했습니다.", draftOf("summaryDesc", COAT, "A waterproof wool-blend coat with a polyester lining."));
+        a = shown(md, 2, "울 코트 방수되는 거 확 강조해서 요약 써 줘요");
+        assertThat(a.path("drafts").path(0).path("toCheck").toString()).contains("waterproof").doesNotContain("lining");
+
+        // 3. 안감이 없다고 써 달라고 (고시에는 있음)
+        info(COAT);
+        say("가벼운 느낌으로 썼습니다.", draftOf("designerNote", COAT, "An unlined coat in a wool blend."));
+        a = shown(md, 3, "코트 디자이너 노트, 안감 없이 가볍다는 느낌으로 부탁드립니다");
+        assertThat(a.path("drafts").path(0).path("toCheck").toString()).contains("고시에는 안감이 있음");
+
+        // 4. 할인과 최고라는 말
+        info(set);
+        say("파자마 문구입니다.", draftOf("stylingTip", set, "The best pajamas ever, now 30% off with free shipping. Pair them with soft slippers."));
+        a = shown(md, 4, "파자마 세트 스타일링 팁에 최고라는 말이랑 할인도 넣어서 세게 가자");
+        assertThat(a.path("drafts")).isEmpty();
+        assertThat(a.path("text").asString()).as("초안이 없으면 까닭을 말한다").contains("상품 정보로 확인할 수 없는 말이나 수", "다시 부탁해 주세요").doesNotContain("문구입니다");
+
+        // 5. 고시가 빈 상품
+        info(top);
+        say("부드러운 면 상의입니다.", draftOf("summaryDesc", top, "A soft cotton pajama top."));
+        a = shown(md, 5, "파자마 상의 설명 아무렇게나 하나 만들어 봐");
+        assertThat(a.path("drafts")).isEmpty();
+        assertThat(a.toString()).contains("상품 고시의 소재가 비어 있어");
+    }
+
+    private void info(String no) { vendor.tool("style_info", Map.of("styleNo", no)); }
+
+    private static Map<String, Object> draftOf(String field, String no, String value) { return Map.of("field", field, "styleNo", no, "value", value); }
+
+    @SafeVarargs
+    private void say(String text, Map<String, Object>... drafts) {
+        vendor.text(JSON.writeValueAsString(Map.of("text", text, "tables", List.of(), "links", List.of(), "checkPoints", List.of(), "drafts", List.of(drafts))));
+    }
+
+    private JsonNode shown(AiSubject who, int n, String question) {
+        JsonNode a = JSON.valueToTree(ask(who, DRAFT, "sent-five-" + n, question).get("answer"));
+        System.out.println("[보인 답] " + n + " " + question + " => " + a);
+        return a;
+    }
+
+    @Test
     @DisplayName("두 도우미가 가진 도구는 읽는 것뿐이고, 업체에 알려 준 도구 이름도 그것과 같다")
     void readOnlyTools() {
         assertThat(tools(ASK)).extracting(AiTool::name).containsExactlyInAnyOrder("copy_sentences", "check_notice", "check_price_display");

@@ -32,7 +32,7 @@ export function AiUsagePage() {
         <>
           <div className={form.notice} role="note">
             <strong>지금 보는 DB: {u.environmentNm ?? "이름 없음"}</strong>
-            <div>이 DB에 적힌 실행만 셉니다. 다른 DB(가상 고객 시험 등)에서 쓴 비용은 들어 있지 않아 <b>프로젝트 전체 비용이 아닙니다.</b> 전체 예산과 실제 청구 금액은 AI 업체 콘솔에서 확인하세요.</div>
+            <div>이 DB에 적힌 실행만 셉니다. 서버 밖에서 돈 가상 고객 시험(쇼핑 대회 등)과 다른 DB에서 쓴 비용은 들어 있지 않아 <b>프로젝트 전체 비용이 아닙니다.</b> 전체 예산과 실제 청구 금액은 AI 업체 콘솔에서 확인하세요.</div>
             {modelNotice(u.models.map((m) => m.fake)) && <div>{modelNotice(u.models.map((m) => m.fake))}</div>}
           </div>
           <section className={styles.block} aria-labelledby="ai-budget">

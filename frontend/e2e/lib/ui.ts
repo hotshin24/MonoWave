@@ -27,7 +27,7 @@ export async function seedBag(page: Page, lines: { skuId: number; qty: number }[
 
 /** 화면이 하이드레이션되어 로그인 상태를 알 때까지 기다림 (헤더 Sign in·Account가 자리 표시에서 링크로 바뀜) */
 export async function ready(page: Page) {
-  await expect(page.getByRole("navigation", { name: "Account and bag" }).getByRole("link").first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Account and bag" }).getByRole("link", { name: /^(Account|Sign in)$/ })).toBeVisible();   // AI STUDIO도 이 줄의 링크라 이름으로 기다린다
 }
 
 /** 헤더의 계정 영역 (모바일은 메뉴 안에 있을 수 있음) */
@@ -60,6 +60,7 @@ export async function submitLogin(page: Page, email: string, password: string, s
 
 /** AI STUDIO 메뉴 → 서비스 카드의 단추. 서버 목록을 읽을 때까지 단추가 잠겨 있어 누름이 기다린다 */
 export async function openStudio(page: Page, action = "Find products") {
+  await ready(page);   // 로그인 확인이 끝나며 AI STUDIO가 옆으로 밀릴 때 누르면 이동하지 않는다 (webkit 모바일에서 찾음)
   await page.getByRole("link", { name: "AI STUDIO", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: action, exact: true }).click();
 }

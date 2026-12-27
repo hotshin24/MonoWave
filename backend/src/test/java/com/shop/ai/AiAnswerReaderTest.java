@@ -55,6 +55,82 @@ class AiAnswerReaderTest {
         for (String wrong : List.of("출고 정체 5건을 보세요.", "재고 예외 3건을 보세요.", "재고 예외는 3건이고 출고 정체는 5건입니다.")) assertThat(said.apply(wrong)).doesNotContain(wrong);
     }
 
+    private static final Outcome TODO = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(
+            Map.of("order", 1, "code", "공급 기한 지남", "count", 15, "urgency", "법정 기한이 지남"), Map.of("order", 2, "code", "환불 기한 오늘까지", "count", 2, "urgency", "오늘까지"),
+            Map.of("order", 3, "code", "결제 예외 미처리", "count", 3, "urgency", "돈이 묶여 있음"), Map.of("order", 4, "code", "출고 보류", "count", 4, "urgency", "출고가 막혀 있음")), Map.of(), Map.of(), 4, false);
+    private static final Rules OPS = new Rules(List.of("ORD_ORDER:READ"), Map.of("order", "순서", "code", "할 일", "count", "건수", "urgency", "까닭"), Map.of(), Map.of("today_todo", "오늘 할 일"), true);
+
+    @Test
+    @DisplayName("관리자의 표: 칸이나 줄이 하나 어긋나도 맞는 것은 보인다. 값은 조회한 것뿐이다")
+    void tolerantTable() {
+        java.util.function.Function<String, AiAnswer> read = t -> AiAnswerReader.read("{\"text\":\"할 일입니다.\",\"tables\":[" + t + "]}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(read.apply("{\"ref\":\"r1\",\"columns\":[\"code\",\"건수\",\"없는칸\"],\"rows\":[0,1,9]}").tables()).singleElement().satisfies(t -> {
+            assertThat(t.columns()).containsExactly("할 일", "건수");
+            assertThat(t.rows()).containsExactly(List.of("공급 기한 지남", "15"), List.of("환불 기한 오늘까지", "2"));
+        });
+        assertThat(AiAnswerReader.readRows("{\"text\":\"\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"없는칸\"],\"rows\":[99]}]}", Map.of("r1", TODO), OPS.forMeeting(), "글").missingParts()).as("회의실의 표는 서버가 채운다").isEmpty();
+    }
+
+    @Test
+    @DisplayName("표를 말했는데 없으면 조회한 줄을 붙이고, 차례를 말하고 일부가 빠졌으면 표로 채운다. 붙일 것이 없으면 표를 말한 문장을 뺀다. 조회한 도구는 늘 출처에 남는다")
+    void owedTable() {
+        AiAnswer said = AiAnswerReader.read("{\"text\":\"공급 기한 지남이 15건입니다. 아래 표는 할 일의 목록입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(said.tables()).hasSize(1);
+        assertThat(said.sources()).extracting(AiAnswer.Source::label).containsExactly("오늘 할 일");
+        AiAnswer cut = AiAnswerReader.read("{\"text\":\"순서대로 이렇습니다. 1위는 공급 기한 지남으로 15건입니다. 2위는 99건입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(cut.text()).contains("15건", "아래 표에 있습니다").doesNotContain("99");
+        assertThat(cut.tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(4));
+        Outcome none = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(), Map.of(), Map.of(), 0, false);
+        assertThat(AiAnswerReader.read("{\"text\":\"할 일이 없습니다. 아래 표를 보세요.\"}", "급한 일은?", Map.of("r1", none), OPS).text()).doesNotContain("표");
+        AiAnswer whole = AiAnswerReader.read("{\"text\":\"공급 기한 지남이 15건입니다.\"}", "급한 일은?", Map.of("r1", TODO), OPS);
+        assertThat(whole.tables()).as("표를 말하지 않은 온전한 답에는 붙이지 않는다").isEmpty();
+    }
+
+    @Test
+    @DisplayName("조회가 여럿이면 글이 말한 조회의 표만 붙인다. 가릴 수 없으면 붙이지 않고 표를 말한 문장을 뺀다. 한 줄도 표로 보이고, 0줄이면 없다고 한다 ")
+    void owedTableOfTheSameSubject() {
+        Outcome ask = new Outcome("inquiry_status", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("code", "배송 문의", "count", 37), Map.of("code", "반품 문의", "count", 12)), Map.of(), Map.of(), 2, false);
+        java.util.function.BiFunction<String, Map<String, Outcome>, AiAnswer> read = (t, m) -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "급한 일은?", new java.util.TreeMap<>(m), OPS);
+        AiAnswer todo = read.apply("공급 기한 지남이 15건입니다. 아래 표는 전체 목록입니다.", Map.of("r1", ask, "r2", TODO));
+        assertThat(todo.tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(4));
+        AiAnswer unclear = read.apply("확인할 것이 있습니다. 아래 표는 전체 목록입니다.", Map.of("r1", ask, "r2", TODO));
+        assertThat(unclear.tables()).isEmpty();
+        assertThat(unclear.text()).doesNotContain("표");
+        Outcome one = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("order", 1, "code", "공급 기한 지남", "count", 15)), Map.of(), Map.of(), 1, false);
+        assertThat(read.apply("아래 표를 보세요.", Map.of("r1", one)).tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(1));
+        Outcome none = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(), Map.of(), Map.of(), 0, false);
+        AiAnswer empty = read.apply("아래 표를 보세요.", Map.of("r1", none));
+        assertThat(empty.tables()).isEmpty();
+        assertThat(empty.text()).isEqualTo("조회한 조건에 맞는 것이 없습니다.");
+        AiAnswer alias = AiAnswerReader.readRows("{\"text\":\"\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"사이즈\"],\"rows\":[0]}]}", Map.of("r1", new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("color", "Yellow", "size", "S240")), Map.of(), Map.of(), 1, false)),
+                new Rules(List.of(), Map.of("color", "컬러", "size", "사이즈"), Map.of(), Map.of(), true).forMeeting(), "글");
+        assertThat(alias.tables().getFirst().columns()).as("칸을 이름표로 적은 회의의 표에도 색을 넣는다").containsExactly("컬러", "사이즈");
+    }
+
+    @Test
+    @DisplayName("답이 매긴 순위를 사람이 질문에 적은 수라고 하지 않는다. 질문에 적힌 순위는 그대로 본다")
+    void rankIsNotEchoed() {
+        AiAnswer a = AiAnswerReader.read("{\"text\":\"2위는 환불 기한 오늘까지로 7건입니다.\"}", "12월 2일에 급한 일은?", Map.of("r1", new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("code", "공급 기한 지남", "count", 15), Map.of("code", "환불 기한 오늘까지", "count", 7)), Map.of(), Map.of(), 9, false)), OPS);
+        assertThat(a.text()).doesNotContain("질문에 적힌");
+    }
+
+    @Test
+    @DisplayName("사이즈를 고른 표에 색이 빠지면 서버가 넣는다")
+    void colorBesideSize() {
+        Outcome s = new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("name", "Slipper Mules In Black", "color", "Yellow and Multi", "size", "S240", "soldQty", 9)), Map.of(), Map.of(), 1, false);
+        Rules r = new Rules(List.of(), Map.of("name", "상품", "color", "컬러", "size", "사이즈"), Map.of(), Map.of(), true);
+        assertThat(AiAnswerReader.read("{\"text\":\"한 옵션입니다.\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"name\",\"size\"],\"rows\":[0]}]}", "", Map.of("r1", s), r).tables().getFirst().columns()).containsExactly("상품", "컬러", "사이즈");
+    }
+
+    @Test
+    @DisplayName("오늘 할 일의 여러 줄을 차례로 옮긴 문장은 남는다")
+    void todoSentences() {
+        List<String> gone = new java.util.ArrayList<>();
+        for (String t : List.of("2위는 오늘까지인 환불 2건입니다.", "3위는 처리하지 않은 결제 예외 3건으로, 돈이 묶여 있습니다.", "4위는 출고 보류 4건입니다.", "4위는 출고가 막혀 있는 건으로 4건입니다.", "3위는 결제 예외 미처리로 3건입니다(돈이 묶여 있음).", "2위는 환불 기한이 오늘까지인 건으로 2건입니다(오늘까지)."))
+            if (!t.equals(AiAnswerReader.read("{\"text\":\"" + t + "\"}", "급한 일은?", Map.of("r1", TODO), OPS).text())) gone.add(t);
+        assertThat(gone).isEmpty();
+    }
+
     @Test
     @DisplayName("단위가 붙은 큰 수에만 쉼표를 넣는다: 연도, 주문번호, 품번, 이미 쉼표가 있는 수는 그대로")
     void commas() {
@@ -74,7 +150,7 @@ class AiAnswerReaderTest {
         assertThat(a.tables().getFirst().rows()).containsExactly(List.of("20261202-EF34GH", "2026-12-26"), List.of("20261201-AB12CD", "2026-12-24"));
         assertThat(a.tables().getFirst().title()).isEqualTo("지난 주문 2건");
         assertThat(a.links()).as("재고 메뉴 권한이 없고, 없는 화면은 뺀다").extracting(l -> l.path()).containsExactly("/orders/supply-deadlines");
-        assertThat(a.sources()).extracting(s -> s.readAt()).containsExactly("2026-12-27T10:00");
+        assertThat(a.sources()).as("표로 고르지 않은 조회(r2)도 출처에 남는다 (12-27 실제 답: 출처가 비었다)").extracting(s -> s.label(), s -> s.readAt()).containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("공급 기한", "2026-12-27T10:00"), org.assertj.core.groups.Tuple.tuple("find_products", "2026-12-27T10:00"));
         assertThat(a.missingParts()).isEmpty();
     }
 
@@ -199,7 +275,7 @@ class AiAnswerReaderTest {
         Outcome o = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("cm", 58, "heightCm", 188, "a", 96, "b", 175)), Map.of(), Map.of(), 1, false);
         java.util.function.Function<String, AiAnswer> r = s -> AiAnswerReader.read("{\"text\":\"" + s + "\"}", "", Map.of("r1", o), general);
         for (String s : List.of("Choose size M.", "Take the M.", "We suggest M.", "Pick a medium.", "Order one size up.", "Size up for a looser look.", "Take your usual size.", "It runs true to size.", "M fits most people.", "M should be fine for you.",
-                "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s)).as(s).isNull();
-        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s)).as(s).isNotNull();
+                "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s).text()).as(s).doesNotContain(s).startsWith("No fit is listed");   // 버린 자리는 서버가 상품 자료로 쓴다 (SizeFactsTest)
+        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s).text()).as(s).isEqualTo(s);
     }
 }

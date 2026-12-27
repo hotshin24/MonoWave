@@ -84,8 +84,12 @@
         SELECT v.AI_AGENT_CD AS agentCd, <include refid="usage"/> FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/> GROUP BY v.AI_AGENT_CD
     </select>
 
+    <!-- 실패 까닭. 비용의 문이 이 서비스의 몫만 막은 것(423)은 업체 오류로 저장되므로 읽을 때 나눈다: AI 실행 관제(OpsMapper의 failure)와 같은 규칙이라야 두 화면의 까닭이 같다 -->
+    <sql id="failure">CASE WHEN o.FAILURE_REASON_CD IN ('MODEL_ERROR', 'INTERNAL') AND EXISTS (SELECT 1 FROM SYS_AI_RUN sr JOIN SYS_AI_MODEL_CALL sm ON sm.AI_RUN_ID = sr.AI_RUN_ID
+               WHERE (sr.AI_RUN_ID = o.AI_RUN_ID OR sr.PARENT_AI_RUN_ID = o.AI_RUN_ID) AND sm.VENDOR_RESULT_CODE_RAW_VAL LIKE '423%') THEN 'SERVICE_LIMIT' ELSE o.FAILURE_REASON_CD END</sql>
+
     <select id="countFailures" resultType="java.util.LinkedHashMap">
-        SELECT CASE WHEN o.FAILURE_REASON_CD = 'TIMEOUT' AND o.STARTED_AT IS NULL THEN 'QUEUE_TIMEOUT' ELSE o.FAILURE_REASON_CD END AS code, COUNT(*) AS cnt
+        SELECT CASE WHEN o.FAILURE_REASON_CD = 'TIMEOUT' AND o.STARTED_AT IS NULL THEN 'QUEUE_TIMEOUT' ELSE <include refid="failure"/> END AS code, COUNT(*) AS cnt
           FROM SYS_AI_RUN o WHERE o.AI_RUN_STATUS_CD = 'FAILED' AND <include refid="ownerWhere"/> GROUP BY code ORDER BY cnt DESC, code
     </select>
 
@@ -96,7 +100,7 @@
     <select id="findRunList" resultType="java.util.LinkedHashMap">
         SELECT p.*, (SELECT COUNT(*) FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.AI_RUN_ID = p.id OR r.PARENT_AI_RUN_ID = p.id AND r.EXPECTED_COST_AMT = 0) AS toolCallCnt,
                <include refid="usage"/>
-          FROM (SELECT o.AI_RUN_ID AS id, o.RUN_NO AS runNo, v.AI_AGENT_CD AS agentCd, o.AI_BUDGET_TYPE_CD AS budgetCd, o.AI_RUN_STATUS_CD AS status, o.FAILURE_REASON_CD AS failureCd, o.STARTED_AT AS startedAt,
+          FROM (SELECT o.AI_RUN_ID AS id, o.RUN_NO AS runNo, v.AI_AGENT_CD AS agentCd, o.AI_BUDGET_TYPE_CD AS budgetCd, o.AI_RUN_STATUS_CD AS status, <include refid="failure"/> AS failureCd, o.STARTED_AT AS startedAt,
                        v.MODEL_VENDOR_CD AS vendorCd, v.MODEL_NM AS modelNm, o.ACCEPTED_AT AS acceptedAt, o.ENDED_AT AS finishedAt, CASE WHEN o.ENDED_AT IS NULL THEN o.EXPECTED_COST_AMT ELSE 0 END AS expected
                   FROM <include refid="owners"/> WHERE <include refid="runFilter"/> ORDER BY o.ACCEPTED_AT DESC, o.AI_RUN_ID DESC LIMIT #{size} OFFSET #{offset}) p
           LEFT JOIN SYS_AI_RUN r ON r.AI_RUN_ID = p.id OR r.PARENT_AI_RUN_ID = p.id AND r.EXPECTED_COST_AMT = 0

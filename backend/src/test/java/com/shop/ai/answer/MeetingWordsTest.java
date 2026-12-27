@@ -38,17 +38,27 @@ class MeetingWordsTest {
         assertThat(text(out("sales_stat", row("netSales", 1_234_000L, "orderCnt", 12, "canceled", 50_000, "netSalesDiff", -200_000L, "netSalesDiffRt", "-13.9", "bestDate", "2026-12-24", "bestNetSales", 500_000), cond, 2, List.of(row("date", "2026-12-24"), row("date", "2026-12-25")))))
                 .isEqualTo("12월 19일~25일 순매출은 1,234,000원, 결제된 주문은 12건입니다. 이 기간의 취소·환불은 50,000원입니다. 앞 기간보다 순매출이 200,000원(13.9%) 적습니다. 순매출이 가장 높았던 날은 12월 24일(500,000원)입니다.");
         assertThat(text(out("sales_stat", row("netSales", 0, "orderCnt", 0), cond, 1, List.of(row("date", "2026-12-24"))))).isEqualTo("12월 19일~25일에는 집계된 매출이 없습니다.");
+        // 순매출과 결제 금액의 방향이 다르면 그 까닭까지 말한다
+        Function<long[], String> moved = v -> text(out("sales_stat", row("netSales", 1000L, "orderCnt", 3, "netSalesDiff", v[0], "orderPart", v[1], "perOrderPart", v[2], "cancelPart", v[3]), cond, 1, List.of(row("date", "2026-12-24"))));
+        assertThat(moved.apply(new long[]{600, -700, -400, 1700})).endsWith("앞 기간보다 순매출이 600원 많습니다. 다만 결제 금액은 1,100원 적고, 취소·환불은 1,700원 적습니다. 더 팔아서가 아니라 취소·환불이 줄어서 순매출이 많습니다.");
+        assertThat(moved.apply(new long[]{-600, 1000, 100, -1700})).endsWith("다만 결제 금액은 1,100원 많고, 취소·환불은 1,700원 많습니다. 덜 팔아서가 아니라 취소·환불이 늘어서 순매출이 적습니다.");
+        assertThat(moved.apply(new long[]{600, 700, 100, -200})).endsWith("앞 기간보다 순매출이 600원 많습니다. 결제 금액은 800원 많고, 취소·환불은 200원 많습니다.");
     }
 
     @Test
     @DisplayName("상품 순위와 재고: 세는 말은 상품의 분류를 따르고, 재고는 모든 옵션의 수와 가장 적은 옵션의 수를 함께 쓴다")
     void unitsAndStock() {
         assertThat(text(out("product_stat", row("soldQty", 30), row("from", "2026-12-25", "to", "2026-12-25", "groupBy", "상품"), 7, List.of(row("rank", 1, "name", "Loafer", "styleNo", "MW26FWSB103", "soldQty", 20, "salesAmt", 2_000_000)))))
-                .isEqualTo("12월 25일 판매 금액이 가장 큰 상품은 Loafer(MW26FWSB103)입니다. 20켤레, 2,000,000원어치가 팔렸습니다. 팔린 상품은 모두 7개입니다.");
+                .isEqualTo("12월 25일 판매 금액이 가장 큰 상품은 Loafer(MW26FWSB103)입니다. 모든 컬러를 더해 20켤레, 2,000,000원어치가 팔렸습니다. 팔린 상품은 모두 7개입니다.");
         List<Map<String, Object>> l = List.of(row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "M", "orderableQty", 1), row("warehouse", "부산", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "M", "orderableQty", 2),
                 row("warehouse", "이천", "styleNo", "MW26FWCT001", "styleNm", "Wool Coat", "color", "Black", "size", "L", "orderableQty", 60));
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).isEqualTo("Wool Coat(MW26FWCT001)의 주문 가능 재고는 모든 옵션을 더해 63장입니다. 가장 적은 옵션은 Black / M로 3장 남아 있습니다.");
         assertThat(text(out("stock_search", row("orderableQty", 63), row(), 3, l))).doesNotContain("부족");
+        assertThat(text(new Outcome("stock_search", null, Map.of("styleNo", "MW26FWCT001"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), l, row("orderableQty", 481), row("styleNo", "MW26FWCT001"), 72, true)))
+                .as("한 상품의 합계를 전체 재고로 읽지 않게, 일부만 읽었어도 품번을 붙인다").contains("(MW26FWCT001) 한 상품의", "481장");
+        // 한 번이라도 팔 수 있던 것만 센 수라 "재고가 없는 옵션 전체"가 아니다
+        assertThat(text(new Outcome("stock_search", null, Map.of("soldOut", "Y"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), l, row("orderableQty", 0), row(), 1275, true)))
+                .contains("팔다가 재고가 떨어진 옵션은 1,275건").doesNotContain("재고가 없는", "품절");
         assertThat(List.of(MeetingWords.unit("SHOES"), MeetingWords.unit("OUTER"), MeetingWords.unit("BAG"), MeetingWords.unit(null))).containsExactly("켤레", "장", "개", "개");
     }
 
@@ -90,6 +100,7 @@ class MeetingWordsTest {
         for (int n : List.of(0, 3)) assertThat(key(new Outcome("price_requests", null, Map.of("approval", "PENDING"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), n == 0 ? List.of() : List.of(row("requestNo", "PCR-20261226-001")), row(), row(), n, false)))
                 .isEqualTo(n == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 3건 있습니다.");
         assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 9, 7, 0, 2, "2026-12-26T09:00"))).isEqualTo("오늘의 검사 작업 9개 가운데 7개가 끝났고, 찾은 위반은 0건입니다. 확인하지 못한 검사가 2개 있습니다.");
+        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-27T19:55"))).as("끝난 검사가 없으면 0건이라고 하지 않는다").isEqualTo("오늘의 검사 작업 8개 가운데 끝난 것이 없어, 위반이 있는지 아직 확인하지 못했습니다.").doesNotContain("0건");
     }
 
     @Test
@@ -128,7 +139,7 @@ class MeetingWordsTest {
         assertThat(text(out("selling_short", row(), row("from", "2026-12-14", "to", "2026-12-20"), 903, List.of(row("styleNo", "A1", "color", "Indigo", "size", "W30", "soldQty", 15, "orderableQty", 11), row("styleNo", "A2", "color", "Forest Green", "size", "M", "soldQty", 11, "orderableQty", 0)))))
                 .contains("A1 Indigo / W30", "하나도 남지 않은 것 가운데 가장 많이 팔린 것은 A2 Forest Green / M로, 11");
         assertThat(text(out("batch_runs", row(), row("status", "실패", "checksOnly", "전체"), 3, List.of(row("jobNm", "결제 만료", "status", "실패"), row("jobNm", "결제 만료", "status", "실패"), row("jobNm", "알림", "status", "실패"))))).contains("3번입니다. 작업은 2가지입니다.");
-        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-27T19:55"))).contains("끝난 것이 없어", "아직 모릅니다").doesNotContain("0건");
+        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-27T19:55"))).contains("끝난 것이 없어", "아직 확인하지 못했습니다").doesNotContain("0건");
     }
 
     @Test
@@ -185,10 +196,10 @@ class MeetingWordsTest {
     @Test
     @DisplayName("할 일을 일부만 읽었으면 카드와 종합 모두 읽지 못한 항목을 말하고, 남은 건이 없다고 끝내지 않는다 ")
     void todoPartlyRead() {
-        Outcome some = out("today_todo", row("unread", "출고 보류, 결제 대기"), row(), 2, List.of(row("order", 1, "code", "공급 기한 지남", "count", 3), row("order", null, "code", "환불 기한 오늘까지", "count", 0)));
+        Outcome some = out("today_todo", row("unread", "출고 보류, 결제 대기"), row(), 2, List.of(row("order", 1, "code", "공급 기한 지남", "count", 3), row("order", null, "code", "환불 기한이 오늘이거나 지남", "count", 0)));
         String said = "오늘 처리할 일이 남은 항목은 1가지입니다. 가장 먼저 볼 것은 공급 기한 지남 3건입니다. 이번에 읽지 못한 항목: 출고 보류, 결제 대기. 건수는 모릅니다.";
         assertThat(text(some)).isEqualTo(said);
         assertThat(MeetingWords.key(List.of(some), GOODS)).contains("이번에 읽지 못한 항목: 출고 보류, 결제 대기");
-        assertThat(text(out("today_todo", row("unread", "출고 보류"), row(), 1, List.of(row("order", null, "code", "환불 기한 오늘까지", "count", 0))))).isEqualTo("조회한 할 일 1가지에 남은 건이 없습니다. 이번에 읽지 못한 항목: 출고 보류. 건수는 모릅니다.");
+        assertThat(text(out("today_todo", row("unread", "출고 보류"), row(), 1, List.of(row("order", null, "code", "환불 기한이 오늘이거나 지남", "count", 0))))).isEqualTo("조회한 할 일 1가지에 남은 건이 없습니다. 이번에 읽지 못한 항목: 출고 보류. 건수는 모릅니다.");
     }
 }

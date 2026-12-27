@@ -251,11 +251,20 @@ public class IntegrityService {
 
     private static Long number(JsonNode n, String key) { return n.path(key).isNumber() ? n.path(key).asLong() : null; }
 
+    /**
+     * 일부만 실패한 실행에서 이 규칙은 돌리지도 않았는가: 실패한 규칙의 이름이 모두 남아 있는데 그 가운데 없다. 그 실행 뒤에 새로 만든 규칙이 그렇다. 이름이 다 남지 않았으면 모르므로 실패로 둔다
+     */
+    private static boolean notTried(CheckJob j, String ruleCd) {
+        if (!"PARTIALLY_FAILED".equals(j.batchRunStatusCd) || j.failedItemJson == null || j.failureCnt <= 0) return false;
+        JsonNode failed = JSON.readTree(j.failedItemJson);
+        return failed.isArray() && failed.size() == j.failureCnt && failed.valueStream().map(n -> n.path("key").asString("")).allMatch(k -> k.startsWith("RULE:") && !k.equals("RULE:" + ruleCd));
+    }
+
     private Rule rule(CheckJob j, Guide g, Found f) {
         Why why = null;
         if (j == null || j.batchRunId == null) why = Why.NEVER_RUN;
         else if (f != null && f.incomplete()) why = Why.INCOMPLETE;
-        else if ((f == null || !f.last()) && !"SUCCEEDED".equals(j.batchRunStatusCd)) why = Why.RUN_FAILED;   // 앞선 성공 결과는 지우지 않고 함께 보인다
+        else if ((f == null || !f.last()) && !"SUCCEEDED".equals(j.batchRunStatusCd)) why = f == null && notTried(j, g.ruleCd()) ? Why.RULE_NOT_RUN : Why.RUN_FAILED;   // 앞선 성공 결과는 지우지 않고 함께 보인다
         else if (f == null || !f.last()) why = Why.RULE_NOT_RUN;
         else if (outdated(j, f.startedAt())) why = Why.OUTDATED;
         Status s = why == null ? Status.NORMAL : Status.UNVERIFIED;

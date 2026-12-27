@@ -167,11 +167,16 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     public SearchState sort(Sort s) { return new SearchState(conditions, shown, last, excluded, s, waived); }
 
+    /** 모델에 줄 값. 1억 원대의 수는 휴대폰 번호로 읽히므로 자리마다 쉼표를 넣는다 */
+    public static String sent(String value) {
+        return value.matches("1[0-9]{8}") ? value.substring(0, 3) + "," + value.substring(3, 6) + "," + value.substring(6) : value;
+    }
+
     /** 모델에 줄 한 줄. 앞 대화 3개에서 밀려난 뒤에도 조건과 차례를 알게 한다. 이름과 글은 넣지 않는다 */
     public String describe() {
         if (conditions.isEmpty() && last.isEmpty() && excluded.isEmpty()) return "";
         List<String> part = new ArrayList<>();
-        if (!conditions.isEmpty()) part.add("Current filters: " + String.join(", ", conditions.stream().map(c -> c.kind + "=" + c.value + (c.must ? "" : " (preferred)")).toList()));
+        if (!conditions.isEmpty()) part.add("Current filters: " + String.join(", ", conditions.stream().map(c -> c.kind + "=" + sent(c.value) + (c.must ? "" : " (preferred)")).toList()));
         if (!last.isEmpty()) part.add("Products on screen in order: " + String.join(", ", java.util.stream.IntStream.range(0, last.size()).mapToObj(i -> (i + 1) + ") " + last.get(i)).toList()));
         if (!excluded.isEmpty()) part.add("Not wanted: " + String.join(", ", excluded));
         return "[" + String.join(". ", part) + "]";

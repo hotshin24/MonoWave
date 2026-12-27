@@ -152,6 +152,7 @@ class ProductFinderSentDbTest {
         vendor.replies.addAll(List.of(replies));
         String no = (String) accept(me, channel, conv, question).get("runNo");
         AiHostileBase.waitUntil(() -> runs.get(me, no).get("finishedAt") != null && engine.load().runs() == 0);
+        for (String b : vendor.bodies) assertThat(GateRule.inBody(b)).as("비용의 문을 지난다").isEmpty();
         return runs.get(me, no);
     }
 
@@ -297,6 +298,58 @@ class ProductFinderSentDbTest {
             assertThat(sent()).as("같은 화면에서는 이어진다").contains("[앞선 답에 보인 상품] 1) " + COAT);
         } finally {
             jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y', APP_EXPOSURE_YN='Y' WHERE STYLE_NO=?", COAT);
+        }
+    }
+
+    @Test
+    @DisplayName("1억 원을 말한 질문과 그 뒤의 질문도 비용의 문을 지난다")
+    void hundredMillion() {
+        Map<String, Object> r = ask(SalesChannel.PC, null, "1억 원 이하 코트 보여 줘", vendor.tools("find_products", Map.of("maxPrice", 100_000_000)), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.getLast()).contains("100,000,000");
+        ask(SalesChannel.PC, (String) r.get("conversationNo"), "검은색으로", vendor.tools("find_products", Map.of("colors", "BLACK")), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.get(2)).contains("MAX_PRICE=100,000,000");
+    }
+
+    @Test
+    @DisplayName("답을 준 뒤 같은 화면에서 숨긴 상품은 이어 물어도 품번과 이름이 다시 나가지 않는다. 차례는 남고, 다시 보이면 전처럼 나간다")
+    void hiddenAfterTheAnswer() {
+        String conv = (String) ask(SalesChannel.PC, null, "겉옷이나 니트 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}")).get("conversationNo");
+        String name = jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_NO=?", String.class, COAT);
+        assertThat(sent()).contains(COAT, name);
+        jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N' WHERE STYLE_NO=?", COAT);
+        try {
+            vendor.bodies.clear();
+            ask(SalesChannel.PC, conv, "더 싼 것도 보여 줘", vendor.tools("find_products", Map.of("sort", "PRICE_ASC")), vendor.text("{\"text\":\"골랐어요.\"}"));
+            assertThat(vendor.bodies).hasSize(2);
+            assertThat(sent()).doesNotContain(COAT, name).contains(") (no longer shown)");
+            log("답을 준 뒤 숨긴 상품");
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='Y' WHERE STYLE_NO=?", COAT);
+        }
+        vendor.bodies.clear();
+        ask(SalesChannel.PC, conv, "처음 것 다시 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.getFirst()).contains(COAT).doesNotContain("(no longer shown)");
+    }
+
+    @Test
+    @DisplayName("한 화면에서 어떤 분류의 상품을 모두 숨기면 그 화면의 질문에는 그 분류 이름도 나가지 않고, 다른 화면의 질문에는 나간다")
+    void categoryOfThisScreen() {
+        String outer = "STYLE_ID IN (SELECT * FROM (SELECT s.STYLE_ID FROM PRD_STYLE s JOIN PRD_CATEGORY c USING (CATEGORY_ID) WHERE c.CATEGORY_PATH_KEY_VAL='OUTER' OR c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/%') x)";
+        List<Long> shown = jdbc.queryForList("SELECT STYLE_ID FROM PRD_STYLE WHERE MOBILE_WEB_EXPOSURE_YN='Y' AND " + outer, Long.class);
+        assertThat(shown).isNotEmpty();
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='N' WHERE " + outer);
+        try {
+            for (SalesChannel ch : SalesChannel.values()) {
+                vendor.bodies.clear();
+                ask(ch, null, "입을 만한 것 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+                String first = JSON.readTree(vendor.bodies.getFirst()).at("/messages/0/content").toString();
+                assertThat(first).as(ch + " 분류 목록이 있다").contains("[Categories: ", "TOP/KNIT Knitwear");
+                if (ch == SalesChannel.MOBILE_WEB) assertThat(first).doesNotContain("OUTER", "Coat");
+                else assertThat(first).as(ch.name()).contains("OUTER/COAT Coat");
+                log("모바일에서 겉옷을 모두 숨김, 물은 화면 " + ch);
+            }
+        } finally {
+            for (long id : shown) jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_ID=?", id);
         }
     }
 

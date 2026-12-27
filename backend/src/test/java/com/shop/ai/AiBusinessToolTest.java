@@ -340,6 +340,16 @@ class AiBusinessToolTest {
                 .containsEntry("orderPart", -1_500_000L).containsEntry("perOrderPart", 340_000L).containsEntry("cancelPart", -400_000L);
         assertThat((List<Map<String, Object>>) r.summary().get("channels")).hasSize(2).anySatisfy(c -> assertThat(c).containsEntry("netSales", 0L).containsEntry("previousNetSales", 3_000_000L).containsEntry("netSalesDiff", -3_000_000L));
         assertThat(cond(r)).doesNotContainKey("compareNote");
+        // 덜 팔았는데 환불이 줄어 순매출이 는 것을 더 판 것으로 읽지 않게 알린다. 거꾸로도 같다
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 6_000_000, 20, 4_000_000)));
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 늘었지만 결제 금액은 줄었다");
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 8_500_000, 20, 0)));
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y")).get("compareNote").toString()).contains("순매출은 줄었지만 결제 금액은 늘었다");
+        // 만든 자료의 경계가 두 기간 사이에 있으면 견준 기간까지 넣어 묻고, 받은 안내를 그대로 준다. 없으면 붙이지 않는다
+        assertThat(cond(r)).doesNotContainKey("dataNote");
+        when(stats.dataNote(day("2026-11-22"), day("2026-12-05"))).thenReturn("경계 안내");
+        assertThat(cond(run(stat(500), "sales_stat", "compare", "Y"))).containsEntry("dataNote", "경계 안내");
+        assertThat(cond(run(stat(500), "sales_stat"))).doesNotContainKey("dataNote");
         // 앞 기간에 주문이 없으면 몫을 만들지 않는다
         when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7));
         Rows zero = run(stat(500), "sales_stat", "compare", "Y");
@@ -353,7 +363,7 @@ class AiBusinessToolTest {
         Map<String, Long> counts = new java.util.LinkedHashMap<>();
         for (String[] x : new String[][]{{"ORDER_SHIPPED", "9"}, {"PRICE_APPROVAL", "1"}, {"NEW_BOX", "4"}, {"SHIPMENT_HOLD", "2"}, {"REFUND_DUE", "0"}, {"SUPPLY_OVERDUE", "3"}, {"PAYMENT_EXCEPTION", "5"}}) counts.put(x[0], Long.valueOf(x[1]));
         List<Map<String, Object>> r = AgentRules.urgent(counts);
-        assertThat(r).extracting(m -> m.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "출고 보류", "가격 결재 대기", "배송 중", "NEW_BOX", "환불 기한 오늘까지");
+        assertThat(r).extracting(m -> m.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "출고 보류", "가격 결재 대기", "배송 중", "NEW_BOX", "환불 기한이 오늘이거나 지남");
         assertThat(r).extracting(m -> m.get("order")).containsExactly(1, 2, 3, 4, 5, 6, null);
         assertThat(r.getFirst()).containsEntry("urgency", "법정 기한이 지남").containsEntry("count", 3L);
         assertUnits(new Rows(r, r.size(), row()));
@@ -532,10 +542,20 @@ class AiBusinessToolTest {
         Map<String, Object> both = run(stat(500), "product_stat").summary();
         assertThat(((Map<?, ?>) both.get("topByQty")).get("styleNo")).isEqualTo("MW26FWCT002");
         assertThat(((Map<?, ?>) both.get("topBySales")).get("styleNo")).isEqualTo("MW26FWCT001");
+        assertThat(cond(run(stat(500), "product_stat")).get("note").toString()).contains("모든 컬러와 사이즈를 더한");
+        assertThat(cond(run(stat(500), "product_stat", "groupBy", "BRAND")).get("note").toString()).doesNotContain("컬러");
         Rows cut = run(stat(3), "product_stat");
         assertThat(cut.summary()).doesNotContainKeys("topByQty", "topBySales");
         assertThat(cond(cut).get("note").toString()).contains("3개까지만 읽었다");
         assertThat(order(run(stat(500), "product_stat", "sortBy", "QTY"))).containsExactly("MW26FWCT002", "MW26FWCT001", "MW26FWCT003");
+        // 두 기준의 순위가 다른 것은 서버가 모두 적는다: 판매 9, 5, 4 / 뺀 뒤 7, 4, 0은 순위가 같다
+        assertThat(cond(run(stat(500), "product_stat", "sortBy", "QTY")).get("rankNote").toString()).contains("순위가 다른 것은 없다");
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 20, 9000, 0, 0), goods(2, 10, 8000, 3, 0), goods(3, 9, 7000, 0, 0), goods(4, 6, 6000, 1, 1), goods(5, 5, 5000, 0, 0), goods(6, 3, 100, 0, 0)));
+        for (String way : List.of("QTY", "NET_QTY")) assertThat(cond(run(stat(500), "product_stat", "sortBy", way)).get("rankNote").toString()).contains("순위가 다른 것은 4개이고 이것이 전부다")
+                .contains("상품2(MW26FWCT002) 2위에서 3위", "상품3(MW26FWCT003) 3위에서 2위", "상품4(MW26FWCT004) 4위에서 5위", "상품5(MW26FWCT005) 5위에서 4위").doesNotContain("상품1", "상품6");
+        assertThat(cond(run(stat(500), "product_stat", "sortBy", "QTY", "limit", 1)).get("rankNote").toString()).contains("순위가 다른 것은 없다");
+        assertThat(cond(run(stat(500), "product_stat"))).doesNotContainKey("rankNote");
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0), goods(3, 4, 3000, 0, 4)));
         Rows back = run(stat(500), "product_stat", "sortBy", "RETURN");
         assertThat(order(back)).containsExactly("MW26FWCT003", "MW26FWCT001");
         assertThat(back.rows().getFirst()).containsEntry("returnedRt", new BigDecimal("100.0")).doesNotContainKey("rank");

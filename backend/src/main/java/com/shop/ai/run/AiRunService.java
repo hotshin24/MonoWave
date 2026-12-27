@@ -432,7 +432,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def, subject instanceof AiSubject.Admin), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def, subject instanceof AiSubject.Admin, channel), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -608,17 +608,33 @@ public class AiRunService {
     }
 
     /** 보안 분석의 질문에는 사람의 이름이나 로그인 아이디가 들기 쉽다. 저장한 질문은 그대로 두고 모델에 가는 글에서만 가린다 */
-    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
-        String s = written(now, c, before, turn, def, admin);
+    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin, SalesChannel channel) {
+        String s = written(now, c, before, turn, def, admin, channel);
         return def.code().equals(com.shop.ai.agent.AiCatalog.SECURITY) ? AiPersonText.hide(s, mapper.findAdminNames()) : s;
     }
 
-    private String written(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
+    private static final java.util.regex.Pattern STYLE_IN_TEXT = java.util.regex.Pattern.compile("\\b(?=[A-Z]*\\d)[A-Z][A-Z0-9]{7,11}\\b");
+    private static final String GONE = "(no longer shown)";
+
+    /** 글에 든 품번 가운데 지금 물은 화면에서 보이지 않는 것. 앞의 답을 준 뒤에 숨긴 상품을 모델에 다시 주지 않는다 */
+    private java.util.Set<String> hidden(SalesChannel channel, String texts) {
+        java.util.Set<String> out = STYLE_IN_TEXT.matcher(texts).results().map(java.util.regex.MatchResult::group).collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+        products.cards(channel, List.copyOf(out)).forEach(p -> out.remove(p.styleNo));
+        return out;
+    }
+
+    private String written(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin, SalesChannel channel) {
         if (def.noFreeText() && !garmentOnly(def, turn.asked().text())) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");   // 보내기 바로 앞에서 한 번 더
         if (def.noFreeText() && before.isEmpty()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
         java.util.Collections.reverse(old);
+        java.util.Set<String> gone = java.util.Set.of();
+        if (!admin) {
+            StringBuilder all = new StringBuilder(turn.note()).append(' ').append(text(c.targetNo())).append(' ').append(turn.pending() == null ? "" : turn.pending().styleNo());
+            for (Run r : old) all.append(' ').append(cipher.decryptToString(r.answerEnc)).append(' ').append(cipher.decryptToString(r.questionEnc));
+            gone = hidden(channel, all.toString());
+        }
         for (Run r : old) {
             JsonNode answer = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc));
             if (def.meeting()) {
@@ -626,7 +642,11 @@ public class AiRunService {
                 continue;
             }
             String a = def.voice() && props.voiceServerText() ? "" : answer.path("text").asString("");
-            b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
+            String q = AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel(), saved = answer.toString();
+            // 글에는 품번 없이 상품 이름이 들어 있을 수 있어, 숨긴 상품을 말한 답과 고른 상품의 이름표는 통째로 뺀다
+            if (gone.stream().anyMatch(saved::contains)) a = GONE;
+            if (gone.stream().anyMatch(q::contains)) q = GONE;
+            b.append("[앞선 질문] ").append(q).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
             if (admin) b.append(condition(mapper.findLastCondition(r.aiRunId)));
             // "두 번째 거"를 알아듣게 보여 준 차례대로
             StringBuilder shown = new StringBuilder();
@@ -639,7 +659,9 @@ public class AiRunService {
         b.append("[지금 ").append(NOW.format(now)).append(" KST");
         if (c.screenCd() != null) b.append(", 화면 ").append(c.screenCd());
         if (c.targetNo() != null) b.append(' ').append(c.targetNo());
-        return b.append("]\n").append(turn.note().isBlank() ? "" : turn.note().strip() + "\n").append(turn.asked().forModel()).toString();
+        String told = b.append("]\n").append(turn.note().isBlank() ? "" : turn.note().strip() + "\n").toString();
+        for (String no : gone) told = told.replace(no, GONE);   // 차례("두 번째 거")는 그대로 둔다
+        return told + turn.asked().forModel();
     }
 
     public Map<String, Object> get(AiSubject subject, String runNo) {
@@ -738,6 +760,12 @@ public class AiRunService {
         return m;
     }
 
+    /** 순번을 붙인다. 다시 부른 도우미는 같은 코드로 두 줄이라 코드로는 가를 수 없다 */
+    private static Map<String, Object> numbered(Run c, Map<String, Object> m) {
+        m.put("childSn", c.childSn);
+        return m;
+    }
+
     /** 회의실의 부분별 상태와 답. 저장하지 않고 볼 때 자식 행에서 읽는다(도는 중에도). 지금 그 부분을 볼 권한이 없으면 내용은 주지 않는다 */
     List<Map<String, Object>> children(AiSubject.Admin me, long parentId, LocalDateTime acceptedAt) {
         java.util.Collection<String> mine = authz.permissions(me.adminUserId());
@@ -749,14 +777,14 @@ public class AiRunService {
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
             if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
-                out.add(child(d.code(), d.name(), c.failureReasonCd));
+                out.add(numbered(c, child(d.code(), d.name(), c.failureReasonCd)));
                 continue;
             }
             if (d == null || !allowed(me, d) || !viewer.canSee(c.aiRunId, c.aiAgentCd)) {
-                out.add(child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED"));
+                out.add(numbered(c, child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED")));
                 continue;
             }
-            Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            Map<String, Object> m = numbered(c, child(d.code(), d.name(), c.aiRunStatusCd));
             m.put("reading", AiReading.of(c.aiRunStatusCd, calls.getOrDefault(c.aiRunId, List.of())));
             m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
             if (c.answerEnc != null) {
@@ -821,6 +849,7 @@ public class AiRunService {
             case "SUBJECT_REVOKED" -> "로그인이 끝났거나 권한이 바뀌어 멈췄습니다.";
             case "SERVER_STOPPED" -> "서버가 다시 시작되어 답을 끝내지 못했습니다.";
             case "SPEND_LIMIT" -> "지금은 AI 도우미를 쓸 수 없습니다.";
+            case "SERVICE_LIMIT" -> "지금은 이 도우미를 실제 AI로 더 쓸 수 없습니다. 다른 도우미는 그대로 쓸 수 있습니다.";
             default -> "답을 만들지 못했습니다. 다시 질문해 주세요.";
         };
     }

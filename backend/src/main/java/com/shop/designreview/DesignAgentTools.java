@@ -72,7 +72,7 @@ public class DesignAgentTools {
         DesignReviewProperties p = props.getIfAvailable();
         this.hidden = hidden(p == null || p.dir() == null ? null : p.dir().resolve("hidden.txt"));
         this.code = codeDir.isBlank() ? null : Path.of(codeDir).toAbsolutePath().normalize();
-        this.tools = ShopEnvironment.of(env) == ShopEnvironment.PRODUCTION || docsFile.isBlank() ? List.of() : open(Path.of(docsFile), agentTools.equals("ALL"));
+        this.tools = ShopEnvironment.of(env) == ShopEnvironment.PRODUCTION || docsFile.isBlank() ? List.of() : open(docsFile, agentTools.equals("ALL"));
     }
 
     /** 이 서버에서 도우미를 둘 수 있는가 */
@@ -81,11 +81,11 @@ public class DesignAgentTools {
     public List<AiTool> all() { return tools; }
 
      
-    private List<AiTool> open(Path docs, boolean all) {
+    private List<AiTool> open(String docsFile, boolean all) {
         List<AiTool> out = new ArrayList<>();
         try {
-            out.addAll(new DocTools(docs, MENU).all());
-        } catch (RuntimeException e) {   // 자료 하나 때문에 쇼핑몰이 뜨지 않으면 안 된다
+            out.addAll(new DocTools(approved(docsFile), MENU).all());
+        } catch (RuntimeException | IOException e) {   // 자료 하나 때문에 쇼핑몰이 뜨지 않으면 안 된다
             log.error("설계 기록 색인을 읽지 못해 설계 검토 도우미를 두지 않음: {}", e.getClass().getSimpleName());
             return List.of();
         }
@@ -98,6 +98,22 @@ public class DesignAgentTools {
         }
         log.info("설계 검토 도우미의 도구 {}", out.stream().map(AiTool::name).toList());
         return out.stream().map(this::onlySuper).toList();
+    }
+
+    /** 검사를 마친 색인인가. "파일의 자리#SHA-256"으로 적으면 지문이 다를 때 도우미를 두지 않는다. 업체로 나가는 글이라 검사 뒤에 바뀐 파일을 쓰면 안 된다 */
+    private static Path approved(String docsFile) throws IOException {
+        int at = docsFile.lastIndexOf('#');
+        Path file = Path.of(at < 0 ? docsFile : docsFile.substring(0, at));
+        if (at >= 0 && !sha256(file).equalsIgnoreCase(docsFile.substring(at + 1).strip())) throw new IllegalStateException("검사를 마친 색인이 아님");
+        return file;
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private AiTool onlySuper(AiTool t) {

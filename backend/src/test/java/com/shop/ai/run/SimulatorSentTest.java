@@ -151,7 +151,8 @@ class SimulatorSentTest {
     }
 
     /** 본문마다: 지시문과 도구는 설정과 같은 것 그대로이고, 정한 칸만 있고, 사람을 알 수 있는 값과 비밀이 없다 */
-    private void check(Object... secrets) {
+    private void check(Object... secrets) throws Exception {
+        DoorRule.passes("비용의 문의 개인정보 규칙", vendor.bodies);
         AiDefinition d = engine.definitions().get(SIM);
         List<String> people = people();
         for (JsonNode b : vendor.bodies) {
@@ -214,6 +215,48 @@ class SimulatorSentTest {
         assertThat(vendor.bodies.get(6).toString()).contains("\"is_error\":true");
         assertThat(vendor.bodies.get(7).toString()).as("앞에서 말한 원가율을 이어 쓴 것").contains("앞 대화에서 이어 쓴 가정", "원가율 35%");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE TOOL_CD = 'approve_price_change'", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("십억 단위 자료: 금액이 쉼표를 넣은 글로 나가, 전체·상품·분류와 이어 묻기의 본문이 모두 비용의 문을 지나간다")
+    void billions() throws Exception {
+        AiSubject root = login(1);
+        String day = "2026-11-12";
+        try {
+            jdbc.update("INSERT INTO SYS_STAT_DAILY_SALES (SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_ITEM_QTY, REFUND_REQUEST_COMPLETED_CNT, PRODUCT_SALES_AMT, GRADE_DISCOUNT_AMT, COUPON_DISCOUNT_AMT, PROMOTION_DISCOUNT_AMT, EMPLOYEE_DISCOUNT_AMT, PAYMENT_METHOD_DISCOUNT_AMT,"
+                    + " DELIVERY_FEE_AMT, PAID_AMT, PG_PAID_AMT, DEPOSIT_USED_AMT, POINT_USED_AMT, REFUND_TOTAL_AMT, NET_SALES_AMT, GUEST_PAID_ORDER_CNT, GUEST_NET_SALES_AMT, AGGREGATED_AT, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " VALUES (?, 'PC', 4100, 5112, 0, 1118273645, 0, 0, 0, 0, 0, 0, 1117654321, 1117654321, 0, 0, 0, 1117654321, 0, 0, NOW(6), 16, 'BATCH', 'DOOR')", day);
+            assertThat(jdbc.update("INSERT INTO PRD_SKU_SALES_DAILY_STAT (SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT, AGGREGATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " SELECT ?, k.SKU_ID, c.STYLE_ID, c.STYLE_COLOR_ID, 5112, 1018273645, NOW(6), 'BATCH', 'DOOR' FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", day, COAT)).isPositive();
+            vendor.tool("styles", Map.of("keyword", "코트"));
+            vendor.tool("simulate_product", Map.of("styleNo", COAT, "discountRt", 10));   // 12-27 화면의 첫 질문과 같은 가정
+            vendor.tool("simulate_sales", Map.of("discountRt", 10, "qtyChangeRt", 12, "targetSalesManwon", 110000));
+            vendor.tool("simulate_product", Map.of("category", "아우터", "discountRt", 10, "qtyChangeRt", 12, "costRt", 35, "discountRtB", 15, "qtyChangeRtB", 20));
+            vendor.text(END);
+            Map<String, Object> first = ask(root, null, "코트 값을 10% 내리면 매출이 어떻게 될까?");
+            vendor.tool("simulate_product", Map.of("styleNo", COAT, "discountRt", 10, "qtyChangeRt", 12, "cutAmtB", 20000, "qtyChangeRtB", 12, "costRt", 35));
+            vendor.text(END);
+            ask(root, (String) first.get("conversationNo"), "주문이 12% 늘면? 2만 원 깎는 것과 견줘 줘. 원가율은 35%");
+            print("십억 단위");
+            assertThat(vendor.bodies).hasSize(7);
+            check(first.get("conversationNo"));
+            Pattern big = Pattern.compile("^-?[1-9][0-9]{0,2}(?:,[0-9]{3}){3,}$");
+            for (String tool : List.of("simulate_sales", "simulate_product"))
+                assertThat(results().stream().filter(e -> e.getKey().equals(tool)).map(Map.Entry::getValue).toList()).as(tool).isNotEmpty().allSatisfy(v -> {
+                    assertThat(v.path("summary").path("salesAmt").asString("")).as("십억을 넘는 실제 판매 금액").matches(big);
+                    assertThat(v.path("summary").path("baseAmt").isNumber()).as("쉼표 없는 수로 나가지 않는다").isFalse();
+                });
+        } finally {
+            jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE CREATED_BY = 'DOOR'");
+            jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE CREATED_BY = 'DOOR'");
+        }
+    }
+
+    @Test
+    @DisplayName("문의 규칙을 실제로 부른다: 쉼표 없는 십억과 최대값 1억은 막히고, 쉼표가 있으면 지나간다")
+    void theDoorIsReal() throws Exception {
+        assertThat(DoorRule.caught(List.of(Map.of("messages", List.of(Map.of("role", "user", "content", "매출은 1018273645원"))), Map.of("messages", List.of(Map.of("role", "user", "content", "매출은 1,018,273,645원"))),
+                Map.of("tools", List.of(Map.of("name", "t", "input_schema", Map.of("maximum", 100_000_000))))))).containsExactly("전화번호", "", "전화번호");
     }
 
     @Test

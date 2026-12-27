@@ -96,7 +96,7 @@ export function AiRunOpsPage() {
             <Calls r={r} from={from} />
           </details>
         ))}
-        {children.length > 0 && <p className={form.small}>참여하지 않은 에이전트는 권한 또는 사용 가능한 설정이 없어 AI를 호출하지 않았습니다. 실패로 집계하지 않으며 비용도 발생하지 않습니다.</p>}
+        {children.some(absent) && <p className={form.small}>참여하지 않은 에이전트는 총괄 에이전트가 골랐지만 권한이나 사용할 수 있는 설정이 없어 부르지 못한 것입니다. AI를 호출하지 않아 비용이 없고 실패로도 세지 않습니다.</p>}
       </section>
       <section className={`${panel.card} ${page.block}`} aria-labelledby="run-info">
         <h2 id="run-info">실행 설정</h2>

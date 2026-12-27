@@ -33,7 +33,7 @@ const ops = (on: boolean) => ({ respondedAt: T(14000), enabled: true, engine: { 
   runs: { readAt: T(14000), stale: false, value: { active: on ? [run({ runNo: "A1", agentCd: "PRODUCT_FINDER", status: "RUNNING", endedAt: null, fake: true }), run({ runNo: "A2", agentCd: "PRICE_REVIEW", status: "ACCEPTED", startedAt: null, endedAt: null, fake: true })] : [], ended: on ? [run({})] : [] } },
   today: { readAt: T(14000), stale: false, value: { statuses: [], notJoined: [], calls: { modelCallCnt: 0, retryCnt: 0, failedCallCnt: 0, inputTokens: 0, outputTokens: 0, maxPermitWaitMs: null }, limitUsd: 1, settledUsd: 0, reservedUsd: 0, remainingUsd: 1 } } });
 const st = (agentCd: string, reasons: string[] = [], worksInMeeting: boolean | null = null) => ({ agentCd, use: "ADMIN", agentVer: 3, useStartedAt: null, running: reasons.length === 0, reasons, worksInMeeting, fake: true });
-const services = { readAt: T(14000), modelMode: "FAKE", services: [st("PRODUCT_FINDER"), st("IMAGE_PRODUCT_FINDER"), st("SIZE_HELPER", ["HIDDEN"]), st("STYLIST", ["HIDDEN"]), st("VOICE_SHOPPING", ["HIDDEN"]), st("OPERATIONS_MEETING"), st("PRICE_REVIEW", [], true), st("AD_LABEL_REVIEW"), st("SALES_ANALYST", ["HIDDEN"], true), st("OPERATIONS_ASSISTANT", ["HIDDEN"], true), st("DAILY_CHECK_EXPLAINER", ["HIDDEN"], true), st("BUSINESS_SIMULATOR", ["HIDDEN"]), st("PRODUCT_DRAFT", ["HIDDEN", "VERSION_NOT_STARTED"]), st("DESIGN_DOC", ["NOT_REGISTERED"]), st("VIRTUAL_CUSTOMER", ["NOT_REGISTERED"])] };
+const services = { readAt: T(14000), modelMode: "FAKE", services: [st("PRODUCT_FINDER"), st("IMAGE_PRODUCT_FINDER"), st("SIZE_HELPER", ["HIDDEN"]), st("STYLIST", ["HIDDEN"]), st("VOICE_SHOPPING", ["HIDDEN"]), st("OPERATIONS_MEETING"), st("PRICE_REVIEW", [], true), st("AD_LABEL_REVIEW"), st("SALES_ANALYST", ["HIDDEN"], true), st("OPERATIONS_ASSISTANT", ["HIDDEN"], true), st("DAILY_CHECK_EXPLAINER", ["HIDDEN"], true), st("BUSINESS_SIMULATOR", ["HIDDEN"], true), st("PRODUCT_DRAFT", ["HIDDEN", "VERSION_NOT_STARTED"]), st("DESIGN_DOC", ["NOT_REGISTERED"]), st("VIRTUAL_CUSTOMER", ["NOT_REGISTERED"])] };
 const vf = (agentCd: string, state: string, o: object = {}) => ({ agentCd, state, agentVer: 3, commit: "0123456789ab", modelNm: "fake-1", promptVer: 3, fake: true, result: "정상", verifiedDt: "2026-12-26", verifiedBy: "시험 담당", unverifiedItems: ["실제 AI 응답"], limits: [], recheckReason: null, ...o });
 const verifications = { readAt: T(14000), items: [vf("PRODUCT_FINDER", "VERIFIED_TEST"), vf("SIZE_HELPER", "VERIFIED_TEST"), vf("PRICE_REVIEW", "VERIFIED_REAL", { fake: false, modelNm: "claude-haiku" }), vf("OPERATIONS_MEETING", "RECHECK", { recheckReason: "검증 이후 설정이 변경됨" }), vf("STYLIST", "UNVERIFIED", { agentVer: null, commit: null, modelNm: null, promptVer: null, fake: null, verifiedDt: null, verifiedBy: null, result: "기준을 통과하지 못함", unverifiedItems: [] })] };
 const tests = (on: boolean) => ({ page: 1, size: 1, totalCnt: on ? 1 : 0, items: on ? [{ runNo: "V1", openedAt: "2026-12-24T10:00:00", closedAt: null, modelNm: "fake-1", fake: true, environmentNm: null, customerCnt: 38, activeCnt: 0, passedCnt: 35, limitedCnt: 2, defectCnt: 1, notStartedCnt: 0 }] : [] });
@@ -67,7 +67,18 @@ test("결과는 다섯으로 나뉘고, 성공과 부분 성공을 더한 수는
   // 위 줄은 넷만 크게 보이고, 부분 성공과 취소까지 다섯은 "실행 결과"에 모두 있다
   await expect(card(page, "실행 결과").locator("dl > div")).toHaveText(["성공201건", "부분 성공17건", "실패12건", "취소8건", "진행 중2건"]);
   await expect(page.locator("main")).not.toContainText("218");
+  await expect(page.locator("main")).toContainText("서버 밖에서 돈 시험(쇼핑 대회 등)의 실행과 비용은 빠짐");
+  // 넷만 더하면 전체와 맞지 않으므로 빠진 둘의 수를 전체 칸에 적는다
+  await expect(kpi.getByRole("listitem").filter({ hasText: /^전체 실행/ })).toContainText("부분 성공 17건, 취소 8건 포함");
   await expect(kpi.getByRole("link", { name: /^실패/ })).toHaveAttribute("href", "/ai/runs?status=FAILED");
+});
+
+test("회의에 참여하는 에이전트는 서버와 같은 다섯이고, 회의에서 못 쓰는 것만 그렇게 적는다", async ({ page }) => {
+  await open(page, "/ai", true, { services: [{ ...services, services: services.services.map((x) => (x.agentCd === "BUSINESS_SIMULATOR" ? { ...x, worksInMeeting: false } : x)) }, 200] });
+  const list = card(page, "HACDS 참여 에이전트").getByRole("listitem");
+  await expect(list).toHaveCount(6);   // 총괄과 다섯
+  await expect(list.filter({ hasText: "경영 시뮬레이션" })).toContainText("지금은 회의에서 사용할 수 없음");
+  await expect(list.filter({ hasText: "사용할 수 없음" })).toHaveCount(1);
 });
 
 test("비용은 넷으로 나뉘고 테스트 모델의 금액은 실제 비용에 들지 않는다", async ({ page }) => {
@@ -187,7 +198,7 @@ test("서버 전체가 요청을 받지 않으면 한 번 크게 알리고, 회�
   const all = services.services.map((x) => ({ ...x, running: false, reasons: ["SPEND_LIMIT"], worksInMeeting: x.worksInMeeting === null ? null : false }));
   await open(page, "/ai/services", true, { services: [{ ...services, services: all }, 200] });
   await expect(page.getByText("전체 서비스가 신규 요청을 받지 않습니다: AI 업체 지출 한도 도달")).toBeVisible();
-  await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(4);
+  await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(5);
 });
 
 test("고객 예산이 소진되면 운영 중인 고객 서비스에만 따로 표시한다", async ({ page }) => {

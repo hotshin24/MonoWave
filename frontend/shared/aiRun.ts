@@ -1,7 +1,7 @@
 // AI 실행 공용 로직 (두 앱이 같이 씀). 단일 출처는 frontend/shared/aiRun.ts이고 scripts/sync-tokens.mjs가 두 앱 src/lib로 복사한다. 복사본은 고치지 않는다.
 // 계약 [초안]: docs/AI설계_3번인계_실행엔진_2026-12-24.md 7장. 접수(202) → 실행 번호로 상태 조회 → 끝 상태에서 멈춤.
 // 진행 문구는 서버가 준 단계만 보인다. 시간으로 만든 진행률은 두지 않는다.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type AiStatus = "ACCEPTED" | "RUNNING" | "SUCCEEDED" | "PARTIALLY_SUCCEEDED" | "FAILED" | "CANCELED";
 export type AiContext = { screenCd: string; targetNo?: string };
@@ -201,7 +201,8 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
 
   const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "", follow: p.runNo && t.photo ? undefined : t.follow } : t))), []);
 
-  useEffect(() => {
+  // 화면이 바뀌는 그때 함께 적는다: 나중에 적으면 "보내지 않았습니다"가 보인 뒤에도 그 글이 잠깐 남는다
+  useLayoutEffect(() => {
     if (!restored) return;
     try {
       store.save(storageKey, turns);

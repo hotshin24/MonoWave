@@ -20,6 +20,8 @@ export function MeetingFlow({ tree }: { tree: RunTree }) {
   const { run, children } = tree, f = meetingFlow(tree);
   if (!f) return null;
   const others = Object.keys(AGENT_FACE).filter((cd) => cd !== MEETING && !children.some((c) => c.agentCd === cd)), retries = [run, ...children].reduce((n, r) => n + retried(r), 0);
+  // 골랐는데 시작하지 못하고 줄도 남지 않은 에이전트가 있으면 회의는 성공으로 끝나지 않는다. 그때와 도는 중에는 고르지 않았다고 단정하지 않는다
+  const chosen = run.status === "SUCCEEDED" ? "총괄 에이전트가 이번 질문에 고르지 않은 에이전트(권한과는 상관없음):" : "실행 기록이 없는 에이전트(고르지 않았거나 시작하지 못함):";
   return (
     <section className={`${panel.card} ${page.block}`} aria-labelledby="run-flow">
       <h2 id="run-flow">회의 진행 순서</h2>
@@ -32,12 +34,12 @@ export function MeetingFlow({ tree }: { tree: RunTree }) {
         ))}
         {f.waiting.length > 0 && <Row name="대기" note="필요한 앞 결과가 나오면 시작합니다.">{f.waiting.map((r) => <Agent key={r.runNo} r={r} did={["앞 결과를 기다리는 중"]} />)}</Row>}
         {f.stopped.length > 0 && <Row name="시작하지 않음" note="AI를 호출하지 않아 비용이 없습니다.">{f.stopped.map((r) => <Agent key={r.runNo} r={r} did={[whyStopped(run)]} />)}</Row>}
-        {f.absent.length > 0 && <Row name="참여하지 않음" note="배정됐지만 부를 수 없었습니다.">{f.absent.map((r) => <Agent key={r.runNo} r={r} did={[notJoined(r.failureCd)]} />)}</Row>}
+        {f.absent.length > 0 && <Row name="참여하지 않음" note="총괄 에이전트가 골랐지만 부를 수 없었습니다.">{f.absent.map((r) => <Agent key={r.runNo} r={r} did={[notJoined(r.failureCd)]} />)}</Row>}
         <Row name="종합" note={[f.readAfter > 0 && `서버가 비교에 필요한 자료를 ${num(f.readAfter)}번 더 조회했습니다.`,
           mergeText(f, run)].filter(Boolean).join(" ")} />
       </ol>
       <p className={form.small}>
-        {others.length > 0 && `이번 회의에 실행 기록이 없는 에이전트: ${others.map((cd) => faceOf(cd, cd).name).join(", ")}. `}
+        {others.length > 0 && `${chosen} ${others.map((cd) => faceOf(cd, cd).name).join(", ")}. `}
         {retries > 0 ? `모델 호출을 다시 한 횟수는 총괄을 포함해 모두 ${num(retries)}번입니다. ` : "다시 한 모델 호출은 없습니다. "}
         순서는 저장된 시작·종료 시각으로 정했습니다. 총괄 에이전트가 고른 이유는 저장하지 않습니다.
       </p>

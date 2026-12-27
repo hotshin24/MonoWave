@@ -43,9 +43,11 @@ export function CenterPage() {
   // 섞였을 때만 나눠 적는다. 두 모델의 성공을 합친 수가 실제 AI의 성적으로 읽히지 않게
   const mixed = !!t && t.real.runCnt > 0 && t.fake.runCnt > 0;
   const split = (k: "succeededCnt" | "failedCnt" | "activeCnt") => (mixed ? `실제 ${num(t.real[k])} · 테스트 ${num(t.fake[k])}` : null);
+  // 위 줄은 넷만 크게 보인다. 나머지 둘을 적지 않으면 더한 수가 전체와 맞지 않아 보인다
+  const rest = r && ([["부분 성공", r.partialCnt], ["취소", r.canceledCnt]] as const).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${num(n)}건`).join(", ");
   const active = now.data?.runs.value?.active.filter((x) => !x.parentRunNo).length;
   const tiles: { key: string; color: ColorKpiItem["color"]; name: string; value: number | undefined; icon: ServiceIconName; sub: string; to: string }[] = [
-    { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: mix ?? "최근 7일 접수 기준", to: "/ai/runs" },
+    { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: [mix ?? "최근 7일 접수 기준", rest && `${rest} 포함`].filter(Boolean).join(" · "), to: "/ai/runs" },
     { key: "ok", color: "green", name: "성공", value: r?.succeededCnt, icon: "done", sub: split("succeededCnt") ?? "실행이 끝남 · 정확도는 아님", to: "/ai/runs?status=SUCCEEDED" },
     { key: "part", color: "amber", name: "부분 성공", value: r?.partialCnt, icon: "check", sub: "일부 단계만 완료", to: "/ai/runs?status=PARTIALLY_SUCCEEDED" },
     { key: "fail", color: "orange", name: "실패", value: r?.failedCnt, icon: "label", sub: split("failedCnt") ?? "오류 또는 한도 도달", to: "/ai/runs?status=FAILED" },
@@ -68,7 +70,7 @@ export function CenterPage() {
         <ColorKpi label="최근 7일 실행 현황" items={tiles.filter((t) => !["part", "cancel"].includes(t.key)).map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
         <StaleNote q={usage} />
         <p className={styles.basis}>
-          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
+          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>서버 안의 가상 고객 시험 포함 · 서버 밖에서 돈 시험(쇼핑 대회 등)의 실행과 비용은 빠짐</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
           {services.data && <Link to="/ai/services">AI 서비스 운영 중 {num(services.data.services.filter((s) => s.running).length)} · 중지 {num(services.data.services.filter((s) => !s.running).length)}{services.error ? ` (${kstClock(services.dataUpdatedAt)} 조회 값, 갱신 실패)` : ""} ›</Link>}
         </p>
       </section>
@@ -132,7 +134,7 @@ export function CenterPage() {
           {u && (u.agents.every((a) => a.runCnt === 0) ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : <Share agents={u.agents} total={total} real={mixed ? daily.data!.agents : null} />)}
         </Panel>
 
-        <Panel title="HACDS 참여 에이전트" sub="역할 구성은 조회만 가능합니다" to={meeting ? "/ai/meeting" : undefined} link="운영 회의실" className={styles.wide}><Participants /></Panel>
+        <Panel title="HACDS 참여 에이전트" sub="역할 구성은 조회만 가능합니다" to={meeting ? "/ai/meeting" : undefined} link="운영 회의실" className={styles.wide}><Participants services={services.data?.services} /></Panel>
 
         <Panel title="품질 검증" sub={tests.data?.items[0] && `최근 시험 ${shortDateTime(tests.data.items[0].openedAt)}`} to="/ai/test-runs" link="검증 결과" q={tests} className={styles.wide}>
           {tests.data && (tests.data.items.length === 0 ? <PanelEmpty>이 데이터베이스에 가상 고객 시험 기록이 없습니다.</PanelEmpty> : tests.data.items.slice(0, 1).map((t) => (

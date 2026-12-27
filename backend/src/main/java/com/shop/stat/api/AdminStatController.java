@@ -40,6 +40,13 @@ public class AdminStatController {
         return stats.summary(admin.adminUserId());
     }
 
+    /** 그래프가 자료의 경계를 지나는지 (shop.stat.data-breaks). 없으면 note가 null. 매출이나 주문을 볼 수 있으면 연다 */
+    @GetMapping("/data-note")
+    public Map<String, Object> dataNote(@AuthenticationPrincipal AdminPrincipal admin, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return java.util.Collections.singletonMap("note", stats.dataNoteFor(admin.adminUserId(), from, to));
+    }
+
     @GetMapping("/sales")
     @AdminPermission(menu = "SYS_STAT_SALES", action = "READ")
     public StatService.Report sales(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
