@@ -211,8 +211,10 @@ class BankTest {
     @Test
     @DisplayName("같은 파일은 거절, 겹친 기간의 같은 거래는 건너뜀, 같은 번호인데 금액이 다르면 파일 전체 거절, 틀린 줄이 있으면 아무것도 저장하지 않음")
     void upload() {
-        assertThat(upload(row("s20-a", "입금", 100, null)).addedCnt()).isEqualTo(1);
-        code(() -> upload(row("s20-a", "입금", 100, null)), ErrorCode.SETTLEMENT_STATE);
+        // 엑셀에는 만든 시각이 들어 초가 바뀌면 다른 파일이 된다. 같은 파일을 두 번 올리는 것은 같은 바이트로 한다
+        byte[] file = ExcelForm.write("은행 거래", BankService.HEADERS, List.of(row("s20-a", "입금", 100, null)));
+        assertThat(act(() -> service.upload(ADMIN, day, day, "s20-bank.xlsx", file)).addedCnt()).isEqualTo(1);
+        code(() -> act(() -> service.upload(ADMIN, day, day, "s20-bank.xlsx", file)), ErrorCode.SETTLEMENT_STATE);
         Uploaded u = upload(row("s20-a", "입금", 100, null), row("s20-b", "입금", 200, null));
         assertThat(List.of(u.addedCnt(), u.skippedCnt())).containsExactly(1, 1);
         code(() -> upload(row("s20-c", "입금", 300, null), row("s20-a", "입금", 101, null)), ErrorCode.SETTLEMENT_STATE);
