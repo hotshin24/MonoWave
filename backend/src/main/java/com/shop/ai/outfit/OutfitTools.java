@@ -39,6 +39,10 @@ import static com.shop.ai.tool.AiTool.row;
 public class OutfitTools {
 
     static final int SETS = 12;
+    /** 추운 달에는 먼저 피하는 분류. 이것 없이는 예산 안에서 못 맞추면 넣고, 그렇게 했다고 답에 적는다 */
+    private static final java.util.regex.Pattern OPEN = java.util.regex.Pattern.compile("^(?:BOTTOM/PANTS/SHORTS|SHOES/SANDALS|TOP/TSHIRT/SLEEVELESS)\\b");
+    /** 고객이 그런 옷이나 더운 곳을 말하면 피하지 않는다 */
+    private static final java.util.regex.Pattern OPEN_SAID = java.util.regex.Pattern.compile("(?i)\\b(?:shorts|sandals?|slides?|slippers?|mules?|sleeveless|tank|cami\\w*|summer|beach|resort|tropical|indoors?|gym|workout)\\b|반바지|쇼츠|샌들|슬라이드|슬리퍼|뮬|민소매|나시|여름|바닷가|해변|휴양|더운|실내|운동");
     /** 찾기가 "더 싼 것"을 견줄 값이 없어 못 지켰다고 적는 말 ({@link Stated}) */
     private static final String LOWER = "Lower price (comparison price unknown)";
     private static final int WON = 999_999_999;   // FindTools.WON과 같은 까닭
@@ -65,7 +69,7 @@ public class OutfitTools {
 
     public AiTool sets() {
         return new AiTool("outfit_sets", "Build complete outfits from products that can be bought now. Every set keeps the budget; the total is calculated here. Give only what the shopper just added or changed; the rest stays as it was. "
-                + "\"sets\" lists the choices like \"S3: styleNo + styleNo = total\". The rows describe each product once. If there are no sets, \"problem\" says why and the shopper gets buttons. \"notApplied\" lists shopper conditions that could not be applied and values you gave that the shopper did not say.",
+                + "\"sets\" lists the choices like \"S3: styleNo + styleNo = total\". The rows describe each product once. If there are no sets, \"problem\" says why and the shopper gets buttons. \"notApplied\" lists shopper conditions that could not be applied and values you gave that the shopper did not say. \"offSeason\" says whether shorts, sandals and sleeveless tops could be left out for the cold months; the page tells the shopper.",
                 List.of(Param.code("gender", "MALE for men, FEMALE for women, only if the shopper said it", false, Set.of("MALE", "FEMALE")).notKept(),
                         Param.no("parts", "2-6 of " + PART.replace("|", ", ") + ". DRESS replaces TOP and BOTTOM. First call: required. Things the shopper already owns are not parts", false, some(PART, 6)),
                         Param.number("maxTotal", "Total price at most, in won (\"up to\", \"around\")", false, 1, WON).notKept(), Param.number("totalBelow", "Total price less than, in won (\"under\")", false, 2, WON).notKept(),
@@ -75,7 +79,7 @@ public class OutfitTools {
                         Param.code("startWithThis", "Y to build around the product the shopper is looking at. Its part must be in parts", false, Set.of("Y")),
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y for different sets than the ones already given", false, Set.of("Y"))),
-                null, Scope.NONE, true, Set.of("part", "styleNo", "styleNm", "price", "colors", "materials", "summary", "sets", "cheapestTotal", "problem", "notApplied", "relaxed", "soldOutParts"), SETS * 6, this::run);
+                null, Scope.NONE, true, Set.of("part", "styleNo", "styleNm", "price", "colors", "materials", "summary", "sets", "cheapestTotal", "problem", "notApplied", "relaxed", "soldOutParts", "offSeason"), SETS * 6, this::run);
     }
 
     private Rows run(Call c) {
@@ -108,7 +112,8 @@ public class OutfitTools {
         if (!notApplied.isEmpty()) summary.put("notApplied", notApplied.stream().distinct().toList());
         if (s.gender() == null) return none(c, memo.failed(s), summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
 
-        List<List<Piece>> parts = new ArrayList<>();
+        List<List<Piece>> parts = new ArrayList<>(), cold = new ArrayList<>();
+        boolean avoid = outfits.cold() && !OPEN_SAID.matcher(c.talk().said() == null ? "" : c.talk().said()).find(), left = false;
         Map<String, Map<String, Hit>> hits = new LinkedHashMap<>();
         List<String> relaxed = new ArrayList<>(), soldOut = new ArrayList<>();
         Map<String, Outfits.Line> now = new LinkedHashMap<>();
@@ -136,6 +141,10 @@ public class OutfitTools {
             found.forEach(h -> byNo.put(h.styleNo(), h));
             hits.put(part, byNo);
             parts.add(kept != null ? List.of(new Piece(kept.item().styleNo(), kept.price())) : Outfits.pieces(found));
+            List<Hit> closed = found.stream().filter(h -> h.category() == null || !OPEN.matcher(h.category()).find()).toList();
+            boolean some = avoid && kept == null && closed.size() < found.size();
+            left |= some;
+            cold.add(some ? Outfits.pieces(closed) : parts.getLast());
         }
         if (!relaxed.isEmpty()) summary.put("relaxed", relaxed);
         if (!soldOut.isEmpty()) summary.put("soldOutParts", soldOut);
@@ -147,7 +156,14 @@ public class OutfitTools {
             before.values().forEach(x -> given.add(x.stream().map(Item::styleNo).toList()));
             given.add(s.now().stream().map(Item::styleNo).toList());
         }
-        OutfitBuilder.Sets made = OutfitBuilder.build(parts, s.budget(), SETS + given.size());
+        OutfitBuilder.Sets made = left ? OutfitBuilder.build(cold, s.budget(), SETS + given.size()) : null;
+        if (made != null && made.outfits().stream().anyMatch(o -> !given.contains(o.pieces().stream().map(Piece::styleNo).toList()))) {
+            if (keep.isEmpty()) summary.put("offSeason", "LEFT_OUT");   // 그대로 둔 옷이 그런 옷일 수 있으면 뺐다고 하지 않는다
+            made = new OutfitBuilder.Sets(made.outfits(), parts.stream().mapToLong(x -> x.stream().mapToLong(Piece::price).min().orElseThrow()).sum());
+        } else {
+            made = OutfitBuilder.build(parts, s.budget(), SETS + given.size());
+            if (left && keep.isEmpty() && !made.outfits().isEmpty()) summary.put("offSeason", "NOT_POSSIBLE");
+        }
         List<Outfit> fresh = made.outfits().stream().filter(o -> !given.contains(o.pieces().stream().map(Piece::styleNo).toList())).limit(SETS).toList();
         if (made.cheapest() != null) summary.put("cheapestTotal", made.cheapest());
         if (made.outfits().isEmpty()) return overBudget(c, memo.failed(s), summary, made.cheapest());
