@@ -36,7 +36,7 @@ test("메뉴는 한 번만 보인다: PC는 분류 줄의 끝, 휴대폰은 메�
 
 test("허브: 다섯 서비스와 시험용 답 표시를 보이고, 서버가 열지 않은 서비스에는 단추가 없다. 접근성 위반 0, 넘침 0", async ({ page }) => {
   await memberSession(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER", fake: true }]));
   await page.goto(`${CUSTOMER}/ai-studio`);
   const card = (name: string) => page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
   await expect(card("AI Product Finder").getByRole("button", { name: "Find products" })).toBeEnabled();
@@ -53,6 +53,61 @@ test("허브: 다섯 서비스와 시험용 답 표시를 보이고, 서버가 �
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).include("main").include("header").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+});
+
+const TEST_MODEL = /Test model|No external AI/;
+for (const [name, agents] of [
+  ["실제 모델", [{ agentCd: "PRODUCT_FINDER", fake: false }, { agentCd: "VOICE_SHOPPING", fake: false }]],
+  ["값이 없음", [{ agentCd: "PRODUCT_FINDER" }, { agentCd: "VOICE_SHOPPING" }]],
+  ["하나만 테스트 모델", [{ agentCd: "PRODUCT_FINDER", fake: false }, { agentCd: "VOICE_SHOPPING", fake: true }]],
+] as const)
+  test(`외부 AI를 부르지 않는다는 말은 서버가 그렇다고 할 때만 쓴다: ${name}`, async ({ page }) => {
+    await page.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { configurable: true, value: undefined }); });
+    await memberSession(page);
+    await page.route("**/api/members/ai/agents", (r) => json(r, agents));
+    await page.goto(`${CUSTOMER}/ai-studio`);
+    const start = page.getByRole("main").getByRole("button", { name: "Start talking", exact: true });
+    await expect(start).toBeEnabled();
+    await expect(page.getByRole("main").getByText(TEST_MODEL)).toHaveCount(0);
+    await start.click();
+    const d = page.getByRole("dialog", { name: "AI Studio" }), count = agents[1] && "fake" in agents[1] && agents[1].fake ? 1 : 0;
+    await expect(d.getByRole("button", { name: "Type instead" })).toBeVisible();
+    await expect(d.getByText(TEST_MODEL)).toHaveCount(count);
+    await d.getByRole("button", { name: "Type instead" }).click();
+    const dock = page.getByRole("dialog", { name: "Voice shopping" });
+    await expect(dock).toBeVisible();
+    await expect(dock.getByText(TEST_MODEL)).toHaveCount(count);
+  });
+
+test("로그인 전에는 테스트 모델이라고 적지 않는다", async ({ page }) => {
+  await memberSession(page);
+  await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
+  await page.goto(`${CUSTOMER}/ai-studio`);
+  await expect(page.getByText("Sign in to use AI services.", { exact: false })).toBeVisible();
+  await expect(page.getByText(TEST_MODEL)).toHaveCount(0);
+});
+
+test("화면은 다섯을 열었지만 서버가 사이즈와 스타일을 숨긴 동안: 치수 비교는 되고 AI 물음과 스타일 단추는 없다", async ({ page }) => {
+  await memberSession(page);
+  await page.route("**/api/members/ai/agents", (r) => json(r, ["PRODUCT_FINDER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER"].map((agentCd) => ({ agentCd, fake: false }))));
+  await page.route("**/api/products/MOCK001", (r) => json(r, { styleNo: "MOCK001", styleNm: "Mock Wool Coat", colors: [], sizeMeasurementJson: JSON.stringify({ M: { CHEST_WIDTH: 57 } }) }));
+  await page.goto(`${CUSTOMER}/ai-studio`);
+  const card = (name: string) => page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
+  await expect(card("AI Product Finder").getByRole("button")).toBeEnabled();   // 목록을 읽은 뒤
+  await expect(card("AI Stylist")).toContainText("Not available yet");
+  await expect(card("AI Stylist").getByRole("button")).toHaveCount(0);
+  await expect(card("AI Size Advisor").getByRole("link", { name: "Choose a product" })).toBeVisible();
+  await page.goto(`${CUSTOMER}/products/MOCK001`);
+  await page.getByRole("button", { name: "Find my size" }).click();
+  const d = page.getByRole("dialog", { name: "AI Studio" });
+  await expect(d.getByRole("tab", { name: "Find products" })).toBeVisible();
+  await expect(d.getByRole("tab", { name: "Style me" })).toHaveCount(0);
+  await expect(d.getByRole("radio", { name: "Clothes I own, laid flat" })).toBeVisible();
+  await expect(d.getByRole("heading", { name: "About this item" })).toHaveCount(0);
+  await expect(d.getByLabel("Or ask in your own words")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Find my size" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Style this item/ })).toHaveCount(0);
 });
 
 test("서버 목록을 읽지 못하면 알리고 AI 단추를 모두 뺀다", async ({ page }) => {

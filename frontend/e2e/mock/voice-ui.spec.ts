@@ -895,7 +895,7 @@ test("서버의 스위치가 꺼져 있으면 음성 탭이 없고, 켜져 있�
   await voice(page, "none");   // 음성 인식이 없는 브라우저
   await fakeAi(page, "members", [ok({ text: "한 개를 찾았습니다.", products: [card], actions: [] })]);
   let agents = ["PRODUCT_FINDER"];
-  await page.route("**/api/members/ai/agents", (r) => json(r, agents.map((agentCd) => ({ agentCd }))));
+  await page.route("**/api/members/ai/agents", (r) => json(r, agents.map((agentCd) => ({ agentCd, fake: true }))));
   await page.goto(CUSTOMER);
   await openStudio(page);
   const studio = page.getByRole("dialog", { name: "AI Studio" });

@@ -1,7 +1,7 @@
 // AI Studio에 보이는 서비스와 열림 (사용자 2026-12-25: 이름 AI STUDIO, PC는 분류 줄 끝, 휴대폰은 오른쪽 위).
 // 여는 값은 빌드할 때의 NEXT_PUBLIC_AI_STUDIO 하나다. 예: "find=demo,style=open". 적지 않았거나 모르는 이름·값이면 닫힌 것으로 본다.
 // 여기서 열어도 로그인한 회원에게는 서버의 도우미 목록에도 있어야 단추가 나온다 (lib/ai.ts useAgentList).
-// "open"은 실제 AI 시험과 독립 확인을 통과한 뒤에만 쓴다. 가짜 모델로 답하는 시연은 "demo".
+// "open"은 실제 AI 시험과 독립 확인을 통과한 뒤에만 쓴다. 그 전의 시연은 "demo". 테스트 모델이 답하는지는 이 값이 아니라 서버의 목록이 말한다 (lib/ai.ts useTestModel).
 export type AiServiceId = "find" | "size" | "style" | "photo" | "voice";
 export type AiServiceMode = "open" | "demo";
 

@@ -28,7 +28,8 @@ export const PHOTO_AGENT = "IMAGE_PRODUCT_FINDER";
 export const SERVICE_AGENT: Record<AiServiceId, string> = { ...AGENT, photo: PHOTO_AGENT };
 const openHere = new Set((Object.keys(aiServiceModes) as AiServiceId[]).map((id) => SERVICE_AGENT[id]));
 
-type Agent = { agentCd: string; typed: boolean };
+/** typed: 글로 물을 수 있음, fake: 테스트 모델이 답함. 서버가 말하지 않으면 둘 다 아닌 것으로 본다 */
+type Agent = { agentCd: string; typed: boolean; fake: boolean };
 let asked: { token: string; list: Promise<Agent[]> } | undefined;
 /** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다.
  * AI Studio 설정(config/aiStudio.ts)에서 열지 않은 도우미도 뺀다. undefined: 읽는 중, null: 읽지 못함 */
@@ -39,7 +40,7 @@ function useOpenAgents(): Agent[] | null | undefined {
     const token = accessToken();
     if (!AI_ENABLED || status !== "signedIn" || !token) return;
     if (asked?.token !== token) {
-      const list = memberCall<{ agentCd?: string; typed?: boolean }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => (a.agentCd ? [{ agentCd: a.agentCd, typed: a.typed === true }] : [])) : []));
+      const list = memberCall<{ agentCd?: string; typed?: boolean; fake?: boolean }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => (a.agentCd ? [{ agentCd: a.agentCd, typed: a.typed === true, fake: a.fake === true }] : [])) : []));
       asked = { token, list };
       list.catch(() => (asked = undefined));
     }
@@ -63,6 +64,14 @@ export function useSizeTyped(): boolean {
   const list = useOpenAgents();
   return SIZE_ENABLED && !!list?.some((a) => a.agentCd === AGENT.size && a.typed);
 }
+
+/** 외부 AI를 부르지 않는다고 적어도 되는가: 서버가 이 도우미(정하지 않으면 열린 도우미 모두)를 테스트 모델이라고 했을 때만. 모르면 적지 않는다 */
+export function useTestModel(agentCd?: string): boolean {
+  const list = useOpenAgents()?.filter((a) => !agentCd || a.agentCd === agentCd);
+  return !!list?.length && list.every((a) => a.fake);
+}
+/** useTestModel이 참일 때만 보인다 */
+export const TEST_MODEL_TEXT = "Demo: Test model answers. No external AI is called.";
 
 /** 열린 도우미. 읽는 중이거나 읽지 못했으면 비어 있다 */
 export function useAgents(): string[] {
