@@ -33,14 +33,14 @@ public class Outfits {
     }
 
     /** 그 부위에서 지금 살 수 있는 상품 모두, 싼 것부터. 상의와 하의를 함께 파는 세트는 뺀다: 한 부위로 뽑으면 옷이 겹친다  */
-    List<Hit> candidates(OutfitState s, String part, boolean softToo) {
+    List<Hit> candidates(SalesChannel channel, OutfitState s, String part, boolean softToo) {
         java.util.Set<String> sets = products.setStyleNos();
-        return search.search(s.search(part, softToo), false, false, Integer.MAX_VALUE).hits().stream().filter(h -> !sets.contains(h.styleNo())).toList();
+        return search.search(channel, s.search(part, softToo), false, false, Integer.MAX_VALUE).hits().stream().filter(h -> !sets.contains(h.styleNo())).toList();
     }
 
-    List<Hit> candidates(OutfitState s, String part, boolean softToo, List<String> refusedColors, List<String> refusedMaterials) {
+    List<Hit> candidates(SalesChannel channel, OutfitState s, String part, boolean softToo, List<String> refusedColors, List<String> refusedMaterials) {
         java.util.Set<String> sets = products.setStyleNos();
-        return search.candidates(s.search(part, softToo), refusedColors, refusedMaterials).stream().filter(h -> !sets.contains(h.styleNo())).toList();
+        return search.candidates(channel, s.search(part, softToo), refusedColors, refusedMaterials).stream().filter(h -> !sets.contains(h.styleNo())).toList();
     }
 
     static List<Piece> pieces(List<Hit> hits) { return hits.stream().map(h -> new Piece(h.styleNo(), h.price().longValueExact())).toList(); }
@@ -48,8 +48,9 @@ public class Outfits {
     /** 지금의 한 줄. price가 null이면 지금 살 수 없다 */
     record Line(Item item, ProductCard card, String colorCd, Long price) {}
 
-    List<Line> lines(OutfitState s) {
-        Map<String, ProductCard> cards = products.cards(SalesChannel.PC, s.now().stream().map(Item::styleNo).toList()).stream().collect(Collectors.toMap(c -> c.styleNo, Function.identity()));
+    /** @param channel 물은 화면의 채널. 그 채널에서 숨긴 상품은 살 수 없는 줄이 된다 */
+    List<Line> lines(SalesChannel channel, OutfitState s) {
+        Map<String, ProductCard> cards = products.cards(channel, s.now().stream().map(Item::styleNo).toList()).stream().collect(Collectors.toMap(c -> c.styleNo, Function.identity()));
         return s.now().stream().map(i -> line(i, cards.get(i.styleNo()), s.sizes(i.part()))).toList();
     }
 
@@ -71,9 +72,9 @@ public class Outfits {
     }
 
     /** 화면에 줄 코디. 하나라도 살 수 없으면 합계를 내지 않는다 */
-    Map<String, Object> view(OutfitState s) {
+    Map<String, Object> view(SalesChannel channel, OutfitState s) {
         List<Map<String, Object>> items = new ArrayList<>();
-        List<Line> lines = lines(s);
+        List<Line> lines = lines(channel, s);
         for (Line l : lines) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("part", l.item.part());

@@ -69,6 +69,7 @@ class OutfitDbTest {
     private AiSubject.Member me;
     private long one;   // 늘린 상품 하나의 값. 모두 같다
     private int n;
+    private SalesChannel channel = SalesChannel.PC;
 
     @BeforeEach
     void setUp() {
@@ -129,7 +130,7 @@ class OutfitDbTest {
         if (args != null) model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", args));
         model.thenText(AGENT, reply);
         Start s = new Start(AGENT, before == null ? null : (String) before.get("conversationNo"), said, new Context("STYLIST", null), null, null, option == null ? null : new Choice((String) before.get("runNo"), option), null);
-        String no = (String) as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, s)).run().get("runNo");
+        String no = (String) as(me, () -> runs.accept(me, channel, "key-outfit-" + ++n, s)).run().get("runNo");
         waitUntil(() -> runs.get(me, no).get("finishedAt") != null);
         waitUntil(() -> engine.load().runs() == 0);
         Map<String, Object> r = runs.get(me, no);
@@ -204,6 +205,26 @@ class OutfitDbTest {
         assertThat(now.subList(0, 2)).isEqualTo(was.subList(0, 2));
         assertThat(now.get(2)).isNotEqualTo(was.get(2));
         assertThat(answer(next).at("/outfit/budgetAmt").asLong()).as("예산은 이어진다").isEqualTo(3 * one);
+    }
+
+    @Test
+    @DisplayName("물은 화면(채널)에서 숨긴 상품은 코디 후보, 바꾸기, 다시 연 답에 나오지 않는다. 다른 채널에서 만든 코디는 그대로다")
+    void hiddenInTheAskedChannel() {
+        Map<String, Object> pc = first();
+        String shoes = answer(pc).at("/outfit/items/2/styleNo").asString();
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN = 'N' WHERE STYLE_NO = ?", shoes);
+        channel = SalesChannel.MOBILE_WEB;
+        int before = model.requests().size();
+        Map<String, Object> mobile = first();
+        JsonNode items = answer(mobile).at("/outfit/items");
+        assertThat(items.at("/2/styleNo").asString()).isNotBlank().isNotEqualTo(shoes);
+        assertThat(model.requests().subList(before, model.requests().size()).toString()).as("모델에도 주지 않는다").doesNotContain(shoes);
+        List<Picked> now = items.valueStream().map(x -> new Picked(x.path("part").asString(), x.path("styleNo").asString(), x.path("colorCd").asString(null), null)).toList();
+        OutfitDesk.Response swap = desk.change(me, SalesChannel.MOBILE_WEB, new OutfitDesk.Request((String) mobile.get("conversationNo"), (String) mobile.get("runNo"), now, "SHOES", null));
+        assertThat(AiRunStore.JSON.writeValueAsString(swap)).doesNotContain(shoes);
+        assertThat(answer(runs.get(me, (String) pc.get("runNo"))).at("/outfit/items/2/inStock").asBoolean()).as("PC에서 만든 코디").isTrue();
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN = 'N' WHERE STYLE_NO = ?", items.at("/2/styleNo").asString());
+        assertThat(answer(runs.get(me, (String) mobile.get("runNo"))).at("/outfit/items/2/inStock").asBoolean()).as("모바일에서 만든 코디").isFalse();
     }
 
     @Test

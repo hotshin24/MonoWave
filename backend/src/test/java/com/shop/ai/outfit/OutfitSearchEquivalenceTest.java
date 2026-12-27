@@ -61,11 +61,11 @@ class OutfitSearchEquivalenceTest {
 
     /** 수정 전 OutfitTools.find의 순서와 병합 규칙을 그대로 둔 비교 기준. */
     private List<Hit> before(Outfits outfits, OutfitState s, String part, boolean softToo) {
-        List<Hit> all = outfits.candidates(s, part, softToo);
+        List<Hit> all = outfits.candidates(com.shop.common.web.SalesChannel.PC, s, part, softToo);
         for (String material : com.shop.ai.search.Materials.names().split("\\|")) if (s.refuses(part, Kind.MATERIAL, material)) {
             List<OutfitState.Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.MATERIAL)).toList());
             wants.add(new OutfitState.Want(part, Kind.MATERIAL, material, true));
-            Set<String> with = new HashSet<>(outfits.candidates(s.wants(wants), part, softToo).stream().map(Hit::styleNo).toList());
+            Set<String> with = new HashSet<>(outfits.candidates(com.shop.common.web.SalesChannel.PC, s.wants(wants), part, softToo).stream().map(Hit::styleNo).toList());
             all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
         }
         if (COLORS.stream().noneMatch(v -> s.refuses(part, Kind.COLOR, v)) || s.wants().stream().anyMatch(w -> w.part().equals(part) && w.kind() == Kind.COLOR && (w.must() || softToo))) return all;
@@ -75,7 +75,7 @@ class OutfitSearchEquivalenceTest {
         for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
             List<OutfitState.Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.COLOR)).toList());
             rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)).forEach(v -> wants.add(new OutfitState.Want(part, Kind.COLOR, v, true)));
-            outfits.candidates(s.wants(wants), part, softToo).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
+            outfits.candidates(com.shop.common.web.SalesChannel.PC, s.wants(wants), part, softToo).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
         }
         return out.values().stream().sorted(Comparator.comparing(Hit::price)).toList();
     }
@@ -90,8 +90,8 @@ class OutfitSearchEquivalenceTest {
         });
         ProductSearch search = new ProductSearch(shelf);
         SearchState asked = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.COLOR, List.of("BLUE"), false).sort(SearchState.Sort.PRICE_ASC);
-        assertThat(search.candidates(asked, List.of(), List.of())).containsExactlyElementsOf(search.search(asked, false, false, Integer.MAX_VALUE).hits());
-        assertThat(search.candidates(asked, List.of(), List.of())).singleElement().satisfies(h -> assertThat(h.price()).isEqualByComparingTo("30000"));
+        assertThat(search.candidates(com.shop.common.web.SalesChannel.PC, asked, List.of(), List.of())).containsExactlyElementsOf(search.search(asked, false, false, Integer.MAX_VALUE).hits());
+        assertThat(search.candidates(com.shop.common.web.SalesChannel.PC, asked, List.of(), List.of())).singleElement().satisfies(h -> assertThat(h.price()).isEqualByComparingTo("30000"));
     }
 
     @Test
@@ -101,7 +101,7 @@ class OutfitSearchEquivalenceTest {
         ProductSearch search = new ProductSearch(shelf);
         SearchState asked = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.COLOR, List.of("BLUE"), false).sort(SearchState.Sort.PRICE_ASC);
         assertThat(search.search(asked, false, false, Integer.MAX_VALUE).hits()).isNotEmpty();
-        assertThat(search.candidates(asked, List.of(), List.of("WOOL"))).isEmpty();
+        assertThat(search.candidates(com.shop.common.web.SalesChannel.PC, asked, List.of(), List.of("WOOL"))).isEmpty();
     }
 
     @Test
@@ -111,7 +111,7 @@ class OutfitSearchEquivalenceTest {
             shelf.cards.forEach(card -> card.colors.forEach(c -> c.colorCd = rejectWool && card.styleId % 3 == 2 ? "BLUE" : "RED"));
             ProductSearch search = new ProductSearch(shelf);
             Outfits previous = new Outfits(shelf, search) {
-                @Override List<Hit> candidates(OutfitState state, String part, boolean soft, List<String> colors, List<String> materials) {
+                @Override List<Hit> candidates(com.shop.common.web.SalesChannel ch, OutfitState state, String part, boolean soft, List<String> colors, List<String> materials) {
                     return before(this, state, part, soft);
                 }
             };
@@ -140,7 +140,7 @@ class OutfitSearchEquivalenceTest {
                     List<Hit> expected = before(outfits, state, "TOP", soft);
                     int originalReads = shelf.reads;
                     shelf.reads = 0;
-                    List<Hit> actual = outfits.candidates(state, "TOP", soft, COLORS.stream().filter(c -> state.refuses("TOP", Kind.COLOR, c)).toList(), Arrays.stream(com.shop.ai.search.Materials.names().split("\\|")).filter(m -> state.refuses("TOP", Kind.MATERIAL, m)).toList());
+                    List<Hit> actual = outfits.candidates(com.shop.common.web.SalesChannel.PC, state, "TOP", soft, COLORS.stream().filter(c -> state.refuses("TOP", Kind.COLOR, c)).toList(), Arrays.stream(com.shop.ai.search.Materials.names().split("\\|")).filter(m -> state.refuses("TOP", Kind.MATERIAL, m)).toList());
                     assertThat(actual).as("%s %s soft=%s", refused, wants, soft).containsExactlyElementsOf(expected);
                     assertThat(shelf.reads).isEqualTo(originalReads);
                 }

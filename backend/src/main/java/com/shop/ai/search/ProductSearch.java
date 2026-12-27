@@ -147,11 +147,11 @@ public class ProductSearch {
     }
 
     /** 코디의 기존 후보 계산 순서를 유지한다. 의 단일 조회 최적화는 선호 완화 동등성을 위해 철회했다. */
-    public List<Hit> candidates(SearchState asked, Collection<String> refusedColors, Collection<String> refusedMaterials) {
-        List<Hit> all = search(asked, false, false, Integer.MAX_VALUE).hits();
+    public List<Hit> candidates(SalesChannel channel, SearchState asked, Collection<String> refusedColors, Collection<String> refusedMaterials) {
+        List<Hit> all = search(channel, asked, false, false, Integer.MAX_VALUE).hits();
         for (String material : refusedMaterials) {
             SearchState withMaterial = asked.remove(Kind.MATERIAL, null).set(Kind.MATERIAL, List.of(material), true);
-            Set<String> with = new HashSet<>(search(withMaterial, false, false, Integer.MAX_VALUE).hits().stream().map(Hit::styleNo).toList());
+            Set<String> with = new HashSet<>(search(channel, withMaterial, false, false, Integer.MAX_VALUE).hits().stream().map(Hit::styleNo).toList());
             all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
         }
         if (refusedColors.isEmpty() || asked.has(Kind.COLOR)) return all;
@@ -160,7 +160,7 @@ public class ProductSearch {
         Map<String, Hit> out = new LinkedHashMap<>();
         for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
             SearchState colors = asked.set(Kind.COLOR, rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)), true);
-            search(colors, false, false, Integer.MAX_VALUE).hits().stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
+            search(channel, colors, false, false, Integer.MAX_VALUE).hits().stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
         }
         return out.values().stream().sorted(Comparator.comparing(Hit::price)).toList();
     }

@@ -636,9 +636,10 @@ public class AiRunService {
             m.put("missingParts", a.remove("missingParts"));
             a.remove("pending");   // 서버가 다음 말에 이어 쓰는 것
             a.put("fake", "FAKE".equals(r.modelVendorCd));
-            if (!def.forAdmin()) a.put("products", cards(r.salesChannelCd == null ? SalesChannel.PC : SalesChannel.valueOf(r.salesChannelCd), a.get("products")));
+            SalesChannel channel = r.salesChannelCd == null ? SalesChannel.PC : SalesChannel.valueOf(r.salesChannelCd);
+            if (!def.forAdmin()) a.put("products", cards(channel, a.get("products")));
             AiConversationState states = states(def);
-            if (states != null && subject instanceof AiSubject.Member me) states.present(me, r.conversationNo, r.runNo, r.acceptedAt.plus(CONVERSATION), a);
+            if (states != null && subject instanceof AiSubject.Member me) states.present(me, channel, r.conversationNo, r.runNo, r.acceptedAt.plus(CONVERSATION), a);
             m.put("answer", a);
         }
         if (!hidden && (def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {

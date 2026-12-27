@@ -82,12 +82,12 @@ public class OutfitTools {
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
         OutfitState s;
         try {
-            OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC)));
+            OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(c.talk().screen().channel())));
             s = change(c, memo.state, told, notApplied);
             s = s.notApplied(told.notApplied(s));
             if (c.code("cheaper") != null) s = cheaper(c, s, notApplied);
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
-                var d = products.detail(SalesChannel.PC, c.talk().screen().styleNo());
+                var d = products.detail(c.talk().screen().channel(), c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
                 if (part == null || !s.parts().contains(part)) throw new BadArgument(part == null ? "이 상품으로는 코디를 만들 수 없음" : "parts에 " + part + "를 넣어 주세요");
                 s = s.start(new Item(part, d.styleNo, null));
@@ -106,16 +106,16 @@ public class OutfitTools {
         Map<String, Map<String, Hit>> hits = new LinkedHashMap<>();
         List<String> relaxed = new ArrayList<>(), soldOut = new ArrayList<>();
         Map<String, Outfits.Line> now = new LinkedHashMap<>();
-        if (!keep.isEmpty()) outfits.lines(s).forEach(l -> now.put(l.item().part(), l));
+        if (!keep.isEmpty()) outfits.lines(c.talk().screen().channel(), s).forEach(l -> now.put(l.item().part(), l));
         for (String part : s.parts()) {
             Outfits.Line kept = keep.contains(part) ? now.get(part) : null;
             if (kept != null && kept.price() == null) {
                 soldOut.add(part);
                 kept = null;
             }
-            List<Hit> found = find(s, part, true);
+            List<Hit> found = find(c.talk().screen().channel(), s, part, true);
             if (found.isEmpty() && s.wants().stream().anyMatch(w -> w.part().equals(part) && !w.must())) {   // 모델이 고른 색이나 소재만 푼다
-                found = find(s, part, false);
+                found = find(c.talk().screen().channel(), s, part, false);
                 if (!found.isEmpty()) {
                     s.wants().stream().filter(w -> w.part().equals(part) && !w.must()).forEach(w -> relaxed.add(part + ":" + w.kind() + "=" + w.value()));
                     s = s.wants(s.wants().stream().filter(w -> !w.part().equals(part) || w.must()).toList());
@@ -169,7 +169,7 @@ public class OutfitTools {
 
     /** "더 싸게": 금액은 서버가 지금 코디의 지금 값으로 정한다. 고객이 싼 것을 말하지 않았거나, 견줄 코디의 값을 모르면 쓰지 않고 밝힌다 */
     private OutfitState cheaper(Call c, OutfitState s, List<String> notApplied) {
-        List<Long> prices = outfits.lines(s).stream().map(Outfits.Line::price).toList();
+        List<Long> prices = outfits.lines(c.talk().screen().channel(), s).stream().map(Outfits.Line::price).toList();
         if (prices.isEmpty() || prices.contains(null) || c.talk().said() == null || !LESS.matcher(c.talk().said()).find()) {
             notApplied.add("cheaper: there is no current outfit with a known total, or the shopper did not ask for less. Say so");
             return s;
@@ -264,10 +264,10 @@ public class OutfitTools {
     }
 
     /** 이 부위에서 살 수 있는 상품. 싫다고 한 소재는 빼고, 싫다고 한 색은 다른 색으로만 고른다 */
-    private List<Hit> find(OutfitState s, String part, boolean softToo) {
+    private List<Hit> find(SalesChannel channel, OutfitState s, String part, boolean softToo) {
         List<String> colors = com.shop.ai.search.ProductSearch.COLOR_FAMILIES.stream().filter(v -> s.refuses(part, Kind.COLOR, v)).toList();
         List<String> materials = Arrays.stream(com.shop.ai.search.Materials.names().split("\\|")).filter(v -> s.refuses(part, Kind.MATERIAL, v)).toList();
-        return outfits.candidates(s, part, softToo, colors, materials);
+        return outfits.candidates(channel, s, part, softToo, colors, materials);
     }
 
     /** 한 부위에 살 상품이 없다. 모자와 스카프는 공용이라 성별을 가리면 없을 수 있다: 넣지 않고 단추로 묻는다 */
@@ -275,7 +275,7 @@ public class OutfitTools {
         OutfitState s = m.state;
         List<Button> out = new ArrayList<>();
         if (!s.anyGender().contains(part)) {
-            int n = find(s.anyGender(part), part, false).size();
+            int n = find(c.talk().screen().channel(), s.anyGender(part), part, false).size();
             if (n > 0) out.add(new Button(1, "SET", "ANY_GENDER", part, "Any gender (" + n + ")", n));
         }
         without(s, List.of(part), out);

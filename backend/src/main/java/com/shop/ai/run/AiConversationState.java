@@ -1,5 +1,6 @@
 package com.shop.ai.run;
 
+import com.shop.common.web.SalesChannel;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.tool.AiSubject;
 import tools.jackson.databind.JsonNode;
@@ -34,6 +35,9 @@ public interface AiConversationState {
      * @param answer 화면에 줄 답 (고쳐도 저장한 답은 그대로)
      */
     void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer);
+
+    /** 상품을 다시 읽어 채우는 상태는 이것을 바꾼다 @param channel 그 질문을 받은 판매 채널 */
+    default void present(AiSubject.Member member, SalesChannel channel, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) { present(member, conversationNo, runNo, expiresAt, answer); }
 
     /**
      * @param conversationNo 새 대화면 null

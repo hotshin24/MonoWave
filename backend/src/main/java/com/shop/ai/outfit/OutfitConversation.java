@@ -1,5 +1,6 @@
 package com.shop.ai.outfit;
 
+import com.shop.common.web.SalesChannel;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.run.AiConversationState;
 import com.shop.ai.search.SearchState.Kind;
@@ -67,10 +68,13 @@ public class OutfitConversation implements AiConversationState {
 
     /** 볼 때마다 지금의 가격과 재고로 채운다. 이 답에서 고른 코디가 아니면 보이지 않는다 */
     @Override
-    public void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) {
+    public void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) { present(member, SalesChannel.PC, conversationNo, runNo, expiresAt, answer); }
+
+    @Override
+    public void present(AiSubject.Member member, SalesChannel channel, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) {
         OutfitState s = saved(Outfits.JSON.valueToTree(answer));
         answer.put("notApplied", s.notApplied());
         boolean current = answer.remove("outfit") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("current"));
-        if (current && !s.now().isEmpty()) answer.put("outfit", outfits.view(s));
+        if (current && !s.now().isEmpty()) answer.put("outfit", outfits.view(channel, s));
     }
 }

@@ -75,7 +75,7 @@ public class OutfitDesk {
                 || q.items().stream().map(Picked::styleNo).distinct().count() < q.items().size() || q.skip() != null && q.skip().size() > 100) throw invalid();
 
         OutfitState s = saved.pick(q.items().stream().map(i -> new Item(i.part(), i.styleNo(), i.colorCd())).toList());
-        List<Outfits.Line> lines = outfits.lines(s);
+        List<Outfits.Line> lines = outfits.lines(channel, s);
         List<Long> skuIds = q.items().stream().map(Picked::skuId).filter(java.util.Objects::nonNull).toList();
         Map<Long, BagSku> skus = skuIds.isEmpty() ? Map.of() : products.bagSkus(channel, skuIds).stream().collect(Collectors.toMap(k -> k.skuId, Function.identity()));
         List<Map<String, Object>> items = new ArrayList<>();
@@ -117,7 +117,7 @@ public class OutfitDesk {
             now.add(new Piece(s.now().get(i).styleNo(), prices.get(i) == null ? 0 : prices.get(i)));
         }
         long rest = now.stream().mapToLong(Piece::price).sum() - now.get(at).price(), was = now.get(at).price();
-        List<Hit> hits = outfits.candidates(s, q.swapPart(), true);
+        List<Hit> hits = outfits.candidates(channel, s, q.swapPart(), true);
         List<Piece> ok = OutfitBuilder.swaps(now, at, Outfits.pieces(hits), s.budget());
         List<String> skip = q.skip() == null ? List.of() : q.skip();
         Map<String, Hit> byNo = hits.stream().collect(Collectors.toMap(Hit::styleNo, Function.identity()));
