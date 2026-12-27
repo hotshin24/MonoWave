@@ -378,7 +378,8 @@ public class AiRunService {
         List<Run> before = List.of();
         if (req.conversationNo() != null) {
             conv = mapper.findOpenConversation(req.conversationNo(), memberId, adminId, def.code(), now);
-            if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
+            // 다른 화면(PC, 모바일, 앱)에서 시작한 대화도 잇지 않는다: 이 화면에서 숨긴 상품의 품번이 앞의 답에 있을 수 있다. 고객 화면은 404를 받으면 새 대화로 다시 묻는다
+            if (conv == null || subject instanceof AiSubject.Member && !channel.name().equals(conv.salesChannelCd)) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             AiAnswerAccess.Viewer viewer = access.viewer(subject);
             before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
                     .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc)))

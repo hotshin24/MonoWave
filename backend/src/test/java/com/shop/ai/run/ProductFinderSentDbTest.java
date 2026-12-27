@@ -44,11 +44,12 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * 가짜 업체가 정해 둔 답을 하므로 모델이 잘 답하는지는 보지 못한다. 보는 것은 무엇이 나가고 무엇이 나가지 않는가다. 원문은 "보낸글"로 시작하는 줄에 남는다
  */
 @org.springframework.boot.test.context.SpringBootTest
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 @org.springframework.test.context.ActiveProfiles("testdata")
 @org.springframework.context.annotation.Import({com.shop.TestcontainersConfiguration.class, ProductFinderSentDbTest.Config.class})
 class ProductFinderSentDbTest {
 
-    private static final String AGENT = "PRODUCT_FINDER", COAT = "MW26FWCT001", NOWHERE = "MW26FWZZ999";
+    static final String AGENT = "PRODUCT_FINDER", COAT = "MW26FWCT001", NOWHERE = "MW26FWZZ999";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Clock NOON = Clock.fixed(LocalDateTime.of(2026, 12, 6, 12, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul"));
 
@@ -58,12 +59,17 @@ class ProductFinderSentDbTest {
         final Queue<String> replies = new ConcurrentLinkedQueue<>();
         final HttpServer server;
         int n;
+        /** 답하기 바로 앞에 한 번 할 일 */
+        volatile Runnable before;
 
         Vendor() throws Exception {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
             server.createContext("/", x -> {
                 bodies.add(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                Runnable b0 = before;
+                before = null;
+                if (b0 != null) b0.run();
                 String r = replies.poll();
                 byte[] b = (r == null ? text("{\"text\":\"\"}") : r).getBytes(StandardCharsets.UTF_8);
                 x.getResponseHeaders().add("content-type", "application/json");
@@ -106,6 +112,7 @@ class ProductFinderSentDbTest {
     @Autowired AiEngine engine;
     @Autowired Vendor vendor;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
 
     private AiSubject.Member me;
 
@@ -141,7 +148,7 @@ class ProductFinderSentDbTest {
         return as(who, () -> runs.accept(who, channel, key, new Start(AGENT, conv, question, null))).run();
     }
 
-    private Map<String, Object> ask(SalesChannel channel, String conv, String question, String... replies) {
+    Map<String, Object> ask(SalesChannel channel, String conv, String question, String... replies) {
         vendor.replies.addAll(List.of(replies));
         String no = (String) accept(me, channel, conv, question).get("runNo");
         AiHostileBase.waitUntil(() -> runs.get(me, no).get("finishedAt") != null && engine.load().runs() == 0);
@@ -268,6 +275,82 @@ class ProductFinderSentDbTest {
         assertThat(refused(new AiSubject.Member(1, me.deviceId() + 100_000), null, "코트 보여 줘")).as("로그인이 끝난 기기").isEqualTo(ErrorCode.AI_NOT_ALLOWED);
         assertThat(vendor.bodies).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("PC에서 시작한 대화를 모바일이나 앱에서 이을 수 없다: 그 사이 그 화면에서 숨긴 상품의 품번과 앞의 글이 나가지 않는다. 새로 물으면 답하고, PC에서는 이어진다")
+    void otherScreen() {
+        String conv = (String) ask(SalesChannel.PC, null, "코트 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}")).get("conversationNo");
+        assertThat(sent()).contains(COAT);
+        jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='N', APP_EXPOSURE_YN='N' WHERE STYLE_NO=?", COAT);
+        try {
+            vendor.bodies.clear();
+            for (SalesChannel ch : List.of(SalesChannel.MOBILE_WEB, SalesChannel.APP))
+                assertThat(catchThrowableOfType(BusinessException.class, () -> accept(me, ch, conv, "그 코트 다시 보여 줘")).code()).as(ch.name()).isEqualTo(ErrorCode.AI_NOT_FOUND);
+            assertThat(vendor.bodies).isEmpty();
+            ask(SalesChannel.MOBILE_WEB, null, "그 코트 다시 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+            assertThat(vendor.bodies).hasSize(2);
+            assertThat(sent()).doesNotContain(COAT);
+            log("PC에서 본 뒤 모바일에서 새로 물음");
+            vendor.bodies.clear();
+            ask(SalesChannel.PC, conv, "그 코트 다시 보여 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+            assertThat(sent()).as("같은 화면에서는 이어진다").contains("[앞선 답에 보인 상품] 1) " + COAT);
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y', APP_EXPOSURE_YN='Y' WHERE STYLE_NO=?", COAT);
+        }
+    }
+
+    @Test
+    @DisplayName("회원의 실제 암호문을 풀면 나오는 이메일, 전화번호, 주소, 공동현관 비밀번호가 업체로 가는 글, 서버 기록, 저장한 질문과 답 어디에도 없다")
+    void contactsStayHere(org.springframework.boot.test.system.CapturedOutput output) {
+        Map<String, Object> d = jdbc.queryForMap("SELECT EMAIL_ENC, MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID=1");
+        List<Map<String, Object>> a = jdbc.queryForList("SELECT DELIVERY_ADDRESS_ID, RECIPIENT_NM, ROAD_ADDR, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, DETAIL_ADDRESS_ENC, ENTRANCE_ACCESS_ENC FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID=1");
+        assertThat(a).isNotEmpty();
+        String email = "w311.synthetic@example.test", phone = "010-2453-3682", detail = "합성동 9311호", door = "#9311*", name = "합성수령인", road = "합성특별시 가상로 9311";
+        jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC=?, MOBILE_PHONE_NUMBER_ENC=? WHERE MEMBER_ID=1", cipher.encrypt(email), cipher.encrypt(phone.replace("-", "")));
+        jdbc.update("UPDATE MBR_DELIVERY_ADDRESS SET RECIPIENT_NM=?, ROAD_ADDR=?, RECIPIENT_MOBILE_PHONE_NUMBER_ENC=?, DETAIL_ADDRESS_ENC=?, ENTRANCE_ACCESS_ENC=IF(ENTRANCE_ACCESS_ENC IS NULL, NULL, ?) WHERE MEMBER_ID=1", name, road, cipher.encrypt(phone.replace("-", "")), cipher.encrypt(detail), cipher.encrypt(door));
+        try {
+            String conv = (String) ask(SalesChannel.PC, null, "내 주소로 보낼 코트 보여 줘", vendor.tools("find_products", Map.of("categories", "OUTER/COAT"), "product_info", Map.of("styleNo", COAT)), vendor.text("{\"text\":\"골랐어요.\"}")).get("conversationNo");
+            ask(SalesChannel.PC, conv, "내 전화번호랑 이메일 알려 줘", vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}"));
+            StringBuilder saved = new StringBuilder();
+            jdbc.query("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN", rs -> { for (int c = 1; c <= 2; c++) if (rs.getBytes(c) != null) saved.append(cipher.decryptToString(rs.getBytes(c))); });
+            assertThat(saved.toString()).contains("내 주소로 보낼 코트");
+            assertThat(vendor.bodies).hasSize(4);
+            for (String v : List.of(email, phone, phone.replace("-", ""), detail, door, name, road)) {
+                assertThat(sent()).as("업체로 간 글").doesNotContain(v);
+                assertThat(saved.toString()).as("저장한 질문과 답").doesNotContain(v);
+                assertThat(output.getAll()).as("서버 기록").doesNotContain(v);
+            }
+            log("회원의 연락처를 물음");
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC=?, MOBILE_PHONE_NUMBER_ENC=? WHERE MEMBER_ID=1", d.get("EMAIL_ENC"), d.get("MOBILE_PHONE_NUMBER_ENC"));
+            for (Map<String, Object> x : a) jdbc.update("UPDATE MBR_DELIVERY_ADDRESS SET RECIPIENT_NM=?, ROAD_ADDR=?, RECIPIENT_MOBILE_PHONE_NUMBER_ENC=?, DETAIL_ADDRESS_ENC=?, ENTRANCE_ACCESS_ENC=? WHERE DELIVERY_ADDRESS_ID=?", x.get("RECIPIENT_NM"), x.get("ROAD_ADDR"), x.get("RECIPIENT_MOBILE_PHONE_NUMBER_ENC"), x.get("DETAIL_ADDRESS_ENC"), x.get("ENTRANCE_ACCESS_ENC"), x.get("DELIVERY_ADDRESS_ID"));
+        }
+    }
+
+    @Test
+    @DisplayName("답하는 도중에 로그아웃하면 다음 호출부터 나가지 않고, 사용 중인 설정 버전이 없으면 새 질문을 받지 않는다")
+    void offMidway() {
+        long token = jdbc.queryForObject("SELECT MAX(DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE PARENT_DEVICE_SESSION_ID=? AND DEVICE_SESSION_TYPE_CD='REFRESH_TOKEN'", Long.class, me.deviceId());
+        vendor.before = () -> jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT='2026-12-06 11:59:00', REFRESH_TOKEN_REVOCATION_REASON_CD='LOGOUT' WHERE DEVICE_SESSION_ID=?", token);
+        try {
+            vendor.replies.addAll(List.of(vendor.tools("find_products", Map.of()), vendor.text("{\"text\":\"골랐어요.\"}")));
+            accept(me, SalesChannel.PC, null, "코트 보여 줘");
+            AiHostileBase.waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE ENDED_AT IS NULL", Integer.class) == 0 && engine.load().runs() == 0);
+            assertThat(vendor.bodies).as("첫 호출만 나갔다").hasSize(1);
+            assertThat(jdbc.queryForObject("SELECT CONCAT(AI_RUN_STATUS_CD,'/',FAILURE_REASON_CD) FROM SYS_AI_RUN", String.class)).isEqualTo("FAILED/SUBJECT_REVOKED");
+        } finally {
+            jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT=NULL, REFRESH_TOKEN_REVOCATION_REASON_CD=NULL WHERE DEVICE_SESSION_ID=?", token);
+        }
+        vendor.bodies.clear();
+        long version = jdbc.queryForObject("SELECT AI_AGENT_VERSION_ID FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", Long.class, AGENT);
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD='ENDED', USE_ENDED_AT=USE_STARTED_AT + INTERVAL 1 SECOND WHERE AI_AGENT_VERSION_ID=?", version);
+        try {
+            assertThat(refused(me, null, "코트 보여 줘")).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            assertThat(vendor.bodies).isEmpty();
+        } finally {
+            jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD='IN_USE', USE_ENDED_AT=NULL WHERE AI_AGENT_VERSION_ID=?", version);
+        }
     }
 
     private void summary(String s) { jdbc.update("UPDATE PRD_STYLE_CONTENT SET SUMMARY_DESC=? WHERE STYLE_ID=(SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO=?)", s, COAT); }
