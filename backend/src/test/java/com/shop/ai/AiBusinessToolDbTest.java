@@ -67,6 +67,7 @@ class AiBusinessToolDbTest {
     @Autowired MemberGuard members;
     @Autowired StatService stats;
     @Autowired StatProperties props;
+    @Autowired com.shop.stat.mapper.StatMapper statMapper;
     @Autowired PriceChangeService prices;
     @Autowired StyleAdminService styles;
     @Autowired ProductQueryService products;
@@ -289,7 +290,7 @@ class AiBusinessToolDbTest {
     @Test
     @DisplayName("매출 나눠 보기: 결제 수단과 시각으로 나눈 금액을 더하면 주문의 PG 결제 금액과 같고, 분류로 좁힌 상품은 그 분류와 아래 분류뿐이다")
     void splitValues() {
-        for (String by : List.of("PAYMENT_METHOD", "HOUR")) {
+        for (String by : List.of("PAYMENT_METHOD", "HOUR", "GRADE")) {
             Outcome o = call(root, "sales_stat", "from", "2026-11-01", "to", "2026-12-05", "groupBy", by);
             assertThat(o.denial()).isNull();
             Map<String, Object> db = jdbc.queryForMap("SELECT SUM(o.PAYMENT_AMT) AMT, COUNT(*) CNT FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '2026-11-01' AND o.PAYMENT_COMPLETED_AT < '2026-12-06'"
@@ -299,6 +300,11 @@ class AiBusinessToolDbTest {
             assertThat(o.rows().stream().mapToLong(r -> ((Number) r.get("orderCnt")).longValue()).sum()).as(by).isEqualTo(((Number) db.get("CNT")).longValue());
             assertThat(o.rows()).as(by).noneMatch(r -> "알 수 없음".equals(r.get("segment")));
         }
+        Outcome back = call(root, "sales_stat", "from", "2026-11-01", "to", "2026-12-05", "groupBy", "REFUND_REASON");
+        assertThat(back.rows()).isNotEmpty();
+        // 통계 화면이 쓰는 계산과 견준다. 저장된 집계는 시험 자료를 넣기 전 것일 수 있어 같은 계산을 다시 한다
+        long refunded = statMapper.calcSales(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5), LocalDateTime.of(2026, 12, 6, 0, 0)).stream().mapToLong(r -> ((Number) r.get("REFUND_TOTAL_AMT")).longValue()).sum();
+        assertThat(back.rows().stream().mapToLong(r -> ((Number) r.get("canceled")).longValue()).sum()).isEqualTo(refunded);
         Outcome outer = call(root, "product_stat", "from", "2026-11-01", "to", "2026-12-05", "category", "아우터", "limit", 20);
         List<String> db = jdbc.queryForList("SELECT DISTINCT s.STYLE_NO FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID"
                 + " WHERE d.SALES_DT BETWEEN '2026-11-01' AND '2026-12-05' AND c.CATEGORY_PATH_KEY_VAL LIKE 'OUTER%'", String.class);

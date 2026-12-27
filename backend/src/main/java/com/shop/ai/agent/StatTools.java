@@ -37,7 +37,9 @@ public class StatTools {
     static final int MAX_DAYS = 92;
     /** 주, 달, 채널처럼 묶어서 물으면 줄이 적어 1년까지 */
     static final int MAX_GROUPED_DAYS = 366;
-    private static final Map<String, String> SPLITS = Map.of("WEEK", "주", "MONTH", "달", "WEEKDAY", "요일", "CHANNEL", "판매 채널", "DISCOUNT", "할인 종류", "CUSTOMER", "회원과 비회원", "PAYMENT_METHOD", "결제 수단", "HOUR", "결제한 시각");
+    private static final Map<String, String> SPLITS = Map.of("WEEK", "주", "MONTH", "달", "WEEKDAY", "요일", "CHANNEL", "판매 채널", "DISCOUNT", "할인 종류", "CUSTOMER", "회원과 비회원", "PAYMENT_METHOD", "결제 수단", "HOUR", "결제한 시각", "GRADE", "회원 등급", "REFUND_REASON", "환불 사유");
+    /** 통계에 없어 주문과 환불에서 바로 읽는 것 */
+    private static final Set<String> FROM_ORDERS = Set.of("PAYMENT_METHOD", "HOUR", "GRADE", "REFUND_REASON");
     private static final Map<String, String> SORTS = Map.of("QTY", "판매 수량", "NET_QTY", "취소와 반품을 뺀 수량", "RETURN", "반품 수량", "CANCEL", "취소 수량", "UP", "앞 기간보다 판매 금액이 늘어난", "DOWN", "앞 기간보다 판매 금액이 줄어든");
     private static final Set<String> NAMED = Set.of("LAST_7_DAYS", "LAST_WEEK", "THIS_WEEK", "LAST_MONTH", "THIS_MONTH");
     private static final Set<String> CHANNEL = Set.of("PC", "MOBILE_WEB", "APP");
@@ -179,16 +181,16 @@ public class StatTools {
 
     private AiTool sales() {
         List<Param> params = period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL),
-                Param.code("groupBy", "무엇으로 나눠 볼지. 없으면 날짜마다. 주 WEEK(월~일), 달 MONTH, 요일 WEEKDAY, 판매 채널 CHANNEL, 할인 종류 DISCOUNT, 회원과 비회원 CUSTOMER, 결제 수단 PAYMENT_METHOD, 결제한 시각 HOUR", false, SPLITS.keySet()));
+                Param.code("groupBy", "무엇으로 나눠 볼지. 없으면 날짜마다. 주 WEEK(월~일), 달 MONTH, 요일 WEEKDAY, 판매 채널 CHANNEL, 할인 종류 DISCOUNT, 회원과 비회원 CUSTOMER, 결제 수단 PAYMENT_METHOD, 결제한 시각 HOUR, 주문할 때의 회원 등급 GRADE, 환불 사유 REFUND_REASON", false, SPLITS.keySet()));
         params.addAll(against());
-        return ToolKit.tool("sales_stat", "매출. 순매출 = 결제 금액 - 취소·환불. 날짜마다 보거나 groupBy로 나눠 본다. 비교하면 앞 기간의 값과 차이를 나눈 몫을 함께 준다. 비교할 기간을 주지 않으면 서버가 정한다. 날짜마다는 92일, 나눠 보면 366일까지(결제 수단과 시각은 92일)",
+        return ToolKit.tool("sales_stat", "매출. 순매출 = 결제 금액 - 취소·환불. 날짜마다 보거나 groupBy로 나눠 본다. 비교하면 앞 기간의 값과 차이를 나눈 몫을 함께 준다. 비교할 기간을 주지 않으면 서버가 정한다. 날짜마다는 92일, 나눠 보면 366일까지(결제 수단, 시각, 등급, 환불 사유는 92일)",
                 params,
                 "SYS_STAT_SALES", Scope.NONE, false, Set.of("date", "netSales", "orderCnt", "discount", "canceled", "bestDate", "bestNetSales", "channels", "previousNetSales", "netSalesDiff", "netSalesDiffRt",
                         "previousOrderCnt", "orderCntDiff", "orderCntDiffRt", "previousCanceled", "canceledDiff",
                         "paidAmt", "previousPaidAmt", "orderPart", "perOrderPart", "cancelPart", "dailyNetSales", "previousDailyNetSales",
-                        "segment", "dayCnt", "netSalesShareRt", "discountShareRt", "paidShareRt", "perOrderAmt", "previousPerOrderAmt", "perOrderDiff", "previousDiscount", "discountDiff", "paidDiff"), MAX_DAYS, c -> {
+                        "segment", "dayCnt", "netSalesShareRt", "discountShareRt", "paidShareRt", "perOrderAmt", "previousPerOrderAmt", "perOrderDiff", "previousDiscount", "discountDiff", "paidDiff", "refundCnt", "previousRefundCnt", "canceledShareRt"), MAX_DAYS, c -> {
             String split = c.code("groupBy");
-            boolean raws = "PAYMENT_METHOD".equals(split) || "HOUR".equals(split);
+            boolean raws = split != null && FROM_ORDERS.contains(split);
             int max = split == null || raws ? MAX_DAYS : MAX_GROUPED_DAYS;
             Period p = asked(c, max);
             String ch = c.code("channel");
@@ -250,7 +252,7 @@ public class StatTools {
             cond.put("groupBy", SPLITS.get(split));
             sum.remove("bestDate");
             sum.remove("bestNetSales");
-            List<Map<String, Object>> parts = raws ? paidParts(split, p, pNow, pBefore, ch, cond) : split.equals("DISCOUNT") ? discountParts(raw, rawNow, rawBefore) : split.equals("CUSTOMER") ? customerParts(raw, rawNow, rawBefore) : parts(split, raw, rawNow, rawBefore, cond);
+            List<Map<String, Object>> parts = split.equals("REFUND_REASON") ? refundParts(p, pNow, pBefore, ch, cond) : raws ? paidParts(split, p, pNow, pBefore, ch, cond) : split.equals("DISCOUNT") ? discountParts(raw, rawNow, rawBefore) : split.equals("CUSTOMER") ? customerParts(raw, rawNow, rawBefore) : parts(split, raw, rawNow, rawBefore, cond);
             return new Found(parts, parts.size(), sum, cond);
         });
     }
@@ -338,9 +340,35 @@ public class StatTools {
         return out;
     }
 
-    /** 결제 수단과 결제한 시각. 통계에 없어 주문에서 바로 읽는다. 환불은 빼지 않은 결제 금액이다 */
+    /** 완료된 환불의 사유. 더하면 통계의 취소·환불과 같다 */
+    private List<Map<String, Object>> refundParts(Period p, Period now, Period before, String ch, Map<String, Object> cond) {
+        java.util.function.Function<Period, Map<String, long[]>> read = q -> {
+            Map<String, long[]> m = new LinkedHashMap<>();
+            asked(() -> stats.refundedBy(q.from(), q.to(), ch)).forEach(r -> m.put(Objects.toString(r.get("keyVal"), ""), new long[]{num(r.get("canceled")), num(r.get("refundCnt"))}));
+            return m;
+        };
+        Map<String, long[]> all = read.apply(p), a = before == null || now.equals(p) ? all : read.apply(now), b = before == null ? null : read.apply(before);
+        note(cond, "이 기간에 끝난 환불이다. 이 기간의 주문이 환불된 것은 아니다.");
+        java.util.LinkedHashSet<String> keys = new java.util.LinkedHashSet<>(all.keySet());
+        if (b != null) keys.addAll(b.keySet());
+        long whole = all.values().stream().mapToLong(v -> v[0]).sum();
+        long[] none = {0, 0};
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String k : keys) {
+            long[] v = all.getOrDefault(k, none);
+            Map<String, Object> m = row("segment", k.isEmpty() ? "사유가 적히지 않음" : ToolKit.name(codes, "PAYMENT_REFUND_REASON", k), "canceled", v[0], "refundCnt", v[1], "canceledShareRt", rate(v[0], whole));
+            if (b != null) {
+                long[] x = a.getOrDefault(k, none), y = b.getOrDefault(k, none);
+                m.putAll(row("previousCanceled", y[0], "canceledDiff", x[0] - y[0], "previousRefundCnt", y[1]));
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** 결제 수단, 결제한 시각, 회원 등급. 통계에 없어 주문에서 바로 읽는다. 환불은 빼지 않은 결제 금액이다 */
     private List<Map<String, Object>> paidParts(String split, Period p, Period now, Period before, String ch, Map<String, Object> cond) {
-        String kind = split.equals("HOUR") ? "HOUR" : "METHOD";
+        String kind = split.equals("PAYMENT_METHOD") ? "METHOD" : split, codeGroup = split.equals("GRADE") ? "MEMBER_GRADE" : "PAYMENT_METHOD", unknown = split.equals("GRADE") ? "비회원" : "알 수 없음";
         java.util.function.Function<Period, Map<String, long[]>> read = q -> {
             Map<String, long[]> m = new LinkedHashMap<>();
             asked(() -> stats.paidBy(q.from(), q.to(), kind, ch)).forEach(r -> m.put(Objects.toString(r.get("keyVal"), ""), new long[]{num(r.get("paidAmt")), num(r.get("orderCnt"))}));
@@ -355,7 +383,7 @@ public class StatTools {
         List<Map<String, Object>> out = new ArrayList<>();
         for (String k : keys) {
             long[] v = all.getOrDefault(k, none);
-            Map<String, Object> m = row("segment", k.isEmpty() ? "알 수 없음" : split.equals("HOUR") ? "%02d:00".formatted(Integer.parseInt(k)) : ToolKit.name(codes, "PAYMENT_METHOD", k), "paidAmt", v[0], "orderCnt", v[1], "paidShareRt", rate(v[0], whole));
+            Map<String, Object> m = row("segment", k.isEmpty() ? unknown : split.equals("HOUR") ? "%02d:00".formatted(Integer.parseInt(k)) : ToolKit.name(codes, codeGroup, k), "paidAmt", v[0], "orderCnt", v[1], "paidShareRt", rate(v[0], whole));
             if (b != null) {
                 long[] x = a.getOrDefault(k, none), y = b.getOrDefault(k, none);
                 m.putAll(row("previousPaidAmt", y[0], "paidDiff", x[0] - y[0], "previousOrderCnt", y[1], "orderCntDiff", x[1] - y[1]));

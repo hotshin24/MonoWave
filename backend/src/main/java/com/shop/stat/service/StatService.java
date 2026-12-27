@@ -235,12 +235,20 @@ public class StatService {
     @Transactional(readOnly = true)
     public List<String> categoryPaths(String name) { return mapper.categoryPaths(name); }
 
-    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD)이나 시각(HOUR)으로 나눈다. 주문을 바로 읽어 상품 순위와 같은 기간까지만. 오늘은 지금까지 */
+    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD), 시각(HOUR), 회원 등급(GRADE)으로 나눈다. 주문을 바로 읽어 상품 순위와 같은 기간까지만. 오늘은 지금까지 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> paidBy(LocalDate from, LocalDate to, String kind, String channel) {
         Period p = period(from, to, props.maxProductDays());
         LocalDateTime end = p.to().plusDays(1).atStartOfDay(), now = now();
         return mapper.paidBy(p.from().atStartOfDay(), end.isAfter(now) ? now : end, kind, channel(channel));
+    }
+
+    /** 완료된 환불을 사유로 나눈다. 기간의 한도와 오늘의 뜻은 위와 같다 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> refundedBy(LocalDate from, LocalDate to, String channel) {
+        Period p = period(from, to, props.maxProductDays());
+        LocalDateTime end = p.to().plusDays(1).atStartOfDay(), now = now();
+        return mapper.refundedBy(p.from().atStartOfDay(), end.isAfter(now) ? now : end, channel(channel));
     }
 
     /** @param categoryPaths 이 관리 분류와 그 아래의 상품만. null이면 전체 */

@@ -172,6 +172,7 @@
         SELECT x.k AS keyVal, SUM(x.amt) AS paidAmt, COUNT(*) AS orderCnt
           FROM (SELECT <choose>
                        <when test="kind == 'HOUR'">CAST(HOUR(o.PAYMENT_COMPLETED_AT) AS CHAR)</when>
+                       <when test="kind == 'GRADE'">(SELECT d.ORDER_GRADE_CD FROM ORD_MEMBER_ORDER_DETAIL d WHERE d.ORDER_ID = o.ORDER_ID)</when>
                        <otherwise>(SELECT MAX(p.PAYMENT_METHOD_CD) FROM PAY_PAYMENT p WHERE p.ORDER_ID = o.ORDER_ID AND p.PAYMENT_STATUS_CD = 'APPROVED' AND p.ABNORMAL_APPROVAL_YN = 'N' AND p.PAYMENT_PURPOSE_CD = 'ORDER')</otherwise>
                        </choose> AS k, o.PAYMENT_AMT AS amt
                   FROM ORD_ORDER o
@@ -180,6 +181,20 @@
                    AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')) x
          GROUP BY x.k
          ORDER BY paidAmt DESC, x.k
+    </select>
+
+    <!-- 완료된 환불을 사유로 나눈다. 통계의 취소·환불 금액과 같은 환불이라(완료 일시, 예치금 출금 제외, 결제 완료된 주문, 테스트 계정 제외) 더하면 같다 -->
+    <select id="refundedBy" resultType="java.util.LinkedHashMap">
+        SELECT r.PAYMENT_REFUND_REASON_CD AS keyVal, SUM(r.REFUND_TOTAL_AMT) AS canceled, COUNT(*) AS refundCnt
+          FROM PAY_REFUND_REQUEST r
+          JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+          LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID
+         WHERE COALESCE(r.PAYMENT_REFUND_REASON_CD, '') &lt;&gt; 'WITHDRAWAL_DEPOSIT_REFUND' AND r.REFUND_REQUEST_STATUS_CD = 'COMPLETED'
+           AND r.COMPLETED_AT &gt;= #{from} AND r.COMPLETED_AT &lt; #{until}
+           AND o.PAYMENT_COMPLETED_AT IS NOT NULL AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'
+           <if test="channel != null">AND o.SALES_CHANNEL_CD = #{channel}</if>
+         GROUP BY r.PAYMENT_REFUND_REASON_CD
+         ORDER BY canceled DESC, keyVal
     </select>
 
     <!-- 가입 유입 경로. UTM 출처가 없으면 유입 도메인 + " (referral)", 둘 다 없으면 "(direct)" .

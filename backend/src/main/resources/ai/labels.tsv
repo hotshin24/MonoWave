@@ -167,6 +167,9 @@ perOrderDiff	주문당 결제 금액 차이	원
 previousDiscount	앞 기간 할인	원
 discountDiff	할인 차이	원
 paidDiff	결제 금액 차이	원
+refundCnt	끝난 환불	건
+previousRefundCnt	앞 기간에 끝난 환불	건
+canceledShareRt	취소·환불 비중	%
 returnedRt	판매 수량 대비 반품	%
 canceledRt	판매 수량 대비 취소	%
 decidedAt	결재 시각	

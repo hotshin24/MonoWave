@@ -75,6 +75,9 @@ public interface StatMapper {
     /** 이름이나 경로가 이 글과 같은 관리 분류의 경로. 없으면 빈 것 */
     List<String> categoryPaths(@Param("name") String name);
 
-    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD)이나 시각(HOUR)으로 나눈 것 [from, until) */
+    /** 결제 완료 주문의 PG 결제 금액을 결제 수단(METHOD), 시각(HOUR), 주문 때의 회원 등급(GRADE, 비회원은 null)으로 나눈 것 [from, until) */
     List<Map<String, Object>> paidBy(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("kind") String kind, @Param("channel") String channel);
+
+    /** 완료된 환불을 사유로 나눈 것 [from, until). 통계의 취소·환불과 같은 환불이다 */
+    List<Map<String, Object>> refundedBy(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("channel") String channel);
 }
