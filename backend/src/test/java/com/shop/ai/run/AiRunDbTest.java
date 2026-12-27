@@ -1004,6 +1004,40 @@ class AiRunDbTest {
         model.clear();
     }
 
+    @Test
+    @DisplayName("회의 이어 묻기: 다시 정리한 회차나 되물은 회차가 사이에 있어도 앞에서 정한 상품과 제안을 잊지 않고, 갈린 판단이 없던 회의의 판매 순위 상품과 조회한 도우미도 다음 총괄이 받는다 ")
+    void followsAcrossRounds() {
+        model.clear();
+        String knit = "MW26FWKN002", act = "옵션마다 재고를 확인합니다.", which = "재고와 매출 가운데 어느 쪽을 볼까요?";
+        ToolCall part = new ToolCall("k", "stock_search", Map.of("styleNo", knit, "limit", 1)), all = new ToolCall("k", "stock_search", Map.of("limit", 1));
+        String proposed = "{\"findings\":[],\"actions\":[{\"text\":\"" + act + "\",\"agent\":\"" + OPS + "\",\"effort\":\"MID\"}],\"order\":[],\"conflicts\":[]}";
+        String again = "{\"scope\":\"UNKNOWN\",\"decide\":\"NONE\",\"reuse\":true,\"clarify\":\"\",\"parts\":[]}", clarify = "{\"scope\":\"UNKNOWN\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"" + which + "\",\"parts\":[]}";
+        long qty = jdbc.queryForObject("SELECT SUM(t.GENERAL_ORDERABLE_QTY) FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", Long.class, knit);
+
+        // 1 재고 → 2 되물음 → 3 앞 제안으로 다시 정리 → 4 상품을 말하지 않은 물음
+        model.thenText(MEETING, scoped("ONE", OPS)).thenTools(OPS, part).thenText(OPS, said("읽음")).thenText(MEETING, proposed);
+        Object talk = askMeeting("key-follow-1", knit + "의 재고를 봐 주세요", null).get("conversationNo");
+        model.thenText(MEETING, clarify);
+        assertThat(((Map<?, ?>) askMeeting("key-follow-2", "그건 어때?", talk).get("answer")).get("text")).isEqualTo(which);
+        model.thenText(MEETING, again).thenText(MEETING, proposed);
+        Map<String, Object> r = askMeeting("key-follow-3", "아까 제안을 다시 정리해 주세요", talk);
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("되물은 회차를 건너 앞 제안을 쓴다").contains("새로 조회하지 않았습니다", act);
+        model.thenText(MEETING, scoped("ALL", OPS)).thenTools(OPS, all).thenText(OPS, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        assertStockOf(askMeeting("key-follow-4", "그건 재고가 얼마나 남았나요?", talk), knit, qty);
+
+        // 판매만 본 회의: 갈린 판단이 없다
+        model.clear();
+        model.thenText(MEETING, scoped("ALL", SALES)).thenTools(SALES, new ToolCall("s", "product_stat", Map.of("from", "2026-11-10", "to", "2026-12-05"))).thenText(SALES, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        r = askMeeting("key-follow-5", "잘 팔린 상품을 알려 주세요", null);
+        assertThat((List<?>) meetingOf(r).get("conflicts")).isEmpty();
+        Map<?, ?> top = (Map<?, ?>) ((List<?>) ((Map<?, ?>) ((List<?>) meetingOf(r).get("rankings")).getFirst()).get("rows")).getFirst();
+        int before = model.requests().size();
+        model.thenText(MEETING, clarify);
+        askMeeting("key-follow-6", "그 1위 상품은 어때?", r.get("conversationNo"));
+        assertThat(model.requests().get(before).messages().toString()).as("순위의 상품과 조회한 도우미").contains("판매 순위", top.get("rank") + "위 " + top.get("styleNo"), "조회한 도우미");
+        model.clear();
+    }
+
     private static void assertStockOf(Map<String, Object> r, String styleNo, long qty) {
         List<?> products = (List<?>) meetingOf(r).get("products");
         assertThat(products).as(String.valueOf(meetingOf(r))).hasSize(1);
