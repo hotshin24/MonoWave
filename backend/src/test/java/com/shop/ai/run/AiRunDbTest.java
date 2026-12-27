@@ -1228,6 +1228,45 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("회의실: 넘긴 자료는 받은 도우미나 준 도우미를 지금 볼 수 없으면 그 줄이 빠지고, 읽은 자료의 메뉴를 잃으면 보고서와 함께 통째로 가려진다. 다시 맡으면 보인다")
+    void handedAccess() {
+        long id = newAdmin(9604);
+        duty(id, "SUPER_ADMIN", -1, -1);
+        AiSubject me = login(id);
+        model.thenText(MEETING, "{\"scope\":\"ALL\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"\",\"parts\":[{\"agent\":\"" + SALES + "\",\"question\":\"매출 확인\",\"after\":[]},{\"agent\":\"" + PRICE + "\",\"question\":\"앞의 것 확인\",\"after\":[\"" + SALES + "\"]}]}");
+        model.thenTools(SALES, new ToolCall("c1", "sales_stat", Map.of())).thenText(SALES, said("매출 정리"));
+        model.thenText(PRICE, said("자료 없이 한 말"));   // 받기만 하고 읽지 않았다: 그 메뉴를 잃어도 보고서는 보인다
+        String no = no(as(me, () -> runs.accept(me, null, "key-hand-1", new AiRunService.Start(MEETING, null, "어제 매출은 어땠어?", null))));
+        done(me, no);
+        assertThat(handedNow(me, no)).as("전제: 넘긴 줄이 있다").contains("from=" + SALES, "to=" + PRICE);
+        withoutMenu("PRD_PRICE_CHANGE", () -> {
+            assertThat(seen(me, no)).as("전제: 보고서는 그대로 보인다").isTrue();
+            assertThat(handedNow(me, no)).as("받은 도우미를 볼 수 없다").doesNotContain(PRICE).doesNotContain(SALES);
+        });
+        withoutMenu("SYS_STAT_SALES", () -> {
+            assertThat(seen(me, no)).as("준 도우미가 읽은 메뉴를 잃음").isFalse();
+            assertThat(runs.get(me, no).toString()).doesNotContain("handed");
+        });
+        assertThat(handedNow(me, no)).contains("from=" + SALES, "to=" + PRICE);
+    }
+
+    private String handedNow(AiSubject me, String runNo) { return String.valueOf(meetingOf(runs.get(me, runNo)).get("handed")); }
+
+    /** 모든 역할에서 한 메뉴의 조회를 거두고, 끝나면 그대로 돌려놓는다 */
+    private void withoutMenu(String menu, Runnable work) {
+        String rows = " FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p USING (ADMIN_PERMISSION_ID) WHERE p.MENU_CD='" + menu + "' AND p.PERMISSION_ACTION_CD='READ'";
+        List<Map<String, Object>> kept = jdbc.queryForList("SELECT rp.*" + rows);
+        assertThat(kept).isNotEmpty();
+        jdbc.update("DELETE rp" + rows);
+        try {
+            work.run();
+        } finally {
+            for (Map<String, Object> k : kept)
+                jdbc.update("INSERT INTO SYS_ADMIN_ROLE_PERMISSION (" + String.join(", ", k.keySet()) + ") VALUES (" + String.join(", ", java.util.Collections.nCopies(k.size(), "?")) + ")", k.values().toArray());
+        }
+    }
+
+    @Test
     @DisplayName("#15 회의실: 저장된 보고서는 부분마다 읽은 메뉴와 창고를 지금도 모두 맡고 있을 때만 보인다. 가리면 그 부분만이 아니라 보고서 전체이고, 이어 묻는 모델에도 가지 않는다. 다시 맡으면 보인다 ")
     void meetingAccess() {
         assertThat(engine.definitions().get(MEETING).childLimit()).as("한 회의의 도우미는 넷까지. 후보가 더 많아도 볼 수 없는 부분이 볼 수 있는 부분의 자리를 차지하지 않는다 (meetingFive)").isEqualTo(4);
