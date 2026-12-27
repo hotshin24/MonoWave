@@ -46,6 +46,18 @@ async function readSku(skuId: number): Promise<Sku | undefined> {
 }
 const inBag = qtyInBag;
 
+/** 막대의 실제 높이를 쪽에 알린다. 아래에 붙는 결제 막대가 이만큼 올라가 가려지지 않는다 (Checkout.module.css.payDock) */
+function reportHeight(el: HTMLElement | null) {
+  if (!el) return;
+  const root = document.documentElement;
+  const o = new ResizeObserver(() => root.style.setProperty("--voice-dock-h", `${el.offsetHeight}px`));
+  o.observe(el, { box: "border-box" });
+  return () => {
+    o.disconnect();
+    root.style.removeProperty("--voice-dock-h");
+  };
+}
+
 export function VoiceDock() {
   const dock = useDock();
   const { status } = useSession();
@@ -458,7 +470,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   );
   if (!allowed)
     return (
-      <section className={styles.dock} aria-label="음성 쇼핑" lang="ko" data-voice-dock="small">
+      <section ref={reportHeight} className={styles.dock} aria-label="음성 쇼핑" lang="ko" data-voice-dock="small">
         <p className={styles.row} role="status">
           이 화면에서는 마이크를 켤 수 없어요. 직접 적어 주세요. {endButton}
         </p>

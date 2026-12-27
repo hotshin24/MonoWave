@@ -68,7 +68,13 @@ async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: /I agree to the Terms/ }).waitFor();
   for (const c of await page.getByRole("checkbox").all()) await c.check();
-  await page.getByRole("button", { name: /^Pay now/ }).click();
+  const pay = page.getByRole("button", { name: /^Pay now/ });
+  // 좁은 화면: 결제 막대와 음성 막대가 둘 다 아래에 붙는다. 결제 단추가 음성 막대에 가리면 안 된다
+  if (page.viewportSize()!.width < 1024) await expect.poll(async () => {
+    const [b, bar] = [await pay.boundingBox(), await dock(page).boundingBox()];
+    return !!b && !!bar && b.y >= 0 && b.y + b.height <= bar.y;
+  }).toBe(true);
+  await pay.click();
 }
 
 test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 확인해야 주문이 만들어진다", async ({ page }) => {
@@ -536,8 +542,11 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
     })).toBe(true);
     await first.locator("article").evaluate((el) => el.removeAttribute("data-ai-focus"));
     const resize = dock(page).getByRole("button", { name: "작게", exact: true });
-    await expect(resize).toHaveCSS("display", "inline-flex");
+    // CSS에는 inline-flex로 적었지만 부모(.row)가 flex라서 브라우저가 flex로 계산한다 (CSS 규칙). 지키려는 것은 글자의 가운데 맞춤과 누를 수 있는 높이다
+    await expect(resize).toHaveCSS("display", "flex");
     await expect(resize).toHaveCSS("align-items", "center");
+    await expect(resize).toHaveCSS("justify-content", "center");
+    expect((await resize.boundingBox())!.height).toBeGreaterThanOrEqual(30);
     const inputY = (await dock(page).getByRole("textbox").boundingBox())!.y;
     expect((await dock(page).getByRole("button", { name: "말하기", exact: true }).boundingBox())!.y).toBe(inputY);
     expect((await dock(page).getByRole("button", { name: "끝내기", exact: true }).boundingBox())!.y).toBe(inputY);

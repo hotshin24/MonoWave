@@ -103,5 +103,5 @@ body:has([data-voice-tall]) {
 }
 
 body:has([data-voice-dock="small"]) {
-  padding-bottom: 80px;
+  padding-bottom: var(--voice-dock-h, 80px);
 }
