@@ -40,6 +40,31 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("시뮬레이터: 주문이 그대로라고 가정한 금액을 실적이라고 적은 문장은 빠지고, 가정을 밝히지 않으면 서버가 덧붙인다. 가정을 있었던 일의 까닭이나 추세로 적은 문장도 빠진다 ")
+    void sameQuantityIsAnAssumption() {
+        Map<String, Object> row = new java.util.HashMap<>(Map.of("plan", "첫째 안", "discountRt", 10, "breakEvenRt", new BigDecimal("11.1"), "sameQtySalesAmt", 1_373_400L, "sameQtyDiffAmt", -152_600L, "sameQtyDiffRt", new BigDecimal("-10.0")));
+        Outcome o = new Outcome("simulate_product", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(row), Map.of("salesAmt", 1_526_000L, "baseAmt", 1_526_000L), Map.of(), 1, false);
+        Rules rules = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of("sameQtySalesAmt", "주문이 그대로일 때 판매가 합계 (가정)"), Map.of(), Map.of("simulate_product", "상품 할인 계산"), true).assuming(true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"지금 판매가로는 1,526,000원입니다. " + t + "\"}", "10% 내리고 주문이 20% 늘면?", Map.of("r1", o), rules).text();
+        String note = "주문이 그대로라고 가정한 금액이고 예측이 아닙니다.", fine = "10% 내리고 주문이 그대로라고 가정하면 1,373,400원입니다.";
+        assertThat(said.apply("실제 매출은 1,373,400원이었습니다.")).doesNotContain("1,373,400");
+        assertThat(said.apply("10% 내리면 매출은 1,373,400원입니다.")).contains("1,373,400원입니다").endsWith(note);
+        assertThat(said.apply(fine)).contains(fine).doesNotContain(note);
+        assertThat(said.apply("주문은 그대로로 보았습니다. 10% 내리면 1,373,400원입니다.")).doesNotContain(note);
+        for (String wrong : List.of("가격을 10% 내렸기 때문에 주문이 20% 줄었습니다.", "지난달 가격을 10% 내렸을 때 주문이 20% 늘었습니다.", "가격을 내리면서 주문이 20% 늘었습니다.", "주문이 20% 늘고 있습니다.", "주문이 20% 늘어나는 추세입니다."))
+            assertThat(said.apply(wrong)).as(wrong).doesNotContain("20%", "자료에 없는 수");
+    }
+
+    @Test
+    @DisplayName("시뮬레이터: 계산하기 전에는 되묻거나 구할 수 없다는 말만 남는다. 변화가 없다고 단정하는 말은 빠진다 ")
+    void beforeCalculating() {
+        Rules rules = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true).assuming(true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "10% 내리면?", Map.of(), rules).text();
+        assertThat(said.apply("10% 내리면 얼마나 더 팔릴지는 알 수 없습니다.")).contains("알 수 없습니다");
+        for (String wrong : List.of("10% 내리면 매출에는 변화가 없습니다.", "10%를 내려도 손해가 없습니다.")) assertThat(said.apply(wrong)).as(wrong).doesNotContain("10%");
+    }
+
+    @Test
     @DisplayName("말한 원가율로 계산한 값: 가정이라고 밝힌 문장은 남고, 밝히지 않은 문장은 빠지고, 실제 매출의 값은 그대로 말한다")
     void assumedProfit() {
         Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("netSales", 5_000_000L)), Map.of("netSales", 5_000_000L), Map.of(), 1, false);
