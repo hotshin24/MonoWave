@@ -581,6 +581,14 @@ test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 
   expect(log.starts).toHaveLength(1);
   await noOverflow(page);
   await shot(page, "홈_급한일");
+  // 닫았다 열거나 새로고침한 뒤 열어도 앞 답을 다시 보일 뿐 또 묻지 않는다
+  await page.getByRole("button", { name: "AI 정리 닫기" }).click();
+  await b.click();
+  await expect(page.getByRole("link", { name: "20261209-AB12CD 상세 보기" })).toBeVisible();
+  await page.reload();
+  await b.click();
+  await expect(page.getByRole("link", { name: "20261209-AB12CD 상세 보기" })).toBeVisible();
+  expect(log.starts).toHaveLength(1);
 });
 
 // : 결재 대기 요청이 여럿이면 어느 것인지 묻는다. 고르기만 해서는 가지 않고, 사람이 보내야 고른 요청으로 조사한다
