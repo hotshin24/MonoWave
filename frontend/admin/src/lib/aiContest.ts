@@ -8,7 +8,7 @@ export type ContestRow = ContestHead & { customerCnt: number; successCnt: number
 export type ContestCustomer = {
   personaCd: string; personaNm: string; goalNm: string; keyboardOnly?: boolean; fake?: boolean; modelNm?: string | null;
   started: boolean; status?: string;   success: boolean | null; verdictCd: string | null; verdictNote: string | null; failure?: { code: string } | null;
-  used?: { steps: number; costUsd: number } | null; limit?: { steps: number } | null; elapsedMs: number | null;
+  used?: { steps: number; costUsd: number; inputTokens?: number; outputTokens?: number } | null; limit?: { steps: number; inputTokens?: number; outputTokens?: number } | null; elapsedMs: number | null;
   route: { path: string; steps: number; elapsedMs: number | null }[]; steps: TestStep[]; problems: { kind: string; where: string; note: string }[];
 };
 /** comparable: 모델, 코드 버전, 가짜 여부가 모두 같음. 아니면 나란히 견주지 않는다 */
@@ -26,9 +26,16 @@ const gaveUp = (c: ContestCustomer) => c.success !== true && (c.steps.at(-1)?.ac
 /** 한도에 닿은 것은 AI의 실패와 다르다. 끊긴 기록에 남은 "진행 중"도 진행 중이라고 하지 않는다 */
 export const outcome = (c: ContestCustomer, running: boolean) => (!c.started ? "시작하지 않음" : c.status === "RUNNING" ? (running ? "진행 중" : "끝나지 않음") : c.verdictCd === "LIMITED" ? "한도에 닿아 멈춤" : c.success === true ? "성공" : c.success === false ? "실패" : gaveUp(c) ? "스스로 포기함" : "판정 안 됨");
 const nameOf = (list: CodeList, cd?: string | null) => list.find((x) => x[0] === cd)?.[1] ?? null;
+/** 토큰 상한은 입력과 출력 가운데 더 찬 쪽을 수와 함께 말한다. 다음 호출이 넘을 것 같으면 미리 멈추므로 "닿음"이다 */
+function tokens(c: ContestCustomer): string | null {
+  const u = c.used, l = c.limit;
+  if (c.failure?.code !== "TOKEN_LIMIT" || !u?.inputTokens || !l?.inputTokens || !l.outputTokens) return null;
+  const input = u.inputTokens / l.inputTokens >= (u.outputTokens ?? 0) / l.outputTokens;
+  return `AI가 ${input ? "읽을" : "쓸"} 수 있는 글의 한도(${(input ? l.inputTokens : l.outputTokens).toLocaleString("ko-KR")}토큰)에 닿음`;
+}
 /** 까닭: 끝나게 한 것(한도, 환경)을 먼저, 그다음 DB로 확인한 글. 둘 다 없으면 null */
 export function cause(c: ContestCustomer): string | null {
-  const end = nameOf(AI_FAILURE, c.failure?.code), raw = c.verdictNote && c.verdictNote === c.failure?.code;   // 판정 글이 코드 그대로면 한글 이름으로 갈음
+  const end = tokens(c) ?? nameOf(AI_FAILURE, c.failure?.code), raw = c.verdictNote && c.verdictNote === c.failure?.code;   // 판정 글이 코드 그대로면 한글 이름으로 갈음
   const head = end ?? (c.verdictCd === "LIMITED" || c.verdictCd === "ENVIRONMENT" ? nameOf(TEST_VERDICT, c.verdictCd) : null);
   // 할 일은 다 했는데 말하기 전에 멈춘 것: 한 사실이 숨지도, 성공으로 보이지도 않게 풀어 쓴다 (r50)
   const note = c.verdictCd === "LIMITED" && c.verdictNote === "업무 결과는 맞음" ? "과제대로 된 것은 DB로 확인했지만, 끝났다고 알리기 전에 한도에 닿아 성공으로 세지 않음"
@@ -45,8 +52,8 @@ export const seconds = (ms: number | null | undefined) => {
 };
 export function stuck(c: ContestCustomer): string {
   if (!c.started) return "-";
-  const s = c.steps.find((x) => x.error);
-  if (s) return `${s.stepNo}단계, ${s.path}${c.success === true ? " (다시 해서 지나감)" : ""}`;
-  const last = c.steps.at(-1);
-  return last && gaveUp(c) ? `${last.stepNo}단계, ${last.path} (여기서 포기)` : "없음";
+  // 끝난 곳을 먼저 말한다. 중간에 한 번 걸렸다 지나간 곳을 막힌 곳처럼 보이지 않게 (r59)
+  const last = c.steps.at(-1), s = c.steps.find((x) => x.error);
+  if (last && gaveUp(c)) return `${last.stepNo}단계, ${last.path} (여기서 포기)`;
+  return s ? `${s.stepNo}단계, ${s.path}${s.stepNo !== last?.stepNo ? " (다시 해서 지나감)" : ""}` : "없음";
 }

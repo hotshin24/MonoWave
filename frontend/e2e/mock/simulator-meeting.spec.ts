@@ -1096,6 +1096,27 @@ for (const [name, answer, title, words] of [
   });
 }
 
+// AI가 틀리게 쓴 자리를 서버가 조회한 값으로 바로잡은 문장 (findings[].writer). 다섯 줄, 한 줄 200자가 넘어도 잘리지 않는다
+const LONG = `지난주 판매 수량의 순위는 ${["Quilted Coat", "Messenger Loafer Bag", "Loafer Cabas Bag", "Small Twister Bag", "Padded Trench Coat"].map((n, i) => `${i + 1}위 ${n} (MW26FWSB10${i + 1}, ${41 - i * 3}개, ${(9_100_000 - i * 400_000).toLocaleString("ko-KR")}원)`).join(", ")}입니다.`;
+for (const [name, writers, ai] of [["섞임", ["SERVER", undefined, "SERVER", undefined, "모르는 값"], true], ["모두 서버", ["SERVER", "SERVER"], false]] as const)
+  test(`회의실: 서버가 바로잡은 문장에만 표지를 붙이고 긴 결론도 잘리지 않는다: ${name}`, async ({ page }) => {
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
+    const findings = writers.map((writer, i) => ({ text: i === 0 ? LONG : `${i + 1}번째 결론입니다.`, agents: ["SALES_ANALYST"], ...(writer && { writer }) }));
+    await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...PLAIN, synthesis: { findings, actions: [] } } }, { children: [part("SALES_ANALYST", "매출 분석", "SUCCEEDED", done("", "조회했습니다."))], missingParts: [] })]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const card = page.getByRole("region", { name: "종합 결론" }), l = card.getByRole("list").first().getByRole("listitem");
+    expect(LONG.length).toBeGreaterThan(200);
+    await expect(l).toHaveCount(writers.length);
+    for (const [i, w] of writers.entries()) await expect(l.nth(i).getByText("서버가 바로잡음")).toHaveCount(w === "SERVER" ? 1 : 0);
+    await expect(card.getByText("AI 작성", { exact: true })).toHaveCount(ai ? 1 : 0);
+    await expect(l.first().locator("[data-say]"), "소리로는 표지를 읽지 않는다").toHaveText(LONG);
+    expect(await l.first().evaluate((e) => [e, ...e.querySelectorAll("*")].every((x) => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).display === "inline"))).toBe(true);
+    await noOverflow(page);
+    await shot(page, `회의실_바로잡음_${ai ? "섞임" : "서버"}`);
+  });
+
 // 상품마다 판매와 재고를 나란히 놓은 목록 (meeting.lineup). 글은 서버의 것 그대로, 없는 값은 0이 아니라 "-"
 const LINEUP = { text: "판매 수량이 많은 상품 가운데 셋의 재고를 나란히 놓았습니다. 재고가 가장 적은 것은 Quilted Coat입니다.", from: "2026-12-18", to: "2026-12-24", rankBy: "SOLD_QTY", stockReadAt: "2026-12-25T10:00:00",
   lines: [{ styleNo: "MW26FWCT109", name: "Quilted Coat", rank: 1, soldQty: 41, salesAmt: 9_100_000, stockQty: 1_810, low: { color: "Black", size: "M", qty: 3 } }, { styleNo: "MW26FWSB103", name: "Messenger Loafer Bag", rank: 2, soldQty: 23, salesAmt: 8_200_000, stockQty: 0, low: { color: "Navy", size: "FREE", qty: 0 } }, { styleNo: "MW26FWKN101" }] };

@@ -41,6 +41,7 @@ export const TEXT = {
   direct: "총괄 에이전트의 답",
   unstarted: "이번 회의에서 조사를 시작하지 않았습니다.",
   opsReading: "실행 기록을 읽고 있습니다.", opsFailed: "실행 기록을 읽지 못해 다시 묻고 있습니다. 회의의 결과는 그대로입니다.", opsOld: "연결이 끊겨 마지막으로 읽은 기록을 보입니다. 다시 묻고 있습니다.",
+  corrected: "서버가 바로잡음", correctedNote: "AI가 쓴 글이 조회한 값과 달라 서버가 조회한 값으로 바로잡은 문장입니다. 실행할지는 관리자가 정합니다.",
   synthesis: "종합 결론", actions: "개선안",   from: "관련 에이전트",
   /** 드는 품은 조회한 값이 아니다 */
   effort: { LOW: "적음", MID: "보통", HIGH: "큼" }, effortNote: (x: string) => `AI의 어림 · 드는 품 ${x}`,
