@@ -112,7 +112,9 @@ class MeetingListTest {
     @DisplayName("앞을 가리키지 않았거나, 품번을 적었거나, 상품 하나를 두고 이어 물었으면 앞 목록을 쓰지 않는다")
     void notCarried() {
         JsonNode p = previous(of(ALL, null, null, "x"));
-        for (String q : List.of("재고가 10장 이하인 상품 보여 줘", "그 상품 할인해도 돼?", A + " 그중 재고 10장 이하", "이번 주 매출은?", "그 상품들 말고 재고 10장 이하인 것", "그중에 없는 상품 가운데 재고 10장 이하", "이 중요한 상품의 재고가 적은 것", "이 표현이 맞아? 재고가 적은 것", "100장 넘게 팔린 상품 보여 줘. 그중 재고 10장 이하인 것", "이번에 할인 요청한 것들, 그중 재고가 적은 것")) assertThat(MeetingList.carried(q, p, asked(q))).as(q).isNull();
+        for (String q : List.of("재고가 10장 이하인 상품 보여 줘", "그 상품 할인해도 돼?", A + " 그중 재고 10장 이하", "이번 주 매출은?", "그 상품들 말고 재고 10장 이하인 것", "그중에 없는 상품 가운데 재고 10장 이하", "이 중요한 상품의 재고가 적은 것", "이 표현이 맞아? 재고가 적은 것", "100장 넘게 팔린 상품 보여 줘. 그중 재고 10장 이하인 것", "이번에 할인 요청한 것들, 그중 재고가 적은 것", "코트를 보여 줘. 그중 재고 10장 이하인 것")) assertThat(MeetingList.carried(q, p, asked(q))).as(q).isNull();
+        assertThat(MeetingList.carried("그럼 다시, 그중 재고가 적은 것", p, asked("그중 재고가 적은 것"))).isNotNull();
+        assertThat(of(List.of(), List.of(A), p, "그중 재고 10장 이하의 반대").text()).contains("재고는 읽지 못했습니다").doesNotContain("다시 읽었습니다", "지금 주문할 수 있는");
         assertThat(MeetingList.carried("그중 재고 적은 것", null, asked("그중 재고 적은 것"))).isNull();
         assertThat(MeetingList.carried("그 상품 중 재고 적은 것", previous(null), asked("재고 적은 것"))).isNull();
     }
