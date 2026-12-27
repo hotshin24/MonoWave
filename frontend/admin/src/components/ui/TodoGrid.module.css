@@ -1,7 +1,7 @@
 /* 할 일 칸 (새 공용, 관리자): 칸은 남는 폭을 나눔, 박스 안 옅은 칸 */
 .cells {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: var(--sp10);
   margin: 0;
   padding: 0;

@@ -81,7 +81,7 @@ export function OrdersDashboard() {
             </Section>
 
             </div>
-            <div className={d.insights}>
+            <div className={`${d.insights} ${d.narrowFirst}`}>
               <Section id="ord-supply" title="공급 기한 구성" note="법정 공급 기한 · 결제 완료 + 3영업일" link={<Link to="/orders/supply-deadlines">기한 목록 ›</Link>}>
                 {supply.data ? <TodoGrid label="공급 기한 · 급한 순" cells={[
                   { key: "late", label: "기한 지남 · 우선 처리", count: supply.data.overdueCnt, late: supply.data.overdueCnt > 0, to: "/orders/supply-deadlines" },

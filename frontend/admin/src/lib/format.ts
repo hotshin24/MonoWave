@@ -8,7 +8,7 @@ export function won(n: unknown): string {
 export function shortWon(n: number): string {
   if (Math.abs(n) >= 1e12) return `${(n / 1e12).toFixed(1)}조`;
   if (Math.abs(n) >= 1e8) return `${(n / 1e8).toFixed(1)}억`;
-  if (Math.abs(n) >= 1e4) return `${Math.round(n / 1e4)}만`;
+  if (Math.abs(n) >= 1e4) return `${num(Math.round(n / 1e4))}만`;
   return num(n);
 }
 

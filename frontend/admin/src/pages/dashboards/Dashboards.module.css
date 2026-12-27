@@ -323,6 +323,9 @@
 
 .consentKpis > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 
+/* 앞 카드의 칸이 적고 뒤 카드의 칸이 많을 때: 1 : 2로 나눠 두 카드의 높이가 비슷하다 (공급 기한 3칸, 오늘 처리한 일 7칸) */
+@media (min-width: 1024px) { .narrowFirst { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+
 /* 응답 전후 본문 영역의 최소 공간을 유지한다. 실제 자료는 자르지 않는다. */
 .reserved {
   min-width: 0;
