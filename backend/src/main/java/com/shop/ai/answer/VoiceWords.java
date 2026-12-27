@@ -32,6 +32,6 @@ final class VoiceWords {
         if (pick != null && pick.asked() && !pick.ready()) text = pick.question();
         return new AiAnswer(text, List.of(), List.of(), List.of(), List.of(), products, List.of(), invalidAction ? List.of("화면 동작") : List.of(),
                 found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size()),
-                found == null ? null : SearchAnswer.offered(found), actions, pick == null ? null : pick.pending(), null, null, null, null, null);
+                found == null ? null : ShopKo.say("가", SearchAnswer.offered(found)), actions, pick == null ? null : pick.pending(), null, null, null, null, null);
     }
 }

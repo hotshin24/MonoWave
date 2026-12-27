@@ -96,6 +96,13 @@ final class ShopTalk {
         return "조건에 맞는 상품을 " + String.format("%,d", found.total()) + "개 찾았습니다." + (found.total() <= found.hits().size() && found.total() <= 4 ? "" : " 그중 일부를 보여 드립니다.");
     }
 
+    /** "2개 찾았습니다"라고 하고 카드가 하나면 몇 개를 보이는지 이어 말한다. 네 개를 넘을 때는 이미 "그중 일부"라고 한다 (12-28 실제 모델, 찾1과 찾5) */
+    static String shown(String text, Result found, int cards, boolean ko) {
+        if (found == null || cards == 0 || cards >= found.total() || found.total() > 4) return text;
+        String plain = ko ? "조건에 맞는 상품을 " + found.total() + "개 찾았습니다." : "We found " + found.total() + " styles that match.";
+        return !text.startsWith(plain) || text.startsWith(plain + (ko ? " 그중" : " Here are some")) ? text : plain + (ko ? " 그중 " + cards + "개를 보여 드립니다." : cards == 1 ? " Here is one of them." : " Here are " + cards + " of them.") + text.substring(plain.length());
+    }
+
     /** 낱말의 줄기. 보통 말은 뺀다 */
     static Set<String> stems(String s) { return words(s).stream().filter(w -> !PLAIN.contains(w)).map(ShopTalk::stem).collect(java.util.stream.Collectors.toSet()); }
 
