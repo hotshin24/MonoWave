@@ -315,7 +315,7 @@ public class AiAnswerReader {
                 if (!SAYS_TABLE.matcher(text).find()) text = text + "\n조회한 것은 아래 표에 있습니다.";
             } else if (SAYS_TABLE.matcher(text).find()) {   // 붙일 줄이 없으면 표를 말한 문장을 뺀다
                 String left = String.join(" ", java.util.Arrays.stream(text.split("(?<=[.!?。])\\s+|\\n")).filter(x -> !SAYS_TABLE.matcher(x).find()).toList());
-                if (!left.isBlank()) text = left;
+                text = !left.isBlank() ? left : evidence.values().stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? Executions.ONLY_READ : evidence.values().stream().anyMatch(Outcome::ok) ? "조회한 조건에 맞는 것이 없습니다." : Executions.ONLY_READ;
             }
         }
         if (rules.forAdmin()) evidence.values().stream().filter(Outcome::ok).map(o -> new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf() == null ? null : o.asOf().toString())).distinct().filter(x -> !sources.contains(x)).toList().forEach(sources::add);   // 표로 고르지 않은 조회도 답의 근거다
@@ -754,13 +754,30 @@ public class AiAnswerReader {
     private static final Pattern SAYS_TABLE = Pattern.compile("(?:아래|다음|위|함께 보인) ?(?:의 )?표(?=[는은에가를의로와 ,.]|$)|표(?:로|에) (?:정리|보여|보이|적|담|나타)"),
             SAYS_ORDER = Pattern.compile("순서대로|차례대로|순서는|[0-9]순위|(?<![0-9])[1-9]위(?:는|가|로)|첫째");
 
+    /** 글이 말한 조회. 줄이 있는 조회가 여럿이면 그 줄의 값이 글에 가장 많이 나오는 것이고, 같으면 정하지 않는다: 다른 주제의 표를 붙이는 것보다 없는 편이 낫다 */
+    private static Outcome about(String text, List<Outcome> read) {
+        if (read.size() < 2) return read.isEmpty() ? null : read.getFirst();
+        String plain = text.replace(",", "");
+        Outcome best = null;
+        long top = 0;
+        for (Outcome o : read) {
+            long n = o.rows().stream().flatMap(r -> r.values().stream()).filter(v -> v instanceof String || v instanceof Number).map(v -> v instanceof BigDecimal d ? d.toPlainString() : v.toString()).filter(v -> v.length() > 1).distinct()
+                    .filter(v -> Pattern.compile("(?<![0-9A-Za-z.])" + Pattern.quote(v.replace(",", "")) + "(?![0-9A-Za-z])").matcher(plain).find()).count();
+            if (n > top) {
+                top = n;
+                best = o;
+            } else if (n == top) best = null;
+        }
+        return best;
+    }
+
     /**
      * 표를 말했는데 없거나, 차례를 말하고 뺀 문장 때문에 일부만 남았으면 조회한 줄을 표로 붙인다.
      * @return 붙일 표, 없으면 null
      */
     private static Table owed(String text, boolean cut, Map<String, Outcome> evidence, Rules rules, Allowed ok) {
         if (!SAYS_TABLE.matcher(text).find() && !(cut && SAYS_ORDER.matcher(text).find())) return null;
-        Outcome o = evidence.values().stream().filter(x -> x.ok() && x.rows().size() > 1).findFirst().orElse(null);
+        Outcome o = about(text, evidence.values().stream().filter(x -> x.ok() && !x.rows().isEmpty()).toList());
         return o == null ? null : adminTable(JSON.createObjectNode(), o, true, evidence, rules, ok);
     }
 

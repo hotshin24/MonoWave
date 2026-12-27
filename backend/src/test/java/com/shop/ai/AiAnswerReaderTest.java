@@ -87,6 +87,27 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("조회가 여럿이면 글이 말한 조회의 표만 붙인다. 가릴 수 없으면 붙이지 않고 표를 말한 문장을 뺀다. 한 줄도 표로 보이고, 0줄이면 없다고 한다 ")
+    void owedTableOfTheSameSubject() {
+        Outcome ask = new Outcome("inquiry_status", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("code", "배송 문의", "count", 37), Map.of("code", "반품 문의", "count", 12)), Map.of(), Map.of(), 2, false);
+        java.util.function.BiFunction<String, Map<String, Outcome>, AiAnswer> read = (t, m) -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "급한 일은?", new java.util.TreeMap<>(m), OPS);
+        AiAnswer todo = read.apply("공급 기한 지남이 15건입니다. 아래 표는 전체 목록입니다.", Map.of("r1", ask, "r2", TODO));
+        assertThat(todo.tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(4));
+        AiAnswer unclear = read.apply("확인할 것이 있습니다. 아래 표는 전체 목록입니다.", Map.of("r1", ask, "r2", TODO));
+        assertThat(unclear.tables()).isEmpty();
+        assertThat(unclear.text()).doesNotContain("표");
+        Outcome one = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("order", 1, "code", "공급 기한 지남", "count", 15)), Map.of(), Map.of(), 1, false);
+        assertThat(read.apply("아래 표를 보세요.", Map.of("r1", one)).tables()).singleElement().satisfies(t -> assertThat(t.rows()).hasSize(1));
+        Outcome none = new Outcome("today_todo", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(), Map.of(), Map.of(), 0, false);
+        AiAnswer empty = read.apply("아래 표를 보세요.", Map.of("r1", none));
+        assertThat(empty.tables()).isEmpty();
+        assertThat(empty.text()).isEqualTo("조회한 조건에 맞는 것이 없습니다.");
+        AiAnswer alias = AiAnswerReader.readRows("{\"text\":\"\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"사이즈\"],\"rows\":[0]}]}", Map.of("r1", new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("color", "Yellow", "size", "S240")), Map.of(), Map.of(), 1, false)),
+                new Rules(List.of(), Map.of("color", "컬러", "size", "사이즈"), Map.of(), Map.of(), true).forMeeting(), "글");
+        assertThat(alias.tables().getFirst().columns()).as("칸을 이름표로 적은 회의의 표에도 색을 넣는다").containsExactly("컬러", "사이즈");
+    }
+
+    @Test
     @DisplayName("사이즈를 고른 표에 색이 빠지면 서버가 넣는다")
     void colorBesideSize() {
         Outcome s = new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("name", "Slipper Mules In Black", "color", "Yellow and Multi", "size", "S240", "soldQty", 9)), Map.of(), Map.of(), 1, false);
