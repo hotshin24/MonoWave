@@ -1291,7 +1291,7 @@ class AiRunDbTest {
         assertThat(r.get("missingParts").toString()).contains("매일 검증 해설 (권한 없음)");
         assertThat(r.get("answer").toString()).doesNotContain("777").doesNotContain("검증 정리").contains(COLLECTED);
         assertThat(texts(md, r)).contains(HUMAN);
-        assertThat(model.requests().stream().skip(before).filter(q -> q.agent().equals(MEETING))).as("한 부분만 남으면 고를 차례가 없어 모델을 부르지 않는다").hasSize(1);
+        assertThat(model.requests().stream().skip(before).filter(q -> q.agent().equals(MEETING))).as("한 부분만 남아도 총괄이 종합을 쓴다: 나누기 1 + 모으기 1").hasSize(2);
         // 까닭은 자식 행에: 성공도 실패한 실행도 아니고, 시작 일시와 질문과 모델 호출이 없다
         assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":PARTIALLY_SUCCEEDED 3:" + PRICE + ":SUCCEEDED");   // 매출은 조회가 거절됨: 조회하지 못한 것으로 적힌다 (HX-9)
         assertThat(count("SYS_AI_RUN r WHERE FAILURE_REASON_CD = 'NOT_PERMITTED' AND STARTED_AT IS NULL AND ENDED_AT = ACCEPTED_AT AND QUESTION_ENC IS NULL AND NOT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID)")).isEqualTo(1);
@@ -1396,7 +1396,7 @@ class AiRunDbTest {
             assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(PRICE, "AD_LABEL_REVIEW", MEETING);
             assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-hidden-1", "오늘 급한 일은?")).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
             assertThat(runs.get(root, before)).as("숨기기 전에 받은 답 (HX-45)").doesNotContainKey("answer").containsEntry("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
-            model.thenText(MEETING, plan(DAILY));
+            model.thenText(MEETING, plan(DAILY)).thenText(MEETING, order(DAILY));
             reads(DAILY, "검증 정리");
             assertThat(ran(root, MEETING, "key-hidden-2", "밤사이 검증을 정리해 주세요.")).containsEntry("status", "SUCCEEDED");
         } finally {
@@ -1419,6 +1419,7 @@ class AiRunDbTest {
     @Test
     @DisplayName("회의실 자연어: 앞의 결과가 필요한 도우미는 뒤에 시작해 그 결과를 받고, 종합과 개선안은 조회한 값과 맞는 것만 남는다. 이어 물으면 앞의 제안만으로 다시 정리하고, 알 수 없는 질문은 되묻는다")
     void meetingNatural() {
+        int from = model.requests().size();
         java.util.concurrent.atomic.AtomicReference<String> waiting = new java.util.concurrent.atomic.AtomicReference<>();
         model.thenText(MEETING, "{\"scope\":\"ALL\",\"decide\":\"NONE\",\"reuse\":false,\"clarify\":\"\",\"parts\":[{\"agent\":\"" + OPS + "\",\"question\":\"앞의 상품 재고 확인\",\"after\":[\"" + SALES + "\"]},{\"agent\":\"" + SALES + "\",\"question\":\"매출 확인\",\"after\":[]}]}");
         model.then(SALES, q -> { waiting.set(children()); return new com.shop.ai.model.AiModelClient.Reply("", List.of(new ToolCall("c1", "sales_stat", Map.of())), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f"); }).thenText(SALES, said("매출 정리"));
@@ -1429,8 +1430,8 @@ class AiRunDbTest {
         assertThat(waiting.get()).as("앞이 도는 동안 뒤의 도우미는 대기로 보인다").isEqualTo("1:" + OPS + ":ACCEPTED 2:" + SALES + ":RUNNING");
         assertThat(children()).isEqualTo("1:" + OPS + ":SUCCEEDED 2:" + SALES + ":SUCCEEDED");
         assertThat(jdbc.queryForObject("SELECT a.STARTED_AT >= b.ENDED_AT FROM SYS_AI_RUN a JOIN SYS_AI_RUN b ON b.PARENT_AI_RUN_ID = a.PARENT_AI_RUN_ID AND b.CHILD_SN = 2 WHERE a.CHILD_SN = 1", Integer.class)).as("앞이 끝난 뒤 시작했다").isEqualTo(1);
-        assertThat(model.requests().stream().filter(q -> q.agent().equals(OPS)).findFirst().orElseThrow().messages().toString()).contains("[먼저 끝난 도우미의 결과", "앞의 상품 재고 확인");
-        assertThat(model.requests().stream().filter(q -> q.agent().equals(SALES)).findFirst().orElseThrow().messages().toString()).doesNotContain("[먼저 끝난 도우미의 결과");
+        assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(OPS)).findFirst().orElseThrow().messages().toString()).contains("[먼저 끝난 도우미의 결과", "앞의 상품 재고 확인");
+        assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(SALES)).findFirst().orElseThrow().messages().toString()).doesNotContain("[먼저 끝난 도우미의 결과");
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of(MeetingSynthesis.DROPPED));
         assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("매출과 재고를 함께 조회했습니다.", "1. 옵션마다 재고를 확인합니다. (보통)");
         assertThat(r.get("answer").toString()).doesNotContain("987654").doesNotContain("승인하세요");
