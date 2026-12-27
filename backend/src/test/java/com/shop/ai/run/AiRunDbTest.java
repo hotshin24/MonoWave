@@ -870,6 +870,28 @@ class AiRunDbTest {
     private static Map<?, ?> meetingOf(Map<String, Object> r) { return AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class); }
 
     @Test
+    @DisplayName("시험대 회의-4: 결재를 기다리는 상품의 판매를 물었는데 총괄이 매출만 부르면, 답의 맨 앞에 그 상품을 확인하지 못했다고 적고 일부만 답한 것으로 끝난다. 요청을 읽은 회의에는 붙지 않는다")
+    void targetNotRead() throws Exception {
+        String q = "결재 기다리는 할인 상품이 12월 들어 26일까지 얼마나 팔렸어?", told = "물으신 결재를 기다리는 가격 변경 요청의 상품이 무엇인지 이번에 확인하지 못했습니다.",
+                report = "{\"findings\":[{\"text\":\"상품 판매를 조회했습니다.\",\"agents\":[\"" + SALES + "\"]}],\"actions\":[],\"order\":[\"" + SALES + "\"],\"conflicts\":[]}";
+        try (AutoCloseable x = pending(true)) {
+            model.thenText(MEETING, scoped("ALL", SALES)).thenTools(SALES, new ToolCall("c1", "product_stat", Map.of())).thenText(SALES, said("상품 판매 조회")).thenText(MEETING, report);
+            Map<String, Object> r = askMeeting("key-target-1", q, null);
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains(told).contains("상품 판매를 조회했습니다.");
+            assertThat((List<?>) ((Map<?, ?>) meetingOf(r).get("synthesis")).get("findings")).first().asString().contains(told);
+            assertThat(r.get("missingParts").toString()).contains("가격 결재 도우미" + AiMeeting.NOT_CALLED);
+
+            model.thenText(MEETING, scoped("ALL", PRICE, SALES)).thenTools(SALES, new ToolCall("c1", "product_stat", Map.of())).thenText(SALES, said("상품 판매 조회"));
+            readsPrice();
+            model.thenText(MEETING, report);
+            Map<String, Object> both = askMeeting("key-target-2", q, null);
+            assertThat(both.get("answer").toString()).doesNotContain("이번에 확인하지 못했습니다");
+            assertThat(String.valueOf(both.get("missingParts"))).doesNotContain(AiMeeting.NOT_CALLED);
+        }
+    }
+
+    @Test
     @DisplayName("대안의 금액: 총괄이 할인 계산을 실제로 부를 수 있고, 정가로 파는 상품이면 할인율이 클수록 재고가 모두 팔린 금액이 작다")
     void sellOutAmount() {
         com.shop.ai.tool.AiToolGate.Outcome ten = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 10, "qtyChangeRt", 0))),
