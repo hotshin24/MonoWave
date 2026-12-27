@@ -30,6 +30,20 @@ class AiAnswerReaderTest {
     private static AiAnswer text(String t) { return read("{\"text\":\"" + t + "\"}"); }
 
     @Test
+    @DisplayName("말한 원가율로 계산한 값: 가정이라고 밝힌 문장은 남고, 밝히지 않은 문장은 빠지고, 실제 매출의 값은 그대로 말한다")
+    void assumedProfit() {
+        Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("netSales", 5_000_000L)), Map.of("netSales", 5_000_000L), Map.of(), 1, false);
+        Outcome profit = new Outcome("assumed_profit", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("netSales", 5_000_000L, "assumedProfitAmt", 1_800_000L, "assumedProfitRt", 39.6)),
+                Map.of("assumedCostRt", 60), Map.of(), 1, false);
+        Rules rules = new Rules(List.of("SYS_STAT_SALES:READ"), Map.of("netSales", "순매출", "assumedProfitAmt", "매출총이익 (가정)"), Map.of(), Map.of("assumed_profit", "매출총이익 가정 계산"), true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "원가율 60%면 이익이 얼마야?", Map.of("r1", sales, "r2", profit), rules).text();
+        String fine = "원가율 60%로 가정하면 매출총이익은 1,800,000원입니다.";
+        assertThat(said.apply("순매출은 5,000,000원입니다. " + fine)).contains("5,000,000원").contains(fine);
+        assertThat(said.apply(fine + " 이익은 1,800,000원입니다.")).contains(fine).doesNotContain(" 이익은");
+        assertThat(said.apply("순매출은 5,000,000원입니다. 이번 달에 1,800,000원을 벌었습니다.")).contains("5,000,000원").doesNotContain("벌었");
+    }
+
+    @Test
     @DisplayName("표의 값과 이름표는 서버가 채우고, 모델이 준 것은 자료 번호·줄·칸뿐이다")
     void tablesAreFilledByServer() {
         AiAnswer a = read("""

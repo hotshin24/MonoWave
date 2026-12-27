@@ -322,7 +322,7 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text.replaceAll("(?i)\\bthe only (?=\\w+ made of )", "the "), evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text.replaceAll("(?i)\\bthe only (?=\\w+ made of )", "the "), evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || unmarked(text, evidence.values()) || Overreach.judged(assumed(text, evidence.values()))
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
@@ -352,6 +352,30 @@ public class AiAnswerReader {
 
     private static final Pattern LIMIT_KEPT = Pattern.compile("한도(?:를|는|도)? ?(?:넘지 않|넘기지 않|초과하지 않|지켰|지킵)|한도 ?(?:안|이내|범위)(?:에|의|입|이)"), ACTUAL = Pattern.compile("실제|실적|(?:였|이었|했|됐|늘었|팔렸|올렸)습니다"),
             NORMAL = Pattern.compile("정상|통과|문제(?:가|는)? ?없|이상(?:이|은)? ?없"), VIOLATED = Pattern.compile("위반");
+
+    private static final Pattern ASSUMED = Pattern.compile("가정|원가율");
+
+     
+    private static boolean unmarked(String text, Collection<Outcome> evidence) {
+        List<Outcome> profit = evidence.stream().filter(o -> o.ok() && o.tool().equals("assumed_profit")).toList();
+        if (profit.isEmpty()) return false;
+        Set<BigDecimal> assumed = new HashSet<>(), real = new HashSet<>();
+        for (Outcome o : evidence) if (o.ok()) java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).forEach(r -> r.forEach((k, v) -> {
+            if (v instanceof Number n) (k.startsWith("assumed") ? assumed : real).add(Allowed.number(new BigDecimal(n.toString()).abs().toPlainString()));
+        }));
+        assumed.removeAll(real);
+        for (String s : text.split("(?<=[.!?。])\\s+|\\n")) if (!ASSUMED.matcher(s).find()) {
+            Matcher m = MEASURED.matcher(CODE.matcher(s).replaceAll(" "));
+            while (m.find()) if (assumed.contains(Allowed.number(m.group(1)))) return true;
+        }
+        return false;
+    }
+
+    /** 원가 자료가 없어 이익의 금액은 말하지 못하지만, 가정이라고 밝힌 계산은 말할 수 있다. 그 문장의 "이익"만 판단하는 검사에서 뺀다 */
+    private static String assumed(String text, Collection<Outcome> evidence) {
+        if (evidence.stream().noneMatch(o -> o.ok() && o.tool().equals("assumed_profit"))) return text;
+        return java.util.Arrays.stream(text.split("(?<=[.!?。\\n])")).map(s -> ASSUMED.matcher(s).find() ? s.replaceAll("(?:매출총)?이익(?!률)", "계산값").replaceAll("매출총이익률|이익률", "계산한 비율") : s).collect(java.util.stream.Collectors.joining());
+    }
 
     /** 조회한 줄과 반대로 말하는가: 넘은 한도를 지켰다고, 계산한 값을 실적이라고, 위반이 있는 검사를 정상이라고 (HX-3) */
     private static boolean contradicts(String text, Collection<Outcome> evidence) {
