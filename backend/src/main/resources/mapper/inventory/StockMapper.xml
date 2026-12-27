@@ -284,7 +284,7 @@
     <!-- 고객 철회 반품 순번 = 그 주문 상품의 앞 반품 원장 수 + 1 (반품 확인 1번 = 원장 1행) -->
     <select id="countWithdrawalReturns" resultType="int">
         SELECT COUNT(*) FROM INV_STOCK_LEDGER
-         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
+         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW\\_RETURN:', #{orderItemId}, ':%')
            AND REVERSED_STOCK_LEDGER_ID IS NULL
     </select>
 

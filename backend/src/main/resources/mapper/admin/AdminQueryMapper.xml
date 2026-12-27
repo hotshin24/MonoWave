@@ -309,21 +309,28 @@
     </sql>
 
     <select id="countShipments" resultType="long">
-        SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID <include refid="shipmentWhere"/>
+        SELECT COUNT(*) <include refid="shipmentFrom"/>
     </select>
+
+    <!-- 조건에 맞는 출고 요청. 주문은 주문 조건이 있을 때만 읽는다: 주문번호와 결제 완료 일시 조건은 주문이 없는 요청을 어차피 뺀다 -->
+    <sql id="shipmentFrom">
+          FROM DLV_SHIPMENT_REQUEST r
+          <if test="f.orderNo != null or f.cutoffPaidFrom != null">JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID</if>
+        <include refid="shipmentWhere"/>
+    </sql>
 
     <select id="findShipments" resultType="java.util.LinkedHashMap">
         SELECT r.SHIPMENT_REQUEST_ID, r.SHIPMENT_REQUEST_REASON_CD, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.WAREHOUSE_ID, w.WAREHOUSE_CD,
                r.ORDER_ID, o.ORDER_NO, COALESCE(o.MEMBER_ID, r.MEMBER_ID) AS MEMBER_ID, r.LEGAL_SHIP_DUE_DT, r.SHIP_DUE_DT, r.SHIPMENT_HOLD_REASON_CD, r.ACTIVE_HOLD_CNT,
                r.DELIVERY_SERVICE_TYPE_CD, d.RECIPIENT_NM,
                (SELECT SUM(si.OUT_OF_STOCK_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID) AS OUT_OF_STOCK_QTY
-          FROM DLV_SHIPMENT_REQUEST r
+          <!-- 보여 줄 한 쪽의 번호를 먼저 정하고 그 행만 창고·주문과 잇는다 -->
+          FROM (SELECT r.SHIPMENT_REQUEST_ID <include refid="shipmentFrom"/> <include refid="shipmentOrder"/> LIMIT #{size} OFFSET #{offset}) p
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = p.SHIPMENT_REQUEST_ID
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
           LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
           LEFT JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = r.ORDER_ID
-        <include refid="shipmentWhere"/>
         <include refid="shipmentOrder"/>
-         LIMIT #{size} OFFSET #{offset}
     </select>
 
     <sql id="shipmentOrder">
@@ -343,20 +350,19 @@
                   JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ti.SHIPMENT_REQUEST_ITEM_ID
                   JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
                  WHERE ti.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND wb.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED') AS TRACKING_NOS
-          FROM DLV_SHIPMENT_REQUEST r
+          FROM (SELECT r.SHIPMENT_REQUEST_ID <include refid="shipmentFrom"/> <include refid="shipmentOrder"/> LIMIT #{limit}) p
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = p.SHIPMENT_REQUEST_ID
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
           LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
           LEFT JOIN LATERAL (SELECT SUM(si.REQUEST_QTY) AS REQUEST_QTY, SUM(si.SHIPPED_QTY) AS SHIPPED_QTY, SUM(si.OUT_OF_STOCK_QTY) AS OUT_OF_STOCK_QTY,
                                     SUM(si.CANCELED_QTY) AS CANCELED_QTY, SUM(si.REMAINING_SHIP_QTY) AS REMAINING_SHIP_QTY
                                FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID) q ON TRUE
-        <include refid="shipmentWhere"/>
         <include refid="shipmentOrder"/>
-         LIMIT #{limit}
     </select>
 
     <!-- 회원 ID: 주문 출고는 주문의 회원, 비주문 출고는 받는 회원 (요청 행의 MEMBER_ID는 비주문 전용). 접속 기록의 정보주체로 쓴다 -->
     <select id="countSendRequests" resultType="int">
-        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(REPLACE(#{prefix}, '_', '\\_'), '%') AND SEND_ATTEMPT_SN = 1
     </select>
 
     <select id="findShipmentRequest" resultType="java.util.LinkedHashMap">
@@ -425,12 +431,19 @@
     </select>
 
     <select id="findRequestStatusHists" resultType="java.util.LinkedHashMap">
-        SELECT SHIPMENT_STATUS_HIST_ID, SHIPMENT_REQUEST_ID, SHIPMENT_ID, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
-               CHANGED_AT, STATUS_CHANGE_REASON_CN, SHIPMENT_HOLD_REASON_CD, SOURCE_SHIPMENT_WAYBILL_ID, SOURCE_SHIPMENT_REQUEST_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY
-          FROM DLV_SHIPMENT_STATUS_HIST
-         WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId}
-            OR SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL wb WHERE wb.SHIPMENT_WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
-         ORDER BY CHANGED_AT, SHIPMENT_STATUS_HIST_ID
+        SELECT h.SHIPMENT_STATUS_HIST_ID, h.SHIPMENT_REQUEST_ID, h.SHIPMENT_ID, h.HISTORY_EVENT_TYPE_CD, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.STATUS_CHANGE_REASON_CD,
+               h.CHANGED_AT, h.STATUS_CHANGE_REASON_CN, h.SHIPMENT_HOLD_REASON_CD, h.SOURCE_SHIPMENT_WAYBILL_ID, h.SOURCE_SHIPMENT_REQUEST_ITEM_ID, h.CREATED_BY_TYPE_CD, h.CREATED_BY
+          <!-- 요청의 이력과 출고의 이력을 따로 찾아 합친다. OR 하나로 쓰면 두 색인을 못 쓰고 이력 전체를 읽는다 -->
+          FROM (SELECT a.SHIPMENT_STATUS_HIST_ID FROM DLV_SHIPMENT_STATUS_HIST a WHERE a.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+                UNION
+                SELECT b.SHIPMENT_STATUS_HIST_ID
+                  FROM DLV_SHIPMENT_REQUEST_ITEM ri
+                  JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                  JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+                  JOIN DLV_SHIPMENT_STATUS_HIST b ON b.SHIPMENT_ID = wb.SHIPMENT_ID
+                 WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}) k
+          JOIN DLV_SHIPMENT_STATUS_HIST h ON h.SHIPMENT_STATUS_HIST_ID = k.SHIPMENT_STATUS_HIST_ID
+         ORDER BY h.CHANGED_AT, h.SHIPMENT_STATUS_HIST_ID
     </select>
 
     <!-- 출고 가림 해제: 출고가 있으면 출고 행(송장 배송지), 출고 전이면 주문 배송지 (반영 해석) -->

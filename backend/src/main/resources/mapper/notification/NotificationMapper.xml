@@ -25,16 +25,16 @@
     </select>
 
     <select id="countLive" resultType="int">
-        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND NOTIFICATION_SEND_STATUS_CD NOT IN ('CANCELED', 'SUPPRESSED', 'FAILED')
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(REPLACE(#{prefix}, '_', '\\_'), '%') AND NOTIFICATION_SEND_STATUS_CD NOT IN ('CANCELED', 'SUPPRESSED', 'FAILED')
     </select>
 
     <select id="countFirstAttempts" resultType="int">
-        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(REPLACE(#{prefix}, '_', '\\_'), '%') AND SEND_ATTEMPT_SN = 1
     </select>
 
     <select id="countFirstAttemptsBy" resultType="int">
         SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND
-         WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1 AND CREATED_BY_TYPE_CD = #{actorTypeCd}
+         WHERE SEND_KEY_VAL LIKE CONCAT(REPLACE(#{prefix}, '_', '\\_'), '%') AND SEND_ATTEMPT_SN = 1 AND CREATED_BY_TYPE_CD = #{actorTypeCd}
     </select>
 
     <select id="findRequesterTypeCd" resultType="string">

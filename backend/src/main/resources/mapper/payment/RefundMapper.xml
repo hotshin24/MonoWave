@@ -91,7 +91,7 @@
     <select id="findPriorWithdrawalQtys" resultType="int">
         SELECT PHYSICAL_TOTAL_DELTA_QTY FROM INV_STOCK_LEDGER
          WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
-           AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
+           AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW\\_RETURN:', #{orderItemId}, ':%')
            AND LEDGER_KEY_VAL NOT LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':', #{seq}, ':%')
         UNION ALL
         <!-- 분실 환불의 회차: 택배사가 인정할 때마다, 심사에서 받아들일 때  -->
