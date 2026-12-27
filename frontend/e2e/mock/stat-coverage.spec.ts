@@ -17,6 +17,22 @@ for (const [name, endpoint, path, permission] of [
   });
 }
 
+test("매출 통계: 꺾은선에서 비운 오늘은 아래 한 줄에 채널을 더한 값으로 나온다. 어제도 집계 전이면 섞지 않고, 지난 기간에는 줄이 없다", async ({ page }) => {
+  await adminSession(page, ["SYS_STAT_SALES:READ"], []);
+  const row = (salesDt: string, salesChannelCd: string, live: boolean, netSalesAmt: number, paidAmt: number, refundTotalAmt: number) => ({ salesDt, salesChannelCd, live, paidOrderCnt: 1, netSalesAmt, paidAmt, refundTotalAmt });
+  await page.route("**/api/admin/stats/sales?*", r => { const now = r.request().url().includes("to=2026-12-28"); return json(r, {
+    rows: [row("2026-12-26", "PC", false, 900000, 900000, 0), row("2026-12-27", "PC", now, 700000, 700000, 0), ...(now ? [row("2026-12-28", "PC", true, 100000, 120000, 20000), row("2026-12-28", "APP", true, 30000, 30000, 0)] : [])],
+    coverage: { missingDates: [], liveDate: now ? "2026-12-28" : null },
+  }); });
+  const line = page.getByText("오늘 (진행 중)");
+  await page.goto(`${ADMIN}/stats/sales?from=2026-12-26&to=2026-12-28`);
+  await expect(line).toHaveText("○ 오늘 (진행 중) · 순매출 130,000원 · 결제 금액 150,000원 · 취소·환불 20,000원");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto(`${ADMIN}/stats/sales?from=2026-12-26&to=2026-12-27`);
+  await expect(page.getByRole("row", { name: /기간 합계/ })).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
 test("회원 상태와 등급에만 늦게 채운 날짜를 표시한다", async ({ page }) => {
   await adminSession(page, ["SYS_STAT_MEMBER:READ"], []);
   await page.route("**/api/admin/stats/members?*", r => json(r, {
