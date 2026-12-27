@@ -6,8 +6,8 @@
     <!-- 실패 까닭. 비용의 문이 이 서비스의 몫만 막은 것(423)은 업체 오류로 저장되므로 읽을 때 나눈다 (AiMapper.serviceShareUsed와 같은 규칙). 실패한 줄에서만 호출을 찾는다 -->
     <sql id="failure">CASE WHEN r.FAILURE_REASON_CD IN ('MODEL_ERROR', 'INTERNAL') AND EXISTS (SELECT 1 FROM SYS_AI_RUN sr JOIN SYS_AI_MODEL_CALL sm ON sm.AI_RUN_ID = sr.AI_RUN_ID
                WHERE (sr.AI_RUN_ID = r.AI_RUN_ID OR sr.PARENT_AI_RUN_ID = r.AI_RUN_ID) AND sm.VENDOR_RESULT_CODE_RAW_VAL LIKE '423%') THEN 'SERVICE_LIMIT' ELSE r.FAILURE_REASON_CD END</sql>
-    <!-- 비용을 맡은 실행의 접수 시각. 부모가 비용을 맡는 자식은 부모의 것 (AiUsageMapper의 o와 같은 규칙) -->
-    <sql id="ownerAt">CASE WHEN r.CHILD_SN &gt; 0 AND r.EXPECTED_COST_AMT = 0 THEN p.ACCEPTED_AT ELSE r.ACCEPTED_AT END</sql>
+    <!-- 비용을 맡은 실행의 접수 시각. 부모가 비용을 맡는 자식은 부모의 것 (AiUsageMapper의 o와 같은 규칙). 부모를 찾지 못하면 자기 것: NULL이면 실제 몫에서 조용히 빠진다 -->
+    <sql id="ownerAt">CASE WHEN r.CHILD_SN &gt; 0 AND r.EXPECTED_COST_AMT = 0 THEN COALESCE(p.ACCEPTED_AT, r.ACCEPTED_AT) ELSE r.ACCEPTED_AT END</sql>
     <!-- 테스트 모델인가. 가짜 업체로 연습한 시간(practice, AiPracticePeriods)도 든다. 보이는 셈에만 쓴다. p = 부모 -->
     <sql id="fake">(v.MODEL_VENDOR_CD = 'FAKE'<foreach collection="practice" item="w" nullable="true"> OR (<include refid="ownerAt"/>) &gt;= #{w.from} AND (<include refid="ownerAt"/>) &lt; #{w.until}</foreach>)</sql>
     <sql id="run">r.AI_RUN_ID AS id, r.RUN_NO AS runNo, p.RUN_NO AS parentRunNo, r.CHILD_SN AS childSn, v.AI_AGENT_CD AS agentCd, v.AGENT_VER AS agentVer, v.MODEL_VENDOR_CD AS vendorCd, v.MODEL_NM AS modelNm,

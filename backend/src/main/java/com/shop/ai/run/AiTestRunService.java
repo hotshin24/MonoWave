@@ -16,6 +16,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,7 +43,10 @@ public class AiTestRunService {
     private final FieldCipher cipher;
     private final AiProperties props;
 
-    public AiTestRunService(AiUsageMapper mapper, AiVirtualCustomers customers, FieldCipher cipher, AiProperties props) {
+    private final AiPracticePeriods practice;
+
+    public AiTestRunService(AiUsageMapper mapper, AiVirtualCustomers customers, FieldCipher cipher, AiProperties props, AiPracticePeriods practice) {
+        this.practice = practice;
         this.mapper = mapper;
         this.customers = customers;
         this.cipher = cipher;
@@ -77,7 +81,7 @@ public class AiTestRunService {
             List<Map<String, Object>> cs = byParent.getOrDefault(id, List.of());
             byte[] answer = (byte[]) r.remove("answer");
             List<String> refused = answer == null ? customers.refused(id) : AiRunStore.JSON.readValue(cipher.decryptToString(answer), AiAnswer.class).missingParts();
-            r.put("fake", "FAKE".equals(r.remove("vendorCd")));
+            r.put("fake", practice.fake(r.remove("vendorCd"), (LocalDateTime) r.get("openedAt")));   // 고객을 묶는 줄을 연 때
             r.putIfAbsent("closedAt", null);
             r.put("environmentNm", props.environmentNm());
             r.put("customerCnt", cs.size());
