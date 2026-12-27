@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -124,7 +125,8 @@ public class AdminHomeService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> orderFlow(int days) {
         if (days < 1 || days > FLOW_MAX_DAYS) throw new BusinessException(ErrorCode.INVALID_REQUEST, "일수는 1~" + FLOW_MAX_DAYS + "입니다.");
-        LocalDate today = LocalDate.now(clock), from = today.minusDays(days - 1L);
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDate today = now.toLocalDate(), from = today.minusDays(days - 1L);
         Map<String, Map<String, Object>> byDate = new LinkedHashMap<>();
         for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
             Map<String, Object> r = new LinkedHashMap<>();
@@ -132,7 +134,7 @@ public class AdminHomeService {
             for (String k : List.of("paidOrderCnt", "shippedCnt", "deliveredItemCnt", "confirmedItemCnt")) r.put(k, 0L);
             byDate.put(d.toString(), r);
         }
-        for (Map<String, Object> row : mapper.orderFlow(from.atStartOfDay(), today.plusDays(1).atStartOfDay())) {
+        for (Map<String, Object> row : mapper.orderFlow(from.atStartOfDay(), now)) {
             Map<String, Object> r = byDate.get(String.valueOf(row.get("flowDt")));
             if (r == null) continue;
             for (String k : List.of("paidOrderCnt", "shippedCnt", "deliveredItemCnt", "confirmedItemCnt"))

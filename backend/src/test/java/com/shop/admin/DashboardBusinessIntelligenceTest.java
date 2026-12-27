@@ -35,7 +35,7 @@ class DashboardBusinessIntelligenceTest {
         when(stats.sales(any(), any(), isNull())).thenReturn(rows);
         ZoneId zone = ZoneId.of("Asia/Seoul");
         AdminDashboardMapper mapper = mock(AdminDashboardMapper.class);
-        when(mapper.paidHourly(today.minusDays(27).atStartOfDay(), today.plusDays(1).atStartOfDay()))
+        when(mapper.paidHourly(today.minusDays(27).atStartOfDay(), today.atTime(12, 0)))
                 .thenReturn(List.of(Map.of("weekday", 1L, "hour", 9L, "paidAmt", 300L, "paidOrderCnt", 2L)));
         return new AdminDashboardService(mapper, authz, null, null, null, null,
                 stats, null, null, null, null, null, null, org.mockito.Mockito.mock(com.shop.claim.service.ReturnListService.class, org.mockito.Mockito.RETURNS_DEEP_STUBS), Clock.fixed(today.atTime(12, 0).atZone(zone).toInstant(), zone));

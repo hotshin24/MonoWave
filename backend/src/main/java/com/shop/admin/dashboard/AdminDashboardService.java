@@ -120,7 +120,7 @@ public class AdminDashboardService {
         if (!MENUS.containsKey(name)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "대시보드 이름이 없습니다: " + name);
         Set<String> perms = Set.copyOf(authz.permissions(adminUserId));
         requireAny(perms, name);
-        Ctx c = new Ctx(adminUserId, perms, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+        Ctx c = new Ctx(adminUserId, perms, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
         Map<String, Object> s = switch (name) {
             case "orders" -> orders(c);
             case "products" -> products(c);
@@ -147,6 +147,7 @@ public class AdminDashboardService {
     private record Ctx(long adminUserId, Set<String> perms, LocalDateTime now) {
         LocalDate today() { return now.toLocalDate(); }
         LocalDateTime dayStart() { return today().atStartOfDay(); }
+        // 보안 날짜별 검토는 담당 영역의 별도 기준으로 남긴다.
         LocalDateTime tomorrow() { return today().plusDays(1).atStartOfDay(); }
         boolean can(String menu) { return perms.contains(menu + ":READ"); }
         List<Long> warehouses(AdminAuthorization a) {
@@ -157,11 +158,12 @@ public class AdminDashboardService {
 
     // ================================================================== 1. 주문
 
+    // 완료 실적은 통계 계산 프로시저와 같은 [시작, 조회 시각). 예정 가격·기한 조회와 구별한다.
     private Map<String, Object> orders(Ctx c) {
         Map<String, Object> out = new LinkedHashMap<>();
         boolean pay = c.can("PAY_PAYMENT");
-        Map<String, Object> today = nums(mapper.orderSales(c.dayStart(), c.tomorrow()));
-        Map<String, Object> month = nums(mapper.orderSales(c.today().withDayOfMonth(1).atStartOfDay(), c.tomorrow()));
+        Map<String, Object> today = nums(mapper.orderSales(c.dayStart(), c.now));
+        Map<String, Object> month = nums(mapper.orderSales(c.today().withDayOfMonth(1).atStartOfDay(), c.now));
         if (!pay) for (Map<String, Object> m : List.of(today, month)) { m.remove("refundAmt"); m.remove("refundRequestCompletedCnt"); }
         out.put("sales", Map.of("today", today, "month", month, "monthFrom", c.today().withDayOfMonth(1)));
 
@@ -182,17 +184,17 @@ public class AdminDashboardService {
         Map<String, Object> done = new LinkedHashMap<>();
         done.put("PAID", today.get("paidCnt"));
         boolean shipmentRead = c.can("DLV_SHIPMENT");
-        done.putAll(nums(mapper.orderDone(c.dayStart(), c.tomorrow(), shipmentRead,
+        done.putAll(nums(mapper.orderDone(c.dayStart(), c.now, shipmentRead,
                 shipmentRead ? c.warehouses(authz) : null)));
         if (!shipmentRead) done.remove("SHIPPED");
-        Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.tomorrow()));
+        Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.now));
         done.put("CUSTOMER_CANCELED", hist.get("customerCanceledCnt"));
         done.put("RETURNED", hist.get("returnedCnt"));
         if (pay) done.put("REFUND_COMPLETED", today.get("refundRequestCompletedCnt"));
         out.put("done", done);
 
         List<Map<String, Object>> trend = fillDays(c.today().minusDays(TREND_DAYS - 1), c.today(),
-                mapper.orderTrend(c.today().minusDays(TREND_DAYS - 1).atStartOfDay(), c.tomorrow()),
+                mapper.orderTrend(c.today().minusDays(TREND_DAYS - 1).atStartOfDay(), c.now),
                 List.of("orderAmt", "orderCnt", "paidAmt", "paidCnt", "refundAmt", "refundRequestCompletedCnt"));
         if (!pay) for (Map<String, Object> r : trend) { r.remove("refundAmt"); r.remove("refundRequestCompletedCnt"); }
         out.put("trend", trend);
@@ -259,7 +261,7 @@ public class AdminDashboardService {
             v[1] += lng(r.get("withdrawalConfirmedCnt"));
             v[2] += lng(r.get("dormantConvertedCnt"));
         }
-        Map<String, Object> counts = nums(mapper.memberCounts(c.dayStart(), c.tomorrow()));
+        Map<String, Object> counts = nums(mapper.memberCounts(c.dayStart(), c.now));
         long joinToday = byDay.getOrDefault(c.today(), new long[3])[0];
         long joinYesterday = byDay.getOrDefault(c.today().minusDays(1), new long[3])[0];
         long joinMonth = 0, withdrawnMonth = 0;
@@ -330,7 +332,7 @@ public class AdminDashboardService {
         Map<String, Object> channels = new LinkedHashMap<>();
         long fallback = 0, suppressed = 0;
         for (String ch : List.of("ALIMTALK", "SMS", "LMS", "EMAIL")) channels.put(ch, zeroChannel());
-        for (Map<String, Object> r : mapper.sendByChannel(c.dayStart(), c.tomorrow())) {
+        for (Map<String, Object> r : mapper.sendByChannel(c.dayStart(), c.now)) {
             Map<String, Object> m = nums(r);
             fallback += lng(m.get("fallbackCnt"));
             suppressed += lng(m.get("suppressedCnt"));
@@ -340,7 +342,7 @@ public class AdminDashboardService {
         if (c.can("MBR_MEMBER")) {
             Map<String, Object> consent = new LinkedHashMap<>();
             consent.put("total", mapper.consentMemberTotal());
-            for (Map<String, Object> r : mapper.consents(c.dayStart(), c.tomorrow())) {
+            for (Map<String, Object> r : mapper.consents(c.dayStart(), c.now)) {
                 Map<String, Object> m = nums(r);
                 consent.put((String) m.get("itemCd"), Map.of("agreed", m.get("agreedCnt"), "todayAgreed", m.get("todayAgreedCnt"), "todayRevoked", m.get("todayRevokedCnt")));
             }
@@ -354,7 +356,7 @@ public class AdminDashboardService {
             for (String k : List.of("ALIMTALK", "SMS", "LMS", "EMAIL", "failed")) r.put(k, 0L);
             byDay.put(d.toString(), r);
         }
-        for (Map<String, Object> r : mapper.sendTrend(from.atStartOfDay(), c.tomorrow())) {
+        for (Map<String, Object> r : mapper.sendTrend(from.atStartOfDay(), c.now)) {
             Map<String, Object> m = byDay.get(String.valueOf(r.get("dt")));
             if (m == null) continue;
             String ch = (String) r.get("channelCd");
@@ -362,7 +364,7 @@ public class AdminDashboardService {
             m.put("failed", lng(m.get("failed")) + lng(r.get("failedCnt")));
         }
         out.put("trend", List.copyOf(byDay.values()));
-        out.put("types", mapper.templateTypes(c.now, c.dayStart(), c.tomorrow()).stream().map(AdminDashboardService::nums).toList());
+        out.put("types", mapper.templateTypes(c.now, c.dayStart(), c.now).stream().map(AdminDashboardService::nums).toList());
         out.put("failures", mapper.recentFailures());
         return out;
     }
@@ -389,7 +391,7 @@ public class AdminDashboardService {
         addBusinessIntelligence(out, c, byDay);
         LocalDate paidFrom = today.minusDays(27);
         Map<String, Map<String, Object>> hourly = new HashMap<>();
-        for (Map<String, Object> raw : mapper.paidHourly(paidFrom.atStartOfDay(), c.tomorrow())) {
+        for (Map<String, Object> raw : mapper.paidHourly(paidFrom.atStartOfDay(), c.now)) {
             Map<String, Object> r = nums(raw);
             hourly.put(lng(r.get("weekday")) + ":" + lng(r.get("hour")), r);
         }
@@ -400,7 +402,7 @@ public class AdminDashboardService {
         out.put("paidHourly4Weeks", Map.of("basis", "결제 금액 기준", "from", paidFrom, "to", today, "rows", hourlyRows));
         long[] t = byDay.getOrDefault(today, new long[4]);
         long[] y = byDay.getOrDefault(today.minusDays(1), new long[4]);
-        Map<String, Object> items = nums(mapper.todayItemCounts(c.dayStart(), c.tomorrow()));
+        Map<String, Object> items = nums(mapper.todayItemCounts(c.dayStart(), c.now));
         Map<String, Object> todayBox = new LinkedHashMap<>();
         todayBox.put("netSalesAmt", t[0]);
         // 어제 같은 시각까지의 순매출과 비교 (같은 계산 프로시저)
@@ -410,7 +412,7 @@ public class AdminDashboardService {
         todayBox.put("paidAmt", t[1]);
         todayBox.put("refundAmt", t[2]);
         todayBox.put("paidCnt", t[3]);
-        Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.tomorrow()));
+        Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.now));
         todayBox.put("cancelReturnQty", lng(hist.get("canceledQty")) + lng(hist.get("returnedQty")));
         todayBox.put("shippedCnt", items.get("shippedCnt"));
         todayBox.put("deliveredCnt", items.get("deliveredCnt"));
@@ -438,12 +440,12 @@ public class AdminDashboardService {
             monthly.add(Map.of("label", ms.toString().substring(0, 7), "netSalesAmt", sum));
         }
         trend.put("monthly", monthly);
-        trend.put("byMethod", mapper.paidByMethod(today.withDayOfMonth(1).atStartOfDay(), c.tomorrow()).stream().map(AdminDashboardService::nums).toList());
+        trend.put("byMethod", mapper.paidByMethod(today.withDayOfMonth(1).atStartOfDay(), c.now).stream().map(AdminDashboardService::nums).toList());
         out.put("trend", trend);
 
         if (c.can("SYS_STAT_PRODUCT")) {
             Map<String, Object> ranks = new LinkedHashMap<>();
-            ranks.put("todayTop", mapper.todayTopSkus(c.dayStart(), c.tomorrow(), 10).stream().map(AdminDashboardService::nums).toList());
+            ranks.put("todayTop", mapper.todayTopSkus(c.dayStart(), c.now, 10).stream().map(AdminDashboardService::nums).toList());
             LocalDate yesterday = today.minusDays(1);
             ranks.put("weekCancelQty", mapper.cancelReturnSkus(yesterday.minusDays(6), yesterday, false, RATE_MIN_QTY).stream().map(AdminDashboardService::nums).toList());
             ranks.put("weekCancelRate", mapper.cancelReturnSkus(yesterday.minusDays(6), yesterday, true, RATE_MIN_QTY).stream().map(AdminDashboardService::nums).toList());
@@ -534,7 +536,7 @@ public class AdminDashboardService {
         out.put("sales", sales);
 
         if (c.can("SYS_STAT_MEMBER")) {
-            List<Map<String, Object>> src = new ArrayList<>(mapper.sourceBuyers(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream().map(AdminDashboardService::nums).toList());
+            List<Map<String, Object>> src = new ArrayList<>(mapper.sourceBuyers(from.atStartOfDay(), c.now).stream().map(AdminDashboardService::nums).toList());
             for (Map<String, Object> r : src) {
                 long j = lng(r.get("joinCnt")), b = lng(r.get("buyerCnt"));
                 r.put("buyerRt", j == 0 ? 0.0 : Math.round(b * 1000.0 / j) / 10.0);
@@ -549,8 +551,8 @@ public class AdminDashboardService {
             out.put("utm", utm);
         }
 
-        Map<String, Object> f = nums(mapper.funnel(from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
-        List<Long> secs = mapper.payMinutes(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        Map<String, Object> f = nums(mapper.funnel(from.atStartOfDay(), c.now));
+        List<Long> secs = mapper.payMinutes(from.atStartOfDay(), c.now);
         long created = lng(f.get("orderCreatedCnt")), paid = lng(f.get("paidCnt"));
         Map<String, Object> funnel = new LinkedHashMap<>();
         funnel.put("orderCreatedCnt", created);
@@ -559,7 +561,7 @@ public class AdminDashboardService {
         funnel.put("medianPaySeconds", secs.isEmpty() ? null : secs.get(secs.size() / 2));
         out.put("funnel", funnel);
 
-        Map<String, Object> b = nums(mapper.buyers(pFrom.atStartOfDay(), from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
+        Map<String, Object> b = nums(mapper.buyers(pFrom.atStartOfDay(), from.atStartOfDay(), c.now));
         out.put("customer", Map.of(
                 "first", lng(b.get("firstCnt")), "repeat", lng(b.get("buyerCnt")) - lng(b.get("firstCnt")),
                 "prevFirst", lng(b.get("prevFirstCnt")), "prevRepeat", lng(b.get("prevBuyerCnt")) - lng(b.get("prevFirstCnt"))));
@@ -655,7 +657,7 @@ public class AdminDashboardService {
             out.put("shipCutoff", stall.cutoff());
             LocalDate from = c.today().minusDays(days - 1);
             out.put("trendDays", days);
-            out.put("trend", fillDays(from, c.today(), none ? List.of() : mapper.logisticsTrend(from.atStartOfDay(), c.tomorrow(), ws), List.of("shippedCnt", "deliveredCnt")));
+            out.put("trend", fillDays(from, c.today(), none ? List.of() : mapper.logisticsTrend(from.atStartOfDay(), c.now, ws), List.of("shippedCnt", "deliveredCnt")));
         }
         out.put("todo", todo);
         return out;

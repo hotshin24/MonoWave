@@ -406,9 +406,9 @@
          GROUP BY sourceVal
     </select>
 
-    <!-- 주문 작성 수·결제 완료 수 [from, to) (주문 작성 일시 기준) -->
+    <!-- 주문 작성 수·결제 완료 수 [from, to) (주문 작성 일시 기준). 결제도 조회 끝 시각 전에 완료되어야 한다. -->
     <select id="funnel" resultType="java.util.LinkedHashMap">
-        SELECT COUNT(*) AS orderCreatedCnt, SUM(o.PAYMENT_COMPLETED_AT IS NOT NULL) AS paidCnt
+        SELECT COUNT(*) AS orderCreatedCnt, SUM(o.PAYMENT_COMPLETED_AT IS NOT NULL AND o.PAYMENT_COMPLETED_AT &lt; #{to}) AS paidCnt
           FROM ORD_ORDER o
          WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND <include refid="notTest"/>
     </select>
@@ -417,6 +417,7 @@
         SELECT TIMESTAMPDIFF(SECOND, o.ORDERED_AT, o.PAYMENT_COMPLETED_AT)
           FROM ORD_ORDER o
          WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.PAYMENT_COMPLETED_AT IS NOT NULL
+           AND o.PAYMENT_COMPLETED_AT &lt; #{to}
          ORDER BY 1
     </select>
 
