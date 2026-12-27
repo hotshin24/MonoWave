@@ -370,6 +370,10 @@ public class AiAnswerReader {
                 text = !left.isBlank() ? left : evidence.values().stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? Executions.ONLY_READ : evidence.values().stream().anyMatch(Outcome::ok) ? "조회한 조건에 맞는 것이 없습니다." : Executions.ONLY_READ;
             }
         }
+        if (rules.forAdmin() && !rules.meeting() && (partly != null || missing.contains("설명"))) {   // 뺀 문장에 있었을 전체의 값은 서버가 적는다
+            String whole = WholeSum.of(text, evidence.values(), rules.labels());
+            if (whole != null) text = text + "\n" + whole;
+        }
         if (rules.forAdmin()) evidence.values().stream().filter(Outcome::ok).map(o -> new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf() == null ? null : o.asOf().toString())).distinct().filter(x -> !sources.contains(x)).toList().forEach(sources::add);   // 표로 고르지 않은 조회도 답의 근거다
         text = commas(text);
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, null, null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
