@@ -149,6 +149,7 @@ test("[시연] 한 번 더 부르기: 받은 답은 상세 보고서에 앞 답�
   await expect(page.getByRole("note").filter({ hasText: "추가 확인" }).last()).toContainText("추가 확인함");
   await page.locator("summary", { hasText: "상세 보고서" }).click();
   await page.locator("summary", { hasText: "3개" }).click();
-  await expect(page.getByText("두 번째로 조회했습니다.")).toBeVisible();
-  await expect(page.getByText("조회했습니다.", { exact: true }).last()).toBeVisible();
+  const report = page.locator("details", { hasText: "상세 보고서" }).first();   // 같은 답이 위의 큰 그림에도 접혀 있다
+  await expect(report.getByText("두 번째로 조회했습니다.")).toBeVisible();
+  await expect(report.getByText("조회했습니다.", { exact: true }).last()).toBeVisible();
 });
