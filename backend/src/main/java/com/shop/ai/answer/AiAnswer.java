@@ -133,9 +133,9 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /**
      * 상품마다의 판매와 재고를 나란히 놓은 목록. 다음 회차가 "그중"이라고 하면 이 목록을 좁힌다
      * @param text 서버가 쓴 설명. null이면 판매와 재고 가운데 하나뿐이라 화면에 보이지 않고 다음 회차만 읽는다
-     * @param from 판매를 집계한 기간 @param rankBy 순위의 기준 @param stockReadAt 재고를 읽은 시각
+     * @param from 판매를 집계한 기간 @param rankBy 순위의 기준 @param stockReadAt 재고를 읽은 시각 @param category 순위가 이 분류 안의 순위면 그 이름
      */
-    public record Lineup(@JsonInclude(JsonInclude.Include.NON_NULL) String text, List<Line> lines, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy, @JsonInclude(JsonInclude.Include.NON_NULL) String stockReadAt) {}
+    public record Lineup(@JsonInclude(JsonInclude.Include.NON_NULL) String text, List<Line> lines, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy, @JsonInclude(JsonInclude.Include.NON_NULL) String stockReadAt, @JsonInclude(JsonInclude.Include.NON_NULL) String category) {}
 
     /** @param stockQty 모든 옵션을 더한 주문 가능 재고 @param low 재고가 가장 적은 옵션 */
     public record Line(String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String name, @JsonInclude(JsonInclude.Include.NON_NULL) Long rank, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt, @JsonInclude(JsonInclude.Include.NON_NULL) Long stockQty, @JsonInclude(JsonInclude.Include.NON_NULL) Option low) {}
@@ -162,8 +162,10 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** 총괄이 쓴 마지막 종합과 개선안. 문장마다 도우미들이 조회한 근거로 검사해 통과한 것만 담는다 (자연어 시연, 그룹 4) */
     public record Synthesis(List<Finding> findings, List<Proposal> actions) {}
 
-    /** @param agents 이 문장의 근거를 조회한 도우미의 코드 */
-    public record Finding(String text, List<String> agents) {}
+    /** @param agents 이 문장의 근거를 조회한 도우미의 코드 @param writer SERVER면 모델이 틀리게 쓴 자리를 서버가 조회한 값으로 바로잡은 글, 없으면 총괄이 쓴 글 */
+    public record Finding(String text, List<String> agents, @JsonInclude(JsonInclude.Include.NON_NULL) String writer) {
+        public Finding(String text, List<String> agents) { this(text, agents, null); }
+    }
 
     /** @param no 이어 묻기에서 가리키는 차례 @param effort LOW, MID, HIGH. 모델의 어림이고 조회한 값이 아니다 */
     public record Proposal(int no, String text, String agent, String effort) {}
@@ -220,8 +222,8 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     /** 무엇의 순위인가. 칸이 없는 옛 기록은 판매 금액이다 */
     public static final String BY_SALES = "SALES_AMT", BY_QTY = "SOLD_QTY";
 
-    /** 조회한 기간의 상품 판매 순위 앞의 다섯 줄. 도우미가 표에 고른 줄이 아니라 조회한 줄이다 */
-    public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy) {}
+    /** 조회한 기간의 상품 판매 순위 앞의 다섯 줄. 도우미가 표에 고른 줄이 아니라 조회한 줄이다 @param category 이 분류만 읽은 순위. 전체면 null */
+    public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy, @JsonInclude(JsonInclude.Include.NON_NULL) String category) {}
 
     public record Ranked(long rank, String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String name, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt) {}
 

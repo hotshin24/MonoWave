@@ -102,6 +102,83 @@ class MeetingSynthesisTest {
             assertThat(MeetingSynthesis.kept(t, "", all, RULES)).as(t).isEqualTo(t);
     }
 
+    private static final Map<String, Outcome> DENIM = Map.of("r1", read("selling_short", Map.of(), List.of(Map.of("styleNo", "MW26FWDP106", "styleNm", "Denim", "color", "Indigo", "size", "W30", "soldQty", 15L, "orderableQty", 11L))),
+            "r2", read("meeting_facts", Map.of(), List.of(Map.of("styleNo", "MW26FWDP106", "color", "White", "size", "M", "orderableQty", 0L), Map.of("styleNo", "MW26FWDP106", "color", "Black", "size", "W32", "orderableQty", 4L))));
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Denim의 Indigo / W30은 재고가 0입니다.",
+            "Denim Indigo W30은 매진입니다.",
+            "Denim Indigo W30은 다 팔렸습니다.",
+            "Denim Indigo W30은 재고가 동났습니다.",
+            "Denim Indigo W30은 구매할 수 없습니다.",
+            "Denim Indigo W30의 주문 가능 재고는 0입니다.",
+            "Denim Indigo W30의 주문 가능 수량은 0입니다.",
+            "Denim Indigo W30, Black W32는 남은 수량이 0입니다.",
+            "재고가 0인 옵션은 W30 Indigo입니다.",
+            "Denim Indigo W30: 0",
+            "Denim은 모든 옵션이 품절입니다.",
+            "Denim Indigo와 Black은 모두 품절입니다.",
+            "Denim Indigo W30은 11장 남아 품절입니다."})
+    @DisplayName("틀리기 쉬운 말: 남아 있는 옵션을 없다고 한 문장은 두지 않고, 그 자리에 실제 재고를 적는다")
+    void goneWords(String t) {
+        assertThat(MeetingSynthesis.kept(t, "", DENIM, RULES)).isNull();
+        MeetingSynthesis.Checked c = MeetingSynthesis.check("{\"findings\":[" + f(t, "OPERATIONS_ASSISTANT") + "],\"actions\":[]}", "", List.copyOf(DENIM.values()), Set.of("OPERATIONS_ASSISTANT"), RULES);
+        assertThat(c.synthesis().findings()).singleElement().satisfies(x -> {
+            assertThat(x.writer()).isEqualTo("SERVER");
+            assertThat(x.text()).containsPattern("Indigo / W30 옵션은 지금 주문 가능 재고가 11개|Black / W32 옵션은 지금 주문 가능 재고가 4개").contains("재고가 0인 옵션은 White / M");
+        });
+        assertThat(c.dropped()).as("바로잡았으면 뺐다고 하지 않는다").isFalse();
+        assertThat(MeetingSynthesis.origin(c.synthesis()).told()).contains("바로잡았습니다");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "Denim White M은 품절입니다.",
+            "Denim White M은 품절이고 Indigo W30은 11장 남았습니다.",
+            "Denim Indigo W30은 품절이 아닙니다.",
+            "Denim Indigo W30은 품절될 수 있습니다.",
+            "Denim Indigo W30은 재고가 11장이라 품절 위험이 있습니다.",
+            "Denim Indigo W30이 품절되기 전에 채우세요."})
+    @DisplayName("30번이 넣은 참말은 둔다")
+    void notGone(String t) { assertThat(MeetingSynthesis.kept(t, "", DENIM, RULES)).isEqualTo(t); }
+
+    private static Map<String, Object> left(String color, String size, String place, long qty) {
+        Map<String, Object> m = new java.util.HashMap<>(Map.of("styleNo", "MW26FWDP106", "styleNm", "Denim", "color", color, "size", size, "orderableQty", qty));
+        if (place != null) m.put("warehouse", place);
+        return m;
+    }
+
+    @SafeVarargs
+    private static Outcome stock(String tool, int minute, Map<String, Object>... rows) { return new Outcome(tool, null, Map.of(), null, null, null, AT.plusMinutes(minute), List.of(rows), Map.of(), Map.of(), rows.length, false); }
+
+    /** 서버가 바로잡은 글. 그대로 두었으면 "둠", 넣지 않고 뺐으면 "뺌" */
+    private static String fixed(String t, Outcome... read) {
+        MeetingSynthesis.Checked c = MeetingSynthesis.check("{\"findings\":[" + f(t, "OPERATIONS_ASSISTANT") + "],\"actions\":[]}", "", List.of(read), Set.of("OPERATIONS_ASSISTANT"), RULES);
+        return c.synthesis() == null ? "뺌" : c.synthesis().findings().getFirst().writer() == null ? "둠" : c.synthesis().findings().getFirst().text();
+    }
+
+    @Test
+    @DisplayName("서버가 적는 재고: 같은 창고를 두 번 더하지 않고, 짚은 창고의 수를 적고, 나중에 읽은 값을 쓴다 ")
+    void rightStock() {
+        String I = "이천 출고 센터", P = "부산 보관 센터";
+        Outcome w = stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3), left("Black", "W32", P, 0), left("Black", "W32", I, 4)), again = stock("stock_search", 1, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3));
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", w, again)).isEqualTo("MW26FWDP106의 Indigo / W30 옵션은 지금 주문 가능 재고가 이천 출고 센터 8개, 부산 보관 센터 3개입니다.");
+        Outcome total = stock("meeting_facts", 2, left("Black", "W32", null, 4));
+        for (String t : List.of("부산 창고에는 Denim Black W32 재고가 없습니다.", "부산에는 Denim Black W32 재고가 없습니다.", "부산 보관 센터의 Denim Black W32 재고는 0입니다.")) assertThat(fixed(t, w, total)).as(t).isEqualTo("둠");
+        assertThat(fixed("부산 창고에는 Denim Indigo W30 재고가 없습니다.", w, total)).isEqualTo("MW26FWDP106의 Indigo / W30 옵션은 지금 주문 가능 재고가 부산 보관 센터 3개입니다.");
+        assertThat(fixed("부산 창고에는 Denim Indigo W30 재고가 없습니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11)))).as("합계만 읽었으면 수를 적지 않는다").isEqualTo("뺌");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11)), stock("selling_short", 1, left("Indigo", "W30", null, 0)))).isEqualTo("둠");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("selling_short", 0, left("Indigo", "W30", null, 11), left("Black", "XS", null, 0), left("Black", "S", null, 0), left("Black", "M", null, 0), left("Black", "L", null, 0)))).endsWith("재고가 0인 옵션은 Black / XS, Black / S, Black / M 등 4개입니다.");
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Black", "W32", P, 0)))).contains("이천 출고 센터 8개");
+        Outcome plain = stock("selling_short", 0, left("Indigo", "W30", null, 11), left("Black", "W32", null, 0));
+        for (String t : List.of("Denim Black W32는 품절이고 Indigo W30은 넉넉합니다.", "Denim은 결품 신고가 없습니다.")) assertThat(fixed(t, plain)).as(t).isEqualTo("둠");
+        assertThat(fixed("Denim Indigo W30은 11개가 팔렸고 지금은 품절입니다.", plain)).as("팔린 수가 남은 수와 같아도 재고를 바르게 적은 것이 아니다").contains("11개 남아 있습니다");
+        Outcome one = new Outcome("stock_search", null, Map.of(), null, new com.shop.ai.tool.AiTool.Warehouses(false, List.of(1L)), null, AT, List.of(left("Indigo", "W30", I, 8), left("Black", "W32", I, 0)), Map.of(), Map.of(), 2, false);
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", one)).as("담당 창고만 읽었으면 다른 창고도 0이라고 하지 않는다").contains("이천 출고 센터 8개").doesNotContain("0인 옵션");
+        assertThat(fixed("Denim Indigo W30은 잘 팔리지만 재고가 없습니다.", plain)).contains("11개 남아 있습니다");
+    }
+
     @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {

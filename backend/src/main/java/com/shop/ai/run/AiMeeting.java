@@ -986,7 +986,7 @@ class AiMeeting {
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths(), t.note()))).toList();
         return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
                 parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, meeting)
-                .withExecution(com.shop.ai.answer.Executions.merge(parts.stream().map(p -> p.answer().execution()).toList(), missing));
+                .withExecution(com.shop.ai.answer.Executions.merge(parts.stream().map(p -> p.answer().execution()).toList(), missing)).withOrigin(MeetingSynthesis.origin(meeting.synthesis()));
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */
