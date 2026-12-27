@@ -62,7 +62,7 @@ class OutfitWordsTest {
     @ValueSource(strings = {
             "I added it to your bag.", "Your order is placed.", "It is 20% off today.", "All pieces are in stock.", "It arrives tomorrow with free delivery.", "The total is ₩900,000.", "This is the best outfit for you.",
             "It flatters your body.", "It makes you look slimmer and taller.", "It suits your height.", "The coat is waterproof.", "The coat is warm and lightweight.", "The knit is soft and breathable.",
-            "The navy coat goes with the knit.", "The ivory trousers go with the coat.", "The cashmere knit goes with the coat.", "The leather shoes complete the look.", "The Belted Trench goes with the knit.", "The coat is warmer than the knit.",
+            "The navy coat goes with the knit.", "The coat is navy, so the ivory knit stands out.", "The coat is black and ivory, so the knit stands out.", "The coat is black, so the navy knit stands out.", "The ivory trousers go with the coat.", "The cashmere knit goes with the coat.", "The leather shoes complete the look.", "The Belted Trench goes with the knit.", "The coat is warmer than the knit.",
             "This limited edition coat is a bestseller.", "The coat is handmade in Italy.", "Celebrities love this coat.", "The hat adds an accent.", "Would you like me to order it?"})
     @DisplayName("한 일, 값, 재고, 배송, 몸, 자료에 없는 성질, 다른 옷의 색과 소재, 고르지 않은 옷을 말하는 문장은 그 문장만 빠진다")
     void dropped(String s) {

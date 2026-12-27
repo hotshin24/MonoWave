@@ -103,6 +103,9 @@ final class OutfitWords {
     /** 고객이 물었다고 해서 사실이 되지 않는 말. "Is it waterproof?"에 "It is waterproof."라고 답하지 않게 */
     private static final Pattern FACT = Pattern.compile("(?i)^(?:warm\\w*|cozy|cosy|light(?:weight)?|heavy|breathab\\w*|comfort\\w*|comfy|stretch\\w*|soft\\w*|durab\\w*|insulat\\w*|water\\w*|rain\\w*|wind\\w*|snow\\w*|wash\\w*|wrinkle\\w*|thick\\w*|thin\\w*|cool\\w*|dry|quality|luxur\\w*|real|genuine|new|popular|best\\w*)$");
 
+    /** 앞의 옷을 이어 말하는 토막. 어디서 끝나는지 뚜렷할 때만 나눈다. "is black and ivory, so"의 둘은 모두 앞의 옷이다 */
+    private static final Pattern OF_LAST = Pattern.compile("^(\\s*(?:is|are|comes in|in) [^,;]*?)(?:[,;]| (?:so|while|but) | and (?:the|its|an?) )");
+
     /** 색과 소재는 바로 이어 말한 옷의 것이어야 한다. "the black coat"의 검정은 그 코트의 자료에 있어야 하고, 어느 옷인지 모르면 고른 옷 모두에 있어야 한다 */
     private static boolean attached(String s, List<Piece> pieces, String all) {
         record At(int from, int to, Piece piece) {}
@@ -118,7 +121,13 @@ final class OutfitWords {
         List<Piece> last = List.of();
         for (At x : at) {
             if (x.from < start) continue;
-            if (!holds(s.substring(start, x.to), List.of(x.piece))) return false;
+            String between = s.substring(start, x.to);
+            Matcher of = last.isEmpty() ? null : OF_LAST.matcher(between);
+            if (of != null && of.find()) {   // "the coat is black, so the ivory knit": 검정은 앞의 코트, 아이보리는 뒤의 니트
+                if (!holds(of.group(1), last)) return false;
+                between = between.substring(of.end(1));
+            }
+            if (!holds(between, List.of(x.piece))) return false;
             start = x.to;
             last = List.of(x.piece);
         }

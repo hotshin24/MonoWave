@@ -64,5 +64,5 @@ public final class SizeMeasurements {
     }
 
     /** 목록이나 글처럼 표가 아닌 값은 빈 표로 본다 */
-    static Map<String, Object> read(String json) { return json == null || json.isBlank() ? new LinkedHashMap<>() : copy(JSON.readValue(json, Object.class)); }
+    public static Map<String, Object> read(String json) { return json == null || json.isBlank() ? new LinkedHashMap<>() : copy(JSON.readValue(json, Object.class)); }
 }
