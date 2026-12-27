@@ -39,9 +39,7 @@ public final class AiBodyText {
     /** 치수가 아닌 수: 값(천 단위 쉼표, 통화 기호), 상품의 크기(굽, 신발, 가방, 스카프). 먼저 지우고 본다 */
     private static final String GOODS = "(?:heels?|shoes?|boots?|sneakers?|loafers?|sandals?|slides|bags?|totes?|backpacks?|laptops?|scarf|scarves|굽|힐|신발|구두|부츠|운동화|스니커즈|로퍼|샌들|가방|백팩|노트북|스카프|목도리|머플러)",
             SIZE = "[0-9]{1,3}(?:[.][0-9]{1,2})? ?(?:cm|mm|m|inch(?:es)?|in|센티|센치|인치)(?![a-z])";
-    /** 옷을 잰 말: 단면, 총장처럼 옷에만 쓰는 낱말이 붙은 것과 상품 화면의 모델 키. 둘레와 어깨너비만으로는 사람일 수 있어 지우지 않는다 */
-    private static final String LAID = "(?:허리|가슴|엉덩이|허벅지|어깨|소매|종아리)? ?(?:단면|총장|총 ?기장|총 ?길이|기장|밑단|밑위|실측)(?:(?!키|몸|체중|둘레|신장|발|제 |내 |저)[^0-9\\n]){0,10}" + SIZE + "|모델 ?(?:의 )?키[는가:]? ?" + SIZE;
-    private static final Pattern NOT_BODY = Pattern.compile("(?i)" + LAID + "|[₩$] ?[0-9][0-9,.]*|(?<![0-9.,])[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|" + GOODS + "[^0-9\\n]{0,12}" + SIZE + "|" + SIZE + "[^0-9\\n]{0,10}" + GOODS);
+    private static final Pattern NOT_BODY = Pattern.compile("(?i)[₩$] ?[0-9][0-9,.]*|(?<![0-9.,])[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|" + GOODS + "[^0-9\\n]{0,12}" + SIZE + "|" + SIZE + "[^0-9\\n]{0,10}" + GOODS);
     private static final Pattern NAME = Pattern.compile("(?i)\\b(?:my (?:full |real )?name(?:'s| is)|name ?:|this is mr|this is ms) ?\\S|\\b(?-i:[Cc]all me [A-Z][a-z]+)[.!]?(?! [a-z])|(?:제|내|저의|나의) ?이름[은는이] ?\\S|이름 ?: ?\\S|(?:저는|나는) ?(?!학생|직장인|회사원|남자|여자|남성|여성|처음|초보|주부|고객|회원)[가-힣]{2,4}(?:입니다|이에요|예요|라고)");
 
     /** 옷의 길이나 모양을 부르는 말. 먼저 지우고 본다: "무릎 길이 스커트", "skinny jeans". "임산부용"은 상품의 말이지만 임신을 짐작하게 해 지우지 않는다: 막지 않고 서버가 찾는다 */
@@ -56,9 +54,6 @@ public final class AiBodyText {
             + "|\\b(?:my|his|her) (?:[a-z]+ )?(?:belly|stomach|tummy|hips?|thighs?|waist|chest|bust|shoulders?|legs?|arms?|knees?|feet|foot|ankles?|back|neck|body|figure|build|height|weight)\\b";
     private static final Pattern SENSITIVE = Pattern.compile("(?i)" + HEALTH + "|" + SHAPE);
 
-    /** 물건의 이름을 말한 것 */
-    private static final Pattern THING_NAME = Pattern.compile("(?i)(?:상품|제품|품목|브랜드|스타일|색상?|컬러)(?:의)? ?이름|\\b(?:product|brand|item|style|colou?r)(?:'s)? name\\b");
-
     private AiBodyText() {}
 
      
@@ -69,7 +64,7 @@ public final class AiBodyText {
 
     public static boolean measured(String text) { return MEASURE.matcher(NOT_BODY.matcher(plain(text)).replaceAll(" # ")).find(); }
 
-    public static boolean named(String text) { return NAME.matcher(THING_NAME.matcher(plain(text)).replaceAll(" # ")).find(); }
+    public static boolean named(String text) { return NAME.matcher(plain(text)).find(); }
 
     private static String plain(String s) { return Normalizer.normalize(s, Normalizer.Form.NFKC).replaceAll("[\\u200B-\\u200D\\u2060\\uFEFF]", "").replaceAll("[ \\t]+", " "); }
 }
