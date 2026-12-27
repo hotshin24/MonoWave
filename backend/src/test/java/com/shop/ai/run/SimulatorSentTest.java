@@ -253,6 +253,32 @@ class SimulatorSentTest {
     }
 
     @Test
+    @DisplayName("12-27 실제 화면의 두 질문: 가장 많이 팔린 상품을 서버가 찾아 계산하고, 주문량을 말하지 않으면 주문이 그대로일 때의 금액이 나가며, 답에 '조회한 자료에 없는 수'가 붙지 않는다")
+    void topSellerQuestions() throws Exception {
+        AiSubject root = login(1);
+        vendor.tool("simulate_product", Map.of("topBy", "QTY", "from", "2026-11-01", "to", "2026-11-30", "discountRt", 10));
+        vendor.text(AiHostileBase.json("11월에 가장 많이 팔린 상품의 가격을 10% 내리고 주문이 그대로라고 가정하면 매출이 줄어듭니다. 원가율을 말해 주시면 원가를 뺀 금액도 계산하겠습니다."));
+        String a = ask(root, null, "11월에 가장 많이 팔린 상품 가격을 10% 내리면 매출과 이익이 어떻게 될까?").get("answer").toString();
+        vendor.tool("simulate_product", Map.of("topBy", "QTY", "from", "2026-11-01", "to", "2026-11-30", "discountRt", 10, "qtyChangeRt", 20, "costRt", 40));
+        vendor.text(AiHostileBase.json("가격을 10% 내리고 주문이 20% 늘어난다고 가정하고 계산했습니다."));
+        String b = ask(root, null, "11월에 가장 많이 팔린 상품의 가격을 10% 내리고 주문이 20% 늘어난다고 하면 매출이 얼마나 달라져? 원가율은 40%로 해").get("answer").toString();
+        print("가장 많이 팔린 상품");
+        check();
+        assertThat(List.of(a, b)).allSatisfy(x -> assertThat(x).doesNotContain("자료에 없는 수"));
+        assertThat(a).contains("그대로라고 가정하면");
+        assertThat(b).contains("20% 늘어난다고 가정");
+        List<JsonNode> r = results().stream().map(Map.Entry::getValue).toList();
+        assertThat(r).hasSize(2).allSatisfy(v -> { assertThat(v.path("conditions").path("found").asString("")).contains("판매 수량 1위"); assertThat(v.path("conditions").path("styleNo").asString("")).isNotEmpty(); });
+        JsonNode same = r.get(0).path("rows").get(0), full = r.get(1).path("rows").get(0);
+        assertThat(same.path("sameQtySalesAmt").asString("")).isNotEmpty();
+        assertThat(same.path("sameQtyDiffAmt").asString("")).startsWith("-");
+        assertThat(same.path("projectedSalesAmt").isNull()).isTrue();
+        assertThat(same.path("breakEvenRt").asDouble()).isEqualTo(11.1);
+        assertThat(full.path("projectedSalesAmt").asString("")).isNotEmpty();
+        assertThat(full.path("afterCostAmt").asString("")).isNotEmpty();
+    }
+
+    @Test
     @DisplayName("문의 규칙을 실제로 부른다: 쉼표 없는 십억과 최대값 1억은 막히고, 쉼표가 있으면 지나간다")
     void theDoorIsReal() throws Exception {
         assertThat(DoorRule.caught(List.of(Map.of("messages", List.of(Map.of("role", "user", "content", "매출은 1018273645원"))), Map.of("messages", List.of(Map.of("role", "user", "content", "매출은 1,018,273,645원"))),

@@ -113,6 +113,25 @@ class SimulationDbTest {
     private long sql(String q, Object... a) { return ((Number) jdbc.queryForObject(q, Object.class, a)).longValue(); }
 
     @Test
+    @DisplayName("순위로 찾은 상품은 상품 통계의 순위와 같고, 분류로 좁히면 그 분류의 순위다. 없는 순위와 없는 분류는 없다")
+    void topSeller() {
+        for (boolean qty : List.of(true, false)) {
+            String by = qty ? "orderQty" : "orderAmt";
+            long best = stats.products(FROM, TO, "STYLE", 500, null).stream().mapToLong(r -> ((Number) r.get(by)).longValue()).max().orElseThrow();
+            SimulationService.Top t = simulation.top(qty, 1, null, null, null);
+            assertThat(qty ? t.soldQty() : t.salesAmt()).as(by).isEqualTo(best).isPositive();
+            assertThat(t).satisfies(x -> { assertThat(x.from()).isEqualTo(FROM); assertThat(x.to()).isEqualTo(TO); assertThat(x.whole()).isTrue(); });
+            SimulationService.View v = simulation.product(1, t.styleNo(), t.from(), t.to(), List.of(new Assumption(10, 0)), null);
+            assertThat(v.actual().soldQty()).as("찾은 순위의 수량과 계산의 실적이 같다").isEqualTo(t.soldQty());
+            assertThat(v.actual().productSalesAmt()).isEqualTo(t.salesAmt());
+        }
+        SimulationService.Top outer = simulation.top(true, 1, "아우터", null, null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID WHERE s.STYLE_NO = ? AND g.CATEGORY_PATH_KEY_VAL LIKE 'OUTER%'", Integer.class, outer.styleNo())).isOne();
+        assertThat(simulation.top(true, 100, null, null, null)).isNull();
+        assertThat(simulation.top(true, 1, "우주복", null, null)).isNull();
+    }
+
+    @Test
     @DisplayName("상품: 실적은 집계 행과, 기준값은 지금 판매가로 다시 곱한 값과, 재고는 사용 중인 창고의 합계와 같다")
     void productMatchesTables() {
         View v = simulation.product(1, COAT, null, null, ONE, null);

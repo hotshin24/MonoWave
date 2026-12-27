@@ -822,7 +822,7 @@ class AiBusinessToolTest {
         }
         assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "compare_products");
         assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(10).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
-        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "assumed_profit", "simulate_sales");
+        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "assumed_profit", "simulate_sales", "simulate_product");
     }
 
     @Test
