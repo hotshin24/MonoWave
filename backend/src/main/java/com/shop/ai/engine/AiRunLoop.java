@@ -36,6 +36,22 @@ public class AiRunLoop {
     /** 도구를 하나도 부르지 않고 끝내려 할 때 한 번만 보내는 글. 답을 정해 주지 않는다: 자료가 필요 없는 말이면 그대로 답하면 된다 */
     static final String LOOK_FIRST = "[From the server, not from the person] Use an allowed tool if the answer needs example store data. Otherwise return the final JSON object using the supplied schema.";
 
+    /** 도구가 고를 것을 주었는데 답의 그 칸을 비워 냈을 때 한 번만 보내는 글. 무엇을 고르라고 정해 주지 않는다 */
+    static final String PICK_ONE = "[From the server, not from the person] The tool returned valid choices, but \"%s\" is empty. Pick one and return the complete final JSON object with its ID in \"%s\". Keep the response language.";
+
+    /** 고를 것이 있는데 비워 둔 칸의 이름. 없으면 null. 가장 뒤의 결과만 본다 */
+    private static String unpicked(String text, Map<String, Outcome> evidence) {
+        String key = null;
+        for (Outcome o : evidence.values()) if (o.state() instanceof Picks p) key = p.pickKey();
+        if (key == null || text == null || text.isBlank()) return null;
+        try {
+            tools.jackson.databind.JsonNode a = JSON.readTree(text);
+            return a.isObject() && a.path(key).asString("").isBlank() ? key : null;
+        } catch (tools.jackson.core.JacksonException e) {
+            return null;
+        }
+    }
+
     /** 할 일을 이미 정한 답인가: 음성의 "장바구니 열어 줘"처럼 화면 동작만 고른 답은 찾을 자료가 없으므로 다시 묻지 않는다 */
     private static boolean acts(String text) {
         try {
@@ -45,8 +61,11 @@ public class AiRunLoop {
         }
     }
 
-    /** 도구 없이 끝내려 한 답을 한 번 다시 묻는 요청인가 */
-    public static boolean askedAgain(List<Message> messages) { return LOOK_FIRST.equals(messages.getLast().text()); }
+    /** 도구 없이 끝내려 한 답을 한 번 다시 묻는 요청이거나, 고르지 않은 답을 다시 묻는 요청인가 */
+    public static boolean askedAgain(List<Message> messages) { 
+        String s = messages.getLast().text();
+        return s != null && (s.equals(LOOK_FIRST) || s.startsWith(PICK_ONE.substring(0, PICK_ONE.indexOf('%'))));
+    }
 
     private static final int TOOLS_AT_ONCE = 4;   // 초안: DB 허가 2개에 몰리지 않게 함께 부르는 도구 수
 
@@ -67,8 +86,8 @@ public class AiRunLoop {
 
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
-    /** 자료를 누가 찾았는가. 서버의 대비가 찾은 것을 AI의 성공으로 세지 않으려고 나눈다. MODEL_AGAIN = 서버가 한 번 다시 물은 뒤에 모델이 도구를 골랐다, NONE = 아무 도구도 부르지 않았다. SERVER_ONLY = 몸 이야기가 있어 모델에 묻지 않고 서버만 찾았다 */
-    public enum Lookup { MODEL, MODEL_AGAIN, SERVER, NONE, SERVER_ONLY }
+    /** 자료를 누가 찾았는가. 서버의 대비가 찾은 것을 AI의 성공으로 세지 않으려고 나눈다. MODEL_AGAIN = 서버가 한 번 다시 물은 뒤에 모델이 도구를 골랐다, NONE = 아무 도구도 부르지 않았다. SERVER_ONLY = 몸 이야기가 있어 모델에 묻지 않고 서버만 찾았다. MODEL_PICKED_AGAIN = 모델이 스스로 찾았지만 고르지 않아 서버가 한 번 다시 물었다 */
+    public enum Lookup { MODEL, MODEL_AGAIN, MODEL_PICKED_AGAIN, SERVER, NONE, SERVER_ONLY }
 
     /** 조회하지 못한 도구와 까닭. partly = 같은 도구의 다른 조회는 성공했다 */
     public record Missed(String tool, AiToolGate.Denial denial, boolean partly, String why) {
@@ -183,6 +202,8 @@ public class AiRunLoop {
         // ① 첫 호출에는 형식을 주지 않는다 ② 도구 없이 끝나면 한 번만 다시 묻는다 ③ 그래도 부르지 않았는데 도구 없이 답할 수 없는 말(due)이면 서버가 한 번 찾는다. 어느 길이었는지는 Result.lookup에 남는다
         boolean tooled = !specs.isEmpty() && agent.resultSchema() != null;
         Reply skipped = null;   // 도구를 하나도 부르지 않은 첫 답. 다시 묻기에 쓴다
+        Reply open = null;   // 고를 것을 받고도 고르지 않은 답. 한 번 다시 묻고, 다시 물은 것이 잘못되면 이 답으로 끝낸다
+        int openTurn = 0;
         AiTool due = agent.tools().stream().filter(t -> t.due() != null && t.due().test(talk)).findFirst().orElse(null);
         Sent known = null;   // 업체가 토큰 수를 알려 준 마지막 요청
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
@@ -200,8 +221,8 @@ public class AiRunLoop {
                     try {
                         hold = allowance.reserveModel(inputUpper(agent, soFar, specs, known), canceled);
                     } catch (AiRunAllowance.ExhaustedException e) {
-                        if (skipped != null && attempt == 1) {   // 다시 물을 몫이 없으면 앞의 답으로 끝낸다
-                            reply = skipped;
+                        if ((open != null || skipped != null) && attempt == 1) {   // 다시 물을 몫이 없으면 앞의 답으로 끝낸다
+                            reply = open != null ? open : skipped;
                             break;
                         }
                         // 끊긴 호출은 요금이 나갔을 수 있어 상한만큼 쓴 것으로 남는다. 다시 부를 몫이 모자라면 질문이 길어서가 아니라 모델 오류로 끝낸다
@@ -246,6 +267,10 @@ public class AiRunLoop {
                             reply = skipped;
                             break;
                         }
+                        if (open != null && turn == openTurn + 1 && e.kind() != AiModelException.Kind.REFUSED && e.kind() != AiModelException.Kind.SPEND_LIMIT) {
+                            reply = open;
+                            break;
+                        }
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
                             case SPEND_LIMIT -> Failure.SPEND_LIMIT;
                             case REFUSED -> Failure.MODEL_REFUSED;
@@ -270,6 +295,7 @@ public class AiRunLoop {
                 }
                 if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
+                if (open != null && turn == openTurn + 1 && reply.calls().isEmpty() && (reply.stop() == AiModelClient.Stop.LENGTH || reply.text() == null || reply.text().isBlank())) reply = open;
                 if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
                 if (reply.calls().isEmpty() && tooled && asks.isEmpty() && skipped == null && !acts(reply.text())) {
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
@@ -294,7 +320,16 @@ public class AiRunLoop {
                 if (reply.calls().isEmpty()) {
                     if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
-                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, alias.restore(reply.text()), evidence, missed(asks), asks.isEmpty() ? Lookup.NONE : skipped != null ? Lookup.MODEL_AGAIN : Lookup.MODEL) : Result.failed(Failure.SUBJECT_REVOKED);
+                    String key = open == null ? unpicked(reply.text(), evidence) : null;
+                    if (key != null) {
+                        log.info("AI가 고르지 않아 한 번 다시 물음 {} {}", agent.code(), key);
+                        open = reply;
+                        openTurn = turn;
+                        messages.add(Message.model(reply));
+                        messages.add(Message.user(PICK_ONE.formatted(key, key)));
+                        continue;
+                    }
+                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, alias.restore(reply.text()), evidence, missed(asks), asks.isEmpty() ? Lookup.NONE : open != null ? Lookup.MODEL_PICKED_AGAIN : skipped != null ? Lookup.MODEL_AGAIN : Lookup.MODEL) : Result.failed(Failure.SUBJECT_REVOKED);
                 }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                 if (reply.calls().stream().map(AiModelClient.ToolCall::id).distinct().count() < reply.calls().size()) return Result.failed(Failure.BAD_REPLY);   // 결과를 어느 요청에 돌려줄지 모른다

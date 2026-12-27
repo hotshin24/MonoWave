@@ -258,6 +258,9 @@ final class OutfitWords {
                 + (relaxed ? " We couldn't keep every color or material we had in mind, so we chose another." : "") + (gone ? " A piece you wanted to keep can't be bought now, so we changed it." : "");
     }
 
+    /** AI가 고르지 않아 서버가 첫 묶음을 보일 때. AI가 고른 것처럼 보이지 않게 앞에 적는다 */
+    static String serverChose(String tongue) { return HANGUL.matcher(tongue).find() ? "AI가 하나를 고르지 않아, 조건에 맞는 코디 가운데 첫 번째를 보여 드려요." : "The AI did not pick one, so here is the first outfit that meets your conditions."; }
+
     /** 없는 묶음 번호를 골랐을 때 */
     static String unknown(String tongue) { return HANGUL.matcher(tongue).find() ? "그 코디를 만들지 못했어요. 다시 물어봐 주세요." : "We couldn't put that outfit together. Please try again."; }
 

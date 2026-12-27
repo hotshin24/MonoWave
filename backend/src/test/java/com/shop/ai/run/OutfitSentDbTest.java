@@ -109,6 +109,44 @@ class OutfitSentDbTest {
         }
     }
 
+    private static final String NONE = "{\"text\":\"상의만 바꿨어요.\",\"outfitSet\":null}";
+
+    @Test
+    @DisplayName("상의만 바꿔 달라는데 AI가 번호를 비워 내면 한 번 다시 묻고, 그때 고른 코디를 보인다. 신발과 하의는 그대로다")
+    void picksWhenAskedOnceMore() {
+        Map<String, Object> first = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
+        List<String> was = styles(first);
+        vendor.bodies.clear();
+        Map<String, Object> r = ask(SalesChannel.PC, (String) first.get("conversationNo"), "신발은 그대로 두고 상의만 다른 걸로 바꿔줘", vendor.tools("outfit_sets", Map.of("keep", "BOTTOM,SHOES")), vendor.text(NONE), vendor.text(PICK.replace("S1", "S2")));
+        log("고르지 않아 다시 물음");
+        assertThat(vendor.bodies).hasSize(3);
+        assertThat(vendor.bodies.getLast()).contains("From the server, not from the person");
+        assertThat(AiRunStore.JSON.valueToTree(r.get("answer")).at("/origin/lookup").asString("")).isEqualTo("MODEL_PICKED_AGAIN");
+        assertThat(AiRunStore.JSON.valueToTree(first.get("answer")).at("/origin/lookup").asString("")).as("바로 고른 답").isEqualTo("MODEL");
+        assertThat(styles(r)).as(r.toString()).hasSize(3);
+        assertThat(styles(r).subList(1, 3)).isEqualTo(was.subList(1, 3));
+        assertThat(styles(r).getFirst()).startsWith("TP0").isNotEqualTo(was.getFirst());
+        assertThat(((Map<?, ?>) AiRunStore.JSON.convertValue(r.get("answer"), Map.class)).get("text").toString()).contains("골랐어요").doesNotContain("AI가 하나를 고르지 않아", "만들지 못했어요");
+    }
+
+    @Test
+    @DisplayName("다시 물어도 고르지 않거나 다시 묻는 호출이 빈 답이면 조건에 맞는 첫 코디를 보이고, 서버가 골랐다고 적는다. 세 번 묻지 않는다")
+    void serverPicksAndSaysSo() {
+        for (String second : List.of(NONE, "")) {
+            vendor.bodies.clear();
+            Map<String, Object> r = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(NONE), vendor.text(second));
+            assertThat(vendor.bodies).as(second).hasSize(3);
+            assertThat(styles(r)).as(r.toString()).hasSize(3);
+            assertThat(outfit(r).path("totalAmt").asLong()).isPositive().isLessThanOrEqualTo(9_000_000);
+            assertThat(AiRunStore.JSON.valueToTree(r.get("answer")).path("text").asString()).startsWith("AI가 하나를 고르지 않아").contains("골랐어요").doesNotContain("상의만 바꿨어요");
+            assertThat(AiRunStore.JSON.valueToTree(r.get("answer")).path("note").asString("")).isEmpty();
+            JsonNode origin = AiRunStore.JSON.valueToTree(r.get("answer")).path("origin");
+            assertThat(origin.path("lookup").asString("")).as("AI의 성공으로 적지 않는다").isEqualTo("SERVER_PICKED");
+            assertThat(origin.path("text").asString("")).isEqualTo("SERVER");
+            assertThat(origin.path("told").asString("")).contains("서버가 조건에 맞는 첫 번째를 골랐습니다");
+        }
+    }
+
     private void guest() {
         Map<String, Object> first = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
         List<String> one = styles(first);
