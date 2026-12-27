@@ -619,9 +619,9 @@ public class AiRunService {
             if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
                 m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
-        // 이 도우미의 몫만 다 쓴 것이다. 전체 한도(SPEND_LIMIT)와 달리 접수를 닫지 않고 다른 도우미는 그대로 쓴다
+        // 이 도우미의 몫을 다 썼거나 허가 목록에서 빠진 것이다. 전체 한도(SPEND_LIMIT)와 달리 접수를 닫지 않고 다른 도우미는 그대로 쓴다
         if (List.of("MODEL_ERROR", "INTERNAL").contains(String.valueOf(r.failureReasonCd)) && mapper.serviceShareUsed(r.aiRunId))
-            m.put("failure", Map.of("code", "SERVICE_LIMIT", "message", def.forAdmin() ? "이 도우미가 실제 AI로 답할 몫을 다 썼습니다. 다른 도우미는 그대로 쓸 수 있습니다." : "This assistant has reached its limit for now. The other assistants still work."));
+            m.put("failure", Map.of("code", "SERVICE_LIMIT", "message", def.forAdmin() ? "지금은 이 도우미를 실제 AI로 더 쓸 수 없습니다. 다른 도우미는 그대로 쓸 수 있습니다." : "This assistant can't answer more questions for now. The other assistants still work."));
         if (shut) m.put("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
         else if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);
