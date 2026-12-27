@@ -19,7 +19,7 @@ public final class AiNotes {
 
     /** @param raw 모델의 마지막 답(JSON) @param read 이번에 부른 도구의 결과 모두 */
     public static AiAnswer add(AiAnswer a, String raw, Collection<Outcome> read) {
-        if (a == null || a.products().isEmpty() || !a.missingParts().isEmpty() || PhotoWords.UNCLEAR.equals(a.text()) || read.stream().anyMatch(o -> !o.ok())) return a;
+        if (a == null || a.products().isEmpty() || !a.missingParts().isEmpty() || PhotoWords.UNCLEAR.equals(a.text()) || ShopKo.say("가", PhotoWords.UNCLEAR).equals(a.text()) || read.stream().anyMatch(o -> !o.ok())) return a;
         Set<String> shown = a.products().stream().map(AiAnswer.Product::styleNo).collect(Collectors.toSet());
         // 화면에 보인 상품의 글만 근거로 본다: 이름을 대지 않은 문장은 보인 상품 모두를 말하는 것으로 읽힌다
         List<Outcome> seen = read.stream().map(o -> new Outcome(o.tool(), null, o.args(), o.freeTextChars(), o.warehouses(), o.brands(), o.asOf(),
