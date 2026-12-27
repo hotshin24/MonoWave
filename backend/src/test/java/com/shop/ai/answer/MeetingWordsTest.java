@@ -53,6 +53,19 @@ class MeetingWordsTest {
     }
 
     @Test
+    @DisplayName("운영 현황 도구 여섯: 합계를 글로 말한다. 한 창고가 0이어도 다른 창고에 남아 있으면 품절이라고 하지 않는다")
+    void operations() {
+        assertThat(text(out("order_status", row("total", 120), row(), 2, List.of(row("status", "결제 완료", "count", 20), row("status", "구매 확정", "count", 100))))).isEqualTo("주문은 모두 120건입니다. 가장 많은 상태는 구매 확정(100건)입니다.");
+        assertThat(text(out("open_shipments", row("total", 9, "lateCnt", 2), row(), 1, List.of(row("status", "배송 중", "count", 9, "lateCnt", 2))))).isEqualTo("끝나지 않은 출고는 9건이고, 도착 예정일이 지난 것은 2건입니다.");
+        String w = text(out("warehouse_stock", row("orderableQty", 60), row("styleNo", "MW26FWCT001"), 2, List.of(row("warehouse", "이천", "orderableQty", 0), row("warehouse", "부산", "orderableQty", 60))));
+        assertThat(w).isEqualTo("MW26FWCT001의 주문 가능 재고는 창고를 모두 더해 60장입니다. 이천 0장, 부산 60장.").doesNotContain("품절");
+        assertThat(text(out("selling_short", row("totalCnt", 3), row(), 3, List.of(row("styleNo", "MW26FWCT001", "color", "Black", "size", "M", "soldQty", 20, "orderableQty", 3))))).isEqualTo("팔린 수량보다 주문 가능 재고가 적은 옵션은 3개입니다. 가장 많이 팔린 것은 MW26FWCT001 Black / M로, 20장 팔렸고 3장 남아 있습니다.");
+        assertThat(text(out("selling_short", row("totalCnt", 0), row(), 0, List.of()))).contains("없습니다");
+        assertThat(text(out("open_refunds", row("total", 4, "leftAmt", 320_000, "lateCnt", 1), row(), 1, List.of(row("status", "처리 중", "count", 4))))).isEqualTo("끝나지 않은 환불 요청은 4건, 아직 돌려주지 않은 금액은 320,000원이고, 기한이 지난 것은 1건입니다.");
+        assertThat(text(out("inquiry_status", row("total", 7, "lateCnt", 0), row(), 1, List.of(row("status", "접수", "count", 7))))).isEqualTo("고객 문의는 7건이고, 답변 기한이 지난 것은 0건입니다.");
+    }
+
+    @Test
     @DisplayName("종합에 올릴 한 줄: 급한 것부터 고르고 카드에 있는 글의 앞 문장만 쓴다. 남은 것이 없어도 없다고 말하고, 읽지 못한 것은 고르지 않는다 (HX-49)")
     void keys() {
         Map<String, Object> cond = row("from", "2026-12-19", "to", "2026-12-25", "channel", "전체");
@@ -96,7 +109,7 @@ class MeetingWordsTest {
 
     @Test
     @DisplayName("운영: 있는 것만 쓰고, 없으면 없다고 쓴다. 조사는 앞말을 따른다")
-    void operations() {
+    void operationsNow() {
         assertThat(text(out("shipment_stalls", row(), row(), 1, List.of(row("cancelStalled", 0, "dispatchStalled", 2, "cutoffMissed", 0))))).isEqualTo("출발을 기다리며 멈춘 출고 2건이 있습니다.");
         assertThat(text(out("shipment_stalls", row(), row(), 1, List.of(row("cancelStalled", 0, "dispatchStalled", 0, "cutoffMissed", 0))))).isEqualTo("멈춘 출고가 없습니다.");
         assertThat(text(out("hold_reasons", row("total", 5), row(), 2, List.of(row("reason", "결제 확인", "count", 2), row("reason", "재판매 의심", "count", 3))))).isEqualTo("보류 중인 주문은 5건입니다. 사유로는 '재판매 의심'이 3건으로 가장 많습니다.");

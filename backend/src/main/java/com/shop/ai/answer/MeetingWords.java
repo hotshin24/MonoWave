@@ -76,8 +76,33 @@ public final class MeetingWords {
             case "hold_reasons" -> holds(o);
             case "payment_exceptions" -> payments(o);
             case "stock_search" -> stock(o, goods);
+            case "order_status" -> "주문은 모두 " + Ko.n(s.get("total")) + "건입니다." + most(o);
+            case "open_shipments" -> "끝나지 않은 출고는 " + Ko.n(s.get("total")) + "건이고, 도착 예정일이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
+            case "warehouse_stock" -> warehouses(o, goods);
+            case "selling_short" -> o.rows().isEmpty() ? "이 기간에 팔린 수량보다 재고가 적은 옵션은 없습니다."
+                    : "팔린 수량보다 주문 가능 재고가 적은 옵션은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "개입니다." + shortest(o.rows().getFirst(), goods);
+            case "open_refunds" -> "끝나지 않은 환불 요청은 " + Ko.n(s.get("total")) + "건, 아직 돌려주지 않은 금액은 " + Ko.won(s.get("leftAmt")) + "이고, 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
+            case "inquiry_status" -> "고객 문의는 " + Ko.n(s.get("total")) + "건이고, 답변 기한이 지난 것은 " + Ko.n(s.get("lateCnt")) + "건입니다.";
             default -> Ko.object(name(o)) + " " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건 조회했습니다.";
         };
+    }
+
+    /** 가장 많은 상태 하나. 상태마다의 건수는 표에 있다 */
+    private static String most(Outcome o) {
+        return o.rows().stream().filter(r -> r.get("status") != null).max(java.util.Comparator.comparingLong(r -> Ko.num(r.get("count")))).map(r -> " 가장 많은 상태는 " + r.get("status") + "(" + Ko.n(r.get("count")) + "건)입니다.").orElse("");
+    }
+
+    /** 한 창고가 0이어도 다른 창고에 남아 있으면 품절이 아니다: 합계와 창고별 수를 함께 쓴다 */
+    private static String warehouses(Outcome o, Function<String, Goods> goods) {
+        if (o.rows().isEmpty()) return "조회한 조건의 재고 자료가 없습니다.";
+        String no = Objects.toString(o.conditions().get("styleNo"), "전체"), unit = no.equals("전체") ? "개" : goods.apply(no).unit();
+        return (no.equals("전체") ? "" : no + "의 ") + "주문 가능 재고는 " + (o.rows().size() == 1 ? "" : "창고를 모두 더해 ") + Ko.n(o.summary().get("orderableQty")) + unit + "입니다. "
+                + o.rows().stream().map(r -> r.get("warehouse") + " " + Ko.n(r.get("orderableQty")) + unit).collect(java.util.stream.Collectors.joining(", ")) + ".";
+    }
+
+    private static String shortest(Map<String, Object> r, Function<String, Goods> goods) {
+        String no = Objects.toString(r.get("styleNo"), ""), unit = goods.apply(no).unit();
+        return " 가장 많이 팔린 것은 " + no + " " + Objects.toString(r.get("color"), "") + " / " + Objects.toString(r.get("size"), "") + "로, " + Ko.n(r.get("soldQty")) + unit + " 팔렸고 " + Ko.n(r.get("orderableQty")) + unit + " 남아 있습니다.";
     }
 
     private static String name(Outcome o) { return com.shop.ai.agent.AiCatalog.TOOL_NAMES.getOrDefault(o.tool(), "자료"); }

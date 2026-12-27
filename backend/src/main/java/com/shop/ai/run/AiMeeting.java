@@ -688,7 +688,7 @@ class AiMeeting {
         if (r.end() != End.SUCCEEDED) return new Outcome(r.end(), r.failure(), null);
         MeetingSynthesis.Checked c = MeetingSynthesis.check(r.answer(), now(asking), List.of(MeetingSynthesis.before(previous, java.time.LocalDateTime.now())), MeetingSynthesis.agentsBefore(previous), store.rules(def, me));
         List<String> missing = c.dropped() || c.synthesis() == null ? List.of(MeetingSynthesis.DROPPED) : List.of();
-        String told = refused + "앞 회차에서 조회한 값으로 다시 정리했습니다. 새로 조회하지 않았습니다.\n" + (c.synthesis() == null ? "다시 정리한 글을 확인하지 못해 보이지 않습니다." : MeetingSynthesis.text(c.synthesis()).strip()) + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
+        String told = refused + "앞 회차에서 조회한 값으로 다시 정리했습니다. 새로 조회하지 않았습니다.\n" + (c.synthesis() == null ? "다시 정리하지 못해 앞 회차의 종합을 그대로 보입니다." : MeetingSynthesis.text(c.synthesis()).strip()) + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         AiAnswer.Meeting m = new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, List.of(), null).withSynthesis(c.synthesis() != null ? c.synthesis() : AiRunStore.JSON.treeToValue(previous.path("synthesis"), AiAnswer.Synthesis.class));
         return new Outcome(c.synthesis() == null ? End.PARTIALLY_SUCCEEDED : missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, new AiAnswer(told, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missing, null, null, m));
     }
