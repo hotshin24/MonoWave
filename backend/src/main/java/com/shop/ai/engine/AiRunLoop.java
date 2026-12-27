@@ -58,8 +58,8 @@ public class AiRunLoop {
 
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
-    /** 자료를 누가 찾았는가. 서버의 대비가 찾은 것을 AI의 성공으로 세지 않으려고 나눈다. MODEL_AGAIN = 서버가 한 번 다시 물은 뒤에 모델이 도구를 골랐다, NONE = 아무 도구도 부르지 않았다 */
-    public enum Lookup { MODEL, MODEL_AGAIN, SERVER, NONE }
+    /** 자료를 누가 찾았는가. 서버의 대비가 찾은 것을 AI의 성공으로 세지 않으려고 나눈다. MODEL_AGAIN = 서버가 한 번 다시 물은 뒤에 모델이 도구를 골랐다, NONE = 아무 도구도 부르지 않았다. SERVER_ONLY = 몸 이야기가 있어 모델에 묻지 않고 서버만 찾았다 */
+    public enum Lookup { MODEL, MODEL_AGAIN, SERVER, NONE, SERVER_ONLY }
 
     /** 조회하지 못한 도구와 까닭. partly = 같은 도구의 다른 조회는 성공했다 */
     public record Missed(String tool, AiToolGate.Denial denial, boolean partly, String why) {
@@ -130,6 +130,32 @@ public class AiRunLoop {
 
     /** @param image 질문에 붙인 사진, 없으면 null */
     public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, BooleanSupplier canceled, Recorder recorder) { return run(agent, allowance, subject, question, image, AiTool.Talk.NONE, canceled, recorder); }
+
+    
+
+
+
+    public Result serverOnly(Agent agent, AiRunAllowance allowance, AiSubject subject, AiTool.Talk talk, BooleanSupplier canceled, Recorder recorder) {
+        try {
+            AiTool due = agent.tools().stream().filter(t -> t.due() != null && t.due().test(talk)).findFirst().orElse(null);
+            if (due == null) return Result.failed(Failure.INTERNAL);
+            if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
+            allowance.reserveTools(1);
+            recorder.toolStarted(1, 0, null, due.name());
+            Outcome o = gate.call(subject, AiToolGate.index(agent.tools()), due.name(), Map.of(), talk);
+            recorder.toolEnded(1, o, 0);
+            if (o.denial() != null && o.denial().fatal || !gate.stillAlive(subject)) return Result.failed(Failure.SUBJECT_REVOKED);
+            return new Result(End.SUCCEEDED, null, "{\"text\":\"\"}", o.ok() ? Map.of("r1", o) : Map.of(), missed(List.of(new Asked(o.tool(), Map.of(), o.denial(), null))), Lookup.SERVER_ONLY);
+        } catch (AiRunAllowance.ExhaustedException e) {
+            return Result.failed(e.failure());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Result.failed(Failure.SERVER_STOPPED);
+        } catch (Exception e) {
+            log.error("AI 실행 내부 오류 {} {}", agent.code(), e.getClass().getName());   // 글이 섞일 수 있어 종류만
+            return Result.failed(Failure.INTERNAL);
+        }
+    }
 
     /** @param talk 도구에 그대로 넘긴다 */
     public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, AiTool.Talk talk, BooleanSupplier canceled, Recorder recorder) {

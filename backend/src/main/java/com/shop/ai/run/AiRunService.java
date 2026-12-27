@@ -184,6 +184,18 @@ public class AiRunService {
 
     private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
 
+    /** 몸 이야기가 든 질문 대신 저장하고 화면에 되돌려 주는 글. 원문은 어디에도 남기지 않는다 */
+    static final String BODY_KO = "몸 정보가 있어 원문은 남기지 않은 질문", BODY_EN = "Question not kept because it mentioned body details";
+
+    static boolean bodyRun(String saved) { return saved.equals(BODY_KO) || saved.equals(BODY_EN); }
+
+    /** 서버만으로 답할 수 있는가: 글만 보냈고, 이름이 없고, 상품의 분류를 또렷이 말했다. 아니면 전처럼 거절한다 */
+    private static boolean serverCan(SalesChannel channel, Start req, String question, AiDefinition def) {
+        if (req.image() != null || req.choice() != null || req.selected() != null || com.shop.ai.engine.AiBodyText.named(question)) return false;
+        AiTool.Talk talk = new AiTool.Talk(question, null, new AiTool.Screen(null, null, null, channel));
+        return def.tools().stream().anyMatch(t -> t.due() != null && t.due().test(talk));
+    }
+
     /** 저장한 질문에서 사람이 본 글만 본다. 단추에 딸린 실행 번호는 무작위라 숫자가 치수로 읽힐 수 있다 */
     static boolean askedPersonal(String saved) { return personal(AiAsked.read(saved).text()); }
 
@@ -276,9 +288,15 @@ public class AiRunService {
         if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw privateText(subject instanceof AiSubject.Member
                 ? "For your safety, please don't share emails, passwords, codes or addresses here."
                 : "이메일, 비밀번호나 인증번호, 주소는 AI에 보낼 수 없습니다. 이메일로는 관리자 회원 목록에서 찾고, AI에게는 주문번호나 회원번호로 물어 주세요.");
-        // 몸 치수와 이름: 가려서 보내지 않고 글 전체를 거절한다. 저장하기 전이라 남지 않는다 (치수-글 A)
+         
+        String body = null;
         if (subject instanceof AiSubject.Member && !def.noFreeText()) {
-            if (com.shop.ai.engine.AiBodyText.measured(question)) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
+            boolean measured = com.shop.ai.engine.AiBodyText.measured(question);
+            if (measured && serverCan(channel, req, question, def)) {
+                body = question;
+                question = question.codePoints().anyMatch(x -> Character.UnicodeScript.of(x) == Character.UnicodeScript.HANGUL) ? BODY_KO : BODY_EN;   // 여기부터 원문은 도구에 넘기는 메모리에만 있다
+                req = new Start(req.agentCd(), null, question, req.context());   // 앞의 대화와 잇지 않는다
+            } else if (measured) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
             if (com.shop.ai.engine.AiBodyText.named(question)) throw new BusinessException(ErrorCode.AI_NAME_NOT_SENT, "Please don't share names here. Tell me what you're looking for instead.");
         }
         AiImage image = null;
@@ -289,6 +307,8 @@ public class AiRunService {
             if (!def.vendor().equals("FAKE") && (image = productPhotos.same(image)) == null) throw invalid("We can only search with MONOWAVE product photos right now.");   // 업체에는 골라 둔 파일만 나간다
         }
         AiImage sent = image;
+        String words = body, asked = question;
+        Start start = req;
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -298,7 +318,7 @@ public class AiRunService {
         }
         if (!mine) throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
         try {
-            Accepted a = tx.execute(s -> insert(subject, channel, key, req, question, c, def, sent));
+            Accepted a = tx.execute(s -> insert(subject, channel, key, start, asked, words, c, def, sent));
             if (a.created()) log.info("AI 실행 접수 {}", a.run().get("runNo"));   // 질문, 회원 번호, 도구 인자는 적지 않는다
             return a;
         } catch (AiRejectedException e) {
@@ -345,7 +365,7 @@ public class AiRunService {
             throw limited(noticed(subject) ? props.limitNotice() : "오늘 쓸 수 있는 횟수를 모두 썼습니다.", "DAILY_LIMIT");
     }
 
-    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
+    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, String body, Context c, AiDefinition def, AiImage photo) {
         names.lock(List.of("AI_ACCEPT"));
         Long memberId = memberId(subject), adminId = adminId(subject);
         String content = String.join("\n", req.agentCd(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
@@ -367,7 +387,7 @@ public class AiRunService {
         }
         spendCheckedAt = now;
         requireRoom(subject, memberId, adminId, today);
-        BigDecimal cost = def.customers() ? BigDecimal.ZERO : def.caps().cost();   // 시험의 부모는 묶음 기록만 한다. 돈은 고객마다 예약한다
+        BigDecimal cost = def.customers() || body != null ? BigDecimal.ZERO : def.caps().cost();   // 시험의 부모는 묶음 기록만 한다. 돈은 고객마다 예약한다
         reserve(def.budgetType(), cost, today);
 
         requireLiveMember(subject, now);
@@ -387,6 +407,8 @@ public class AiRunService {
             before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
                     .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc)))
                     .filter(p -> !def.noFreeText() || fixedOnly(def, AiAsked.read(cipher.decryptToString(p.questionEnc)).text())).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다. 사이즈는 정해 둔 문장만 잇는다
+            // 서버만 답한 대화에는 몸에서 읽은 사이즈가 있을 수 있다. 다음 질문은 새 대화로 시작하게 한다 (화면은 404를 받으면 새 대화로 다시 묻는다)
+            if (mapper.findPreviousTurns(conv.aiConversationId, 1).stream().anyMatch(p -> bodyRun(cipher.decryptToString(p.questionEnc)))) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);
@@ -433,7 +455,9 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def, subject instanceof AiSubject.Admin, channel), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else if (body != null) engine.submit(r.aiRunId, def, subject, question, null, null, new AiTool.Talk(body, turn.state(), "", new AiTool.Screen(null, null, null, channel)),
+                a -> AiBodyAnswer.of(a, question), true);
+        else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def, subject instanceof AiSubject.Admin, channel), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }

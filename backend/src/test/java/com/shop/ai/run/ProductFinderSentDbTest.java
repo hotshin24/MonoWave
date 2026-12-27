@@ -355,6 +355,38 @@ class ProductFinderSentDbTest {
     }
 
     @Test
+    @DisplayName("몸 이야기가 든 질문: 업체로 0건, 원문은 질문, 답, 도구 기록, 로그 어디에도 없고, 서버가 상품 조건으로 찾아 보이며 AI의 답으로 세지 않는다. 이어 물으면 새 대화로 시작한다")
+    void bodyStaysOnThisServer(org.springframework.boot.test.system.CapturedOutput out) {
+        Map<String, Object> r = ask(SalesChannel.PC, null, "키 163이고 몸무게 57kg인데 니트 보여줘");
+        JsonNode a = JSON.valueToTree(r.get("answer"));
+        assertThat(vendor.bodies).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL", Integer.class)).isZero();
+        assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", AiRunService.BODY_KO);
+        assertThat(a.path("text").asString()).startsWith(AiBodyAnswer.KO);
+        assertThat(a.path("products").size()).as(a.toString()).isPositive();
+        assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT");
+        assertThat(a.at("/origin/lookup").asString("")).isEqualTo("SERVER_ONLY");
+        assertThat(a.path("choices").isMissingNode() || a.path("choices").isNull()).isTrue();
+        List<String> kept = new ArrayList<>(List.of(JSON.writeValueAsString(r)));
+        for (Map<String, Object> row : jdbc.queryForList("SELECT QUESTION_ENC, ANSWER_ENC FROM SYS_AI_RUN")) row.values().forEach(v -> kept.add(cipher.decryptToString((byte[]) v)));
+        for (Map<String, Object> row : jdbc.queryForList("SELECT PARAMETER_JSON, EVIDENCE_JSON, FREE_TEXT_CHARACTER_CNT, MODEL_CALL_REF_VAL FROM SYS_AI_TOOL_CALL")) kept.add(String.valueOf(row));
+        assertThat(String.join("\n", kept)).doesNotContain("163", "57kg", "몸무게");
+        assertThat(out.getAll()).doesNotContain("키 163", "57kg", "몸무게 57");
+        assertThat(jdbc.queryForObject("SELECT EXPECTED_COST_AMT FROM SYS_AI_RUN", java.math.BigDecimal.class)).isEqualByComparingTo("0");
+        assertThat(refused(me, (String) r.get("conversationNo"), "더 싼 것")).isEqualTo(ErrorCode.AI_NOT_FOUND);
+        assertThat(vendor.bodies).isEmpty();
+    }
+
+    @Test
+    @DisplayName("몸 이야기만 있거나 이름이 함께 있거나 담기, 주문 이야기면 전처럼 거절하고 아무것도 남기지 않는다")
+    void bodyWithoutProductIsRefused() {
+        for (String q : List.of("키 163에 57kg이에요", "제 이름은 김하늘이고 키 163인데 니트 보여줘", "키 163인데 제가 주문한 니트 언제 와요?"))
+            assertThat(refused(me, null, q)).as(q).isEqualTo(ErrorCode.AI_MEASUREMENT_NOT_SENT);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isZero();
+        assertThat(vendor.bodies).isEmpty();
+    }
+
+    @Test
     @DisplayName("찾는 말이 아니면 서버가 대신 찾지 않는다: 인사, 주문과 배송, 이미 보인 상품 이야기")
     void doesNotSearchForOtherWords() {
         for (String q : List.of("안녕하세요", "제가 주문한 검은색 니트 언제 와요?", "Is it wool?", "두 번째 니트 소재가 울이에요?")) {
