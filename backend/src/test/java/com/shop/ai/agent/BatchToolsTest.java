@@ -333,7 +333,9 @@ class BatchToolsTest {
         assertThat(r.rows().get(0).get("resultAt").toString()).startsWith("2026-12-19");
         assertThat(r.rows().get(1)).containsEntry("verdict", "검증한 기록이 없어 모름").containsEntry("resultAt", null);
         assertThat(r.rows().get(2)).containsEntry("verdict", "정상");
-        assertThat(r.summary()).containsEntry("verdict", "정상이라고 할 수 없음");
+        assertThat(r.summary()).containsEntry("verdict", "정상이라고 할 수 없음").containsEntry("ruleCnt", 5L).containsEntry("passedCnt", 1L).containsEntry("pastPassedCnt", 2L).containsEntry("unverifiedCnt", 3L)
+                .containsEntry("violatedCnt", 0L).containsEntry("notBuiltCnt", 1L).containsEntry("noResultAreas", "결제와 환불");
+        assertThat(r.rows()).extracting(x -> x.get("ruleCnt")).containsExactly(3, 1, 1);
     }
 
     @Test
@@ -345,6 +347,9 @@ class BatchToolsTest {
         assertThat(r.rows()).extracting(x -> x.get("verdict")).containsExactly("위반 확인. 오래된 결과라 지금도 남아 있는지는 모름", "위반 확인", "확인 중인 재고 예외가 남아 있음");
         assertThat(r.rows()).extracting(x -> x.get("detail")).containsExactly("A의 뜻 (3건)", "B의 뜻 (2건)", "확인 중인 재고 예외 (5건, 처음 찾은 때 2026-12-06T09:00:01, 마지막으로 찾은 때 2026-12-09T09:00:01)");
         assertThat(r.rows()).extracting(x -> x.get("violatedCnt")).containsExactly(1, 1, 0);
+        assertThat(r.summary()).containsEntry("violatedCnt", 2L).containsEntry("noResultAreas", null);
+        // 오래됐다는 표시가 없어도 결과가 며칠 전 것이면 지금도 남았는지 모른다 (12-27 실제 답: 7일 전 실패한 실행의 위반)
+        assertThat(dataChecks(Map.of(), false, domain("ORDER", D, 0, 0, null, rule("ORDER", "A", D, com.shop.ops.IntegrityService.Why.RUN_FAILED, 1L, READ_AT.minusDays(7)))).rows().getFirst().get("verdict").toString()).contains("지금도 남아 있는지는 모름");
     }
 
     @Test

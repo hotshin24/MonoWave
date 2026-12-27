@@ -54,6 +54,8 @@ verdict	판정
 unread	읽지 못한 항목	
 area	검증 영역	
 resultAt	결과가 나온 때	
+ruleCnt	규칙	개
+noResultAreas	결과가 없는 영역	
 oldestResultAt	가장 오래된 결과	
 ageDays	지난 날수	일
 passedCnt	통과한 규칙	개
