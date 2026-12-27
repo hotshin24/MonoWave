@@ -91,6 +91,18 @@ class MeetingSynthesisTest {
     }
 
     @Test
+    @DisplayName("회의12: 남아 있는 옵션을 '재고가 0', '품절', '없음'이라고 한 문장은 버린다. 정말 없는 옵션과 수를 바르게 적은 옵션은 둔다")
+    void saidToBeGone() {
+        String jeans = "MW26FWDP106", other = "MW26FWDP107";
+        Map<String, Outcome> all = Map.of("r1", read("selling_short", Map.of(), List.of(Map.of("styleNo", jeans, "styleNm", "Twisted Jeans In Indigo", "color", "Indigo", "size", "W30", "soldQty", 15L, "orderableQty", 11L))),
+                "r2", read("meeting_facts", Map.of(), List.of(Map.of("styleNo", jeans, "color", "Indigo", "size", "W34", "orderableQty", 0L), Map.of("styleNo", jeans, "color", "Bright Orange", "size", "W32", "orderableQty", 0L), Map.of("styleNo", other, "color", "Bright Orange", "size", "W32", "orderableQty", 7L))));
+        for (String t : List.of("Twisted Jeans In Indigo(" + jeans + ")의 Indigo / W30 등 재고가 0인 옵션을 재입고 계획에 올리세요.", jeans + "의 Indigo W30은 품절입니다.", jeans + "의 Indigo / W34, W30은 재고가 없습니다.", "Twisted Jeans In Indigo의 Indigo / W30은 하나도 남지 않았습니다.", jeans + "의 Indigo / W30 재고는 0장입니다."))
+            assertThat(MeetingSynthesis.kept(t, "", all, RULES)).as(t).isNull();
+        for (String t : List.of(jeans + "의 Indigo / W34와 Bright Orange / W32는 재고가 없습니다.", jeans + "의 Indigo / W30은 11장 남았고 Indigo / W34는 품절입니다.", jeans + "의 Indigo / W30 재고를 확인하세요."))
+            assertThat(MeetingSynthesis.kept(t, "", all, RULES)).as(t).isEqualTo(t);
+    }
+
+    @Test
     @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {
         for (String t : List.of("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", "이익은 원가 자료가 없어 판단하기 어렵습니다.")) assertThat(check(f(t, S), "").synthesis()).as(t).isNotNull();

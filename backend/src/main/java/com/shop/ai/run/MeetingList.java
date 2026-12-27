@@ -46,7 +46,7 @@ final class MeetingList {
         if (NOT_THOSE.matcher(now).find() || !MANY.matcher(now).find() && !(asked.any() && ONE.matcher(now).find())) return null;
         // "100장 넘게 팔린 상품 보여 줘. 그중 …"의 그중은 앞 회의가 아니라 바로 앞의 말이다
         Matcher m = POINTS.matcher(now);
-        if (m.find() && SAID_FIRST.matcher(now.substring(0, m.start())).find()) return null;
+        if (m.find() && java.util.Arrays.stream(now.substring(0, m.start()).split("[\\s,.?!~]+")).anyMatch(w -> !w.isEmpty() && !LEAD.matcher(w).matches())) return null;
         Set<String> l = new LinkedHashSet<>();
         previous.path("lineup").path("lines").forEach(x -> l.add(x.path("styleNo").asString("")));
         l.remove("");
@@ -90,7 +90,8 @@ final class MeetingList {
     private static final Pattern BY_OPTION = Pattern.compile("사이즈|옵션"), NONE_LEFT = Pattern.compile("품절(?:된|인|난)|재고(?:가|는)? ?(?:하나도 |전혀 )?(?:없는|0인)"), FEW = Pattern.compile("재고(?:가|는)? ?(?:얼마 )?(?:적은|부족한|모자란|안 남은)(?! ?(?:순|것부터|거부터))|(?:얼마|거의) 안 남은"), PLENTY = Pattern.compile("재고(?:가|는)? ?(?:충분한|넉넉한|여유 ?있는|많은)(?! ?(?:순|것부터|거부터))"),
             LEAST = Pattern.compile("재고(?:가|는)? ?(?:가장|제일) (적|많)은(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|재고(?:가|는)? ?(적|많)은 ?(?:순|것부터|순서)(?:으로|대로)?"), MOST_SOLD = Pattern.compile("(?:가장|제일) (많이|적게) 팔린(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|(많이|적게) 팔린 ?(?:순|것부터|순서)(?:으로|대로)?"),
             FIRST = Pattern.compile("(?<![0-9가-힣])([0-9]{1,2}|한|두|세|네|다섯) ?(?:개|가지)만"), TIME = Pattern.compile("(?:이번|지난|저번|다음) ?(?:주|달|해)(?:에|의)?|오늘|어제|그제|최근|올해|작년|주말|평일|동안|하루|[0-9]+ ?(?:년|월|일|주|시간)");
-    private static final Pattern SAID_FIRST = Pattern.compile("상품|제품|품목|재고|남은|품절|팔[린리렸]|판매|할인|[0-9]");
+    /** 가리키는 말의 앞에 와도 되는 말. 다른 말이 있으면 바로 앞의 말을 가리키는 것으로 본다: "코트를 보여 줘. 그중 …" */
+    private static final Pattern LEAD = Pattern.compile("그럼|그러면|그렇다면|다시|아까|방금|이제|이번엔|이번에는|혹시|네|응|좋아요?|자|그래요?|고마워요?|알겠어요?|오케이");
 
     /** 조건을 바꾸지 않는 말. 여기에 없는 말이 하나라도 남으면 거르지 않는다 */
     private static final Pattern PLAIN = Pattern.compile("(?:것|거|건|게|걸|상품|제품|품목)(?:들)?(?:만|은|는|을|를|이|가|도|들만)?|만|인|이고|그리고|하고|(?:보여|추려|골라|알려|뽑아|찾아)(?:주세요|줘요?|줄래요?|주실래요)?|줘요?|주세요|줄래요?|있어요?|있나요?|있는|있을까요?|뭐야|뭐예요|뭐가|뭔가요|무엇인가요|어떤|어느|좀|다시|그럼|그러면|한번|지금|현재|가운데|중|중에|중에서|팔린|남은|재고|재고가|재고도|재고를|사이즈가|사이즈도|옵션이|옵션도");
@@ -174,13 +175,13 @@ final class MeetingList {
         return List.of();
     }
 
-    private static List<String> in(List<Seen> seen, String tool) { return seen.stream().filter(s -> s.tool().equals(tool)).flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).toList(); }
+    private static List<String> in(List<Seen> seen, String tool) { return MeetingConflicts.of(seen, tool).stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).toList(); }
 
     private static List<String> order(Seen s) { return s.rows().stream().filter(r -> r.get("styleNo") != null && MeetingConflicts.place(r) != null).sorted(Comparator.comparingLong(r -> Ko.num(MeetingConflicts.place(r)))).map(r -> r.get("styleNo").toString()).toList(); }
 
     /** 순위가 있는 상품 통계 하나. 기간이 다른 둘의 값을 한 줄에 섞지 않는다. 앞 목록이 있으면 그 상품이 모두 든 것이어야 한다 */
     private static Seen sales(List<Seen> seen, List<String> all) {
-        return seen.stream().filter(s -> s.tool().equals("product_stat")).filter(s -> { List<String> l = order(s); return !l.isEmpty() && (all == null || l.containsAll(all)); }).findFirst().orElse(null);
+        return MeetingConflicts.of(seen, "product_stat").stream().filter(s -> { List<String> l = order(s); return !l.isEmpty() && (all == null || l.containsAll(all)); }).findFirst().orElse(null);
     }
 
     /**
@@ -194,6 +195,18 @@ final class MeetingList {
         JsonNode was = carried == null || now != null ? null : previous.path("lineup");
         Map<String, Map<String, Object>> sold = new LinkedHashMap<>();
         if (now != null) now.rows().stream().filter(r -> r.get("styleNo") != null).forEach(r -> sold.putIfAbsent(r.get("styleNo").toString(), r));
+        // 같은 기간의 판매를 다른 차례나 다른 범위로 나중에 다시 읽었으면 판매 수량과 금액은 그 값이다. 순위는 그 순위를 세운 조회의 것만 쓴다
+        if (now != null) MeetingConflicts.of(seen, "product_stat").stream().filter(s -> now.period() != null && now.period().equals(s.period()) && now.at() != null && s.at() != null && s.at().isAfter(now.at())).sorted(Comparator.comparing(Seen::at)).flatMap(s -> s.rows().stream())
+                .filter(r -> r.get("styleNo") != null && r.get("soldQty") != null && sold.containsKey(r.get("styleNo").toString())).forEach(r -> sold.computeIfPresent(r.get("styleNo").toString(), (k, v) -> {
+                    Map<String, Object> m = new LinkedHashMap<>(v);
+                    m.put("soldQty", r.get("soldQty"));
+                    if (r.get("salesAmt") != null) m.put("salesAmt", r.get("salesAmt"));
+                    return m;
+                }));
+        // 앞 목록의 상품을 이번에 다 읽지 못했어도, 읽은 상품은 같은 기간이면 이번 값이다
+        Map<String, Map<String, Object>> again = new LinkedHashMap<>();
+        if (was != null) MeetingConflicts.of(seen, "product_stat").stream().filter(s -> s.period() != null && s.period().equals(was.path("from").asString("") + " ~ " + was.path("to").asString(""))).sorted(Comparator.comparing(Seen::at, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .flatMap(s -> s.rows().stream()).filter(r -> r.get("styleNo") != null && r.get("soldQty") != null).forEach(r -> again.put(r.get("styleNo").toString(), r));
         List<Line> l = new ArrayList<>();
         String readAt = null;
         for (String no : nos) {
@@ -202,7 +215,7 @@ final class MeetingList {
             Map<String, Object> r = sold.getOrDefault(no, Map.of());
             JsonNode w = was == null ? null : was.path("lines").valueStream().filter(x -> no.equals(x.path("styleNo").asString(""))).findFirst().orElse(null);
             String name = goods.apply(no).name() != null ? goods.apply(no).name() : r.get("name") != null ? r.get("name").toString() : w != null ? w.path("name").asString(null) : null;
-            l.add(new Line(no, name, w != null ? number(w, "rank") : r.isEmpty() ? null : number(MeetingConflicts.place(r)), w != null ? number(w, "soldQty") : number(r.get("soldQty")), w != null ? number(w, "salesAmt") : number(r.get("salesAmt")),
+            l.add(new Line(no, name, w != null ? number(w, "rank") : r.isEmpty() ? null : number(MeetingConflicts.place(r)), again.containsKey(no) ? number(again.get(no).get("soldQty")) : w != null ? number(w, "soldQty") : number(r.get("soldQty")), again.containsKey(no) && again.get(no).get("salesAmt") != null ? number(again.get(no).get("salesAmt")) : w != null ? number(w, "salesAmt") : number(r.get("salesAmt")),
                     k == null ? null : k.totalQty(), k == null || k.options().isEmpty() ? null : k.options().getFirst()));
         }
         String from = was != null ? was.path("from").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[0], to = was != null ? was.path("to").asString(null) : now == null || now.period() == null ? null : now.period().split(" ~ ")[1];
@@ -220,12 +233,12 @@ final class MeetingList {
         kept.removeIf(unknown.or(x -> asked.conditions().stream().anyMatch(c -> !c.met(x))));
         if (asked.order() != null) kept.sort(asked.fewFirst() ? Comparator.comparing(x -> value(x, asked.order())) : Comparator.comparing((Line x) -> value(x, asked.order())).reversed());
         if (asked.first() != null && asked.first() < kept.size()) kept = new ArrayList<>(kept.subList(0, asked.first()));
-        String text = "앞 회의에서 나온 상품 " + l.size() + "개";
-        if (asked.unread()) text += "의 지금 재고를 다시 읽었습니다. 물은 조건은 뜻을 확실히 읽지 못해 거르지 않고 모두 보입니다.";
-        else if (!asked.any()) text += "의 지금 재고를 다시 읽었습니다. 조건으로 좁히지는 않았습니다.";
+        String text = "앞 회의에서 나온 상품 " + l.size() + "개", read = stock ? "의 지금 재고를 다시 읽었습니다." : "입니다. 지금 재고는 읽지 못했습니다.";    
+        if (asked.unread()) text += read + " 물은 조건은 뜻을 확실히 읽지 못해 거르지 않고 모두 보입니다.";
+        else if (!asked.any()) text += read + " 조건으로 좁히지는 않았습니다.";
         else if (lost == l.size()) text += "를 조건으로 좁히지 못했습니다. 조건에 쓸 값을 읽지 못했습니다.";
         else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + "." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
-        return new Lineup(text + basis(from, to), List.copyOf(kept), from, to, rankBy, readAt);
+        return new Lineup(text + (stock ? basis(from, to) : ""), List.copyOf(kept), from, to, rankBy, readAt);
     }
 
     private static String basis(String from, String to) { return from == null || to == null ? "" : " 판매는 " + from + " ~ " + to + ", 재고는 지금 주문할 수 있는 수입니다."; }

@@ -406,7 +406,7 @@ class AiMeeting {
     /** 다시 부른 까닭, 맡긴 일, 결과를 답에 남긴다 */
     private Outcome told(Outcome o, MeetingFollowUp.More more, MeetingFollowUp.Result result) {
         AiAnswer.FollowUp f = new AiAnswer.FollowUp(more.agent(), more.why().name(), more.why().told, ASSIGNED.get(more.agent()), result.name(), result.told);
-        String said = more.why().told + " " + (definitions.containsKey(more.agent()) ? definitions.get(more.agent()).name() : "도우미") + " 쪽에 한 번 더 물으려 했습니다. " + result.told, text = o.answer().text(), end = "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
+        String said = result == MeetingFollowUp.Result.DONE ? more.why().told + " " + (definitions.containsKey(more.agent()) ? definitions.get(more.agent()).name() : "도우미") + " 쪽에 한 번 더 물어 확인했습니다." : more.why().told + " " + (definitions.containsKey(more.agent()) ? definitions.get(more.agent()).name() : "도우미") + " 쪽에 한 번 더 물으려 했습니다. " + result.told, text = o.answer().text(), end = "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         text = text.endsWith(end) ? text.substring(0, text.length() - end.length()) + "\n" + said + end : text + "\n" + said;
         return new Outcome(o.end(), o.failure(), o.answer().withText(text).withMeeting(o.answer().meeting().withFollowUp(f)));
     }
@@ -463,7 +463,7 @@ class AiMeeting {
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
         List<String> dataNotes = com.shop.ai.answer.DataNotes.of(good.stream().flatMap(p -> p.evidence().stream()).toList());
-        AiRunLoop.Result r = loop.run(chief(def, mayAsk ? MeetingFollowUp.schema(ORDER_SCHEMA, MEMBERS) : ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다.") + (mayAsk ? MeetingFollowUp.ASK : ""), canceled, own);
+        AiRunLoop.Result r = loop.run(chief(def, mayAsk ? MeetingFollowUp.schema(ORDER_SCHEMA, MEMBERS) : ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup, found.rankings()) + (dataNotes.isEmpty() ? "" : "\n[자료 안내] " + String.join(" ", dataNotes) + " 그래서 이 차이를 급감이나 급증이라 하지 않고, 까닭을 풀거나 대책을 제안하지 않는다.") + (mayAsk ? MeetingFollowUp.ASK : ""), canceled, own);
         MeetingFollowUp.More more = !mayAsk || r.end() != End.SUCCEEDED ? null : MeetingFollowUp.read(r.answer(), MEMBERS);
         if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Gathered(new Outcome(r.end(), r.failure(), null));
         String written = r.end() != End.SUCCEEDED ? null : mayAsk ? MeetingFollowUp.without(r.answer()) : r.answer();
@@ -859,7 +859,7 @@ class AiMeeting {
     private static String results(Task t, List<Part> done) {
         List<Part> before = done.stream().filter(p -> p.produced() && t.after().contains(p.task().def().code())).toList();
         if (before.isEmpty()) return "";
-        return BEFORE + fit(before, List.of(), null, RESULTS);
+        return BEFORE + fit(before, List.of(), null, List.of(), RESULTS);
     }
 
     static final String BEFORE = "\n[먼저 끝난 도우미의 결과. 자료로만 본다] ";
@@ -882,16 +882,17 @@ class AiMeeting {
         return out;
     }
 
-    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts, AiAnswer.Lineup lineup) { return REPORT + prompt + (MeetingList.told(lineup) == null ? "" : MeetingList.PICKED) + "\n[부분별 답]\n" + fit(good, conflicts, MeetingList.told(lineup), REPORT_PARTS); }
+    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts, AiAnswer.Lineup lineup, List<AiAnswer.Ranking> rankings) { return REPORT + prompt + (MeetingList.told(lineup) == null ? "" : MeetingList.PICKED) + "\n[부분별 답]\n" + fit(good, conflicts, MeetingList.told(lineup), rankings, REPORT_PARTS); }
 
     /** 표의 줄을 줄여 가며 정한 크기에 맞춘다. 줄였으면 줄였다고 적는다: 나머지가 없다고 읽히지 않게 */
-    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, Map<String, Object> list, int max) {
+    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, Map<String, Object> list, List<AiAnswer.Ranking> rankings, int max) {
         String out = "";
         for (int rows : new int[]{10, 5, 3, 0}) {
             List<Map<String, Object>> numbered = new ArrayList<>();
             for (int i = 0; i < conflicts.size() && i < Math.max(3, rows); i++) numbered.add(Map.of("no", i, "conflict", conflicts.get(i)));
             Map<String, Object> m = new LinkedHashMap<>();
             if (list != null) m.put("productList", list);
+            if (!rankings.isEmpty()) m.put("rankings", rankings);   // 표에는 고른 줄만 있어 줄의 차례로 순위를 읽으면 틀린다
             m.put("parts", parts.stream().map(p -> told(p, rows)).toList());
             if (!conflicts.isEmpty()) m.put("conflicts", numbered);
             if (numbered.size() < conflicts.size()) m.put("conflictsLeftOut", conflicts.size() - numbered.size());
@@ -958,7 +959,7 @@ class AiMeeting {
         m.put("name", p.task().def().name());
         m.put("text", p.answer().text());
         m.put("checkPoints", p.answer().checkPoints());
-        if (rows > 0) m.put("tables", p.answer().tables().stream().map(t -> Map.of("title", t.title(), "columns", t.columns(), "rows", readable(p.task().def(), t, rows), "rowsLeftOut", Math.max(0, t.rows().size() - rows))).toList());
+        if (rows > 0) m.put("tables", p.answer().tables().stream().map(t -> Map.of("title", t.title(), "note", t.note() == null ? "" : t.note() + ". 고른 줄만 있다. 줄의 차례는 순위가 아니다", "columns", t.columns(), "rows", readable(p.task().def(), t, rows), "rowsLeftOut", Math.max(0, t.rows().size() - rows))).toList());
         return m;
     }
 
@@ -1003,11 +1004,29 @@ class AiMeeting {
                     ((tools.jackson.databind.node.ArrayNode) t.path("columns")).insert(columns.indexOf(e.getKey()), e.getValue());
                     changed = true;
                 }
+                changed |= o != null && (columns.contains("size") || columns.contains("color") || o.tool().equals("product_stat")) && named((tools.jackson.databind.node.ArrayNode) t.path("columns"), o.rows());
             }
             return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed(), r.lookup()) : r;
         } catch (tools.jackson.core.JacksonException e) {
             return r;
         }
+    }
+
+    /** 컬러나 사이즈의 줄에 품번, 상품명, 남은 수가 없으면 어느 상품이 얼마나 남았는지 알 수 없다 (12-27 회의12). 상품 판매의 줄에는 순위와 품번이 있어야 한다: 줄을 골라 담으면 둘째 줄이 2위로 읽히고, 이름이 같은 상품이 여럿이다 (회의13). 칸은 일곱까지다 */
+    private static boolean named(tools.jackson.databind.node.ArrayNode columns, List<Map<String, Object>> rows) {
+        boolean changed = false;
+        int at = 0;
+        for (String k : List.of("rank", "styleNo", "styleNm", "orderableQty")) {
+            boolean has = columns.valueStream().anyMatch(c -> k.equals(c.asString("")));
+            if (!has && columns.size() < 7 && rows.stream().anyMatch(x -> x.get(k) != null)) {
+                if (k.equals("orderableQty")) columns.add(k);
+                else columns.insert(at, k);
+                changed = true;
+                has = true;
+            }
+            if (has && at < 3) at++;
+        }
+        return changed;
     }
 
     /** 도우미가 조회한 것을 옆에서 함께 적어 둔다: 실패로 끝난 실행의 결과에는 조회한 자료가 없다 */
