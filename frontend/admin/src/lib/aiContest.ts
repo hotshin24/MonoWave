@@ -21,8 +21,10 @@ export const fetchContest = (id: string) => adminCall<Contest>(`/api/admin/ai/co
 export const POLL_MS = 3000;
 export const live = (r: ContestHead) => !r.closedAt && !!r.openedAt && Date.now() - new Date(`${r.openedAt.slice(0, 19)}+09:00`).getTime() < 30 * 60_000;
 export const when = (r: ContestHead) => (r.closedAt ? "돌려 둔 결과" : live(r) ? "지금 도는 중" : "끝나지 않은 기록");
+/** 마지막 행동이 포기인 것. 사지 못한 것이 "판정 안 됨"에 가려지지 않게 따로 말한다 (r44) */
+const gaveUp = (c: ContestCustomer) => c.success !== true && (c.steps.at(-1)?.action?.startsWith("give_up") ?? false);
 /** 한도에 닿은 것은 AI의 실패와 다르다. 끊긴 기록에 남은 "진행 중"도 진행 중이라고 하지 않는다 */
-export const outcome = (c: ContestCustomer, running: boolean) => (!c.started ? "시작하지 않음" : c.status === "RUNNING" ? (running ? "진행 중" : "끝나지 않음") : c.verdictCd === "LIMITED" ? "한도에 닿아 멈춤" : c.success === true ? "성공" : c.success === false ? "실패" : "판정 안 됨");
+export const outcome = (c: ContestCustomer, running: boolean) => (!c.started ? "시작하지 않음" : c.status === "RUNNING" ? (running ? "진행 중" : "끝나지 않음") : c.verdictCd === "LIMITED" ? "한도에 닿아 멈춤" : c.success === true ? "성공" : c.success === false ? "실패" : gaveUp(c) ? "스스로 포기함" : "판정 안 됨");
 const nameOf = (list: CodeList, cd?: string | null) => list.find((x) => x[0] === cd)?.[1] ?? null;
 /** 까닭: 끝나게 한 것(한도, 환경)을 먼저, 그다음 DB로 확인한 글. 둘 다 없으면 null */
 export function cause(c: ContestCustomer): string | null {
@@ -36,5 +38,7 @@ export const seconds = (ms: number | null | undefined) => (typeof ms !== "number
 export function stuck(c: ContestCustomer): string {
   if (!c.started) return "-";
   const s = c.steps.find((x) => x.error);
-  return s ? `${s.stepNo}단계, ${s.path}${c.success === true ? " (다시 해서 지나감)" : ""}` : "없음";
+  if (s) return `${s.stepNo}단계, ${s.path}${c.success === true ? " (다시 해서 지나감)" : ""}`;
+  const last = c.steps.at(-1);
+  return last && gaveUp(c) ? `${last.stepNo}단계, ${last.path} (여기서 포기)` : "없음";
 }

@@ -109,3 +109,13 @@ test("한 명만 돈 기록: 나란히 보기라고 하지 않고, 키보드로 
   await expect(page.getByRole("heading", { name: /지나간 길$/ })).toHaveCount(0);
   await shot(page, "contest_5_one");
 });
+
+test("스스로 포기한 고객은 판정 안 됨으로 흐리지 않고, 포기한 화면을 함께 보인다", async ({ page }) => {
+  await open(page, { notes: [], customers: [
+    customer("P8-1", { success: null, verdictCd: "UNDECIDED", steps: [step(1), step(2), { ...step(3), path: "/bag", action: "give_up give up" }] }),
+    customer("P8-2", { success: null, verdictCd: "UNDECIDED", steps: [step(1)] }),
+  ] });
+  const t = page.getByRole("table", { name: "고객마다의 결과" });
+  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["스스로 포기함", "판정 안 됨"]);
+  await expect(t.getByRole("row", { name: /^막힌 곳/ }).getByRole("cell")).toHaveText(["3단계, /bag (여기서 포기)", "없음"]);
+});
