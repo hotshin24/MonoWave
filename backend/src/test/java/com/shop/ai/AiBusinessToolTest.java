@@ -570,7 +570,7 @@ class AiBusinessToolTest {
     void productFilters() {
         when(stats.products(any(), any(), eq("STYLE"), anyInt())).thenReturn(List.of(goods(1, 5, 9000, 0, 1), goods(2, 9, 5000, 2, 0)));
         when(stats.categoryPaths("코트")).thenReturn(List.of("OUTER/COAT"));
-        when(stats.products(any(), any(), eq("STYLE"), anyInt(), eq(List.of("OUTER/COAT")))).thenReturn(List.of(goods(2, 9, 5000, 2, 0)));
+        org.mockito.Mockito.doReturn(List.of(goods(2, 9, 5000, 2, 0))).when(stats).products(any(), any(), eq("STYLE"), anyInt(), eq(List.of("OUTER/COAT")));
         Rows coat = run(stat(500), "product_stat", "category", "코트");
         assertThat(order(coat)).containsExactly("MW26FWCT002");
         assertThat(coat.summary()).containsEntry("salesAmt", 5000L);
