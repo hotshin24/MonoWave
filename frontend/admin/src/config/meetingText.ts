@@ -72,6 +72,8 @@ export const TEXT = {
   discountSub: "결재 대기", /** 조회한 기간을 늘 함께: 질문의 기간과 다르면 위의 질문과 나란히 보여 알 수 있다 */
   rankSub: (qty: string, unit: string, asked: string) => `${qty}${unit} 판매 · 조회 기간 ${asked}`, stockSub: (total: string | null, more: boolean) => ["안전 재고 제외", more && "다른 옵션도 적음", total && `모든 옵션 ${total}`].filter(Boolean).join(" · "),
   /** unit: 상품의 대분류로 정한 세는 말 (장, 켤레, 개) */
+  rankOf: (by: RankBy) => `${RANK_BY[by]} 순위`,
+  lineup: "판매와 재고", lineupTable: "상품마다의 판매와 재고", lineupBelow: (n: number) => `상품 ${n}개의 값은 아래 표에 있습니다.`, lineupLost: "상품마다의 표는 읽지 못해 보이지 않습니다.",
   basis: (unit: string, by: RankBy | undefined, short: boolean) => `기준: ${by ? RANK_BY[by] : "판매 순위"} 10위 이내, ${short ? "팔린 수량보다 주문 가능 재고가 적은 옵션" : `사이즈별 주문 가능 재고 5${unit} 이하`}`,
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
   rankAndDiscount: (period: string, by: RankBy, rank: string, rt: string) => `${period} ${RANK_BY[by]} ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
