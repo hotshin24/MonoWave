@@ -753,6 +753,9 @@ public class AiRunService {
         // 이 도우미의 몫을 다 썼거나 허가 목록에서 빠진 것이다. 전체 한도(SPEND_LIMIT)와 달리 접수를 닫지 않고 다른 도우미는 그대로 쓴다
         if (List.of("MODEL_ERROR", "INTERNAL").contains(String.valueOf(r.failureReasonCd)) && mapper.serviceShareUsed(r.aiRunId))
             m.put("failure", Map.of("code", "SERVICE_LIMIT", "message", def.forAdmin() ? "지금은 이 도우미를 실제 AI로 더 쓸 수 없습니다. 다른 도우미는 그대로 쓸 수 있습니다." : "This assistant can't answer more questions for now. The other assistants still work."));
+        else if ("MODEL_ERROR".equals(r.failureReasonCd) && mapper.notSent(r.aiRunId))   // 다시 보내도 같은 답이다. 400에는 글의 모양이 틀린 드문 경우도 있어 개인정보가 있다고 단정하지 않는다
+            m.put("failure", Map.of("code", "NOT_SENT", "message", def.forAdmin() ? "이 질문은 AI의 답을 받지 못했습니다. 개인정보이거나 확인할 수 없는 내용이 들어 있을 수 있습니다. 이름, 연락처, 주소, 회원번호, 건강과 몸 이야기를 빼고 다시 물어보세요."
+                    : "We couldn't get an AI answer to this question. It may contain something we don't share. Please leave out names, contact details, addresses and health or body details, then ask again."));
         if (shut) m.put("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
         else if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);

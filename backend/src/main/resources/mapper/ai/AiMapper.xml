@@ -181,6 +181,11 @@
         SELECT AI_RUN_ID, CHILD_SN, AI_RUN_STATUS_CD, ANSWER_ENC FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} AND ANSWER_ENC IS NOT NULL ORDER BY CHILD_SN
     </select>
 
+    <select id="notSent" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{runId} AND (m.VENDOR_RESULT_CODE_RAW_VAL LIKE '400%' OR m.VENDOR_RESULT_CODE_RAW_VAL LIKE '422%')
+                          AND NOT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL n WHERE n.AI_RUN_ID = m.AI_RUN_ID AND n.AI_MODEL_CALL_ID > m.AI_MODEL_CALL_ID))
+    </select>
+
     <select id="serviceShareUsed" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
                         WHERE (r.AI_RUN_ID = #{runId} OR r.PARENT_AI_RUN_ID = #{runId}) AND m.VENDOR_RESULT_CODE_RAW_VAL LIKE '423%')

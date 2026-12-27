@@ -115,6 +115,7 @@ const FAILURE: Record<string, string> = {
   MODEL_REFUSED: "I can't help with that request.",
   SPEND_LIMIT: "The assistant isn't available right now.",
   SERVICE_LIMIT: "This assistant has reached its limit for now. The other assistants still work.",
+  NOT_SENT: "We couldn't get an AI answer to this question. Please leave out names, contact details, addresses and health or body details, then ask again.",
   SUBJECT_REVOKED: "Please sign in again.",
 };
 export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "Something went wrong. Please try again.";
@@ -123,4 +124,4 @@ export const canRetry = (t: AiTurn) =>
   !photoSpent(t) &&
   t.error?.reason !== "DAILY_LIMIT" &&   // 오늘은 다시 눌러도 같다
   !(t.error?.code === "AI_STATE_CHANGED" && t.follow?.choice) &&   // 지난 단추는 다시 보내지 않는다
-  (t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "SERVICE_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? ""));
+  (t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "SERVICE_LIMIT", "NOT_SENT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? ""));

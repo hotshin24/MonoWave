@@ -85,4 +85,4 @@ const FAILURE: Record<string, string> = {
 export const failureText = (f?: { code?: string; message?: string } | null) => FAILURE[f?.code ?? ""] ?? f?.message ?? "답을 만들지 못했습니다.";
 /** 다시 눌러도 결과가 같은 오류에는 단추를 두지 않는다 */
 export const canRetry = (t: AiTurn) =>
-  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "SERVICE_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");
+  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "SERVICE_LIMIT", "NOT_SENT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");

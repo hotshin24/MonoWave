@@ -345,6 +345,12 @@ class AiRunDbTest {
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("MODEL_ERROR");
         jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = '423 permission_error' WHERE AI_RUN_ID = (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO = ?)", no(a));
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("SERVICE_LIMIT");
+        for (String blocked : List.of("400 invalid_request_error", "422 invalid_request_error")) {   // 문이 보내지 않고 돌려보낸 글: 다시 누르라고 하지 않고 뺄 것을 알려 준다
+            jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = ? WHERE AI_RUN_ID = (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO = ?)", blocked, no(a));
+            Map<?, ?> f = (Map<?, ?>) done(root, no(a)).get("failure");
+            assertThat(f.get("code")).isEqualTo("NOT_SENT");
+            assertThat(String.valueOf(f.get("message"))).contains("연락처", "있을 수 있습니다").doesNotContain("개인정보가 있습니다");
+        }
         model.thenText(OPS, "{\"text\":\"네\"}");
         assertThat(done(root, no(ask(root, "key-share-2", "다음 질문")))).doesNotContainKey("failure");
     }
