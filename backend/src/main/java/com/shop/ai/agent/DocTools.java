@@ -89,15 +89,15 @@ public class DocTools {
     }
 
     private AiTool read() {
-        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다. 길면 나눠 준다: parts가 2 이상이면 고른 까닭과 반영이 뒤에 있을 수 있어 part로 다음 것을 읽는다", List.of(Param.text("id", "search_docs가 준 번호", true, 1, 60), Param.number("part", "몇째 부분. 없으면 1", false, 1, 9)),
-                menu, Scope.NONE, true, Set.of("id", "title", "text", "source", "line", "changedBy", "part", "parts"), 1, c -> {
+        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다. 길면 나눠 준다: sections가 2 이상이면 고른 까닭과 반영이 뒤에 있을 수 있어 section으로 다음 것을 읽는다", List.of(Param.text("id", "search_docs가 준 번호", true, 1, 60), Param.number("section", "몇째 부분. 없으면 1", false, 1, 9)),
+                menu, Scope.NONE, true, Set.of("id", "title", "text", "source", "line", "changedBy", "section", "sections"), 1, c -> {
             Integer i = byId.get(key(c.text("id")));
             if (i == null) return Rows.of(List.of());
             Doc d = docs.get(i);
-            int parts = Math.max(1, (d.text().length() + MAX_TEXT - 1) / MAX_TEXT), part = c.number("part", 1);
+            int parts = Math.max(1, (d.text().length() + MAX_TEXT - 1) / MAX_TEXT), part = c.number("section", 1);
             if (part > parts) return Rows.of(List.of());
             return Rows.of(List.of(row("id", d.id(), "title", d.title(), "text", d.text().substring((part - 1) * MAX_TEXT, Math.min(d.text().length(), part * MAX_TEXT)), "source", d.source(), "line", d.line(),
-                    "changedBy", changedBy(d), "part", part, "parts", parts)));
+                    "changedBy", changedBy(d), "section", part, "sections", parts)));
         });
     }
 

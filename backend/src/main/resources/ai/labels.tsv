@@ -281,4 +281,6 @@ exact	정확히 이은 자리
 fileCnt	파일 수	개
 text	내용	
 changedBy	뒤에 바꾼 번호	
-parts	나눈 수	
+sections	나눈 수	
+section	몇째 부분	
+exists	있는 표인지	

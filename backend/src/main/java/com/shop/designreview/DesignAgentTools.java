@@ -108,17 +108,17 @@ public class DesignAgentTools {
     /** 표 하나의 칸, 외래 키, 색인, 검사 규칙. 이 서버가 지금 쓰는 DB의 구조라 문서가 아니라 실제다 */
     private AiTool tableFacts() {
         return new AiTool("table_facts", "표 하나의 실제 구조. rows는 칸(kind=COLUMN), 외래 키(FK), 색인(INDEX), 검사 규칙(CHECK)이고 meaning은 설계의 설명이다. 이 서버의 DB에서 읽는다. 이름이 정확하지 않으면 이름이나 뜻이 비슷한 표를 kind=TABLE로 준다",
-                List.of(Param.no("table", "표의 이름이나 그 일부. 영문 대문자", true, TABLE)), MENU, Scope.NONE, true, Set.of("kind", "name", "shape", "nullable", "meaning", "refersTo", "table", "label", "columnCnt", "found"), 200, c -> {
+                List.of(Param.no("table", "표의 이름이나 그 일부. 영문 대문자", true, TABLE)), MENU, Scope.NONE, true, Set.of("kind", "name", "shape", "nullable", "meaning", "refersTo", "table", "label", "columnCnt", "exists"), 200, c -> {
             String name = c.code("table");
             if (hidden(name, null)) return Rows.of(List.of());
             List<Map<String, Object>> t = jdbc.queryForList("SELECT TABLE_NAME N, TABLE_COMMENT C FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", name);
             if (t.isEmpty()) {
                 List<Map<String, Object>> near = jdbc.queryForList("SELECT TABLE_NAME N, TABLE_COMMENT C FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND LOCATE(?, TABLE_NAME) > 0 ORDER BY TABLE_NAME LIMIT 20", name);
-                return new Rows(near.stream().filter(r -> !hidden((String) r.get("N"), null)).map(r -> row("kind", "TABLE", "name", r.get("N"), "meaning", cut(r.get("C"), 200))).toList(), near.size(), row("found", false));
+                return new Rows(near.stream().filter(r -> !hidden((String) r.get("N"), null)).map(r -> row("kind", "TABLE", "name", r.get("N"), "meaning", cut(r.get("C"), 200))).toList(), near.size(), row("exists", false));
             }
             List<Map<String, Object>> rows = new ArrayList<>();
             jdbc.queryForList("SELECT COLUMN_NAME N, COLUMN_TYPE T, IS_NULLABLE U, COLUMN_DEFAULT D, GENERATION_EXPRESSION G, COLUMN_COMMENT C FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", name)
-                    .forEach(r -> rows.add(row("kind", "COLUMN", "name", r.get("N"), "shape", r.get("T") + (r.get("D") == null ? "" : " 기본값 " + r.get("D")) + (Objects.toString(r.get("G"), "").isBlank() ? "" : " 계산해서 채움"), "nullable", "YES".equals(r.get("U")), "meaning", cut(r.get("C"), 300))));
+                    .forEach(r -> rows.add(row("kind", "COLUMN", "name", r.get("N"), "shape", r.get("T") + (r.get("D") == null ? "" : " 기본값 " + r.get("D")) + (Objects.toString(r.get("G"), "").isBlank() ? "" : " 계산해서 채움"), "nullable", "YES".equals(r.get("U")), "meaning", cut(r.get("C"), 120))));
             int columns = rows.size();
             jdbc.queryForList("SELECT CONSTRAINT_NAME N, GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) C, MAX(REFERENCED_TABLE_NAME) R FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL GROUP BY CONSTRAINT_NAME ORDER BY 1", name)
                     .forEach(r -> rows.add(row("kind", "FK", "name", r.get("N"), "shape", r.get("C"), "refersTo", r.get("R"))));
@@ -127,7 +127,7 @@ public class DesignAgentTools {
             jdbc.queryForList("SELECT k.CONSTRAINT_NAME N, k.CHECK_CLAUSE C FROM information_schema.CHECK_CONSTRAINTS k JOIN information_schema.TABLE_CONSTRAINTS t ON t.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND t.CONSTRAINT_NAME = k.CONSTRAINT_NAME"
                             + " WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND t.TABLE_NAME = ? ORDER BY 1", name)
                     .forEach(r -> rows.add(row("kind", "CHECK", "name", r.get("N"), "shape", cut(Objects.toString(r.get("C"), "").replace("_utf8mb4", "").replace("\\'", "'").replace("`", ""), 300))));
-            return new Rows(rows, rows.size(), row("found", true, "table", name, "label", cut(t.getFirst().get("C"), 400), "columnCnt", columns), row("table", name, "source", "이 서버가 지금 쓰는 DB의 구조"));
+            return new Rows(rows, rows.size(), row("exists", true, "table", name, "label", cut(t.getFirst().get("C"), 400), "columnCnt", columns), row("table", name, "source", "이 서버가 지금 쓰는 DB의 구조"));
         });
     }
 

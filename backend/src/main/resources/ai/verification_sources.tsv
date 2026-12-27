@@ -49,6 +49,8 @@ resources/ai/VOICE_SHOPPING.txt	VOICE_SHOPPING
 resources/ai/IMAGE_PRODUCT_FINDER.txt	IMAGE_PRODUCT_FINDER
 resources/ai/STYLIST.txt	STYLIST
 resources/ai/DESIGN_DOC.txt	DESIGN_DOC
+java/com/shop/designreview/DesignAgentTools.java	DESIGN_DOC
+java/com/shop/designreview/ReviewFiles.java	DESIGN_DOC
 resources/ai/VIRTUAL_CUSTOMER.txt	VIRTUAL_CUSTOMER
 resources/ai/OPERATIONS_MEETING.txt	OPERATIONS_MEETING
 java/com/shop/stat/	SALES_ANALYST,OPERATIONS_ASSISTANT,BUSINESS_SIMULATOR,PRICE_REVIEW,OPERATIONS_MEETING
