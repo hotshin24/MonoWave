@@ -1096,6 +1096,50 @@ for (const [name, answer, title, words] of [
   });
 }
 
+// 상품마다 판매와 재고를 나란히 놓은 목록 (meeting.lineup). 글은 서버의 것 그대로, 없는 값은 0이 아니라 "-"
+const LINEUP = { text: "판매 수량이 많은 상품 가운데 셋의 재고를 나란히 놓았습니다. 재고가 가장 적은 것은 Quilted Coat입니다.", from: "2026-12-18", to: "2026-12-24", rankBy: "SOLD_QTY", stockReadAt: "2026-12-25T10:00:00",
+  lines: [{ styleNo: "MW26FWCT109", name: "Quilted Coat", rank: 1, soldQty: 41, salesAmt: 9_100_000, stockQty: 1_810, low: { color: "Black", size: "M", qty: 3 } }, { styleNo: "MW26FWSB103", name: "Messenger Loafer Bag", rank: 2, soldQty: 23, salesAmt: 8_200_000, stockQty: 0, low: { color: "Navy", size: "FREE", qty: 0 } }, { styleNo: "MW26FWKN101" }] };
+const lineupMeeting = async (page: Page, lineup: object, o: { text?: string; children?: object[] } = {}) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  await fakeAi(page, "admin", [ok({ ...REPORT, links: [], checkPoints: [], text: o.text ?? "앞 회차에서 조회한 값으로 답했습니다.", // 에이전트마다 읽은 자료가 있어야 화면이 "확인하지 못함"이라고 하지 않는다
+    meeting: { ...PLAIN, basis: (o.children ?? []).map((c) => ({ agent: (c as { name: string }).name, what: "자료", period: null, scope: null, readAt: "2026-12-25T10:00:00", whole: true })), lineup } }, { children: o.children ?? [], missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+};
+for (const [name, o] of [
+  ["에이전트를 부르지 않은 이어 묻기", {}],
+  ["답의 글에 같은 문장이 있음", { text: `${LINEUP.text}\n최종 판단과 승인은 사람이 합니다.` }],
+  ["에이전트가 조사한 회차", { children: FOUR.slice(1, 3).map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))), text: `두 자료를 모았습니다.\n${LINEUP.text}` }],
+] as const)
+  test(`회의실: 판매와 재고를 나란히 보이고 빈 값과 0을 가른다: ${name}`, async ({ page }) => {
+    await lineupMeeting(page, LINEUP, o as { text?: string; children?: object[] });
+    await expect(page.getByText(LINEUP.text)).toHaveCount(1);
+    const t = page.getByRole("region", { name: "상품마다의 판매와 재고" }).getByRole("table");
+    await expect(t.getByRole("columnheader")).toHaveText(["판매 수량 순위", "품번", "상품", "판매 수량", "판매 금액", "재고 (모든 옵션)", "가장 적은 옵션"]);
+    const row = (i: number) => t.getByRole("row").nth(i + 1).getByRole("cell");
+    await expect(row(0)).toHaveText(["1위", "MW26FWCT109", "Quilted Coat", "41", /9,100,000/, "1,810", "Black M 3개"]);
+    await expect(row(1)).toHaveText(["2위", "MW26FWSB103", "Messenger Loafer Bag", "23", /8,200,000/, "0", "Navy 0개"]);
+    await expect(row(2)).toHaveText(["-", "MW26FWKN101", "-", "-", "-", "-", "-"]);
+    for (const w of ["종합 분석 미완료", "종합한 결과가 없습니다.", "종합하지 못함"]) await expect(page.getByText(w)).toHaveCount(0);
+    if (name.startsWith("에이전트를")) await expect(page.getByText("앞 회차에서 조회한 값으로 답했습니다.")).toHaveCount(1);
+    await noOverflow(page);
+    await shot(page, `회의실_나란히_${name.slice(0, 4)}`);
+  });
+for (const [name, lineup, shown, table] of [
+  ["글이 없음", { ...LINEUP, text: undefined }, null, false],
+  ["조건에 맞는 상품이 없음", { ...LINEUP, text: "재고가 5개 이하인 상품은 없습니다.", lines: [] }, "재고가 5개 이하인 상품은 없습니다.", false],
+  ["읽을 수 없는 줄이 섞임", { ...LINEUP, lines: [...LINEUP.lines, { styleNo: "MW26FWKN102", stockQty: "많음" }] }, "상품마다의 표는 읽지 못해 보이지 않습니다.", false],
+  ["모르는 기준", { ...LINEUP, rankBy: "MARGIN" }, LINEUP.text, true],
+] as const)
+  test(`회의실: 판매와 재고의 목록이 온전하지 않을 때: ${name}`, async ({ page }) => {
+    await lineupMeeting(page, lineup);
+    await expect(page.getByText("앞 회차에서 조회한 값으로 답했습니다.")).toHaveCount(1);
+    if (shown) await expect(page.getByText(shown)).toHaveCount(1); else await expect(page.getByRole("heading", { name: "판매와 재고", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "상품마다의 판매와 재고" })).toHaveCount(table ? 1 : 0);
+    if (table) await expect(page.getByRole("columnheader", { name: /순위/ })).toHaveCount(0);
+  });
+
 test("회의실: 서버의 글에 같은 종합이 들어 있어도 두 번 보이지 않고, 종합을 만들지 못하면 그렇다고 말한다", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ"], ROOM);
   await fakeAi(page, "admin", [ok({ ...REPORT, text: `${SYNTHESIS.findings[0].text}\n해 볼 일 (드는 품은 AI의 어림):\n1. 밀린 출고부터 처리하기 (적음)\n${REPORT.text}`, meeting: { ...PLAIN, synthesis: SYNTHESIS } }, { children: [SIMULATOR], missingParts: ["종합과 급한 차례 (정해 둔 차례로 보임)"] })]);

@@ -10,6 +10,9 @@ export type RankBy = "SALES_AMT" | "SOLD_QTY";
 const rankByOf = (v: unknown): RankBy | null => (v === undefined || v === null ? "SALES_AMT" : v === "SALES_AMT" || v === "SOLD_QTY" ? v : null);
 /** value: 기준이 금액이면 판매 금액, 수량이면 판매 수량 */
 export type Ranking = { from: string; to: string; by: RankBy; rows: { rank: number; styleNo: string; name: string; value: number }[] };
+/** 상품마다 판매와 재고를 나란히 놓은 목록. text가 없으면 다음 회차만 읽는 것이라 보이지 않는다. lines가 null이면 읽지 못함, 비면 조건에 맞는 상품이 없음 */
+export type LineupLine = { styleNo: string; name: string | null; rank: number | null; soldQty: number | null; salesAmt: number | null; stockQty: number | null; low: { name: string; qty: number } | null };
+export type Lineup = { text: string; lines: LineupLine[] | null; from: string | null; to: string | null; /** null: 모르는 기준. 순위를 보이지 않는다 */ rankBy: RankBy | null; stockReadAt: string | null };
 export type Side = { agent: string; fact: string; discount?: Discount; stock?: StockFact; /** 칸으로 온 첫 순위의 기준. 순위가 칸으로 오지 않으면 undefined */ rankBy?: RankBy | null };
 export type Conflict = { styleNo: string; pair: string; sides: Side[] };
 export type Basis = { agent: string; what: string; period: string | null; scope: string | null; readAt: string | null; whole: boolean };
@@ -20,7 +23,7 @@ export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; 
 export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
 /** 앞 에이전트가 다음 에이전트에게 실제로 넘긴 것. 서버가 넘긴 글에서 읽어 적는다. 표가 비었으면 서버가 쓴 요약만 넘긴 것이다 */
 export type Handed = { from: string; to: string; tables: { title: string; rows: number; leftOut: number }[]; styleNos: string[]; periods: string[] };
-export type Meeting = { /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
+export type Meeting = { lineup: Lineup | null; /** null: 기록하지 않던 때의 답이거나 읽지 못함 */ handed: Handed[] | null; conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다. 옛 답이면 null */ compared: boolean | null;
   /** 대기 중인 요청이 여럿이라 되묻는 회차. 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 갈린 판단도 상품의 결론도 없을 때, 서버가 조회한 값으로 쓴 핵심 줄. 최대 셋 (HX-49) */ keyLines: { agentCd: string; text: string }[]; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[]; /** AI가 여러 에이전트의 결과를 이어 쓴 글. 없으면 null */ synthesis: Synthesis | null };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
@@ -73,6 +76,15 @@ export function withoutSynthesis(t: string, s: Synthesis | null): string {
   return t.split("\n").filter((x) => !same(x.trim())).join("\n").trim();
 }
 
+/** 한 줄이라도 읽지 못하면 줄을 모두 버리고 글만 남긴다: 일부만 보이면 그것이 전부로 읽힌다 */
+function lineupOf(v: unknown): Lineup | null {
+  if (!obj(v) || !text(v.text)) return null;
+  const blank = (x: unknown) => x === undefined || x === null, may = (x: unknown) => blank(x) || nums(x), n = (x: unknown) => (nums(x) ? x : null);
+  const good = Array.isArray(v.lines) && v.lines.every((x) => obj(x) && text(x.styleNo) && [x.rank, x.soldQty, x.salesAmt, x.stockQty].every(may) && (blank(x.low) || (obj(x.low) && nums(x.low.qty) && [x.low.color, x.low.size].some(text))));
+  return { text: v.text, from: opt(v.from), to: opt(v.to), rankBy: rankByOf(v.rankBy), stockReadAt: opt(v.stockReadAt),
+    lines: good ? (v.lines as Obj[]).map((x) => ({ styleNo: x.styleNo as string, name: opt(x.name), rank: n(x.rank), soldQty: n(x.soldQty), salesAmt: n(x.salesAmt), stockQty: n(x.stockQty), low: obj(x.low) ? { name: optionOf([x.low.color, x.low.size].filter(text).join(" / ")), qty: x.low.qty as number } : null })) : null };
+}
+
 const count = (v: unknown): v is number => nums(v) && Number.isInteger(v) && v >= 0;
 /** 한 줄이라도 읽지 못하면 null: 일부만 보이면 이것만 넘긴 것으로 읽힌다 */
 function handedOf(v: unknown): Handed[] | null {
@@ -89,7 +101,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     && m.notCompared.every(text) && m.basis.every((b) => obj(b) && text(b.agent) && text(b.what));
   if (!good) return null;
   return {
-    handed: handedOf(m.handed),
+    lineup: lineupOf(m.lineup), handed: handedOf(m.handed),
     conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (전의 보고서)
