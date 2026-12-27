@@ -88,35 +88,26 @@ class AdAskOpeningDbTest {
     @Test
     @DisplayName("담당 브랜드 밖의 상품은 품번으로 물어도, 넓게 찾아도 업체로 나가지 않고 답에도 없다. 없는 품번과 구별되지 않는다")
     void outsideBrands() {
-        Map<String, Object> other = jdbc.queryForList("SELECT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_BRAND b USING (BRAND_ID) WHERE s.BRAND_ID NOT IN (1, 2) AND COALESCE(b.PARENT_BRAND_ID, 0) NOT IN (1, 2) ORDER BY s.STYLE_ID LIMIT 1").stream().findFirst().orElse(null);
-        String was = null;
-        if (other == null) {   // 테스트 자료에 담당 밖 상품이 없으면 하나를 담당 밖 브랜드로 옮겨 본다
-            was = jdbc.queryForObject("SELECT BRAND_ID FROM PRD_STYLE WHERE STYLE_ID = 4", String.class);
-            jdbc.update("UPDATE PRD_STYLE SET BRAND_ID = (SELECT BRAND_ID FROM PRD_BRAND WHERE BRAND_ID NOT IN (1, 2) AND COALESCE(PARENT_BRAND_ID, 0) NOT IN (1, 2) ORDER BY BRAND_ID LIMIT 1) WHERE STYLE_ID = 4");
-            other = jdbc.queryForMap("SELECT STYLE_NO, STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = 4");
-        }
-        try {
-            String no = (String) other.get("STYLE_NO"), name = (String) other.get("STYLE_NM");
-            AiSubject md = login(7);
-            int from = model.requests().size();
-            model.thenTools(REVIEW, new ToolCall("a", "copy_sentences", Map.of("keyword", no)), new ToolCall("b", "check_notice", Map.of("styleNo", no)), new ToolCall("c", "copy_sentences", Map.of("flagged", "Y")), new ToolCall("d", "copy_sentences", Map.of()));
-            model.thenText(REVIEW, picks("COVERAGE", "r2", null, null));
-            String answer = ask(md, ASK, "ad-ask-out-1", "다른 브랜드 상품의 글도 봐 줘").toString();
-            List<AiModelClient.Request> sent = model.requests().subList(from, model.requests().size());
-            String results = results(sent).toString();
-            assertThat(results).as("부른 말에 든 품번 말고 상품의 글").doesNotContain(name);
-            assertThat(answer).doesNotContain(name);
-            from = model.requests().size();
-            model.thenTools(DRAFT, new ToolCall("a", "style_info", Map.of("styleNo", no)), new ToolCall("b", "style_info", Map.of("styleNo", "MW26FWCT999")));
-            model.thenText(DRAFT, "{\"text\":\"찾지 못했습니다.\",\"tables\":[],\"links\":[],\"checkPoints\":[],\"products\":[],\"sources\":[],\"drafts\":[{\"field\":\"summaryDesc\",\"styleNo\":\"" + no + "\",\"value\":\"A soft piece.\"}]}");
-            JsonNode draft = JSON.valueToTree(ask(md, DRAFT, "draft-out-1", "이 상품의 설명을 써 줘").get("answer"));
-            List<String> two = results(model.requests().subList(from, model.requests().size()));
-            assertThat(two).hasSize(2);
-            assertThat(two.get(0).replace(no, "품번").replaceAll("\"r[0-9]+\"", "r")).as("담당 밖과 없는 품번의 결과가 같다").isEqualTo(two.get(1).replace("MW26FWCT999", "품번").replaceAll("\"r[0-9]+\"", "r"));
-            assertThat(draft.path("drafts")).isEmpty();
-        } finally {
-            if (was != null) jdbc.update("UPDATE PRD_STYLE SET BRAND_ID = ? WHERE STYLE_ID = 4", was);
-        }
+        // 관리자의 담당 브랜드에는 이 코트가 없다
+        Map<String, Object> other = jdbc.queryForMap("SELECT STYLE_NO, STYLE_NM FROM PRD_STYLE WHERE STYLE_NO = ?", COAT);
+        String no = (String) other.get("STYLE_NO"), name = (String) other.get("STYLE_NM");
+        AiSubject md = login(12);
+        int from = model.requests().size();
+        model.thenTools(REVIEW, new ToolCall("a", "copy_sentences", Map.of("keyword", no)), new ToolCall("b", "check_notice", Map.of("styleNo", no)), new ToolCall("c", "copy_sentences", Map.of("flagged", "Y")), new ToolCall("d", "copy_sentences", Map.of()));
+        model.thenText(REVIEW, picks("COVERAGE", "r2", null, null));
+        String answer = ask(md, ASK, "ad-ask-out-1", "다른 브랜드 상품의 글도 봐 줘").toString();
+        List<AiModelClient.Request> sent = model.requests().subList(from, model.requests().size());
+        String results = results(sent).toString();
+        assertThat(results).as("부른 말에 든 품번 말고 상품의 글").doesNotContain(name);
+        assertThat(answer).doesNotContain(name);
+        from = model.requests().size();
+        model.thenTools(DRAFT, new ToolCall("a", "style_info", Map.of("styleNo", no)), new ToolCall("b", "style_info", Map.of("styleNo", "MW26FWCT999")));
+        model.thenText(DRAFT, "{\"text\":\"찾지 못했습니다.\",\"tables\":[],\"links\":[],\"checkPoints\":[],\"products\":[],\"sources\":[],\"drafts\":[{\"field\":\"summaryDesc\",\"styleNo\":\"" + no + "\",\"value\":\"A soft piece.\"}]}");
+        JsonNode draft = JSON.valueToTree(ask(md, DRAFT, "draft-out-1", "이 상품의 설명을 써 줘").get("answer"));
+        List<String> two = results(model.requests().subList(from, model.requests().size()));
+        assertThat(two).hasSize(2);
+        assertThat(two.get(0).replace(no, "품번").replaceAll("\"r[0-9]+\"", "r")).as("담당 밖과 없는 품번의 결과가 같다").isEqualTo(two.get(1).replace("MW26FWCT999", "품번").replaceAll("\"r[0-9]+\"", "r"));
+        assertThat(draft.path("drafts")).isEmpty();
         AiSubject stock = login(outsider());
         assertThat(refused(stock)).as("상품 조회 권한이 없는 관리자").isTrue();
     }
