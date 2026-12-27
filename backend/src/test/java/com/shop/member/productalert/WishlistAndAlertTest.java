@@ -68,6 +68,7 @@ class WishlistAndAlertTest {
     @Autowired MemberWithdrawalBatchService withdrawals;
     @Autowired NotificationSender sender;
     @Autowired FieldCipher cipher;
+    @Autowired com.shop.notification.vendor.FakeNotificationVendorClient vendor;
     @Autowired com.shop.member.service.UnsubscribeService unsubscribeLinks;
     @Autowired CodeCache codes;
     @Autowired Clock clock;
@@ -76,6 +77,7 @@ class WishlistAndAlertTest {
     record Member(long id, String access) {}
 
     long maxSend, maxLedger, maxAlert, maxWish;
+    boolean testDatabaseVerified, fixtureSaved;
     Map<String, Object> stock, color, price;
     @Autowired com.shop.member.wishlist.PriceDropService drops;
     @Autowired com.shop.member.service.ConsentService consents;
@@ -100,6 +102,14 @@ class WishlistAndAlertTest {
 
     @BeforeEach
     void save() {
+         
+        testDatabaseVerified = false;
+        fixtureSaved = false;
+        // TestcontainersConfiguration 소유 DB 이름은 shop이다. 다른 DB면 정리 경로도 쓰지 않는다.
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("shop");
+        testDatabaseVerified = true;
+        assertThat(priceSwitch()).isEqualTo("N");
+        assertThat(drops.sending()).isFalse();
         hour("12:00:00");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
@@ -108,16 +118,54 @@ class WishlistAndAlertTest {
         stock = jdbc.queryForMap("SELECT NORMAL_QTY, SOLD_OUT_AT FROM INV_STOCK WHERE STOCK_ID = ?", STOCK);
         price = jdbc.queryForMap("SELECT c.CURRENT_SALE_PRICE_AMT, h.PRICE_HIST_ID, h.APPLIED_AT FROM PRD_STYLE_COLOR c JOIN PRD_PRICE_HIST h ON h.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID WHERE c.STYLE_COLOR_ID = ?", COLOR);
         color = jdbc.queryForMap("SELECT SALE_START_AT, SALE_STATUS_CD FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", LAUNCH_COLOR);
+        fixtureSaved = true;
     }
 
+     
     @AfterEach
     void restore() {
-        ReflectionTestUtils.setField(batch, "hours", clock);
-        ReflectionTestUtils.setField(drops, "hours", clock);
+        if (!testDatabaseVerified) return; // 잘못 연결한 DB에는 정리 UPDATE도 하지 않는다.
+        try {
+            if (fixtureSaved) restoreRows();
+        } finally {
+            try {
+                ReflectionTestUtils.setField(batch, "hours", clock);
+                ReflectionTestUtils.setField(drops, "hours", clock);
+            } finally {
+                switchOff();
+            }
+        }
+    }
+
+    private String priceSwitch() {
+        return jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'", String.class);
+    }
+
+    private void switchOff() {
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'");
+        codes.reload();
+        assertThat(priceSwitch()).as("시험 뒤 DB 광고 스위치").isEqualTo("N");
+        assertThat(drops.sending()).as("시험 뒤 캐시 광고 스위치").isFalse();
+    }
+
+    private void assertVendorCalls(long sendId, long expected) {
+        assertThat(vendor.calls().stream().filter(c -> c.requestKey().equals(Long.toString(sendId))).count())
+                .as("발송 ID %s의 실제 가짜 업체 send 진입 수", sendId).isEqualTo(expected);
+    }
+
+    private void assertNoPriceVendorCalls(Member m) {
+        for (Map<String, Object> row : priceSends(m)) {
+            long sendId = ((Number) row.get("NOTIFICATION_SEND_ID")).longValue();
+            assertVendorCalls(sendId, 0);
+            assertThat(row.get("VENDOR_ACCEPTED_AT")).isNull();
+            assertThat(row.get("VENDOR_REQUEST_NO")).isNull();
+        }
+    }
+
+    private void restoreRows() {
         jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'MBR_WISH_PRICE_DROP_SEND'");
         jdbc.update("UPDATE PRD_STYLE_COLOR SET CURRENT_SALE_PRICE_AMT = ? WHERE STYLE_COLOR_ID = ?", price.get("CURRENT_SALE_PRICE_AMT"), COLOR);
         jdbc.update("UPDATE PRD_PRICE_HIST SET APPLIED_AT = ? WHERE PRICE_HIST_ID = ?", price.get("APPLIED_AT"), price.get("PRICE_HIST_ID"));
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'WISH_PRICE_DROP_SEND_YN'");
         jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD IN ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')");
         jdbc.update("DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID > ?", maxAlert);
         jdbc.update("DELETE FROM MBR_WISHLIST_ITEM WHERE WISHLIST_ITEM_ID > ?", maxWish);
@@ -126,7 +174,6 @@ class WishlistAndAlertTest {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, SOLD_OUT_AT = ? WHERE STOCK_ID = ?", stock.get("NORMAL_QTY"), stock.get("SOLD_OUT_AT"), STOCK);
         jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ?, SALE_STATUS_CD = ? WHERE STYLE_COLOR_ID = ?", color.get("SALE_START_AT"), color.get("SALE_STATUS_CD"), LAUNCH_COLOR);
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '50' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'RESTOCK_REQUEST_MAX_COUNT'");
-        codes.reload();
     }
 
     private long max(String col, String table) { return jdbc.queryForObject("SELECT COALESCE(MAX(" + col + "), 0) FROM " + table, Long.class); }
@@ -730,6 +777,7 @@ class WishlistAndAlertTest {
 
     private static String state(Map<String, Object> send) { return (String) send.get("NOTIFICATION_SEND_STATUS_CD"); }
 
+     
     @Test
     @DisplayName("가격 알림 켜기: 두 번 켜도 같다. 광고 동의가 없으면 409, 찜하지 않았으면 404, 찜할 때의 값을 모르면 409. 스위치가 N이면 값이 내려도 알림이 0건이고 화면이 그것을 안다")
     void priceAlertSwitch() throws Exception {
@@ -737,6 +785,14 @@ class WishlistAndAlertTest {
         call(put(WISH + "/5/price-alert"), m, null, 404);
         wishes.add(m.id(), SalesChannel.PC, COLOR, new WishlistService.Input("PRODUCT_DETAIL", null, null));
         assertThat(WishlistAndAlertTest.<String>read(call(put(WISH + "/5/price-alert"), m, null, 409), "$.code")).isEqualTo("MARKETING_CONSENT_REQUIRED");
+        switchOn();
+        priceDownBy(1000);
+        int callsWithoutConsent = vendor.calls().size();
+        drops.send();
+        assertThat(priceSends(m)).as("스위치 Y여도 동의 없는 회원 광고 행 0건").isEmpty();
+        assertThat(vendor.calls()).hasSize(callsWithoutConsent);
+        switchOff();
+        priceDownBy(0);
         consents.change(m.id(), List.of(new com.shop.member.service.ConsentService.Change("ADVERTISING_EMAIL", true, null)), "PC", null);
         call(put(WISH + "/5/price-alert"), m, null, 204);
         call(put(WISH + "/5/price-alert"), m, null, 204);
@@ -748,8 +804,11 @@ class WishlistAndAlertTest {
         arrive(5, 5);
         drops.send();
         priceDownBy(1000);
+        int callsWhileOff = vendor.calls().size();
         drops.send();
         assertThat(priceSends(m)).isEmpty();
+        assertThat(priceSwitch()).isEqualTo("N");
+        assertThat(vendor.calls()).hasSize(callsWhileOff);
 
         call(delete(WISH + "/5/price-alert"), m, null, 204);
         call(delete(WISH + "/5/price-alert"), m, null, 204);
@@ -759,6 +818,29 @@ class WishlistAndAlertTest {
         assertThat(WishlistAndAlertTest.<Object>read(call(get(WISH), m, null, 200), "$.items[0].priceAlert")).isNull();
     }
 
+     
+    @Test
+    @DisplayName("대기 광고가 있어도 스위치 N이면 업체 호출 0회, 더 내린 가격도 추가 발송 0건")
+    void priceSwitchOffStopsPending() throws Exception {
+        switchOn();
+        Member m = watcher();
+        priceDownBy(1000);
+        drops.send();
+        assertThat(priceSends(m)).hasSize(1);
+        long id = (Long) priceSends(m).getFirst().get("NOTIFICATION_SEND_ID");
+        assertThat(state(send(id))).isEqualTo("PENDING");
+        switchOff();
+        deliver(m, id);
+        assertThat(state(send(id))).isEqualTo("SUPPRESSED");
+        assertVendorCalls(id, 0);
+        priceDownBy(2000);
+        drops.send();
+        assertThat(priceSends(m)).hasSize(1);
+        assertNoPriceVendorCalls(m);
+        assertThat(WishlistAndAlertTest.<Boolean>read(call(get(WISH), m, null, 200), "$.priceAlertSending")).isFalse();
+    }
+
+     
     @Test
     @DisplayName("가격 알림 보내기: 새로 내린 값만 한 번. 올랐다가 같은 값으로 돌아오면 보내지 않고 더 내리면 다시 보낸다. 켜기 전부터 내려 있던 것은 보내지 않는다")
     void priceDropped() throws Exception {
@@ -776,6 +858,12 @@ class WishlistAndAlertTest {
         assertThat((String) first.get("TEMPLATE_VARIABLE_JSON")).contains("찜가격", "현재가격", "#token=").doesNotContain("%");
         deliver(m, (Long) first.get("NOTIFICATION_SEND_ID"));
         assertThat(state(priceSends(m).getFirst())).isEqualTo("ACCEPTED");
+        long firstId = (Long) first.get("NOTIFICATION_SEND_ID");
+        assertVendorCalls(firstId, 1);
+        deliver(m, firstId);
+        drops.send();
+        assertVendorCalls(firstId, 1);
+        assertThat(priceSends(m)).hasSize(1);
         Map<String, Object> w = jdbc.queryForMap("SELECT * FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = ?", m.id());
         assertThat(w.get("PRICE_DROP_NOTIFIED_AT")).isNotNull();
         assertThat(((java.math.BigDecimal) price.get("CURRENT_SALE_PRICE_AMT")).subtract((java.math.BigDecimal) w.get("PRICE_DROP_NOTIFIED_PRICE_AMT"))).isEqualByComparingTo("1000");
@@ -788,8 +876,25 @@ class WishlistAndAlertTest {
         priceDownBy(2000);
         drops.send();
         assertThat(priceSends(m)).hasSize(2);
+        long secondId = (Long) priceSends(m).getLast().get("NOTIFICATION_SEND_ID");
+        // 알림시간 A는 찜 상품 알림 자체의 08~21시 조건이다. 일반 이메일 야간 예외와 섞지 않는다.
+        hour("21:00:00");
+        drops.send();
+        deliver(m, secondId);
+        assertThat(priceSends(m)).hasSize(2);
+        assertThat(state(send(secondId))).isEqualTo("PENDING");
+        assertVendorCalls(secondId, 0);
+        hour("07:59:59");
+        deliver(m, secondId);
+        assertThat(state(send(secondId))).isEqualTo("PENDING");
+        assertVendorCalls(secondId, 0);
+        hour("08:00:00");
+        deliver(m, secondId);
+        assertThat(state(send(secondId))).isEqualTo("ACCEPTED");
+        assertVendorCalls(secondId, 1);
     }
 
+     
     @Test
     @DisplayName("가격 알림 거두기: 만든 뒤 끄거나, 찜을 지우거나, 수신거부 링크를 쓰면 취소된다. 값이 오르거나 품절되면 보내기 직전에 멈추고, 더 내리면 옛 알림 대신 새 값으로 만든다. 밤에는 미룬다")
     void priceAlertWithdrawn() throws Exception {
@@ -806,12 +911,19 @@ class WishlistAndAlertTest {
         for (int i = 0; i < 2; i++) assertThat(mvc.perform(post(api).contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}")).andReturn().getResponse().getStatus()).isEqualTo(204);
         assertThat(jdbc.queryForMap("SELECT AGREED_YN, CONSENT_PATH_CD FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND CURRENT_YN = 'Y'", refused.id()))
                 .containsEntry("AGREED_YN", "N").containsEntry("CONSENT_PATH_CD", "UNSUBSCRIBE_LINK");
-        for (Member m : List.of(off, removed, refused)) assertThat(state(priceSends(m).getFirst())).isEqualTo("CANCELED");
+        for (Member m : List.of(off, removed, refused)) {
+            assertThat(state(priceSends(m).getFirst())).isEqualTo("CANCELED");
+            deliver(m, (Long) priceSends(m).getFirst().get("NOTIFICATION_SEND_ID"));
+            assertNoPriceVendorCalls(m);
+        }
 
         long upId = (Long) priceSends(up).getFirst().get("NOTIFICATION_SEND_ID");
-        hour("22:30:00");
-        deliver(up, upId);
-        assertThat(state(send(upId))).as("밤이라 미룸").isEqualTo("PENDING");
+        for (String boundary : List.of("21:00:00", "07:59:59")) {
+            hour(boundary);
+            deliver(up, upId);
+            assertThat(state(send(upId))).as("밤이라 미룸: %s", boundary).isEqualTo("PENDING");
+            assertVendorCalls(upId, 0);
+        }
         hour("12:00:00");
         priceDownBy(0);
         deliver(up, upId);
@@ -858,6 +970,7 @@ class WishlistAndAlertTest {
         return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(cipher.encrypt("UNSUB1|" + memberId + "|" + item + "|" + untilSecond));
     }
 
+     
     @Test
     @DisplayName("이메일 수신거부 : 여는 것(GET)만으로는 그대로. 끝난 링크, 고친 링크, 다른 항목은 400. 동시에 여러 번 눌러도 이력은 한 줄. 문자 동의와 찜의 켬 표시는 그대로이고, 예약된 광고는 멈추고 필수 안내는 나간다")
     void unsubscribeByLink() throws Exception {
@@ -892,13 +1005,18 @@ class WishlistAndAlertTest {
         priceDownBy(3000);
         drops.send();
         assertThat(priceSends(m)).as("거부한 뒤에는 만들지 않음").hasSize(1);
+        deliver(m, (Long) priceSends(m).getFirst().get("NOTIFICATION_SEND_ID"));
+        assertNoPriceVendorCalls(m);
 
         // 처리 결과 통지는 광고가 아니라 그대로 나간다
         long notice = jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND SEND_KEY_VAL = ?", Long.class, m.id(), "MBR_AD_CONSENT_RESULT:" + last.get("CONSENT_ID"));
         deliver(m, notice);
         assertThat(state(send(notice))).isEqualTo("ACCEPTED");
+        assertVendorCalls(notice, 1);
+        assertNoPriceVendorCalls(m);
     }
 
+     
     @Test
     @DisplayName("예약된 광고: 만든 뒤 광고 동의가 없어졌으면 종류와 상관없이 발송기가 업체를 부르기 전에 멈춘다")
     void reservedAdStops() throws Exception {
@@ -911,5 +1029,10 @@ class WishlistAndAlertTest {
         deliver(m, id);
         assertThat(send(id)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("SUPPRESS_REASON_CD", "AD_CONSENT_MISSING");
         assertThat(send(id).get("VENDOR_REQUEST_NO")).isNull();
+        assertVendorCalls(id, 0);
+        priceDownBy(2000);
+        drops.send();
+        assertThat(priceSends(m)).hasSize(1);
+        assertNoPriceVendorCalls(m);
     }
 }
