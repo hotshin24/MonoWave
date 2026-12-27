@@ -786,13 +786,24 @@ class AiMeeting {
         return t.length() < 5 || t.length() > 150 || !t.endsWith("?") || t.matches(".*[0-9].*") || !t.matches(".*[가-힣].*") ? null : t;
     }
 
+    /** 금액 칸의 값에 쉼표를 넣는다. 줄에는 칸의 이름이 없어, 쉼표 없는 10~19억이 전화번호로 읽혀 비용의 문이 종합을 막았다 (12-27 실제 회의6) */
+    static List<List<String>> readable(AiDefinition d, Table t, int rows) {
+        Set<String> won = d.units().entrySet().stream().filter(e -> "원".equals(e.getValue())).map(e -> d.labels().get(e.getKey())).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        return t.rows().stream().limit(rows).map(r -> {
+            List<String> out = new ArrayList<>(r);
+            for (int i = 0; i < out.size() && i < t.columns().size(); i++)
+                if (out.get(i) != null && won.contains(t.columns().get(i)) && out.get(i).matches("-?[0-9]{4,18}")) out.set(i, String.format("%,d", Long.parseLong(out.get(i))));
+            return out;
+        }).toList();
+    }
+
     private static Map<String, Object> told(Part p, int rows) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("agent", p.task().def().code());
         m.put("name", p.task().def().name());
         m.put("text", p.answer().text());
         m.put("checkPoints", p.answer().checkPoints());
-        if (rows > 0) m.put("tables", p.answer().tables().stream().map(t -> Map.of("title", t.title(), "columns", t.columns(), "rows", t.rows().stream().limit(rows).toList(), "rowsLeftOut", Math.max(0, t.rows().size() - rows))).toList());
+        if (rows > 0) m.put("tables", p.answer().tables().stream().map(t -> Map.of("title", t.title(), "columns", t.columns(), "rows", readable(p.task().def(), t, rows), "rowsLeftOut", Math.max(0, t.rows().size() - rows))).toList());
         return m;
     }
 

@@ -20,6 +20,16 @@ class AiMeetingPlanTest {
     }
 
     @Test
+    @DisplayName("총괄에게 주는 표의 금액 칸에만 쉼표를 넣는다. 건수, 날짜, 품번, 실행 번호는 그대로")
+    void amountsForChief() {
+        com.shop.ai.agent.AiDefinition d = new com.shop.ai.agent.AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").get("SALES_ANALYST");
+        String money = d.labels().get("netSales"), count = d.labels().get("orderCnt");
+        com.shop.ai.answer.AiAnswer.Table t = new com.shop.ai.answer.AiAnswer.Table("", java.util.List.of("일자", money, count), java.util.List.of(java.util.List.of("2026-12-18", "1840597360", "12955"), java.util.List.of("2026-12-19", "-12500", "0")));
+        assertThat(AiMeeting.readable(d, t, 5)).isEqualTo(java.util.List.of(java.util.List.of("2026-12-18", "1,840,597,360", "12955"), java.util.List.of("2026-12-19", "-12,500", "0")));
+        assertThat(AiMeeting.readable(d, t, 1)).hasSize(1);
+    }
+
+    @Test
     @DisplayName("HX-44 되물었는데 고르지 않은 다음 회차는 총괄이 전체라고 골라도 넓히지 않는다. 사람이 전체라고 말하면 넓힌다")
     void askedButNotChosen() {
         var asked = AiRunStore.JSON.readTree("{\"ask\":{\"question\":\"어느 요청을 볼까요?\",\"totalCnt\":2,\"requests\":[]},\"products\":[]}");
