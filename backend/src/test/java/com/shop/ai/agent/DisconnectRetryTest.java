@@ -133,8 +133,8 @@ class DisconnectRetryTest {
             model.clear();
             AiRunAllowance whole = new AiRunAllowance(m.caps());
             script(m, plan, null);
-            int reply = m.caps().requestOutputTokens();
-            AiRunLoop.Result p = run(m, whole.share(2, new AiRunAllowance.Keep(4, 30_000, 2L * reply)), "가격 요청을 결재하기 전에, 재고와 판매 순위를 함께 정리해 주세요.", new AiRunLoop.Recorder() {});
+            int reply = m.caps().requestOutputTokens(), planReply = 1_000, reportReply = 1_500;   // AiMeeting의 PLAN_REPLY, REPORT_REPLY
+            AiRunLoop.Result p = run(m, whole.share(2, new AiRunAllowance.Keep(4, 30_000, reportReply + (long) reply), planReply), "가격 요청을 결재하기 전에, 재고와 판매 순위를 함께 정리해 주세요.", new AiRunLoop.Recorder() {});
             CyclicBarrier together = new CyclicBarrier(4);
             List<Future<AiRunLoop.Result>> fs = new ArrayList<>();
             StringBuilder ups = new StringBuilder();
@@ -142,7 +142,7 @@ class DisconnectRetryTest {
                 for (int i = 0; i < 4; i++) {
                     AiDefinition d = all.get(kids.get(i));
                     script(d, bad == i || bad == 4 ? how : "ta", together);
-                    AiRunAllowance share = whole.share(3, new AiRunAllowance.Keep(1, 30_000, reply));
+                    AiRunAllowance share = whole.share(3, new AiRunAllowance.Keep(1, 30_000, reportReply));
                     fs.add(pool.submit(() -> run(d, share, "가격 요청을 결재하기 전에, 재고와 판매 순위를 함께 정리해 주세요.\n[맡은 부분] 재고와 순위를 알려 주세요.", new AiRunLoop.Recorder() {
                         @Override public void modelStarted(AiRunLoop.ModelStart x) { synchronized (ups) { ups.append(x.upper().usage().input()).append('/').append(x.upper().usage().output()).append(' '); } }
                     })));

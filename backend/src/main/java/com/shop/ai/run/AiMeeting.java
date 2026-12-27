@@ -63,6 +63,8 @@ class AiMeeting {
     private static final long REPORT_INPUT = 30_000;
     /** 뒤에 시작할 도우미 하나가 두 번 묻고 짧게 답하는 데 드는 답의 몫. 한 번 답의 상한으로 남기면 셋이 기다릴 때 실행의 합계를 넘어 앞의 도우미가 하나도 시작하지 못한다 */
     private static final long LATER_REPLY = 900;
+    /** 총괄의 한 번 답. 생각을 끄고 도구도 없어 짧다. 나누기는 이만큼만 잡고, 종합은 이만큼을 남겨 두되 남은 것이 많으면 더 쓴다 */
+    static final int PLAN_REPLY = 1_000, REPORT_REPLY = 1_500;
 
     /** 총괄에게 지금 어느 단계인지 알리는 말. 지시문(resources/ai)이 이 말로 두 단계를 나눈다 */
     static final String PLAN = "[단계: 나누기]\n", REPORT = "[단계: 모으기]\n";
@@ -154,7 +156,7 @@ class AiMeeting {
 
         // 1. 나누기
         Numbered own = new Numbered(store.recorder(runId, reads));
-        AiRunLoop.Result planned = loop.run(chief(def, PLAN_SCHEMA), allowance.share(2, new Keep(1 + CHILD_CALLS, REPORT_INPUT, 2L * reply)), me, PLAN + asking, canceled, own);
+        AiRunLoop.Result planned = loop.run(chief(def, PLAN_SCHEMA), allowance.share(2, new Keep(1 + CHILD_CALLS, REPORT_INPUT, REPORT_REPLY + (long) reply), PLAN_REPLY), me, PLAN + asking, canceled, own);
         if (planned.end() != End.SUCCEEDED) return new Outcome(planned.end(), planned.failure(), null);
         List<Task> tasks = tasks(planned.answer());
         if (tasks == null) return new Outcome(End.FAILED, Failure.BAD_REPLY, null);
@@ -287,7 +289,7 @@ class AiMeeting {
                 if (ready.isEmpty()) continue;
             }
             int left = turns.stream().skip(w + 1).mapToInt(List::size).sum();
-            Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, reply + LATER_REPLY * left);
+            Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, REPORT_REPLY + LATER_REPLY * left);
             long until = end - forReport - System.nanoTime();
             List<Part> before = List.copyOf(parts);
             List<Callable<Part>> work = ready.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, results(before.get(i).task(), before), focused, canceled)).toList();
