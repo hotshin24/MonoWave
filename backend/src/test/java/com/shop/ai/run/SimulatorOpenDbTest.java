@@ -130,9 +130,9 @@ class SimulatorOpenDbTest extends AiHostileBase {
         sent.getLast().messages().forEach(m -> m.results().stream().filter(x -> List.of("c1", "d3").contains(x.callId())).forEach(x -> results.add(x.json())));
         assertThat(results).hasSize(2);
         assertThat(one("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN '2026-11-08' AND '2026-12-05' AND PRODUCT_SALES_AMT > 0")).as("저장된 집계에는 이 기간의 매출이 없어, 아래 금액은 임시 테이블에서 온 것이다").isZero();
-        assertThat(results.getFirst()).contains("\"salesAmt\":" + one("SELECT PRODUCT_TOTAL_AMT FROM ORD_ORDER WHERE ORDER_ID = 1"));
-        assertThat(Pattern.compile("\"projectedSalesAmt\":\\d+").matcher(results.get(0)).results().map(x -> x.group()).toList()).isNotEmpty()
-                .isEqualTo(Pattern.compile("\"projectedSalesAmt\":\\d+").matcher(results.get(1)).results().map(x -> x.group()).toList());
+        assertThat(results.getFirst()).contains("\"salesAmt\":\"" + String.format("%,d", one("SELECT PRODUCT_TOTAL_AMT FROM ORD_ORDER WHERE ORDER_ID = 1")) + "\"");   // 천 이상은 쉼표를 넣은 글로 나간다
+        assertThat(Pattern.compile("\"projectedSalesAmt\":\"?[\\d,]*\\d").matcher(results.get(0)).results().map(x -> x.group()).toList()).isNotEmpty()
+                .isEqualTo(Pattern.compile("\"projectedSalesAmt\":\"?[\\d,]*\\d").matcher(results.get(1)).results().map(x -> x.group()).toList());
         for (String q : List.of("SELECT MEMBER_NM FROM MBR_MEMBER WHERE MEMBER_NM IS NOT NULL", "SELECT MEMBER_NO FROM MBR_MEMBER", "SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_NM IS NOT NULL", "SELECT LOGIN_ID FROM SYS_ADMIN_USER", "SELECT ORDER_NO FROM ORD_ORDER"))
             assertThat(jdbc.queryForList(q, String.class)).as(q).isNotEmpty().noneMatch(v -> v != null && v.length() > 1 && text.contains(v));
         TreeSet<String> keys = new TreeSet<>();
