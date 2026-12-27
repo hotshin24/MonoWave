@@ -27,7 +27,7 @@ public class EvidenceDocumentSanitizer {
 
     public byte[] sanitize(byte[] body) {
         if (body == null || body.length > PdfRenderer.MAX_BYTES || !PdfRenderer.isPdf(body) || !renderer.enabled()) throw invalid();
-        if (!TURNS.tryAcquire()) throw invalid();
+        if (!TURNS.tryAcquire()) throw busy();
         try {
             List<byte[]> rendered = renderer.render(body);
             if (rendered.isEmpty() || rendered.size() > PdfRenderer.MAX_PAGES) throw invalid();
@@ -42,7 +42,11 @@ public class EvidenceDocumentSanitizer {
             byte[] pdf = document(pages);
             if (pdf.length > PdfRenderer.MAX_BYTES) throw invalid();
             return pdf;
-        } catch (PdfRenderer.PdfException | PhotoException e) {
+        } catch (PdfRenderer.PdfException e) {
+            if (e.reason == PdfRenderer.Reason.BUSY) throw busy();
+            throw invalid();
+        } catch (PhotoException e) {
+            if (e.reason == PhotoException.Reason.BUSY) throw busy();
             throw invalid();
         } finally {
             TURNS.release();
@@ -88,5 +92,8 @@ public class EvidenceDocumentSanitizer {
     private static void text(ByteArrayOutputStream out, String value) { out.writeBytes(value.getBytes(StandardCharsets.US_ASCII)); }
     private static BusinessException invalid() {
         return new BusinessException(ErrorCode.INVALID_REQUEST, "증빙 문서를 안전하게 처리할 수 없습니다. 파일과 처리 서비스 상태를 확인해 주세요.");
+    }
+    private static BusinessException busy() {
+        return new BusinessException(ErrorCode.INVALID_REQUEST, "증빙 문서 처리 서비스를 일시적으로 사용할 수 없습니다. 잠시 뒤 다시 시도해 주세요.");
     }
 }
