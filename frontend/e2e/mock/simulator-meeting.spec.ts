@@ -1104,6 +1104,8 @@ for (const [name, o] of [
     await expect(row(2)).toHaveText(["-", "MW26FWKN101", "-", "-", "-", "-", "-"]);
     for (const w of ["종합 분석 미완료", "종합한 결과가 없습니다.", "종합하지 못함"]) await expect(page.getByText(w)).toHaveCount(0);
     if (name.startsWith("에이전트를")) await expect(page.getByText("앞 회차에서 조회한 값으로 답했습니다.")).toHaveCount(1);
+    const box = await page.getByRole("region", { name: "상품마다의 판매와 재고" }).evaluate((e) => [e.scrollWidth, e.clientWidth]);
+    expect(box[0], "재고 칸을 보려고 옆으로 밀지 않는다").toBeLessThanOrEqual(box[1]);
     await noOverflow(page);
     await shot(page, `회의실_나란히_${name.slice(0, 4)}`);
   });
