@@ -413,7 +413,7 @@ export function OrderDetailPage() {
               {data.shipmentRequests.map((r) => (
                 <tr key={String(r.SHIPMENT_REQUEST_ID)}>
                   <td className={table.nowrap}>
-                    {r.SHIPMENT_REQUEST_ID} ({dateTime(r.REQUESTED_AT)})
+                    {can(me, "DLV_SHIPMENT") ? <Link to={`/shipments/${r.SHIPMENT_REQUEST_ID}`}>{r.SHIPMENT_REQUEST_ID}</Link> : r.SHIPMENT_REQUEST_ID} ({dateTime(r.REQUESTED_AT)})
                   </td>
                   <td className={table.nowrap}>{label(SHIPMENT_REQUEST_STATUS, r.SHIPMENT_REQUEST_STATUS_CD)}</td>
                   <td>{r.WAREHOUSE_CD}</td>

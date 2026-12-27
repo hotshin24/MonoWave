@@ -21,8 +21,8 @@ import styles from "../../components/ui/Page.module.css";
 
 // 관리자 스타일 목록 (설계 관리자_상품_화면.pdf): 담당 브랜드 범위 안 스타일만 서버가 준다. 최신 등록 먼저.
 const COLUMNS: [string, number | null][] = [
-  ["품번", 120], ["상품명", 200], ["브랜드", 100], ["시즌", 64], ["분류", 170], ["단계", 84], ["심사", 90], ["판매", 84], ["컬러", 56],
-  ["담당 MD", 80], ["최초 공개", 96], ["등록일", null],
+  ["품번", 122], ["상품명", 146], ["브랜드", 96], ["시즌", 56], ["분류", 138], ["단계", 76], ["심사", 72], ["판매", 76], ["컬러", 56],
+  ["담당 MD", 74], ["최초 공개", 88], ["등록일", null],
 ];
 const NUMERIC = ["컬러"];
 
@@ -139,7 +139,7 @@ export function StyleListPage() {
                     <td>{s.STYLE_NM}</td>
                     <td>{s.BRAND_NM}</td>
                     <td>{s.SEASON_CD}</td>
-                    <td className={table.nowrap}>{s.CATEGORY_PATH_NM}</td>
+                    <td>{s.CATEGORY_PATH_NM}</td>
                     <td>{label(stages, s.STYLE_STAGE_CD)}</td>
                     <td>
                       <span className={s.REGISTRATION_STATUS_CD === "REVIEW_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>

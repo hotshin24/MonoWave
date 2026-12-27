@@ -8,6 +8,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
+import plain from "../../components/ui/Plain.module.css";
 
 type Usage = { id: number; rowVersion: number; status: string; channel: string; placement: string; imageUrl: string | null; actions: string[]; [key: string]: unknown };
 type Page = { items: Usage[]; totalCnt: number };
@@ -56,22 +57,22 @@ export function ExternalMediaPanel({ styleId, canWrite }: { styleId: number; can
   const input = (name: string, label: string, type = "text", required = false) => <label className={form.field} key={name}>{label}<input className={form.control} name={name} type={type} required={required} /></label>;
   const select = (name: keyof typeof choices, label: string) => <label className={form.field}>{label}<select className={form.control} name={name}>{choices[name].map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>;
   return <section className={styles.block} aria-label="외부 게시 사진"><h2>외부 게시 사진</h2>
-    {canWrite ? <button onClick={() => { setMode("create"); setError(""); }}>게시처 등록</button> : <p>쓰기 권한이 없어 조회만 할 수 있습니다.</p>}
-    <button onClick={() => { void list.refetch(); if (selected) void detail.refetch(); }}>게시 기록 새로고침</button>
+    {canWrite ? <button className={plain.button} onClick={() => { setMode("create"); setError(""); }}>게시처 등록</button> : <p>쓰기 권한이 없어 조회만 할 수 있습니다.</p>}
+    <button className={plain.button} onClick={() => { void list.refetch(); if (selected) void detail.refetch(); }}>게시 기록 새로고침</button>
     {notice && <p role="status">{notice}</p>}{error && <p role="alert" className={form.alert}>{error}</p>}
     {list.isPending && <p>불러오는 중…</p>}{list.isError && <p role="alert">{fail(list.error)}</p>}
     {list.data && <><div className={table.wrap}><table className={table.table}><thead><tr><th>번호</th><th>게시처</th><th>상태</th></tr></thead><tbody>
       {!list.data.items.length && <tr><td colSpan={3}>등록된 외부 게시 사진이 없습니다.</td></tr>}
-      {list.data.items.map(r => <tr key={r.id}><td><button onClick={() => { setSelected(r.id); setMode(null); setError(""); }}>게시 상세 #{r.id}</button></td><td>{r.channel} · {r.placement}</td><td>{statuses[r.status] ?? r.status}</td></tr>)}
+      {list.data.items.map(r => <tr key={r.id}><td><button className={plain.button} onClick={() => { setSelected(r.id); setMode(null); setError(""); }}>게시 상세 #{r.id}</button></td><td>{r.channel} · {r.placement}</td><td>{statuses[r.status] ?? r.status}</td></tr>)}
     </tbody></table></div><Pagination page={page} size={20} sizes={[20]} total={list.data.totalCnt} onPage={setPage} onSize={() => {}} /></>}
     {selected && <><h3>외부 게시 사진 상세 #{selected}</h3>{detail.isPending && <p>불러오는 중…</p>}{detail.isError && <p role="alert">{fail(detail.error)}</p>}
       {row && <><dl className={table.dl}>{Object.entries(row).filter(([k]) => !["actions", "imageUrl"].includes(k)).map(([k,v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{displayValue(k, v)}</dd></div>)}</dl>
-        {canWrite && [["POST", "post", "게시 기록"], ["REQUEST_TAKEDOWN", "takedown-request", "내림 요청"], ["CONFIRM_TAKEN_DOWN", "taken-down", "내림 확인"]].map(([a,m,l]) => row.actions.includes(a) && <button key={a} onClick={() => { setMode(m); setError(""); }}>{l}</button>)}
+        {canWrite && [["POST", "post", "게시 기록"], ["REQUEST_TAKEDOWN", "takedown-request", "내림 요청"], ["CONFIRM_TAKEN_DOWN", "taken-down", "내림 확인"]].map(([a,m,l]) => row.actions.includes(a) && <button className={plain.button} key={a} onClick={() => { setMode(m); setError(""); }}>{l}</button>)}
       </>}
     </>}
-    <Dialog open={mode !== null} title={mode === "create" ? "게시처 등록" : mode === "post" ? "게시 기록" : mode === "taken-down" ? "내림 확인" : "내림 요청"} onClose={() => { if (!busy) setMode(null); }} actions={<><button disabled={busy} onClick={() => setMode(null)}>취소</button><button form="external-media-form" disabled={busy} type="submit">저장</button></>}>
+    <Dialog open={mode !== null} title={mode === "create" ? "게시처 등록" : mode === "post" ? "게시 기록" : mode === "taken-down" ? "내림 확인" : "내림 요청"} onClose={() => { if (!busy) setMode(null); }} actions={<><button className={plain.button} disabled={busy} onClick={() => setMode(null)}>취소</button><button className={plain.button} form="external-media-form" disabled={busy} type="submit">저장</button></>}>
       <form id="external-media-form" onSubmit={submit} className={styles.dialogForm}>
-      {mode === "create" && <><label className={form.field}>사진 원천<select name="source"><option value="STYLE">상품 사진</option><option value="REVIEW">고객 후기 사진</option></select></label>{input("mediaId", "사진 번호", "number", true)}{select("purpose", "용도")}{select("channel", "게시처")}{select("placement", "게시 자리")}{input("rightsScope", "계약 이용 범위", "text", true)}{input("rightsStartAt", "계약 시작", "datetime-local", true)}{input("rightsEndAt", "계약 끝 (없으면 기한 없음)", "datetime-local")}{input("plannedStartAt", "게시 예정", "datetime-local", true)}{input("plannedEndAt", "내림 예정", "datetime-local")}{input("landingUrl", "연결 주소", "url")}{input("caption", "게시 문구")}</>}
+      {mode === "create" && <><label className={form.field}>사진 원천<select className={plain.control} name="source"><option value="STYLE">상품 사진</option><option value="REVIEW">고객 후기 사진</option></select></label>{input("mediaId", "사진 번호", "number", true)}{select("purpose", "용도")}{select("channel", "게시처")}{select("placement", "게시 자리")}{input("rightsScope", "계약 이용 범위", "text", true)}{input("rightsStartAt", "계약 시작", "datetime-local", true)}{input("rightsEndAt", "계약 끝 (없으면 기한 없음)", "datetime-local")}{input("plannedStartAt", "게시 예정", "datetime-local", true)}{input("plannedEndAt", "내림 예정", "datetime-local")}{input("landingUrl", "연결 주소", "url")}{input("caption", "게시 문구")}</>}
       {mode === "post" && <>{input("postedAt", "게시 시각", "datetime-local", true)}{input("postId", "게시물 번호")}{input("postUrl", "게시물 주소", "url")}</>}
       {(mode === "takedown-request" || mode === "taken-down") && select("reason", "내림 사유")}
       {mode === "taken-down" && <>{input("takenDownAt", "내린 시각", "datetime-local", true)}{input("evidence", "내림 확인 근거", "text", true)}</>}

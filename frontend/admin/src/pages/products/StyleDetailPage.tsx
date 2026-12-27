@@ -563,9 +563,11 @@ export function StyleDetailPage() {
           </dl>
           <p className={form.small}>가격은 가격 변경 요청으로만 바뀝니다. 예약·결재 대기 행은 아래 가격 행 표에 있습니다.</p>
           {can(me, "PRD_PRICE_CHANGE", "WRITE") && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && (
-            <Link to={`/products/price-changes/new?styleId=${s.STYLE_ID}`} className={styles.tool}>
-              가격 변경 요청
-            </Link>
+            <div className={styles.buttons}>
+              <Link to={`/products/price-changes/new?styleId=${s.STYLE_ID}`} className={styles.tool}>
+                가격 변경 요청
+              </Link>
+            </div>
           )}
         </section>
         <section className={styles.card} aria-labelledby="sec-status">

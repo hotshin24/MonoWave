@@ -1,0 +1,43 @@
+/* 작은 단추와 입력 칸을 한 이름으로 쓰는 공용 모양. 값은 Button·Form의 것을 그대로 씀 */
+.button {
+  composes: btn line small from "./Button.module.css";
+}
+
+/* composes한.btn보다 먼저 적용되게 태그를 함께 적음 */
+button.button {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  margin: 0 var(--sp05) var(--sp05) 0;
+  vertical-align: top;
+}
+
+/* 제목 줄에서 남은 폭을 채우지 않게 */
+button.button.button {
+  flex: 0 0 auto;
+}
+
+label + button.button {
+  margin-top: var(--sp10);
+}
+
+/* 표 안에서는 줄이 높아지지 않게 밑줄 글자로 */
+td button.button {
+  height: auto;
+  margin: 0;
+  padding: 0;
+  font-weight: 400;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline;
+  border: 0;
+}
+
+td button.button:hover:not(:disabled) {
+  color: var(--c-text-strong);
+  background: transparent;
+}
+
+.control {
+  composes: control from "./Form.module.css";
+}

@@ -11,6 +11,7 @@ import { SplitView } from "../../components/ui/SectionCard";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import plain from "../../components/ui/Plain.module.css";
 
 type Month = { monthlyClosingId: number; closingYm: string; monthlyClosingStatusCd: string; closedAt: string | null; closedLedgerRowCnt: number | null; closedLedgerNetQty: number | null; openExceptionCnt: number | null; closingNoteCn: string | null; preClosedAt: string | null; finalizedAt: string | null; finalizedByAdminUserId: number | null; closingRevisionCnt: number; closingRevisionReasonCn: string | null; closingRevisionRequestedByAdminUserId: number | null; closingRevisionApprovedByAdminUserId: number | null; snapshotRecalculatedAt: string | null };
 type Recon = { snapshotCompared: number; mismatches: { stockId: number; physicalQty: number; ledgerQty: number; startQty: number | null; endQty: number | null; monthDeltaQty: number }[]; negatives: number[] };
@@ -60,7 +61,7 @@ export function StockClosingPage() {
       <div className={table.wrap}><table className={table.table}><thead><tr><th>연월</th><th>상태</th><th>마감 시각</th><th>수정 횟수</th></tr></thead><tbody>
         {list.isPending && <tr><td colSpan={4}>불러오는 중…</td></tr>}{list.isError && <tr><td colSpan={4} role="alert">{failure(list.error)}</td></tr>}
         {list.data && !rows.length && <tr><td colSpan={4}>마감 대상 월이 없습니다.</td></tr>}
-        {rows.slice((page - 1) * size, page * size).map(m => <tr key={m.monthlyClosingId} aria-selected={m.closingYm === ym}><td><button onClick={() => choose(m)}>{m.closingYm}</button></td><td>{name(m.monthlyClosingStatusCd)}</td><td>{val(m.closedAt)}</td><td>{m.closingRevisionCnt}</td></tr>)}
+        {rows.slice((page - 1) * size, page * size).map(m => <tr key={m.monthlyClosingId} aria-selected={m.closingYm === ym}><td><button className={plain.button} onClick={() => choose(m)}>{m.closingYm}</button></td><td>{name(m.monthlyClosingStatusCd)}</td><td>{val(m.closedAt)}</td><td>{m.closingRevisionCnt}</td></tr>)}
       </tbody></table></div>
       <Pagination page={page} size={size} total={rows.length} onPage={setPage} onSize={v => { setSize(v); setPage(1); }} />
     </>} detail={!ym ? <p>목록에서 연월을 고르세요.</p> : !selected ? <p>해당 연월의 마감 기록을 불러오지 못했습니다.</p> : <>
@@ -82,7 +83,7 @@ export function StockClosingPage() {
         </tbody></table></div>
       </>}
     </>} />}
-    <Dialog title={open ? `${ym} ${actions[open]}` : "월 마감 처리"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button disabled={busy} onClick={() => setOpen(null)}>취소</button><button disabled={busy || !confirmed || ((open === "close" || open === "revision") && !reason.trim()) || (open === "revision" && (!/^\d+$/.test(requester) || Number(requester) === me?.adminUserId))} onClick={submit}>확인 처리</button></>}>
+    <Dialog title={open ? `${ym} ${actions[open]}` : "월 마감 처리"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button className={plain.button} disabled={busy} onClick={() => setOpen(null)}>취소</button><button className={plain.button} disabled={busy || !confirmed || ((open === "close" || open === "revision") && !reason.trim()) || (open === "revision" && (!/^\d+$/.test(requester) || Number(requester) === me?.adminUserId))} onClick={submit}>확인 처리</button></>}>
       <p>{ym}의 현재 상태: {selected ? name(selected.monthlyClosingStatusCd) : "-"}</p>
       {open === "finalize" && <p>같은 달 정산과 앞 달 재고의 확정, 스냅샷 재계산 조건을 확인한 뒤 결산을 확정합니다. 확정 뒤에는 월 마감을 수정할 수 없습니다.</p>}
       {open === "revision" && <label className={form.field}>다시 열기를 요청한 관리자 번호<input className={form.control} inputMode="numeric" value={requester} onChange={e => setRequester(e.target.value)} /><span>승인자 자신을 요청자로 적을 수 없습니다.</span></label>}

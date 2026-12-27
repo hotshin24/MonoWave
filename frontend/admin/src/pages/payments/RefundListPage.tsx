@@ -8,7 +8,7 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { fetchRefunds, REFUND_KEYS } from "../../lib/payments";
-import { date, daysAgo, num, shortDateTime } from "../../lib/format";
+import { conditionText, date, daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, PAYMENT_REFUND_REASON, REFUND_HOLD_REASON, REFUND_REQUEST_STATUS } from "../../config/codes";
 import { PaymentTabs } from "./PaymentTabs";
 import { Empty } from "./CancelTable";
@@ -91,7 +91,7 @@ export function RefundListPage() {
         <section aria-label="환불 요청 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>
-              목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+              목록 <b>{num(data.totalCnt)}</b>건 <span>{conditionText(data.condition)} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
             {can(me, "PAY_PAYMENT", "EXPORT") && <ExcelExportButton path="/api/admin/refund-requests/export" query={query} totalCnt={data.totalCnt} reason />}
           </div>

@@ -14,6 +14,7 @@ import { SplitView } from "../../components/ui/SectionCard";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import plain from "../../components/ui/Plain.module.css";
 
 type Merge = { accountMergeHistId: number; sourceMemberNo: string; targetMemberNo: string; mergeStatusCd: string; mergeReasonCn: string; requestedByAdminUserId: number; requestedByAdminNm: string; requestedAt: string; mergedAt: string | null; evidenceFileDeletedAt: string | null; externalCleanupStatusCd: string };
 type Detail = { merge: Merge; preview: { counts: Record<string, number>; sanctions: { sanctionId: number; type: string; status: string; startAt: string; endAt: string | null }[]; blockedReason: string | null; fingerprint: string } | null; canOpenEvidence: boolean; canApprove: boolean };
@@ -105,7 +106,7 @@ export function AccountMergePage() {
       <div className={table.wrap}><table className={table.table}><thead><tr><th>신청 번호</th><th>없어지는 계정</th><th>남는 계정</th><th>상태</th></tr></thead><tbody>
         {list.isPending && <tr><td colSpan={4}>불러오는 중…</td></tr>}{list.isError && <tr><td colSpan={4} role="alert">{failure(list.error)}</td></tr>}
         {list.data?.length === 0 && <tr><td colSpan={4}>신청이 없습니다.</td></tr>}
-        {list.data?.map(m => <tr key={m.accountMergeHistId} aria-selected={m.accountMergeHistId === id}><td><button onClick={() => { setHash(null); set("id", String(m.accountMergeHistId)); }}>{m.accountMergeHistId}</button></td><td>{m.sourceMemberNo}</td><td>{m.targetMemberNo}</td><td>{stateName(m.mergeStatusCd)}</td></tr>)}
+        {list.data?.map(m => <tr key={m.accountMergeHistId} aria-selected={m.accountMergeHistId === id}><td><button className={plain.button} onClick={() => { setHash(null); set("id", String(m.accountMergeHistId)); }}>{m.accountMergeHistId}</button></td><td>{m.sourceMemberNo}</td><td>{m.targetMemberNo}</td><td>{stateName(m.mergeStatusCd)}</td></tr>)}
       </tbody></table></div>
       <Pagination page={page} size={50} sizes={[50]} total={(page - 1) * 50 + (list.data?.length ?? 0) + (list.data?.length === 50 ? 1 : 0)} onPage={v => set("page", String(v))} onSize={() => {}} />
     </>} detail={!id ? <p>목록에서 신청을 고르세요.</p> : detail.isError ? <p role="alert">{failure(detail.error)}</p> : !d ? <p>불러오는 중…</p> : <>
@@ -121,13 +122,13 @@ export function AccountMergePage() {
       {d.merge.mergeStatusCd === "REQUESTED" && can(me, "MBR_REQUEST", "WRITE") && (d.merge.requestedByAdminUserId === me?.adminUserId || can(me, "MBR_REQUEST", "APPROVE")) && <button className={styles.toolSmall} onClick={() => show("cancel")}>신청 취소·거절</button>}
       {d.merge.mergeStatusCd === "REQUESTED" && d.merge.requestedByAdminUserId === me?.adminUserId && <p>신청한 관리자는 승인할 수 없습니다.</p>}
     </>} />}
-    <Dialog title={open === "new" ? "합치기 신청" : open === "approve" ? "합치기 승인" : "신청 취소·거절"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button onClick={() => setOpen(null)} disabled={busy}>취소</button><button onClick={submit} disabled={busy || !confirmed || (open === "new" ? !validNew : open === "cancel" ? !reason.trim() : !approval || approval.id !== id)}>확인 처리</button></>}>
+    <Dialog title={open === "new" ? "합치기 신청" : open === "approve" ? "합치기 승인" : "신청 취소·거절"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button className={plain.button} onClick={() => setOpen(null)} disabled={busy}>취소</button><button className={plain.button} onClick={submit} disabled={busy || !confirmed || (open === "new" ? !validNew : open === "cancel" ? !reason.trim() : !approval || approval.id !== id)}>확인 처리</button></>}>
       {open === "new" && <>
         <label className={form.field}>없어지는 회원번호<input className={form.control} value={source} onChange={e => setSource(e.target.value)} /></label>
         <label className={form.field}>남는 회원번호<input className={form.control} value={target} onChange={e => setTarget(e.target.value)} /></label>
         <SelectField label="본인 확인 방법" value={method} onChange={setMethod} empty="고르세요" list={[["CUSTOMER_SERVICE_DOCUMENT", "고객센터 서류 확인"], ["MEMBER_TRANSFER", "회원 이관 확인"]]} />
-        <label className={form.field}>남는 계정 본인 확인 시각<input type="datetime-local" value={verified} onChange={e => setVerified(e.target.value)} /></label>
-        <label className={form.field}>없어지는 계정 확인 시각<input type="datetime-local" value={sourceVerified} onChange={e => setSourceVerified(e.target.value)} /></label>
+        <label className={form.field}>남는 계정 본인 확인 시각<input className={plain.control} type="datetime-local" value={verified} onChange={e => setVerified(e.target.value)} /></label>
+        <label className={form.field}>없어지는 계정 확인 시각<input className={plain.control} type="datetime-local" value={sourceVerified} onChange={e => setSourceVerified(e.target.value)} /></label>
         <SelectField label="합치는 사유" value={reasonCd} onChange={setReasonCd} empty="고르세요" list={[["DUPLICATE_SIGNUP", "중복 가입"], ["MEMBER_TRANSFER", "회원 이관"], ["OTHER", "기타"]]} />
         <SelectField label="서류 종류" value={evidenceType} onChange={setEvidenceType} empty="고르세요" list={[["RESIDENT_REGISTRATION_ABSTRACT", "주민등록초본"], ["BASIC_CERTIFICATE", "기본증명서"], ["OTHER", "기타"]]} />
         <label className={form.field}>확인 서류 (PDF·JPG·PNG, 10MB 이하)<input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>

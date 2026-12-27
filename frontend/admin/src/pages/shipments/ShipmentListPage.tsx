@@ -10,7 +10,7 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { fetchShipments, fetchStallCounts, SHIPMENT_KEYS } from "../../lib/shipments";
-import { date, daysAgo, num, shortDateTime } from "../../lib/format";
+import { conditionText, date, daysAgo, num, shortDateTime } from "../../lib/format";
 import { DELIVERY_SERVICE_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_REQUEST_STATUS, WAREHOUSE } from "../../config/codes";
 import { ShipmentTabs } from "./ShipmentTabs";
 import table from "../../components/ui/Table.module.css";
@@ -149,7 +149,7 @@ export function ShipmentListPage() {
         <section aria-label="출고 요청 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>
-              목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+              목록 <b>{num(data.totalCnt)}</b>건 <span>{conditionText(data.condition)} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
             {can(me, "DLV_SHIPMENT", "WRITE") && (
               <Link className={styles.toolSmall} to="/shipments/non-order/new">

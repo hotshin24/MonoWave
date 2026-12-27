@@ -10,7 +10,7 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { fetchPayments, paymentEnvironmentName, PAYMENT_KEYS } from "../../lib/payments";
-import { daysAgo, num, shortDateTime } from "../../lib/format";
+import { conditionText, daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MANUAL_CHECK_REASON, PAYMENT_FAILURE_REASON, PAYMENT_METHOD, PAYMENT_PURPOSE, PAYMENT_STATUS, PAYMENT_DISPLAY_STATUS, PG } from "../../config/codes";
 import { PaymentTabs } from "./PaymentTabs";
 import table from "../../components/ui/Table.module.css";
@@ -20,8 +20,8 @@ import styles from "../../components/ui/Page.module.css";
 
 // 관리자 결제 목록 (설계 관리자_결제_화면.pdf 1쪽). 엑셀 다운로드(⑨)는 개인정보 다운로드 작업 때.
 const COLUMNS: [string, number | null][] = [
-  ["결제번호", 180], ["주문번호", 150], ["차수", 60], ["용도", 80], ["수단 / PG / 환경", 180], ["요청", 100], ["승인", 100], ["취소 누계", 100],
-  ["표시 상태", 110], ["승인 일시", 110], ["표시", null],
+  ["결제번호", 158], ["주문번호", 134], ["차수", 56], ["용도", 74], ["수단 / PG / 환경", 140], ["요청", 88], ["승인", 88], ["취소 누계", 88],
+  ["표시 상태", 80], ["승인 일시", 94], ["표시", null],
 ];
 const NUM_COLS = [2, 5, 6, 7];
 
@@ -117,7 +117,7 @@ export function PaymentListPage() {
         <section aria-label="결제 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>
-              목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+              목록 <b>{num(data.totalCnt)}</b>건 <span>{conditionText(data.condition)} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
             {can(me, "PAY_PAYMENT", "EXPORT") && <ExcelExportButton path="/api/admin/payments/export" query={query} totalCnt={data.totalCnt} reason />}
             {cols.changed && (

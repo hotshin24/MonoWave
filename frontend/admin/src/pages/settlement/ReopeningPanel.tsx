@@ -6,6 +6,7 @@ import { errorText } from "../../lib/errors";
 import { approveReopening, decideReopening, fetchReopening, requestReopening } from "../../lib/settlementReopening";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
+import plain from "../../components/ui/Plain.module.css";
 
 // 월 상세와 별도로 재사용. c는 fetchClosing의 최신 응답을 그대로 전달한다.
 export function ReopeningPanel({ ym, c }: { ym: string; c: { rowVer: number; settlementClosingStatusCd: string; handedOverAt?: string | null } }) {
@@ -44,7 +45,7 @@ export function ReopeningPanel({ ym, c }: { ym: string; c: { rowVer: number; set
   return <SectionCard title="월 마감 다시 열기">
     {q.isPending && <p role="status">요청 조회 중…</p>}
     {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
-    <button type="button" disabled={busy} onClick={() => { void q.refetch(); }}>요청 다시 조회</button>
+    <button className={plain.button} type="button" disabled={busy} onClick={() => { void q.refetch(); }}>요청 다시 조회</button>
     {available && r === null && <p>진행 중인 요청이 없습니다.</p>}
     {r && <dl className={table.dl}>
       <dt>요청 번호</dt><dd>{r.closingReopeningId}</dd><dt>요청자 번호</dt><dd>{r.requestedByAdminUserId}</dd>
@@ -55,12 +56,12 @@ export function ReopeningPanel({ ym, c }: { ym: string; c: { rowVer: number; set
     {r?.closingReopeningStatusCd === "APPROVED" && <p>승인된 요청입니다. 재가마감하면 진행 요청이 해제됩니다.</p>}
     {(requestable || (pending && ((own && write) || (!own && approve)))) && <>
       <label className={form.field}>요청·반려·거두기 사유 (필수, 334자 이하)<textarea value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} /></label>
-      {requestable && <button type="button" disabled={busy || !validReason} onClick={() => m.mutate("request")}>다시 열기 요청</button>}
-      {pending && own && write && <button type="button" disabled={busy || !validReason} onClick={() => m.mutate("withdraw")}>요청 거두기</button>}
+      {requestable && <button className={plain.button} type="button" disabled={busy || !validReason} onClick={() => m.mutate("request")}>다시 열기 요청</button>}
+      {pending && own && write && <button className={plain.button} type="button" disabled={busy || !validReason} onClick={() => m.mutate("withdraw")}>요청 거두기</button>}
       {pending && !own && approve && <>
         <label><input type="checkbox" checked={approveConfirmed} onChange={(e) => setApproveConfirmed(e.target.checked)} disabled={busy} />승인하면 월은 OPEN으로 돌아가며 전기 자료는 보존됩니다.</label>
-        <button type="button" disabled={busy || !approveConfirmed} onClick={() => m.mutate("approve")}>다시 열기 승인</button>
-        <button type="button" disabled={busy || !validReason} onClick={() => m.mutate("reject")}>반려</button>
+        <button className={plain.button} type="button" disabled={busy || !approveConfirmed} onClick={() => m.mutate("approve")}>다시 열기 승인</button>
+        <button className={plain.button} type="button" disabled={busy || !validReason} onClick={() => m.mutate("reject")}>반려</button>
       </>}
     </>}
     {notice && <p role="status">{notice}</p>}

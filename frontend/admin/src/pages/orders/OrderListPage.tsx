@@ -14,7 +14,7 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
 import { downloadOrders, fetchOrders, ORDER_DOWNLOAD_GROUPS, SEARCH_KEYS, type Row } from "../../lib/orders";
-import { daysAgo, num, shortDateTime } from "../../lib/format";
+import { conditionText, daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, ORDER_STATUS, SALES_CHANNEL } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
 import { SelectField } from "../../components/ui/DialogParts";
@@ -147,7 +147,7 @@ export function OrderListPage() {
         <section aria-label="주문 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>
-              목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+              목록 <b>{num(data.totalCnt)}</b>건 <span>{conditionText(data.condition)} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
             {canDownload && <button type="button" className={styles.toolSmall} onClick={() => { setDlDone(null); setDl(true); }}>개인정보 다운로드</button>}
             {cols.changed && (

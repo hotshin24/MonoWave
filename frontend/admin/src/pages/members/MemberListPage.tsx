@@ -13,7 +13,7 @@ import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { downloadMembers, fetchGrades, fetchManualGrades, fetchMembers, MEMBER_DOWNLOAD_GROUPS, MEMBER_KEYS } from "../../lib/members";
-import { daysAgo, num, shortDateTime } from "../../lib/format";
+import { conditionText, daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MEMBER_STATUS, MEMBER_TYPE } from "../../config/codes";
 import { MemberTabs } from "./MemberTabs";
 import table from "../../components/ui/Table.module.css";
@@ -23,7 +23,7 @@ import styles from "../../components/ui/Page.module.css";
 
 // 관리자 회원 목록 (설계 회원  1~8, 화면). 조회는 열람 사유가 있을 때만, 목록 BULK_VIEW 접속 기록.
 // 이름 부분 검색·등급·테스트 계정 빼기·가린 연락처는. 한 건 조건(회원번호·이메일·휴대폰)이면 기간 없이.
-const COLUMNS: [string, number | null][] = [["회원번호", 130], ["이름", 80], ["이메일", 190], ["휴대폰", 130], ["상태", 90], ["등급", 110], ["가입일", 110], ["최근 로그인", null]];
+const COLUMNS: [string, number | null][] = [["회원번호", 130], ["이름", 80], ["이메일", 230], ["휴대폰", 130], ["상태", 90], ["등급", 110], ["가입일", 110], ["최근 로그인", null]];
 
 function defaults(p: URLSearchParams) {
   if (["from", "to", "memberNo", "email", "phone"].some((k) => p.has(k))) return {};
@@ -99,7 +99,7 @@ export function MemberListPage() {
       {data && (
         <section aria-label="회원 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
-            <p className={styles.count}>회원 <b>{num(data.totalCnt)}</b>명 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span></p>
+            <p className={styles.count}>회원 <b>{num(data.totalCnt)}</b>명 <span>{conditionText(data.condition)} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span></p>
             {canDownload && <button type="button" className={styles.toolSmall} onClick={() => { setDlDone(null); setDl(true); }}>개인정보 다운로드</button>}
             {cols.changed && <button type="button" className={form.textLink} onClick={cols.resetAll}>열 너비 처음대로</button>}
           </div>

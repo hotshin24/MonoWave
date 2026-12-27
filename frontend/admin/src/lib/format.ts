@@ -61,3 +61,6 @@ export function money(n: unknown, currency?: string | null): string {
   const d = currency === "VND" || currency === "JPY" ? 0 : 2;
   return `${currency} ${n.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 }
+
+/** 서버가 접속 기록에 남기는 조회 조건 글("주문 목록, 주문 일시=…, 쪽=1/50")을 목록 위에 보일 말로 바꾼다 */
+export const conditionText = (v: string) => v.replace(/^[^,]* 목록(, |$)/, "").replace(/(, )?쪽=\d+\/\d+$/, "").replace(/=/g, " ").replace(/~/g, " ~ ");
