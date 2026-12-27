@@ -397,10 +397,10 @@ test("회의실: 오늘의 검사가 하나도 끝나지 않았으면 위반 0�
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
-  const kpi = page.getByRole("region", { name: "핵심 지표" }).getByRole("listitem").filter({ hasText: "위반이 나온 검사" });
+  const kpi = page.getByRole("region", { name: "핵심 지표" }).getByRole("listitem").filter({ hasText: "오늘의 검사" });
   await expect(kpi).toContainText("확인하지 못함");
   await expect(kpi).toContainText("검사 작업 8개 중 끝난 것 0개");
-  await expect(page.getByRole("main")).not.toContainText("위반이 나온 검사 0개");
+  await expect(page.getByRole("main")).not.toContainText("위반이 나온 검사");
   await noOverflow(page);
 });
 
@@ -1046,6 +1046,25 @@ for (const [name, synthesis] of [["한 줄을 읽지 못함", { findings: [{ tex
     if (synthesis !== SYNTHESIS) { await expect(card).toHaveCount(0); await expect(page.getByText("읽히는 줄")).toHaveCount(0); return; }
     expect((await card.boundingBox())!.y).toBeLessThan((await page.locator("#insight-h").boundingBox())!.y);
     await expect(card).toContainText("시스템 검증 에이전트: 조회 실패");   // 마치지 못한 에이전트를 숨기지 않는다
+  });
+}
+
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`회의실: 답이 끝나면 종합 결론이 화면 위에 보이고 묻는 칸에 가리지 않는다: ${w}px (W378)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
+    const wait = [part("SALES_ANALYST", "매출 분석", "RUNNING", { startedMs: 900 })], end = [part("SALES_ANALYST", "매출 분석", "SUCCEEDED", done("매출", "조회했습니다."))];
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: wait }, ok({ ...REPORT, meeting: { ...PLAIN, synthesis: SYNTHESIS } }, { children: end, missingParts: [] })]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    await expect(page.getByRole("button", { name: "새 회의" })).toBeDisabled();   // 도는 동안에도 이름은 그대로
+    const title = page.getByRole("heading", { name: "종합 결론" }), first = page.getByText(SYNTHESIS.findings[0].text).first();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(first).toBeInViewport({ ratio: 1 });
+    // 화면에 붙은 묻는 칸이 위에 덮이지 않았는지는 그 자리의 맨 위 요소로 본다
+    for (const x of [title, first]) await expect.poll(() => x.evaluate((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return !!t && (e === t || e.contains(t)); })).toBe(true);
+    await noOverflow(page);
   });
 }
 

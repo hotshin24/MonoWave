@@ -27,7 +27,7 @@ const TOOL_NAME: Record<string, string> = {
 export const TEXT = {
   title: "HACDS 운영 회의실",
   note: "전문 에이전트가 자료를 나누어 조회하고 하나의 보고서로 정리합니다. 조회만 하며 승인이나 재실행은 하지 않습니다.",
-  person: "회의 진행자", checkName: "위반이 나온 검사",
+  person: "회의 진행자", checkName: "위반이 나온 검사", checkToday: "오늘의 검사",
   agents: "전문 에이전트",
   assigning: "업무를 배정하고 있습니다",
   /** others: 다 읽고 끝난 것이 아닌 에이전트마다의 말. 실패를 "완료"에 넣지 않는다 (HX-32) */

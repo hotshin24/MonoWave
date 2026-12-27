@@ -95,7 +95,7 @@ class MeetingWordsTest {
         for (int n : List.of(0, 3)) assertThat(key(new Outcome("price_requests", null, Map.of("approval", "PENDING"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), n == 0 ? List.of() : List.of(row("requestNo", "PCR-20261226-001")), row(), row(), n, false)))
                 .isEqualTo(n == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 3건 있습니다.");
         assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 9, 7, 0, 2, "2026-12-26T09:00"))).isEqualTo("오늘의 검사 작업 9개 가운데 7개가 끝났고, 찾은 위반은 0건입니다. 확인하지 못한 검사가 2개 있습니다.");
-        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-26T09:00"))).as("하나도 돌지 않았으면 위반 0건이라고 하지 않는다").isEqualTo("오늘의 검사 작업 8개 가운데 끝난 것이 아직 없어, 위반이 있는지 알 수 없습니다.");
+        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 8, 0, 0, 0, "2026-12-27T19:55"))).as("끝난 검사가 없으면 0건이라고 하지 않는다").isEqualTo("오늘의 검사 작업 8개 가운데 끝난 것이 없어, 위반이 있는지 아직 확인하지 못했습니다.").doesNotContain("0건");
     }
 
     @Test

@@ -89,7 +89,7 @@ function Room({ agent }: { agent: AiAgent }) {
         <h1 className={page.title}>{TEXT.title}</h1>
         <div className={page.buttons}>
           {turn && c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
-          {turn && <button type="button" className={page.toolSmall} disabled={c.busy} aria-expanded={ending} onClick={() => setEnding(!ending)}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
+          {turn && <button type="button" className={page.toolSmall} disabled={c.busy} aria-expanded={ending} onClick={() => setEnding(!ending)}>새 회의</button>}
           <button type="button" className={page.toolSmall} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? TEXT.narrow : TEXT.wide}</button>
         </div>
       </div>
@@ -204,7 +204,8 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   const facts = useStyleFacts(first?.styleNo);
   const reads = new Map((l ?? []).map((c) => [c.agentCd, readOf(c, found)])), labels = new Map((l ?? []).flatMap((c) => { const x = readLabel(c, readOf(c, found), done); return x ? [[c.agentCd, x] as const] : []; }));
   useEffect(() => {
-    if (live && ok) top.current?.scrollIntoView({ block: "start" });
+    // 답이 끝나면 질문이 아니라 결론을 화면 위로: 에이전트 다섯 줄 아래라 묻는 칸에 가렸다
+    if (live && ok) (top.current?.querySelector("[data-result]") ?? top.current)?.scrollIntoView({ block: "start" });
   }, [live, ok]);
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
   const started = l.filter((c) => !isSkipped(c)), queued = started.filter(isQueued).length, over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;

@@ -33,6 +33,11 @@
   background: var(--c-paper);
 }
 
+/* 표 제목은 왼쪽: 가운데면 넓은 표에서 옆으로 밀려 잘린다 */
+.table caption {
+  text-align: left;
+}
+
 .table th,
 .table td {
   padding: var(--sp10);
