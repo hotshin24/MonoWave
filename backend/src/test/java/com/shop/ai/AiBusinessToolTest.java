@@ -264,7 +264,7 @@ class AiBusinessToolTest {
     @Test
     @DisplayName("가입: 날짜마다 채널을 더하고, 집계가 빠진 날이 있으면 알린다")
     void members() {
-        when(stats.members(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(List.of(Map.of("statDt", day("2026-12-03"), "joinCnt", 2L, "withdrawalConfirmedCnt", 0L),
+        when(stats.memberMovements(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(List.of(Map.of("statDt", day("2026-12-03"), "joinCnt", 2L, "withdrawalConfirmedCnt", 0L),
                 Map.of("statDt", day("2026-12-03"), "joinCnt", 3L, "withdrawalConfirmedCnt", 1L), Map.of("statDt", day("2026-12-05"), "joinCnt", 4L, "withdrawalConfirmedCnt", 0L)));
         Rows r = run(stat(500), "member_stat", "from", day("2026-12-03"));
         assertThat(r.rows()).containsExactly(row("date", "2026-12-03", "joinCnt", 5L, "withdrawnCnt", 1L), row("date", "2026-12-05", "joinCnt", 4L, "withdrawnCnt", 0L));
@@ -749,7 +749,7 @@ class AiBusinessToolTest {
     @Test
     @DisplayName("지시문이 말하는 도구는 모두 있고, 초안 칸의 이름과 글자 수가 답 검사와 같다")
     void promptsMatchTools() {
-        java.util.Set<String> names = new java.util.HashSet<>(java.util.Set.of("find_products", "search_docs", "read_doc", "give_up"));
+        java.util.Set<String> names = new java.util.HashSet<>(java.util.Set.of("find_products", "search_docs", "read_doc", "give_up", "data_checks"));
         for (List<AiTool> l : List.of(stat(500), new PriceTools(prices, styles, codes, CLOCK).all(), new StyleTools(styles, codes).all(), new SizeTools(products, codes).all(),
                 new com.shop.ai.agent.OperationsTools(null, null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null, null).all(), new com.shop.ai.agent.SimulationTools(null).all(), new AdReviewChecks(styles, products, prices, codes, CLOCK).asks(), AgentRules.styleFacts())) l.forEach(t -> names.add(t.name()));
         for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "AD_LABEL_ASK", "OPERATIONS_MEETING", "VIRTUAL_CUSTOMER"))

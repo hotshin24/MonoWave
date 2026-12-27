@@ -49,7 +49,7 @@ public class PriceTools {
         this.clock = clock;
     }
 
-    public List<AiTool> all() { return List.of(requests(), reviewed(), request(), stylePrices()); }
+    public List<AiTool> all() { return List.of(requests(), request(), stylePrices(), reviewed()); }
 
     private AiTool requests() {
         return ToolKit.tool("price_requests", "가격 변경 요청 목록. 최근 것부터. 철회한 요청은 빼고 준다", List.of(
