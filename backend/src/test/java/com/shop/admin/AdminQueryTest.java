@@ -530,6 +530,32 @@ class AdminQueryTest {
         }
     }
 
+    @Autowired com.shop.admin.query.AdminQueryMapper queries;
+
+    @Test
+    @DisplayName("출고와 주문 상세의 출고·운송장 조회: 번호를 먼저 정하고 찾아도 모든 요청과 주문에서 앞의 IN 조회와 같은 줄을 같은 차례로 준다")
+    void shipmentsOfRequest() {
+        String keys = "SELECT wi.SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID WHERE ri.SHIPMENT_REQUEST_ID ";
+        String waybills = "SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID IN (" + keys, shipments = "SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (SELECT SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID IN (" + keys;
+        int found = 0;
+        for (long id : jdbc.queryForList("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST", Long.class)) {
+            List<Long> s = jdbc.queryForList(shipments + "= ?)) ORDER BY SHIPMENT_ID", Long.class, id), w = jdbc.queryForList(waybills + "= ?) ORDER BY SHIPMENT_WAYBILL_ID", Long.class, id);
+            assertThat(ids(queries.findRequestShipments(id), "SHIPMENT_ID")).as("요청 " + id).isEqualTo(s);
+            assertThat(ids(queries.findRequestShipmentPii(id), "SHIPMENT_ID")).as("요청 " + id).isEqualTo(s);
+            assertThat(ids(queries.findRequestWaybills(id), "SHIPMENT_WAYBILL_ID")).as("요청 " + id).isEqualTo(w);
+            assertThat(ids(queries.findRequestWaybillItems(id), "SHIPMENT_WAYBILL_ID").stream().distinct().toList()).as("요청 " + id).isEqualTo(w);
+            found += s.size();
+        }
+        assertThat(found).as("견줄 출고가 있어야 한다").isPositive();
+        String of = "IN (SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?)";
+        for (long id : jdbc.queryForList("SELECT DISTINCT ORDER_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID IS NOT NULL", Long.class)) {
+            assertThat(ids(queries.findOrderShipments(id), "SHIPMENT_ID")).as("주문 " + id).isEqualTo(jdbc.queryForList(shipments + of + ")) ORDER BY SHIPMENT_ID", Long.class, id));
+            assertThat(ids(queries.findOrderWaybills(id), "SHIPMENT_WAYBILL_ID")).as("주문 " + id).isEqualTo(jdbc.queryForList(waybills + of + ") ORDER BY SHIPMENT_WAYBILL_ID", Long.class, id));
+        }
+    }
+
+    private static List<Long> ids(List<Map<String, Object>> rows, String col) { return rows.stream().map(r -> ((Number) r.get(col)).longValue()).toList(); }
+
     private long max(String col, String table) {
         return jdbc.queryForObject("SELECT COALESCE(MAX(" + col + "), 0) FROM " + table, Long.class);
     }
