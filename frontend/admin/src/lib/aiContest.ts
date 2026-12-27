@@ -45,8 +45,8 @@ export const seconds = (ms: number | null | undefined) => {
 };
 export function stuck(c: ContestCustomer): string {
   if (!c.started) return "-";
-  const s = c.steps.find((x) => x.error);
-  if (s) return `${s.stepNo}단계, ${s.path}${c.success === true ? " (다시 해서 지나감)" : ""}`;
-  const last = c.steps.at(-1);
-  return last && gaveUp(c) ? `${last.stepNo}단계, ${last.path} (여기서 포기)` : "없음";
+  // 끝난 곳을 먼저 말한다. 중간에 한 번 걸렸다 지나간 곳을 막힌 곳처럼 보이지 않게 (r59)
+  const last = c.steps.at(-1), s = c.steps.find((x) => x.error);
+  if (last && gaveUp(c)) return `${last.stepNo}단계, ${last.path} (여기서 포기)`;
+  return s ? `${s.stepNo}단계, ${s.path}${s.stepNo !== last?.stepNo ? " (다시 해서 지나감)" : ""}` : "없음";
 }
