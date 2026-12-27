@@ -133,6 +133,14 @@ export function childrenOf(r?: AiRun): Child[] | null {
   return [...by.values()];
 }
 
+/** 부른 차례대로 부름마다 하나. key: 에이전트의 자리에 선 것은 코드 그대로이고, 나머지 하나는 뒤에 "/other" */
+export type CallOf = { key: string; c: Child };
+export function callsOf(c: Child): CallOf[] {
+  const { other, ...own } = c, l: CallOf[] = [{ key: c.agentCd, c: own }];
+  if (other) l.push({ key: `${c.agentCd}/other`, c: other });
+  return l.sort((a, b) => (a.c.startedMs ?? Infinity) - (b.c.startedMs ?? Infinity) || 0);
+}
+
 /** 권한 없음과 사용할 수 없음은 시작하지 않은 것이라 실패가 아니다  */
 export const isSkipped = (c: Child) => c.status === "NOT_PERMITTED" || c.status === "NOT_AVAILABLE";
 /** 맡았으나 아직 시작하지 않은 것: 앞 에이전트의 결과나 자리를 기다린다. 멈춘 것이 아니다 */
