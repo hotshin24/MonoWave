@@ -89,7 +89,7 @@ final class PricePhrases implements AiPhrases {
         rates.removeIf(Objects::isNull);
         if (rates.isEmpty() && picked(picks, "COMPARE_RATES")) rates.add("요청을 다 읽지 못했거나 할인율이 없는 요청이 있어 견주지 못했습니다.");
         if (times.isEmpty() && picked(picks, "OVERLAP")) times.add("읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.");
-        if (picked(picks, "OVER_LIMIT") || read.size() > 1 && picked(picks, "APPROVAL_BASIS")) (picked(picks, "OVER_LIMIT") ? first : last).add(limits(read));
+        if (picked(picks, "OVER_LIMIT") || read.size() > 1 && picked(picks, "APPROVAL_BASIS")) (picked(picks, "OVER_LIMIT") ? first : last).add(limits(read) + left(read, evidence));
         (picked(picks, "COMPARE_RATES") ? first : last).addAll(rates);
         (picked(picks, "OVERLAP") ? first : last).addAll(times);
         return new Both(first.stream().distinct().toList(), last.stream().distinct().toList());
@@ -118,6 +118,15 @@ final class PricePhrases implements AiPhrases {
         String what = "읽은 요청 " + read.stream().map(o -> o.summary().get("requestNo")).distinct().count() + "건 가운데 상품에 허용된 할인 한도를 넘긴 ";
         if (!over.isEmpty()) return what + "것이 있습니다: " + some(over) + ".";
         return all ? what + "것은 없습니다: " + some(within) + "." : what + "것을 찾지 못했습니다. 다 읽지 못했거나 한도를 알 수 없는 줄이 있어, 없다는 뜻은 아닙니다.";
+    }
+
+    /** 목록에 더 있는데 일부만 하나씩 읽었으면 그것을 밝힌다: 읽은 것에 없다는 말이 전체의 답으로 읽히지 않게 */
+    private static String left(List<Outcome> read, Map<String, Outcome> evidence) {
+        List<Object> on = read.stream().map(o -> o.summary().get("requestNo")).toList();
+        return evidence.values().stream().filter(o -> is(o, "price_requests") || is(o, "price_requests_review")).findFirst().map(o -> {
+            long hit = o.rows().stream().map(r -> r.get("requestNo")).filter(on::contains).distinct().count();
+            return o.totalCnt() > hit ? " 목록의 " + o.totalCnt() + "건 가운데 " + hit + "건만 확인했습니다." : "";
+        }).orElse("");
     }
 
     private static String some(List<String> l) { return String.join(", ", l.subList(0, Math.min(LINES, l.size()))) + (l.size() > LINES ? " 외 " + (l.size() - LINES) + "개" : ""); }

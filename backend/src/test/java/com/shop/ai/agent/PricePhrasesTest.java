@@ -266,6 +266,8 @@ class PricePhrasesTest {
         String ask = "{\"item\":\"OVER_LIMIT\",\"ref\":\"r2\"}", what = "읽은 요청 2건 가운데 상품에 허용된 할인 한도를 넘긴 ";
         Outcome a = o.apply("PCR-005", List.of(r.apply(new BigDecimal("58.0"), 60))), b = o.apply("PCR-004", List.of(r.apply(new BigDecimal("55.0"), 60)));
         assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", b)))).startsWith(what + "것은 없습니다: PCR-005 " + A + " 58%(허용 한도 60%), PCR-004 " + A + " 55%(허용 한도 60%).\n").doesNotContain("답하지 못한 것");
+        assertThat(read(ask, new java.util.TreeMap<>(Map.of("r1", list(3, 58, 55), "r2", o.apply("PCR-001", a.rows()))))).as("목록의 셋 가운데 하나만 읽음").startsWith("읽은 요청 1건 가운데").contains(" 목록의 3건 가운데 1건만 확인했습니다.\n");
+        assertThat(read(ask, new java.util.TreeMap<>(Map.of("r1", list(1, 58), "r2", o.apply("PCR-001", a.rows()))))).doesNotContain("목록의");
         assertThat(read("{\"item\":\"APPROVAL_BASIS\",\"ref\":\"r2\"}", new java.util.TreeMap<>(Map.of("r2", a, "r3", b)))).startsWith("요청 PCR-005: ").contains(what + "것은 없습니다");
         assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", o.apply("PCR-004", List.of(r.apply(new BigDecimal("60.5"), 60), r.apply(null, null))))))).startsWith(what + "것이 있습니다: PCR-004 " + A + " 60.5%(허용 한도 60%).\n");
         assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", o.apply("PCR-004", List.of(r.apply(new BigDecimal("55"), null))))))).startsWith(what + "것을 찾지 못했습니다.").contains("없다는 뜻은 아닙니다");
