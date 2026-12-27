@@ -486,6 +486,85 @@ class MixedFaultDeliveryFeeTest {
 
     // ---------------------------------------------------------------- 배송비를 낸 주문
 
+    /**
+     * : 와 정책 결정표 3·4행에 따른 실제 MySQL 대사.
+     * 두 상품은 각각 359,000 - 등급 할인 7,180 = 351,820원, 처음 낸 배송비 3,000원.
+     * 결제 706,640원. 첫 불량 반품 351,820원, 마지막 결품·미수령 환불 354,820원.
+     * 모두 판매자 귀책으로 끝나면 환불 합계 706,640원, 상품·배송비 원장 잔액 모두 0원.
+     * 반환 원칙: 혼합 귀책 규칙 및 배송비 결정표.
+     * 상품 가격과 등급 할인은 기존 시험 자료이며, 기대 금액은 위 식으로 손계산했다.
+     */
+    @ParameterizedTest(name = "불량 반품 뒤 {0}")
+    @EnumSource(value = Kind.class, names = {"SHORT", "MISSING"})
+    @DisplayName("낸 배송비: 불량 반품 뒤 결품·구매확정 전 미수령이면 환불 전액과 원장 0원을 실제 MySQL로 대사")
+    void paidInitialFeeRefundLedgerAfterDefect(Kind lastReason) {
+        auditMonthCreated = jdbc.update("""
+                INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY)
+                SELECT '202612', 'SYSTEM', 'C41-040' WHERE NOT EXISTS
+                (SELECT 1 FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202612')
+                """) == 1;
+        assertThat(jdbc.queryForObject("SELECT SETTLEMENT_CLOSING_STATUS_CD FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202612'", String.class))
+                .as("시험 월은 열려 있어야 함").isEqualTo("OPEN");
+        Order o = order(true, 1, 1);
+        assertThat(o.items()).extracting(Item::pay).containsExactly(351820L, 351820L);
+        assertThat(o.paid()).as("상품 703,640원 + 낸 배송비 3,000원").isEqualTo(706640L);
+        assertThat(auditSum("ORD_ORDER", "BASE_DELIVERY_FEE_AMT", "ORDER_ID", o.id())).isEqualTo(3000L);
+        assertThat(auditSum("ORD_ORDER", "DELIVERY_FEE_DISCOUNT_AMT", "ORDER_ID", o.id())).isZero();
+        assertThat(auditSum("ORD_ORDER", "POINT_USED_AMT + DEPOSIT_USED_AMT", "ORDER_ID", o.id())).isZero();
+        Step defect = new Step(DEFECT, 0), last = new Step(lastReason, 1);
+        // 결품 예정 상품은 보내지 않고, 미수령 예정 상품은 배송 완료 이력이 있는 상태로 시작한다.
+        ship(o, List.of(defect, last));
+        recognizePaidInitialFee(o);
+        assertThat(paidInitialFeeBalance(o)).as("첫 배송 완료에 처음 낸 배송비를 인식").isEqualTo(3000L);
+        assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "NET_REVENUE_AMT", "ORDER_ID", o.id()))
+                .as("배송한 상품과 배송비만 매출").isEqualTo(lastReason == SHORT ? 354820L : 706640L);
+
+        act(o, defect);
+        settled(o, 351820L);
+        assertThat(refundCount(o)).isOne();
+        recognizePaidInitialFee(o);
+        assertThat(paidInitialFeeBalance(o)).as("다른 상품이 남은 첫 반품에서는 배송비를 유지").isEqualTo(3000L);
+        assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "NET_REVENUE_AMT", "ORDER_ID", o.id()))
+                .as("불량 반품 후 매출 잔액").isEqualTo(lastReason == SHORT ? 3000L : 354820L);
+        if (lastReason == MISSING) {
+            assertThat(jdbc.queryForObject("SELECT ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, o.items().get(1).id()))
+                    .as("미수령 확인 전은 배송 완료 상태").isEqualTo("DELIVERED");
+            assertThat(jdbc.queryForObject("SELECT PURCHASE_CONFIRMED_AT IS NULL FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Boolean.class, o.items().get(1).id()))
+                    .as("구매 확정 뒤 미수령과 구별").isTrue();
+        }
+        long before = refunded(o);
+        act(o, last);
+        assertThat(refunded(o) - before).as("마지막 상품 351,820원 + 처음 낸 배송비 3,000원").isEqualTo(354820L);
+        settled(o, 706640L);
+        assertThat(refundCount(o)).isEqualTo(2);
+        assertThat(auditSum("PAY_REFUND_REQUEST", "PAYMENT_REFUND_COMPLETED_AMT", "ORDER_ID", o.id())).isEqualTo(706640L);
+        assertThat(auditSum("PAY_PAYMENT_REFUND", "REFUND_AMT", "PAYMENT_ID", o.paymentId())).isEqualTo(706640L);
+        assertThat(jdbc.queryForObject("SELECT CANCELED_QTY FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Integer.class, o.items().get(1).id())).isOne();
+        recognizePaidInitialFee(o);
+        assertThat(revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> { throw new AssertionError(note); }))
+                .as("같은 원장 재실행에서 중복 반영 없음").isZero();
+        org.assertj.core.api.SoftAssertions.assertSoftly(soft -> {
+            soft.assertThat(paidInitialFeeBalance(o)).as("처음 낸 배송비 3,000원의 순매출 잔액").isZero();
+            soft.assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "NET_REVENUE_AMT", "ORDER_ID", o.id()))
+                    .as("환불 전액 완료 뒤 전체 매출 원장 잔액").isZero();
+            soft.assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "SUPPLY_REVENUE_AMT + VAT_AMT", "ORDER_ID", o.id()))
+                    .as("전액 환불 뒤 공급가액과 부가세 합").isZero();
+            soft.assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "VAT_AMT", "ORDER_ID", o.id()))
+                    .as("전액 환불 뒤 부가세 잔액").isZero();
+        });
+    }
+
+    private void recognizePaidInitialFee(Order o) {
+        revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> {
+            throw new AssertionError("C41-040 매출 대사 알림: " + note);
+        });
+    }
+
+    private long paidInitialFeeBalance(Order o) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(NET_REVENUE_AMT), 0) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = ? AND FEE_TYPE_CD = 'BASE'",
+                Long.class, o.id());
+    }
+
     static Stream<List<Step>> paidMixed() {
         List<List<Step>> out = new ArrayList<>();
         for (Kind k : List.of(SHORT, MISSING, DEFECT)) {
