@@ -159,6 +159,10 @@ class NotStartedDbTest {
     @DisplayName("스위치를 모두 켜도 사용 시작을 하지 않은 서비스는 모든 질문을 거절한다: 저장 0건, 업체로 나간 글 0건. 하나를 시작하면 그것만 열린다")
     void nothingBeforeStart() {
         AiSubject.Member me = new AiSubject.Member(1, jdbc.queryForObject("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL ORDER BY 1 DESC LIMIT 1", Long.class));
+        LocalDateTime now = LocalDateTime.of(2026, 12, 6, 12, 0);
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID = 1", now.minusDays(1));
+        jdbc.update("INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, SECOND_FACTOR_VERIFIED_AT, LOGIN_IP, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (1, UNHEX(SHA2(UUID(), 256)), ?, ?, ?, ?, '127.0.0.1', 'SYSTEM', 'ai-test')", now.minusHours(1), now.plusHours(8), now.minusMinutes(5), now.minusHours(1));
         AiSubject.Admin root = new AiSubject.Admin(1, jdbc.queryForObject("SELECT MAX(ADMIN_SESSION_ID) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = 1", Long.class));
         String style = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE FIRST_DISPLAYED_AT IS NOT NULL AND SALE_STATUS_CD='ON_SALE' ORDER BY STYLE_ID LIMIT 1", String.class);
         List<String> agents = new ArrayList<>(engine.definitions().keySet());
@@ -174,7 +178,7 @@ class NotStartedDbTest {
             assertThat(refusal(who, question(a, style))).as(a).isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         }
         assertThat(refused(() -> runs.askSize(me, SalesChannel.PC, "not-started-size", style, null, "Is this coat lined?"))).as("사이즈의 글").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
-        assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM SYS_AI_RUN WHERE CREATED_AT IS NOT NULL AND RUN_REQUEST_KEY_VAL LIKE 'not-started%')", Integer.class)).as("질문을 저장하지 않는다").isZero();
+        assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM SYS_AI_RUN WHERE CREATED_AT IS NOT NULL AND REQUEST_KEY_VAL LIKE 'not-started%')", Integer.class)).as("질문을 저장하지 않는다").isZero();
         assertThat(BODIES).as("업체로 나간 글").isEmpty();
 
         as(root, () -> {
