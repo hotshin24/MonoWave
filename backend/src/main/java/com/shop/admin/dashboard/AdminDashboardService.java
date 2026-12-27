@@ -260,7 +260,11 @@ public class AdminDashboardService {
             v[1] += lng(r.get("withdrawalConfirmedCnt"));
             v[2] += lng(r.get("dormantConvertedCnt"));
         }
-        Map<String, Object> counts = nums(mapper.memberCounts(c.dayStart(), c.now));
+        List<Map<String, Object>> population = mapper.memberPopulation();
+        Map<String, Object> counts = new LinkedHashMap<>();
+        for (String key : List.of("totalCnt", "withdrawalPendingCnt", "dormantCnt"))
+            counts.put(key, population.stream().mapToLong(r -> lng(r.get(key))).sum());
+        counts.put("loginCnt", mapper.memberLoginCount(c.dayStart(), c.now));
         long joinToday = byDay.getOrDefault(c.today(), new long[3])[0];
         long joinYesterday = byDay.getOrDefault(c.today().minusDays(1), new long[3])[0];
         long joinMonth = 0, withdrawnMonth = 0;
@@ -300,7 +304,8 @@ public class AdminDashboardService {
         // 등급 순서대로 [{gradeCd, gradeNm, cnt}] (등급 행에 없는 코드는 뒤에 코드 그대로)
         List<Map<String, Object>> gradeRows = new ArrayList<>();
         Map<String, Long> manual = new HashMap<>();
-        for (Map<String, Object> r : mapper.manualGrades()) manual.put(String.valueOf(r.get("gradeCd")), lng(r.get("cnt")));
+        for (Map<String, Object> r : population)
+            if (r.get("gradeCd") != null) manual.put(String.valueOf(r.get("gradeCd")), lng(r.get("manualCnt")));
         for (Map<String, Object> g : mapper.grades()) {
             Long cnt = grades.remove(String.valueOf(g.get("gradeCd")));
             if (cnt != null) gradeRows.add(new LinkedHashMap<>(Map.of("gradeCd", g.get("gradeCd"), "gradeNm", g.get("gradeNm"), "cnt", cnt,
@@ -462,8 +467,19 @@ public class AdminDashboardService {
             Map<String, Object> ranks = new LinkedHashMap<>();
             ranks.put("todayTop", mapper.todayTopSkus(c.dayStart(), c.now, 10).stream().map(AdminDashboardService::nums).toList());
             LocalDate yesterday = today.minusDays(1);
-            ranks.put("weekCancelQty", mapper.cancelReturnSkus(yesterday.minusDays(6), yesterday, false, RATE_MIN_QTY).stream().map(AdminDashboardService::nums).toList());
-            ranks.put("weekCancelRate", mapper.cancelReturnSkus(yesterday.minusDays(6), yesterday, true, RATE_MIN_QTY).stream().map(AdminDashboardService::nums).toList());
+            List<Map<String, Object>> cancelRanks = mapper.cancelReturnRanks(yesterday.minusDays(6), yesterday, RATE_MIN_QTY);
+            for (String kind : List.of("QTY", "RATE")) {
+                List<Map<String, Object>> ranked = cancelRanks.stream().filter(r -> kind.equals(r.get("rankKind"))).map(r -> {
+                    Map<String, Object> row = new LinkedHashMap<>(nums(r));
+                    row.remove("rankKind");
+                    return row;
+                }).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                Comparator<Map<String, Object>> qtyOrder = Comparator.comparingLong((Map<String, Object> r) -> lng(r.get("cancelReturnQty"))).reversed();
+                Comparator<Map<String, Object>> rateOrder = Comparator.comparing((Map<String, Object> r) -> (Number) r.get("cancelReturnRt"),
+                        Comparator.nullsLast(Comparator.comparingDouble(Number::doubleValue).reversed()));
+                ranked.sort(kind.equals("QTY") ? qtyOrder.thenComparing(rateOrder) : rateOrder.thenComparing(qtyOrder));
+                ranks.put(kind.equals("QTY") ? "weekCancelQty" : "weekCancelRate", ranked);
+            }
             ranks.put("weekCategory", stats.products(today.minusDays(6), today, "CATEGORY", 5));
             LocalDate lastMonth = today.withDayOfMonth(1).minusMonths(1);
             ranks.put("monthCategory", stats.products(lastMonth, lastMonth.with(TemporalAdjusters.lastDayOfMonth()), "CATEGORY", 5));
@@ -566,14 +582,13 @@ public class AdminDashboardService {
             out.put("utm", utm);
         }
 
-        Map<String, Object> f = nums(mapper.funnel(from.atStartOfDay(), c.now));
-        List<Long> secs = mapper.payMinutes(from.atStartOfDay(), c.now);
+        Map<String, Object> f = mapper.funnelWithMedian(from.atStartOfDay(), c.now);
         long created = lng(f.get("orderCreatedCnt")), paid = lng(f.get("paidCnt"));
         Map<String, Object> funnel = new LinkedHashMap<>();
         funnel.put("orderCreatedCnt", created);
         funnel.put("paidCnt", paid);
         funnel.put("paidRt", created == 0 ? 0.0 : Math.round(paid * 1000.0 / created) / 10.0);
-        funnel.put("medianPaySeconds", secs.isEmpty() ? null : secs.get(secs.size() / 2));
+        funnel.put("medianPaySeconds", f.get("medianPaySeconds"));
         out.put("funnel", funnel);
 
         Map<String, Object> b = nums(mapper.buyers(pFrom.atStartOfDay(), from.atStartOfDay(), c.now));

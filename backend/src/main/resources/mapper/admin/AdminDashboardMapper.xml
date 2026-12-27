@@ -210,6 +210,27 @@
 
     <!-- ============================================================ 3. 고객 -->
 
+    <!-- 회원 모집단과 수동 등급을 한 번 읽는다. 로그인은 상태 필터가 달라 별도 기간 조회한다. -->
+    <select id="memberPopulation" resultType="java.util.LinkedHashMap">
+        SELECT g.GRADE_CD AS gradeCd, SUM(p.totalCnt) AS totalCnt,
+               SUM(p.withdrawalPendingCnt) AS withdrawalPendingCnt, SUM(p.dormantCnt) AS dormantCnt,
+               SUM(CASE WHEN g.GRADE_ID IS NOT NULL THEN p.manualCnt ELSE 0 END) AS manualCnt
+          FROM (
+            SELECT GRADE_ID, COUNT(*) AS totalCnt,
+                   SUM(MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING') AS withdrawalPendingCnt,
+                   SUM(MEMBER_STATUS_CD = 'DORMANT') AS dormantCnt, SUM(MANUAL_GRADE_YN = 'Y') AS manualCnt
+              FROM MBR_MEMBER
+             WHERE TEST_ACCOUNT_YN = 'N' AND MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+             GROUP BY GRADE_ID
+          ) p LEFT JOIN MBR_GRADE g ON g.GRADE_ID = p.GRADE_ID
+         GROUP BY g.GRADE_CD
+    </select>
+
+    <select id="memberLoginCount" resultType="long">
+        SELECT COUNT(*) FROM MBR_MEMBER_DETAIL d JOIN MBR_MEMBER m ON m.MEMBER_ID = d.MEMBER_ID
+         WHERE d.LAST_LOGIN_AT &gt;= #{from} AND d.LAST_LOGIN_AT &lt; #{to} AND m.TEST_ACCOUNT_YN = 'N'
+    </select>
+
     <select id="memberCounts" resultType="java.util.LinkedHashMap">
         SELECT
           (SELECT COUNT(*) FROM MBR_MEMBER_DETAIL d JOIN MBR_MEMBER m ON m.MEMBER_ID = d.MEMBER_ID
@@ -414,6 +435,25 @@
          LIMIT 5
     </select>
 
+    <!-- 같은 일별 SKU 집계에서 두 순위의 상위 다섯 개를 고른다. GROUP BY CTE는 두 분기에서 재사용된다. -->
+    <select id="cancelReturnRanks" resultType="java.util.LinkedHashMap">
+        WITH grouped AS (
+            SELECT x.STYLE_ID AS styleId, st.STYLE_NM AS styleNm, sc.COLOR_DISPLAY_NM AS colorNm, sk.SIZE_CD AS sizeNm,
+                   SUM(x.ORDER_QTY) AS orderQty, SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY) AS cancelReturnQty,
+                   ROUND((SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY)) * 100.0 / NULLIF(SUM(x.ORDER_QTY), 0), 1) AS cancelReturnRt
+              FROM PRD_SKU_SALES_DAILY_STAT x
+              JOIN PRD_SKU sk ON sk.SKU_ID = x.SKU_ID
+              JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = x.STYLE_COLOR_ID
+              JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
+             WHERE x.SALES_DT BETWEEN #{fromDt} AND #{toDt}
+             GROUP BY x.SKU_ID, x.STYLE_ID, st.STYLE_NM, sc.COLOR_DISPLAY_NM, sk.SIZE_CD
+            HAVING cancelReturnQty &gt; 0
+        )
+        SELECT * FROM (SELECT 'QTY' AS rankKind, g.* FROM grouped g ORDER BY cancelReturnQty DESC, cancelReturnRt DESC LIMIT 5) qty
+        UNION ALL
+        SELECT * FROM (SELECT 'RATE' AS rankKind, g.* FROM grouped g WHERE orderQty &gt;= #{minQty} ORDER BY cancelReturnRt DESC, cancelReturnQty DESC LIMIT 5) rate
+    </select>
+
     <!-- ============================================================ 6. 애널리틱스 -->
 
     <!-- 가입 유입 출처별: 기간 안 가입 수, 그중 기간 안 결제한 회원 수 (출처 묶음은 통계 와 같음) -->
@@ -429,6 +469,27 @@
     </select>
 
     <!-- 주문 작성 수·결제 완료 수 [from, to) (주문 작성 일시 기준). 결제도 조회 끝 시각 전에 완료되어야 한다. -->
+    <!-- 기간 주문은 한 번 읽고 퍼널과 결제 소요 시간의 상위 중앙값을 계산한다.
+         기존 payMinutes처럼 시간의 모집단에는 테스트 주문도 포함한다. 퍼널만 테스트를 제외한다. -->
+    <select id="funnelWithMedian" resultType="java.util.LinkedHashMap">
+        WITH periodOrders AS (
+            SELECT o.ORDERED_AT, o.PAYMENT_COMPLETED_AT, <include refid="notTest"/> AS production
+              FROM ORD_ORDER o WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to}
+        ), paidTimes AS (
+            SELECT /*+ NO_MERGE(periodOrders) */ TIMESTAMPDIFF(SECOND, ORDERED_AT, PAYMENT_COMPLETED_AT) AS seconds,
+                   ROW_NUMBER() OVER (ORDER BY TIMESTAMPDIFF(SECOND, ORDERED_AT, PAYMENT_COMPLETED_AT)) AS rn,
+                   COUNT(*) OVER () AS n
+              FROM periodOrders WHERE PAYMENT_COMPLETED_AT IS NOT NULL AND PAYMENT_COMPLETED_AT &lt; #{to}
+        ), totals AS (
+            SELECT /*+ NO_MERGE(periodOrders) */ COUNT(CASE WHEN production THEN 1 END) AS orderCreatedCnt,
+                   SUM(production AND PAYMENT_COMPLETED_AT IS NOT NULL AND PAYMENT_COMPLETED_AT &lt; #{to}) AS paidCnt
+              FROM periodOrders
+        )
+        SELECT t.orderCreatedCnt, t.paidCnt,
+               (SELECT seconds FROM paidTimes WHERE rn = FLOOR(n / 2) + 1) AS medianPaySeconds
+          FROM totals t
+    </select>
+
     <select id="funnel" resultType="java.util.LinkedHashMap">
         SELECT COUNT(*) AS orderCreatedCnt, SUM(o.PAYMENT_COMPLETED_AT IS NOT NULL AND o.PAYMENT_COMPLETED_AT &lt; #{to}) AS paidCnt
           FROM ORD_ORDER o

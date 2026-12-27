@@ -31,6 +31,8 @@ public interface AdminDashboardMapper {
     List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("warehouseIds") List<Long> warehouseIds);
 
     // 3. 고객
+    List<Map<String, Object>> memberPopulation();
+    long memberLoginCount(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     long consentMemberTotal();
 
     Map<String, Object> memberCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
@@ -44,6 +46,9 @@ public interface AdminDashboardMapper {
     List<Map<String, Object>> consents(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     List<Map<String, Object>> templateTypes(@Param("now") LocalDateTime now, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     List<Map<String, Object>> recentFailures();
+
+    List<Map<String, Object>> cancelReturnRanks(@Param("fromDt") LocalDate fromDt, @Param("toDt") LocalDate toDt, @Param("minQty") int minQty);
+    Map<String, Object> funnelWithMedian(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     // 5. 통계
     List<Map<String, Object>> grades();
