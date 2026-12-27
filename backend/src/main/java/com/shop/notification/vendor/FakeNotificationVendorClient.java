@@ -57,11 +57,17 @@ public class FakeNotificationVendorClient implements NotificationVendorClient {
     @Override
     public Result inquire(long vendorId, String vendorRequestNo) {
         Request r = accepted.get(vendorRequestNo);
-        if (r == null) return null;
+        // 앞서 켰던 서버가 접수한 번호: 기억은 메모리에만 있어 사라졌지만, 진짜 업체라면 결과를 알려 준다. 모르겠다고 답하면 계약 문서가 교부되지 않아 그 주문을 출고할 수 없다
+        if (r == null) return fromEarlierRun(vendorRequestNo) ? new Result(true, now(), "0000", "성공", null) : null;
         Object next = take(r.recipient(), r.channelCd(), false);
         if (next instanceof Result res) return res;
         if (next == PENDING) return null;
         return new Result(true, now(), "0000", "성공", null);
+    }
+
+    /** 이 가짜 업체가 만든 모양(FAKE + 실행 구분 8자 + 순번 10자)이고 지금 실행의 것이 아닌 번호 */
+    private boolean fromEarlierRun(String no) {
+        return no.matches("FAKE[0-9A-Z]{8}\\d{10}") && !no.startsWith("FAKE" + run);
     }
 
     // ---------------------------------------------------------------- 테스트용
