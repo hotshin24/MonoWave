@@ -231,6 +231,10 @@ public class StatService {
     @Transactional
     public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) { return products(from, to, groupBy, limit, null); }
 
+    /** 상품 판매 집계가 반품을 세지 않은 가장 늦은 날. 모두 셌으면 null */
+    @Transactional(readOnly = true)
+    public LocalDate lastWithoutReturns(LocalDate from, LocalDate to) { return mapper.lastWithoutReturns(from, to); }
+
     /** 이름이나 경로로 찾은 관리 분류의 경로. 없는 분류면 빈 것 */
     @Transactional(readOnly = true)
     public List<String> categoryPaths(String name) { return mapper.categoryPaths(name); }

@@ -513,6 +513,14 @@ class AiBusinessToolTest {
         assertThat(order(down)).containsExactly("MW26FWCT004", "MW26FWCT001");
         assertThat(down.rows().getFirst()).containsEntry("salesAmt", 0L).containsEntry("salesAmtDiff", -8000L);
         assertThat(order(run(stat(500), "product_stat", "sortBy", "UP"))).containsExactly("MW26FWCT002", "MW26FWCT003");
+        // 반품을 세기 전의 집계가 들어 있으면 0개라고 하지 않고, 반품이 많은 순으로 세우지도 않는다
+        when(stats.lastWithoutReturns(any(), any())).thenReturn(day("2026-12-01"));
+        Rows blind = run(stat(500), "product_stat", "sortBy", "QTY");
+        assertThat(blind.rows().getFirst()).containsEntry("soldQty", 9L).containsEntry("returnedQty", null).containsEntry("netQty", null).containsEntry("returnedRt", null);
+        assertThat(blind.summary()).containsEntry("returnedQty", null);
+        assertThat(cond(blind).get("returnNote").toString()).contains("2026-12-01").contains("0개가 아니다");
+        assertThat(run(stat(500), "product_stat", "sortBy", "RETURN").rows()).isEmpty();
+        when(stats.lastWithoutReturns(any(), any())).thenReturn(null);
         // 앞 기간을 확인하지 못했으면 차례를 지어내지 않는다
         when(stats.unconfirmedProductDays(any(), any())).thenReturn(1);
         Rows unknown = run(stat(500), "product_stat", "sortBy", "DOWN");

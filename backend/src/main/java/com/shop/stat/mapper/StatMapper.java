@@ -72,6 +72,9 @@ public interface StatMapper {
                                           @Param("groupBy") String groupBy, @Param("limit") int limit,
                                           @Param("categoryPaths") List<String> categoryPaths);
 
+    /** 이 기간에서 반품을 세지 않은 가장 늦은 날. 모두 셌으면 null */
+    LocalDate lastWithoutReturns(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 이름이나 경로가 이 글과 같은 관리 분류의 경로. 없으면 빈 것 */
     List<String> categoryPaths(@Param("name") String name);
 

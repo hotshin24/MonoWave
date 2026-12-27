@@ -427,6 +427,8 @@ public class StatTools {
                     "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. netQty만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
             if (category != null) cond.put("category", category.strip());
             if (sort != null) cond.put("sortBy", SORTS.get(sort) + (moved ? " 순" : "이 많은 순"));
+            LocalDate blind = asked(() -> stats.lastWithoutReturns(p.from(), p.to()));
+            if (blind != null) cond.put("returnNote", "이 기간의 " + blind + "까지는 반품을 세기 전에 만든 집계라 반품 수량을 알 수 없다. 0개가 아니다." + ("RETURN".equals(sort) || "NET_QTY".equals(sort) ? " 그래서 반품을 쓰는 순서로는 세우지 못했다." : ""));
             StatService.Coverage covered = asked(() -> stats.productCoverage(p.from(), p.to()));
             coverage(cond, covered);
             Map<Object, Long> before = null, now = null;
@@ -466,7 +468,7 @@ public class StatTools {
                     case "RETURN" -> num(r.get("returnedQty"));
                     default -> num(r.get("canceledQty"));
                 };
-                list = raw.stream().filter(r -> by.applyAsLong(r) > 0).sorted(Comparator.comparingLong(by).reversed()).toList();
+                list = blind != null && (sort.equals("RETURN") || sort.equals("NET_QTY")) ? List.of() : raw.stream().filter(r -> by.applyAsLong(r) > 0).sorted(Comparator.comparingLong(by).reversed()).toList();
                 if (!whole) note(cond, "상품이 많아 판매 금액이 큰 " + all + "개 안에서만 골랐다.");
             }
             if (no != null) {
@@ -478,8 +480,8 @@ public class StatTools {
             List<Map<String, Object>> rows = list.stream().limit(c.number("limit", 10)).map(r -> {
                 long amt = num(r.get("orderAmt"));
                 Map<String, Object> m = row("rank", r.get("rank"), "name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", amt, "canceledQty", r.get("canceledQty"), "canceledAmt", r.get("canceledAmt"),
-                        "returnedQty", num(r.get("returnedQty")), "netQty", num(r.get("orderQty")) - num(r.get("canceledQty")) - num(r.get("returnedQty")));
-                if (sort != null || no != null) m.putAll(row("returnedRt", rate(num(r.get("returnedQty")), num(r.get("orderQty"))), "canceledRt", rate(num(r.get("canceledQty")), num(r.get("orderQty")))));
+                        "returnedQty", blind != null ? null : num(r.get("returnedQty")), "netQty", blind != null ? null : num(r.get("orderQty")) - num(r.get("canceledQty")) - num(r.get("returnedQty")));
+                if (sort != null || no != null) m.putAll(row("returnedRt", blind != null ? null : rate(num(r.get("returnedQty")), num(r.get("orderQty"))), "canceledRt", rate(num(r.get("canceledQty")), num(r.get("orderQty")))));
                 if (sort != null) m.remove("rank");   // 순위는 판매 금액의 순위라 다른 차례로 보인 줄에 붙이면 헷갈린다
                 if (g.equals("STYLE")) m.put("styleNo", r.get("keyCd"));
                 if (prev != null) {
@@ -490,7 +492,7 @@ public class StatTools {
                 return m;
             }).toList();
             Map<String, Object> sum = whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt"),
-                    "returnedQty", add(raw, "returnedQty"), "netQty", add(raw, "orderQty") - add(raw, "canceledQty") - add(raw, "returnedQty")) : row();
+                    "returnedQty", blind != null ? null : add(raw, "returnedQty"), "netQty", blind != null ? null : add(raw, "orderQty") - add(raw, "canceledQty") - add(raw, "returnedQty")) : row();
             if (movers != null) sum.put("movers", movers);
             return new Found(rows, found, sum, cond);
         });

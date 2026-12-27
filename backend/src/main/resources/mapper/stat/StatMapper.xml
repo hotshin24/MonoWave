@@ -162,6 +162,14 @@
          LIMIT #{limit}
     </select>
 
+    <!-- 이 기간에서 반품을 세지 않은 가장 늦은 날. 반품을 넣기 전에 만든 집계의 반품은 0이 아니라 모르는 값이다 (시즌 통계 SeasonStatMapper와 같은 규칙). 모두 셌으면 null -->
+    <select id="lastWithoutReturns" resultType="java.time.LocalDate">
+        SELECT x.SALES_DT FROM PRD_SKU_SALES_DAILY_STAT x
+         WHERE x.SALES_DT BETWEEN #{from} AND #{to}
+           AND x.CREATED_AT &lt; (SELECT MIN(installed_on) FROM flyway_schema_history WHERE success = 1 AND script LIKE '%\_\_stat\_missing\_refund.sql')
+         ORDER BY x.SALES_DT DESC LIMIT 1
+    </select>
+
     <!-- 이름이나 경로가 같은 관리 분류의 경로. 같은 이름이 여러 곳에 있으면 모두 -->
     <select id="categoryPaths" resultType="string">
         SELECT CATEGORY_PATH_KEY_VAL FROM PRD_CATEGORY WHERE CATEGORY_NM = #{name} OR CATEGORY_PATH_KEY_VAL = #{name} ORDER BY CATEGORY_PATH_KEY_VAL
