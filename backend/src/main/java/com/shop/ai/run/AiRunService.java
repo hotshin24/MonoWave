@@ -270,7 +270,7 @@ public class AiRunService {
     private AiImage photo(AiSubject subject, String key, String raw) {
         Long memberId = memberId(subject), adminId = adminId(subject);
         String who = memberId + "/" + adminId;
-        if (!reading.add(who)) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
+        if (!reading.add(who)) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.", "BUSY");
         try {
             if (mapper.findByRequestKey(memberId, adminId, key) == null) requireRoom(subject, memberId, adminId, LocalDateTime.now(clock).toLocalDate().atStartOfDay());
             return AiImage.of(raw);
@@ -282,9 +282,11 @@ public class AiRunService {
     }
 
     private void requireRoom(AiSubject subject, Long memberId, Long adminId, LocalDateTime today) {
-        if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
-        if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
-            throw limited(noticed(subject) ? props.limitNotice() : "오늘 쓸 수 있는 횟수를 모두 썼습니다.");
+        if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.", "BUSY");
+        boolean exempt = subject instanceof AiSubject.Member ? props.noDailyLimitMembers().contains(memberId)
+                : !props.noDailyLimitAdmins().isEmpty() && props.noDailyLimitAdmins().contains(mapper.findAdminLoginId(adminId));
+        if (!exempt && mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
+            throw limited(noticed(subject) ? props.limitNotice() : "오늘 쓸 수 있는 횟수를 모두 썼습니다.", "DAILY_LIMIT");
     }
 
     private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
@@ -721,6 +723,7 @@ public class AiRunService {
     static BusinessException invalid(String m) { return new BusinessException(ErrorCode.AI_INPUT_INVALID, m); }
 
     static BusinessException limited(String m) { return new BusinessException(ErrorCode.AI_LIMITED, m); }
+    private static BusinessException limited(String m, String reason) { return new BusinessException(ErrorCode.AI_LIMITED, m, Map.of("reason", reason)); }
 
     private boolean noticed(AiSubject s) { return s instanceof AiSubject.Admin && !text(props.limitNotice()).isBlank(); }
 

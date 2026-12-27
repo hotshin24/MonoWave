@@ -189,6 +189,18 @@ class DemoAiModelClientTest {
     }
 
     @Test
+    void voiceContinuesOldKoreanQuestions() {
+        for (String question : List.of("몇 개 담을까요?", "사이즈는 무엇으로 할까요?", "색은 무엇으로 할까요?")) {
+            String prompt = "[앞선 질문] 두 번째 상품\n[앞선 답] " + question
+                    + "\n[앞선 답에 보인 상품] 1) ABCD1234, 2) EFGH5678\n[지금 오늘]\nM 한 개";
+            Reply first = DemoVoiceShopping.call(voice(prompt), FakeAiModelClient.USAGE);
+            assertThat(first.calls()).singleElement().satisfies(c -> assertThat(c.args()).containsEntry("styleNo", "EFGH5678"));
+            var result = new ToolResult(first.calls().getFirst().id(), false, "{\"rows\":[{\"styleNo\":\"EFGH5678\",\"needs\":[],\"ready\":true}]}");
+            assertThat(DemoVoiceShopping.call(voice(prompt, Message.model(first), Message.tools(List.of(result))), FakeAiModelClient.USAGE).text()).contains("ADD_TO_BAG");
+        }
+    }
+
+    @Test
     void voiceContinuesSelectedQuestion() {
         for (String answer : List.of("", "몇 개 담을까요?")) {
             String prompt = "[앞선 질문] [고른 상품 테스트 상품 M]\n이거 담아 줘\n[앞선 답] " + answer

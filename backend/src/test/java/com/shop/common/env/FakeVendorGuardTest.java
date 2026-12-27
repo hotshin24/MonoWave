@@ -30,6 +30,16 @@ class FakeVendorGuardTest {
     }
 
     @Test
+    void dailyExemptionsAreOnlyForNonProduction() {
+        for (String key : List.of("shop.ai.no-daily-limit-members", "shop.ai.no-daily-limit-admins")) {
+            assertThat(FakeVendorGuard.problems(env("production").withProperty(key, "1"))).anyMatch(x -> x.contains(key));
+            assertThat(FakeVendorGuard.problems(env(null).withProperty(key + "[0]", "1"))).anyMatch(x -> x.contains(key));
+            for (String mode : List.of("local", "test", "demo"))
+                assertThat(FakeVendorGuard.problems(env(mode).withProperty(key, "1"))).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("실제 설정 파일로 띄우면: 환경 이름이 없거나 운영이면 가짜 업체 다섯을 모두 적고 시작을 거부한다")
     void applicationRefuses() {
         for (String environment : new String[] {"", "production"}) {

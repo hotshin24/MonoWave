@@ -46,6 +46,8 @@ public interface AiMapper {
     /** 주인이 아니면 null */
     Run findOwn(@Param("runNo") String runNo, @Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId);
 
+    String findAdminLoginId(@Param("adminUserId") long adminUserId);
+
     int countActive(@Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId);
 
     int countAcceptedSince(@Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId, @Param("since") LocalDateTime since);

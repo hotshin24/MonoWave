@@ -25,6 +25,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AiCatalogTest {
 
     @Test
+    void voiceUnitsKeepOriginalKoreanLabels() {
+        var all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
+        assertThat(all.get("VOICE_SHOPPING").units()).isEqualTo(all.get("PRODUCT_FINDER").units()).containsValue("원").containsValue("개");
+    }
+
+    @Test
     @DisplayName("규칙 설명표: 코드의 매일 검증 규칙이 하나도 빠짐없이 있고, 없어진 규칙이 남아 있지 않으며, 화면 코드가 맞다")
     void ruleGuide() {
         Map<String, BatchTools.Guide> guides = AiCatalog.guides();

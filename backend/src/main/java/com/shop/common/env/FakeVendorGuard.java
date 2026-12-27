@@ -48,6 +48,11 @@ class FakeVendorGuard implements BeanFactoryPostProcessor, EnvironmentAware {
             else if (production && (v.equalsIgnoreCase("fake") || v.equalsIgnoreCase("demo"))) why.add(name + " 업체가 가짜임 (" + key + ")");
         });
         if (production && env.getProperty("shop.ai.model.mode", "").trim().equalsIgnoreCase("FAKE")) why.add("AI 모델이 가짜임 (shop.ai.model.mode)");
+        if (production) for (String key : List.of("shop.ai.no-daily-limit-members", "shop.ai.no-daily-limit-admins")) {
+            List<String> values = org.springframework.boot.context.properties.bind.Binder.get(env)
+                    .bind(key, org.springframework.boot.context.properties.bind.Bindable.listOf(String.class)).orElse(List.of());
+            if (values.stream().anyMatch(v -> !v.isBlank())) why.add("운영에서 하루 횟수 예외를 둘 수 없음 (" + key + ")");
+        }
         return why;
     }
 }

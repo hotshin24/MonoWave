@@ -243,6 +243,14 @@ class BagToolsTest {
     }
 
     @Test
+    void englishCompletionClaimsStillRequireScreenConfirmation() {
+        for (String text : List.of("I have ordered it.", "Payment completed."))
+            assertThat(answer("{\"text\":\"" + text + "\",\"actions\":[]}").text()).isEqualTo("주문과 결제는 화면에서 직접 눌러 주세요.");
+        assertThat(answer("{\"text\":\"It has been added to your bag.\",\"actions\":[]}").text())
+                .isEqualTo("아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.");
+    }
+
+    @Test
     @DisplayName("고객의 말에서 수량, 차례, 부탁을 읽는다")
     void words() {
         for (String s : List.of("하나 담아 줘", "한 개만 담아줘", "1개 넣어 줘", "두 번째 거 하나 담아 줘", "add one please")) assertThat(new SpokenBag(s).qty()).as(s).isEqualTo(1);

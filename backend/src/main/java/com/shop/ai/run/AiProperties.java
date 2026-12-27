@@ -25,7 +25,15 @@ import java.time.LocalDateTime;
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled,
-                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen, @DefaultValue("true") boolean voiceServerText) {
+                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen, @DefaultValue("true") boolean voiceServerText,
+                           @DefaultValue java.util.List<Long> noDailyLimitMembers, @DefaultValue java.util.List<String> noDailyLimitAdmins) {
+
+    public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt,
+                        String customerOpen, boolean photoExternalEnabled, boolean finderServerText, java.util.List<String> hiddenChats,
+                        String limitNotice, boolean photoOpen, boolean voiceServerText) {
+        this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled,
+                finderServerText, hiddenChats, limitNotice, photoOpen, voiceServerText, java.util.List.of(), java.util.List.of());
+    }
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled,
                         boolean finderServerText, java.util.List<String> hiddenChats, String limitNotice, boolean photoOpen) {
@@ -33,7 +41,10 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     }
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
-    public AiProperties {}
+    public AiProperties {
+        noDailyLimitMembers = noDailyLimitMembers == null ? java.util.List.of() : java.util.List.copyOf(noDailyLimitMembers);
+        noDailyLimitAdmins = noDailyLimitAdmins == null ? java.util.List.of() : noDailyLimitAdmins.stream().map(String::strip).filter(x -> !x.isEmpty()).toList();
+    }
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled,
                         boolean finderServerText, java.util.List<String> hiddenChats, String limitNotice) {
@@ -57,7 +68,7 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     AiProperties closed(java.util.Set<String> known) {
         java.util.List<String> hide = model != null && model.mode() == AiModelSettings.Mode.FAKE && hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of()
                 : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !known.containsAll(hiddenChats) ? HIDDEN : java.util.List.<String>of()).stream()).distinct().toList();
-        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText);
+        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText, noDailyLimitMembers, noDailyLimitAdmins);
     }
 
     /** 글자 그대로 "true"일 때만 연다. 없거나, 비었거나, "yes"나 "TRUE "처럼 다르게 적으면 닫혀 있다 */

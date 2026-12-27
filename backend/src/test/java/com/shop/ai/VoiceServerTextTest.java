@@ -36,5 +36,13 @@ class VoiceServerTextTest {
         source.put("shop.ai.voice-server-text", "false");
         assertThat(binder.bind("shop.ai", com.shop.ai.run.AiProperties.class).get().voiceServerText()).isFalse();
     }
+    @Test void checkoutAndMissingInformationUseKorean() {
+        var a = AiAnswerReader.read("{\"text\":\"주문했어요\",\"actions\":[{\"type\":\"OPEN_CHECKOUT\"}]}", "주문할래", Map.of(), RULES);
+        assertThat(a.text()).isEqualTo("결제 화면을 열게요. 주문은 화면에서 직접 눌러 주세요.");
+        var result = com.shop.ai.answer.Executions.settle(a, "{}", Map.of(), List.of(new com.shop.ai.engine.AiRunLoop.Missed("choose_item", com.shop.ai.tool.AiToolGate.Denial.FAILED, false, "조회 실패")), RULES, false);
+        assertThat(result.text()).contains("자료를 조회하지 못해 답하지 못했습니다");
+        assertThat(result.execution().text()).isEqualTo("일부 자료를 조회하지 못했어요. 아직 담거나 주문한 것은 없어요. 담기는 화면에서 확인할 때 돼요.");
+        assertThat(result.execution().missed()).containsExactly("상품 자료 (조회 실패)");
+    }
 
 }

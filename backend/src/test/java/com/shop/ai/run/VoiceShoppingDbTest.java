@@ -42,6 +42,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 음성 쇼핑(#9)을 접수부터 답까지 실제 DB로: 찾기 → 고르기 → 담기 → 결제 화면. 모델은 가짜다. 담는 것은 화면이라 서버의 재고와 주문은 바뀌지 않아야 한다  */
 @SpringBootTest
@@ -151,6 +152,52 @@ class VoiceShoppingDbTest {
         Map<String, Object> r = runs.get(me, no);
         assertThat(r).as(said).containsEntry("status", "SUCCEEDED");
         return r;
+    }
+
+    @Test
+    void dailyLimitAndTestMemberThirtyFirstAdmission() {
+        String testFlag = jdbc.queryForObject("SELECT TEST_ACCOUNT_YN FROM MBR_MEMBER WHERE MEMBER_ID=1", String.class);
+        int publicDailyLimit = Integer.parseInt(jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='MEMBER_DAILY_RUN_LIMIT'", String.class));
+        for (int i = 0; i < publicDailyLimit; i++) say(null, "도와 줘", null, null, null, Map.of(), "{\"text\":\"Hello\",\"actions\":[]}");
+        Start next = new Start(AGENT, null, "도와 줘", new Context("VOICE_LIST", null));
+        assertThatThrownBy(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "normal-over-limit", next)))
+                .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> {
+                    assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.AI_LIMITED);
+                    assertThat(e.properties()).containsEntry("reason", "DAILY_LIMIT");
+                });
+        exemptCurrentMember();
+        say(null, "도와 줘", null, null, null, Map.of(), "{\"text\":\"Hello\",\"actions\":[]}");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE MEMBER_ID=1 AND CHILD_SN=0", Integer.class)).isEqualTo(publicDailyLimit + 1);
+        assertThat(jdbc.queryForObject("SELECT TEST_ACCOUNT_YN FROM MBR_MEMBER WHERE MEMBER_ID=1", String.class)).isEqualTo(testFlag);
+    }
+
+    @Test
+    void exemptMemberStillHasOneActiveQuestion() throws Exception {
+        exemptCurrentMember();
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        model.then(AGENT, request -> {
+            entered.countDown(); release.await();
+            return new AiModelClient.Reply("{\"text\":\"Hello\",\"actions\":[]}", List.of(), AiModelClient.Stop.END, FakeAiModelClient.USAGE, "fake", "fake");
+        });
+        Start question = new Start(AGENT, null, "도와 줘", new Context("VOICE_LIST", null));
+        try {
+            as(me, () -> runs.accept(me, SalesChannel.PC, "test-busy-1", question));
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "test-busy-2", question)))
+                    .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> {
+                        assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.AI_LIMITED);
+                        assertThat(e.properties()).containsEntry("reason", "BUSY");
+                    });
+        } finally { release.countDown(); }
+        waitUntil(() -> engine.load().runs() == 0);
+    }
+
+    private void exemptCurrentMember() {
+        AiProperties p = (AiProperties) ReflectionTestUtils.getField(runs, "props");
+        ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(),
+                p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), p.finderServerText(), p.hiddenChats(),
+                p.limitNotice(), p.photoOpen(), p.voiceServerText(), List.of(1L), List.of()));
     }
 
     private static JsonNode answer(Map<String, Object> run) { return AiRunStore.JSON.valueToTree(run.get("answer")); }

@@ -96,6 +96,10 @@
          WHERE r.RUN_NO = #{runNo} AND r.CHILD_SN = 0 AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>
     </select>
 
+    <select id="findAdminLoginId" resultType="string">
+        SELECT LOGIN_ID FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
     <select id="countActive" resultType="int">
         SELECT COUNT(*) FROM SYS_AI_RUN r WHERE <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose> AND r.CHILD_SN = 0 AND r.AI_BUDGET_TYPE_CD != 'TEST' AND r.AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </select>
