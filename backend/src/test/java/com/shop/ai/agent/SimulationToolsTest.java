@@ -108,6 +108,21 @@ class SimulationToolsTest {
     }
 
     @Test
+    @DisplayName("답 검사: 가정한 원가율과 계산한 값을 함께 쓴 문장은 남고, 결과에 없는 원가율이나 금액, 계산한 값을 실적처럼 쓴 문장은 남지 않는다")
+    void answer() {
+        SalesSimulation.Cost k = new SalesSimulation.Cost(35, 1_509_300, -167_700, new BigDecimal("44.4"));
+        when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 30)), 35)).thenReturn(view(new Base(2_580_000, 0, 0, 1_677_000L), List.of(
+                new Scenario(20, 30, new BigDecimal("2.6"), 2_683_200, 103_200, new BigDecimal("4.0"), 670_800, null, new BigDecimal("25.0"), true, k.afterAmt(), List.of(), null, List.of(), List.of(), new BigDecimal("2064000"), k))));
+        String asked = "MW26FWJK102를 20% 할인하고 주문이 30% 늘면? 원가율은 35%";
+        Rows r = run("simulate_product", call(asked, "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35));
+        com.shop.ai.tool.AiToolGate.Outcome o = new com.shop.ai.tool.AiToolGate.Outcome("simulate_product", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 24, 9, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false);
+        java.util.function.Function<String, String> read = t -> com.shop.ai.answer.AiAnswerReader.read("{\"text\":\"" + t + "\"}", asked, Map.of("r1", o), new com.shop.ai.answer.AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true)).text();
+        for (String t : List.of("원가율을 35%로 가정하면 원가를 뺀 금액은 1,509,300원입니다.", "원가를 뺀 금액이 그대로이려면 주문이 44.4% 늘어야 합니다.", "20% 할인하고 주문이 30% 늘어난다고 가정하면 상품 판매가 합계는 2,683,200원입니다."))
+            assertThat(read.apply(t)).isEqualTo(t);
+        for (String t : List.of("원가율을 38%로 가정하면 원가를 뺀 금액은 1,509,300원입니다.", "원가를 뺀 금액은 1,900,000원입니다.", "실제로 1,509,300원이 남았습니다.")) assertThat(read.apply(t)).isNotEqualTo(t);
+    }
+
+    @Test
     @DisplayName("분류로 묻기: 상품과 분류 가운데 하나만 받고, 분류의 할인은 할인율로만, 없는 분류는 줄 없이 그렇게 말한다")
     void category() {
         View v = new View(null, "아우터", FROM, TO, 28, LocalDateTime.of(2026, 12, 24, 9, 0), null, new Actual(2, 2_580_000, null, null, null, 50L, null), new Base(2_580_000, 0, 0, null), List.of(scenario(10, 20, 2_786_400, "11.1")), List.of(), List.of());
