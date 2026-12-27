@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { Loading } from "../../components/ui/Loading";
 import { AGENT_PLACE } from "../../config/aiMenu";
+import { linkFor } from "../../config/menu";
+import { can, useMe } from "../../lib/session";
 import { useAgentsQuery } from "../../lib/ai";
 import { errorText } from "../../lib/errors";
 import form from "../../components/ui/Form.module.css";
@@ -9,7 +11,7 @@ import table from "../../components/ui/Table.module.css";
 
 // AI 업무 도우미 안내 (AI): 내가 쓸 수 있는 도우미가 무슨 일을 하고 어느 화면에 있는지. 목록은 서버가 권한으로 정한다
 export function AiAgentsPage() {
-  const { data, error } = useAgentsQuery();
+  const { data, error } = useAgentsQuery(), { data: me } = useMe();
   return (
     <>
       <h1 className={styles.title}>AI 업무 도우미 안내</h1>
@@ -21,12 +23,12 @@ export function AiAgentsPage() {
             <thead><tr><th scope="col">도우미</th><th scope="col">하는 일</th><th scope="col">있는 곳</th></tr></thead>
             <tbody>
               {data.map((a) => {
-                const p = AGENT_PLACE[a.agentCd];
+                const p = AGENT_PLACE[a.agentCd], link = p?.to ? linkFor(p.to, (m) => can(me, m)) : null;
                 return (
                   <tr key={a.agentCd}>
                     <th scope="row">{a.agentNm}</th>
                     <td>{p?.does ?? "-"}</td>
-                    <td>{p?.to ? <Link to={p.to}>{p.where}</Link> : (p?.where ?? "-")}</td>
+                    <td>{link ? <Link to={link.to}>{link.name ?? p.where}</Link> : (p?.where ?? "-")}</td>
                   </tr>
                 );
               })}

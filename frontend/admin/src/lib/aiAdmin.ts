@@ -92,7 +92,7 @@ export const TEST_REJECT: CodeList = [["BUDGET", "남은 예산 부족"], ["CUST
 /** 날마다의 집계. runCnt = 성공 + 부분 성공 + 실패 + 취소 + 진행 중. openDt는 아직 집계 중인 날(기간에 오늘이 없으면 null)이고, 서버가 날마다 주는 counting에서 읽는다. 자정을 걸친 실행은 접수한 날에 들어가므로 activeCnt가 남은 지난 날의 수도 더 바뀔 수 있다 */
 export type DayCount = { runCnt: number; succeededCnt: number; partialCnt: number; failedCnt: number; canceledCnt: number; activeCnt: number; modelCallCnt: number; retryCnt: number; actualUsd: number; estimatedUsd: number; reservedUsd: number };
 export type Daily = { readAt: string; openDt: string | null; days: { dt: string; counting: boolean; real: DayCount; fake: DayCount }[]; total: { real: DayCount; fake: DayCount }; agents: ({ dt: string; fake: boolean; agentCd: string } & DayCount)[] };
-/** 서비스마다의 운영 상태. running은 새 요청을 받는가이고 보는 사람의 권한이나 하루 한도와 다르다. worksInMeeting은 회의에 참여하는 넷만 참·거짓, 나머지는 null */
+/** 서비스마다의 운영 상태. running은 새 요청을 받는가이고 보는 사람의 권한이나 하루 한도와 다르다. worksInMeeting은 회의에 참여하는 다섯만 참·거짓, 나머지는 null */
 export type ServiceState = { agentCd: string; use: "CUSTOMER" | "ADMIN" | "TEST"; running: boolean; reasons: string[]; worksInMeeting: boolean | null; fake: boolean | null; agentVer: number | null; useStartedAt: string | null };
 /** 독립 검증의 결과. 테스트 모델의 통과와 실제 AI의 통과는 다른 상태다 */
 export type VerifyState = "VERIFIED_TEST" | "VERIFIED_REAL" | "RECHECK" | "UNVERIFIED";

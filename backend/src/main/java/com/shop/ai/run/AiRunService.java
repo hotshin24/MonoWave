@@ -817,6 +817,7 @@ public class AiRunService {
             case "SUBJECT_REVOKED" -> "로그인이 끝났거나 권한이 바뀌어 멈췄습니다.";
             case "SERVER_STOPPED" -> "서버가 다시 시작되어 답을 끝내지 못했습니다.";
             case "SPEND_LIMIT" -> "지금은 AI 도우미를 쓸 수 없습니다.";
+            case "SERVICE_LIMIT" -> "지금은 이 도우미를 실제 AI로 더 쓸 수 없습니다. 다른 도우미는 그대로 쓸 수 있습니다.";
             default -> "답을 만들지 못했습니다. 다시 질문해 주세요.";
         };
     }

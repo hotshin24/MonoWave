@@ -24,5 +24,5 @@ export const AI_SERVICES: { title: string; items: AiService[] }[] = [
   ] },
   { title: "시험", items: [{ agentCd: "VIRTUAL_CUSTOMER", name: "가상 고객 시험단", icon: "people", place: "품질 검증", to: "/ai/test-runs", go: "결과 보기" }] },
 ];
-/** 회의에서 함께 일하는 차례. 이름, 색, 맡은 자료는 회의실의 것(config/meetingText)을 그대로 쓴다 */
-export const MEETING_AGENTS = ["OPERATIONS_MEETING", "PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"];
+/** 회의에서 함께 일하는 차례 (서버의 AiMeeting.MEMBERS와 총괄). 회의실, 통합 대시보드, 서비스 목록이 이 하나를 쓴다. 이름, 색, 맡은 자료는 회의실의 것(config/meetingText)을 그대로 쓴다 */
+export const MEETING_AGENTS = ["OPERATIONS_MEETING", "PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "BUSINESS_SIMULATOR", "DAILY_CHECK_EXPLAINER"];

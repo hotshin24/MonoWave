@@ -3,13 +3,14 @@ import { Link } from "react-router";
 import { ServiceIcon } from "../../../components/ai/ServiceIcon";
 import { Loading } from "../../../components/ui/Loading";
 import { StaleNote } from "../../../components/ui/Panel";
+import { linkFor } from "../../../config/menu";
 import { AI_SERVICES, MEETING_AGENTS, type AiService } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
 import { fetchAiUsage, fetchServices, fetchVerifications, STOP_REASON, type ServiceState, type Verification, type VerifyState } from "../../../lib/aiAdmin";
 import { daysAgo, num } from "../../../lib/format";
 import { canOps, clock, fetchOpsAi } from "../../../lib/opsCenter";
-import { useMe } from "../../../lib/session";
+import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import styles from "./Services.module.css";
@@ -74,7 +75,7 @@ export function ServicesPage() {
 }
 
 function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; spent: boolean; meeting: boolean }) {
-  const inMeeting = MEETING_AGENTS.includes(s.agentCd) && s.agentCd !== AGENT.MEETING, enter = s.agentCd === AGENT.MEETING;
+  const inMeeting = MEETING_AGENTS.includes(s.agentCd) && s.agentCd !== AGENT.MEETING, enter = s.agentCd === AGENT.MEETING, { data: me } = useMe(), link = s.to ? linkFor(s.to, (m) => can(me, m)) : null;
   const done = v?.state.startsWith("VERIFIED"), paused = !!st && !st.running && done;   // 중지된 서비스는 "검증 완료"로 적지 않는다 (사용 중인 것으로 읽힌다)
   const [mark, text] = !v ? ["?", "확인 불가"] : paused ? ["–", "검증 기록 있음 (중지 상태)"] : VERIFY[v.state];
   return (
@@ -100,7 +101,7 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
       {v && (v.state !== "UNVERIFIED" || v.result || v.unverifiedItems.length > 0 || v.limits.length > 0) && <Detail v={v} />}
       <footer>
         <Link to={`/ai/runs?agentCd=${s.agentCd}`}>실행 이력{cnt == null ? "" : ` ${num(cnt)}건`}</Link>
-        {s.to && (!enter || meeting) && <Link to={s.to} aria-label={`${s.name} ${s.go ?? "서비스 바로가기"}`}>{s.go ?? "서비스 바로가기"} ›</Link>}
+        {link && (!enter || meeting) && <Link to={link.to} aria-label={`${s.name} ${s.go ?? "서비스 바로가기"}`}>{s.go ?? "서비스 바로가기"} ›</Link>}
       </footer>
     </li>
   );

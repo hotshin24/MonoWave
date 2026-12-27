@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { AnswerTables, Execution, FAKE } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
+import { MEETING_AGENTS } from "../../../config/aiCenter";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
@@ -28,7 +29,7 @@ import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
 
 // 운영 회의실 (켜기-회의 A, 회의실-화면 A). 도우미 목록에 회의실이 있는 사람에게만 열린다. 읽기만 하고 처리 단추는 두지 않는다.
-const AGENTS = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "BUSINESS_SIMULATOR", "DAILY_CHECK_EXPLAINER"];
+const AGENTS = MEETING_AGENTS.filter((cd) => cd !== AGENT.MEETING);
 const NONE = new Map<string, never>(), NO_CLOCK: Clock = { lanes: [], elapsed: 0, ops: undefined, allowed: false };
 const START: [string, number][] = [["아침 회의", 0], ["지난주 매출 회의", 1], ["가격 결재 전 회의", 2]];   // 서버의 예시 질문 차례
 

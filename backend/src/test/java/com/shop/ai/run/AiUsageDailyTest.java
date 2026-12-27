@@ -205,6 +205,18 @@ class AiUsageDailyTest {
     }
 
     @Test
+    @DisplayName("비용의 문이 이 서비스만 막은 실패(423)는 업체 오류와 나누어 센다: 도우미가 막혀도 회의의 까닭이고, 다른 업체 오류는 그대로다")
+    void serviceLimitIsNotVendorError() {
+        LocalDateTime at = TODAY.atTime(11, 0);
+        long own = run(at, real, "FAILED"), chief = run(at.plusMinutes(1), real, "FAILED"), other = run(at.plusMinutes(2), real, "FAILED");
+        long child = run(at.plusMinutes(1), real, "FAILED", "ADMIN", "0", chief, 1);
+        for (long[] x : new long[][] {{failed(own, 1, 1, at, "0.001", null), 423}, {failed(child, 1, 1, at, "0.001", null), 423}, {failed(other, 1, 1, at, "0.001", null), 500}})
+            jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = ? WHERE AI_MODEL_CALL_ID = ?", x[1] + "", x[0]);
+        assertThat((List<Map<String, Object>>) usage.usage(TODAY, TODAY).get("failures")).extracting(f -> f.get("code") + " " + f.get("cnt")).containsExactly("SERVICE_LIMIT 2", "MODEL_ERROR 1");
+        assertThat((List<Map<String, Object>>) usage.runs(TODAY, TODAY, null, null, 1, 50).get("items")).extracting(r -> String.valueOf(((Map<?, ?>) r.get("failure")).get("code"))).containsExactly("MODEL_ERROR", "SERVICE_LIMIT", "SERVICE_LIMIT");
+    }
+
+    @Test
     @DisplayName("조회시각까지 접수는 포함: 바로 뒤만 사용량·오늘 예산·일별·목록에서 제외")
     void queryTimeExcludesFutureRunsEverywhere() {
         LocalDateTime cutoff = TODAY.atTime(15, 0);
