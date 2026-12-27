@@ -18,12 +18,16 @@ public final class SalesParts {
             "cancelPart", new String[]{"취소·환불이 줄어", "취소·환불이 늘어"});
     private static final List<String> KEYS = List.of("orderPart", "perOrderPart", "cancelPart");
 
+    /** 없으면 "주문 수가 늘어"가 원인의 답으로 읽힌다 */
+    static final String NOT_WHY = "계산으로 나눈 것이고, 그렇게 된 까닭은 이 자료에 없습니다.";
+
     private SalesParts() {}
 
     /** @return 몫을 적은 문장. 견주지 않았거나 몫의 합이 차이와 다르면 null */
     public static String line(Outcome o) {
         Map<String, Object> s = o.summary();
         if (!o.ok() || !o.tool().equals("sales_stat") || !(s.get("netSalesDiff") instanceof Number) || KEYS.stream().anyMatch(k -> !(s.get(k) instanceof Number))) return null;
+        if (o.conditions().get(com.shop.stat.DataBreaks.CONDITION) != null) return null;   // 자료를 만든 방법이 달라 생긴 차이는 나누어 풀지 않는다
         long diff = Ko.num(s.get("netSalesDiff"));
         if (diff == 0 || KEYS.stream().mapToLong(k -> Ko.num(s.get(k))).sum() != diff) return null;
         List<String> l = new ArrayList<>();
@@ -31,7 +35,7 @@ public final class SalesParts {
             long n = Ko.num(s.get(k));
             if (n != 0) l.add(WORDS.get(k)[n > 0 ? 0 : 1] + " " + (n > 0 ? "+" : "-") + Ko.won(Math.abs(n)));
         }
-        return "순매출의 차이를 나누면 " + String.join(", ", l) + "입니다.";
+        return "순매출의 차이를 나누면 " + String.join(", ", l) + "입니다. " + NOT_WHY;
     }
 
     /** 글이 순매출의 차이를 말했는데 그 몫을 다 적지 않았으면 붙인다 */

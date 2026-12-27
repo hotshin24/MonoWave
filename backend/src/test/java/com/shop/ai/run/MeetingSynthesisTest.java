@@ -46,11 +46,14 @@ class MeetingSynthesisTest {
     void whySalesMoved() {
         List<Outcome> read = List.of(new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(Map.of("segment", "등급 할인", "discount", 5L)),
                 Map.of("netSales", 64_000L, "netSalesDiff", 15_000L, "orderPart", 17_400L, "perOrderPart", 900L, "cancelPart", -3_300L), Map.of("from", "2026-11-01", "to", "2026-11-30", "groupBy", "할인 종류"), 1, false));
-        String line = "순매출의 차이를 나누면 주문 수가 늘어 +17,400원, 주문당 결제 금액이 커져 +900원, 취소·환불이 늘어 -3,300원입니다.";
+        String line = "순매출의 차이를 나누면 주문 수가 늘어 +17,400원, 주문당 결제 금액이 커져 +900원, 취소·환불이 늘어 -3,300원입니다. 계산으로 나눈 것이고, 그렇게 된 까닭은 이 자료에 없습니다.";
         java.util.function.Function<List<String>, List<String>> said = t -> com.shop.ai.answer.SalesParts.add(new AiAnswer.Synthesis(t.stream().map(x -> new AiAnswer.Finding(x, List.of(S))).toList(), List.of()), read).findings().stream().map(AiAnswer.Finding::text).toList();
         assertThat(said.apply(List.of("11월 순매출은 15,000원 늘었습니다.", "1위는 코트입니다."))).containsExactly("11월 순매출은 15,000원 늘었습니다. " + line, "1위는 코트입니다.");
         for (List<String> t : List.of(List.of("15,000원 늘었습니다.", "주문 수 17,400원, 주문당 금액 900원, 취소·환불 -3,300원으로 나뉩니다."), List.of("순매출은 64,000원입니다."), List.of("재고는 115,000원어치입니다."))) assertThat(said.apply(t)).isEqualTo(t);
         assertThat(com.shop.ai.answer.MeetingWords.text(read, x -> com.shop.ai.answer.MeetingWords.Goods.UNKNOWN)).contains(line);
+        Map<String, Object> made = new java.util.HashMap<>(read.getFirst().conditions());
+        made.put(com.shop.stat.DataBreaks.CONDITION, "이 앞뒤의 차이는 실제 변화가 아닙니다.");
+        assertThat(com.shop.ai.answer.SalesParts.line(new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(), read.getFirst().summary(), made, 0, false))).as("자료의 경계를 걸친 비교는 풀지 않는다").isNull();
     }
 
     @Test
