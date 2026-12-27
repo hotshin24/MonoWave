@@ -10,7 +10,7 @@ import form from "@/components/ui/Form.module.css";
 
 type Payout = { id: number; amount: number; status: string; requestedAt: string; canceledAt: string | null; completedAt: string | null; failedAt: string | null };
 const base = "/api/members/me/deposits/payouts";
-const states: Record<string, string> = { REQUESTED: "Requested", CANCELED: "Canceled", PROCESSING: "Processing", COMPLETED: "Completed", FAILED: "Failed" };
+const states: Record<string, string> = { REQUESTED: "Requested", CANCELED: "Canceled", PROCESSING: "Processing", TRANSFERRING: "Processing", COMPLETED: "Completed", FAILED: "Failed" };
 const failure = (e: unknown) => {
   const err = e as { status?: number; code?: string };
   return err.code === "DEPOSIT_NOT_ENOUGH" ? "Your available cash credit is insufficient. Refresh your balance and try again." : err.status === 409 ? "This withdrawal has changed or cannot be canceled. Check the latest status." : err.status === 403 ? "You do not have permission to withdraw this credit." : "We couldn't complete the request. Try again using the same amount.";
