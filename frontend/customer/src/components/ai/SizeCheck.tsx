@@ -4,17 +4,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/ui/Field";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
-import table from "@/components/ui/Table.module.css";
 import { checkSize, measuredParts, partLabel, partsFor, type MeasuredOn, type SizeInput, type SizeResult } from "@/lib/sizeCheck";
+import { SizeTable } from "./SizeTable";
 import styles from "./Size.module.css";
 
 const LIKE: Record<string, { text: string; to: MeasuredOn; label: string }> = {
   LOOKS_LIKE_BODY: { text: "That looks like a body measurement.", to: "BODY", label: "Compare as my body" },
   LOOKS_LIKE_GARMENT: { text: "That looks like clothes laid flat.", to: "GARMENT", label: "Compare as clothes" },
 };
-const cm = (n: number) => `${Math.abs(n)} cm`;
-const difference = (n: number | null) => (n === null ? "-" : n === 0 ? "Same" : `${cm(n)} ${n > 0 ? "larger" : "smaller"}`);
-const room = (n: number | null) => (n === null ? "-" : n === 0 ? "No room" : n > 0 ? `${cm(n)} of room` : `${cm(n)} smaller than you`);
 
 /** 치수 한 부위를 우리 서버에서 견준다. AI를 부르지 않는다. 넣은 값은 이 칸의 상태로만 있고, 쪽을 떠나면 비운다. "맞는다"고 말하지 않는다 */
 export function SizeCheck({ styleNo, styleNm }: { styleNo: string; styleNm?: string }) {
@@ -76,7 +73,6 @@ export function SizeCheck({ styleNo, styleNm }: { styleNo: string; styleNm?: str
   }
 
   const like = result?.ask ? LIKE[result.ask] : undefined;
-  const body = result?.measuredOn === "BODY";
   return (
     <section aria-labelledby={`${id}-h`}>
       <p>Sizing for {styleNm ?? (item && item !== "failed" ? item.name : "this item")}</p>
@@ -156,34 +152,7 @@ export function SizeCheck({ styleNo, styleNm }: { styleNo: string; styleNm?: str
       )}
       {result && !result.ask && (
         <div ref={box} tabIndex={-1} role="region" aria-label="Size comparison" className={styles.result}>
-          <p>{body ? "This shows how much room there is" : "Closest first. This shows the difference"} in cm, not whether it will fit you.</p>
-          <table className={table.table}>
-            <caption>
-              {partLabel(result.part)}, compared with {body ? "your body" : "your clothes"}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Size</th>
-                <th scope="col">This item</th>
-                <th scope="col">{body ? "Room" : "Difference"}</th>
-                <th scope="col">Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((r) => (
-                <tr key={`${r.piece ?? ""}.${r.size}`}>
-                  <th scope="row">
-                    {r.size}
-                    {r.piece !== null && <small> Piece {r.piece}</small>}
-                  </th>
-                  <td>{r.garmentCm} cm</td>
-                  <td>{body ? room(r.roomCm) : difference(r.differenceCm)}</td>
-                  <td>{r.inStock ? "In stock" : "Sold out"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {body && result.part !== "FOOT_LENGTH" && <p className={styles.small}>This item is measured laid flat. We doubled it to compare with a measurement around your body.</p>}
+          <SizeTable result={result} />
         </div>
       )}
     </section>

@@ -20,6 +20,9 @@ export const VOICE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_VOICE === 
 /** Find my size. 배포 판에서는 꺼 둔다: 빌드할 때 NEXT_PUBLIC_AI_SIZE=on이고 AI Studio에서도 열었을 때만(음성과 같음) 단추와 탭이 보임 */
 export const SIZE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_SIZE === "on" && !!aiServiceModes.size;
 
+ 
+export const SIZE_TALK_ENABLED = SIZE_ENABLED && process.env.NEXT_PUBLIC_AI_SIZE_TALK === "on";
+
 export type AiTab = "find" | "size" | "style" | "voice";
  
 export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER", style: "STYLIST", voice: "VOICE_SHOPPING" };   // #1, #2, #9

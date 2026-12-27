@@ -3,7 +3,7 @@ import { MEASURE_PARTS } from "./detailLabels";
 import type { ProductDetailData } from "./product";
 
 // 고객의 치수를 우리 서버의 실측과 견준다 (치수-한계 B). AI를 부르지 않고, 로그인도 필요 없다.
-// 치수를 저장소, 주소, 콘솔, 오류 글에 넣지 않는다. AI 쪽 코드(lib/ai.ts, FitNotes)는 이 파일을 부르지 않는다.
+// 치수를 저장소, 주소, 콘솔, 오류 글에 넣지 않는다. AI 쪽 코드(lib/ai.ts, FitNotes)는 이 파일을 부르지 않는다. 글로 묻는 칸(SizeTalk)은 서버가 견준 답을 읽는 데만 쓴다.
 export type MeasuredOn = "GARMENT" | "BODY";
 export type SizeAsk = "BODY_NOT_COMPARABLE" | "LOOKS_LIKE_BODY" | "LOOKS_LIKE_GARMENT";
 export type SizeRow = { size: string; piece: number | null; garmentCm: number; roomCm: number | null; differenceCm: number | null; inStock: boolean };
@@ -48,7 +48,11 @@ export async function measuredParts(styleNo: string): Promise<{ name: string; pa
 export async function checkSize(styleNo: string, input: SizeInput): Promise<SizeResult> {
   const r = await fetch(`/api/products/${encodeURIComponent(styleNo)}/size-check`, { method: "POST", cache: "no-store", credentials: "omit", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify(input) });
   if (!r.ok) throw { status: r.status };
-  const v: unknown = await r.json();
+  return readSize(await r.json());
+}
+
+/** 서버가 견준 답 하나를 읽는다 */
+export function readSize(v: unknown): SizeResult {
   if (!row(v) || typeof v.part !== "string" || !Array.isArray(v.rows)) throw { status: 502 };
   const rows = (v.rows as unknown[]).map((x) => (row(x) && typeof x.size === "string" && num(x.garmentCm) !== null ? { size: x.size, piece: num(x.piece), garmentCm: num(x.garmentCm)!, roomCm: num(x.roomCm), differenceCm: num(x.differenceCm), inStock: x.inStock === true } : null));
   if (rows.includes(null)) throw { status: 502 };   // 한 줄이라도 못 읽으면 일부만 보이지 않는다

@@ -1,0 +1,95 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+
+ 
+// 실행: MOCK_SIZE_TALK=on MOCK_ONLY=customer npx playwright test -c playwright.mock.config.ts mock/size-talk.spec.ts
+test.skip(process.env.MOCK_SIZE_TALK !== "on", "MOCK_SIZE_TALK=on일 때만 (글로 묻는 칸을 켜서 빌드)");
+
+const MARK = "57.3";   // 눈에 띄는 치수: 묻는 요청의 본문 말고는 어디에도 나오면 안 된다
+const parts = [{ code: "CHEST_WIDTH", name: "Chest" }];
+const compared = { part: "CHEST_WIDTH", measuredOn: "GARMENT", ask: null, rows: [{ size: "M", piece: null, garmentCm: 57, roomCm: null, differenceCm: -0.3, inStock: true }] };
+type Reply = { status?: number; body: unknown };
+const run = (n: number): Reply => ({ status: 202, body: { kind: "AI", run: { runNo: `Q${n}`, conversationNo: "C1", status: "ACCEPTED" } } });
+
+async function open(page: Page, reply: (body: { question: string; conversationNo?: string }, n: number) => Reply) {
+  const asked: { body: { question: string; conversationNo?: string }; key: string; url: string }[] = [], others: string[] = [];
+  page.on("request", (r) => { if (!r.url().includes("/size-questions")) others.push(`${r.url()} ${r.postData() ?? ""}`); });
+  await memberSession(page);
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "SIZE_HELPER" }]));
+  await fakeAi(page, "members", [ok({ text: "It has a relaxed fit.", fake: true })]);
+  await page.route("**/api/products/MOCK001", (r) => json(r, { styleNo: "MOCK001", styleNm: "Mock Wool Coat", colors: [], sizeMeasurementJson: JSON.stringify({ M: { CHEST_WIDTH: 57 } }) }));
+  await page.route("**/api/members/ai/products/MOCK001/size-questions", (r) => {
+    asked.push({ body: r.request().postDataJSON(), key: r.request().headers()["idempotency-key"], url: r.request().url() });
+    const x = reply(asked.at(-1)!.body, asked.length);
+    return json(r, x.body, x.status);
+  });
+  await page.goto(`${CUSTOMER}/products/MOCK001`);
+  await page.getByRole("button", { name: "Find my size" }).click();
+  const d = page.getByRole("dialog", { name: "AI Studio" });
+  const box = d.getByLabel("Or ask in your own words");
+  await expect(box).toBeVisible();
+  return { d, box, asked, others, ask: async (q: string) => (await box.fill(q), await d.getByRole("button", { name: "Ask", exact: true }).click()) };
+}
+const left = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href + document.title);
+
+test("AI에게 간 물음: 답을 보이고, 이어 물으면 같은 대화로, 글은 브라우저에 남지 않는다", async ({ page }) => {
+  const { d, box, asked, ask } = await open(page, (_, n) => run(n));
+  await d.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(d.getByText("Type your question.")).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await ask("Is the collar soft?");
+  await expect(d.getByText("You asked: Is the collar soft?")).toBeVisible();
+  await expect(d.getByText("It has a relaxed fit.")).toBeVisible();
+  await expect(box).toHaveValue("");
+  await ask("And the lining?");
+  await expect(d.getByText("You asked: And the lining?")).toBeVisible();
+  await expect.poll(() => asked.map((a) => a.body.conversationNo)).toEqual([undefined, "C1"]);
+  expect(asked.every((a) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(a.key))).toBe(true);
+  expect(await left(page)).not.toMatch(/collar|lining/);
+});
+
+test("치수가 든 물음: 서버가 견준 표를 보이고, 치수는 묻는 요청 말고는 어디에도 없으며, AI 대화는 이어진다", async ({ page }) => {
+  const logs: string[] = [];
+  page.on("console", (m) => logs.push(m.text()));
+  const { d, asked, others, ask } = await open(page, (b, n) => (b.question.includes(MARK) ? { body: { kind: "COMPARED", message: "It wasn't sent to AI or saved.", results: [compared], parts } } : run(n)));
+  await ask("Is it stretchy?");
+  await expect(d.getByText("It has a relaxed fit.")).toBeVisible();
+  await ask(`My coat is ${MARK} cm across the chest`);
+  await expect(d.getByText("It wasn't sent to AI or saved.")).toBeVisible();
+  await expect(d.getByRole("table")).toContainText("0.3 cm smaller");
+  await expect(d.getByText(MARK, { exact: false })).toHaveCount(0);   // 받은 값을 되적지 않는다
+  await expect(d.getByLabel("Measurement", { exact: true })).toHaveValue("");   // 치수 칸에 미리 채우지 않는다
+  await expect(d.getByRole("button", { name: /Try again|Ask again/ })).toHaveCount(0);
+  await ask("What about the sleeves?");
+  await expect(d.getByRole("table")).toHaveCount(0);
+  await expect.poll(() => asked.at(-1)!.body.conversationNo).toBe("C1");
+  expect(asked[1].url).not.toContain("57");
+  expect(others.filter((o) => o.includes(MARK))).toEqual([]);
+  expect(await left(page)).not.toContain(MARK);
+  expect(logs.join("\n")).not.toContain(MARK);
+});
+
+for (const kind of ["MEASURE", "BODY"])
+  test(`모자라거나 몸을 말한 물음(${kind}): 보내지 않았다고 알리고 치수 칸으로 잇는다`, async ({ page }) => {
+    const { d, ask } = await open(page, () => ({ body: { kind, message: "We don't send that to AI.", results: [], parts } }));
+    await ask("I have broad shoulders");
+    await expect(d.getByText("We don't send that to AI.")).toBeVisible();
+    expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.map((x) => x.id)).toEqual([]);
+    expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+    await d.getByRole("button", { name: "Go to Compare measurements" }).click();
+    await expect(d.getByRole("radio", { name: "Clothes I own, laid flat" })).toBeFocused();
+  });
+
+test("꺼져 있으면 알리고, 모르는 답은 AI의 답처럼 보이지 않으며, 쪽을 떠나면 비운다", async ({ page }) => {
+  const { d, box, ask } = await open(page, (_, n) => (n === 1 ? { status: 503, body: { code: "AI_UNAVAILABLE" } } : { body: { kind: "NEW" } }));
+  await ask("Is it warm?");
+  await expect(d.getByRole("alert")).toBeVisible();
+  await ask("Is it heavy?");
+  await expect(d.getByRole("alert")).toBeVisible();
+  await expect(d.getByRole("article", { name: "AI answer" })).toHaveCount(0);
+  await box.fill("My chest is wide");
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await expect(box).toHaveValue("");
+  await expect(d.getByText(/You asked/)).toHaveCount(0);
+});

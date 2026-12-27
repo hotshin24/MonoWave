@@ -3,10 +3,11 @@
 import { useMemo } from "react";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
-import { AGENT, aiApi, useAgents } from "@/lib/ai";
+import { AGENT, aiApi, SIZE_TALK_ENABLED, useAgents } from "@/lib/ai";
 import { useAiConversation, type AiApi } from "@/lib/aiRun";
 import { memberCall } from "@/lib/order";
 import { TurnState } from "./AiConversation";
+import { SizeTalk } from "./SizeTalk";
 import styles from "./Size.module.css";
 
 const TOPICS: [string, string][] = [
@@ -14,7 +15,7 @@ const TOPICS: [string, string][] = [
 ];
 
 /** 정해진 물음 넷. 서버로 가는 것은 품번과 물음의 이름뿐이고 본문이 없다 (치수-한계 B). 치수 칸(SizeCheck)의 값을 받는 자리를 두지 않는다 */
-export function FitNotes({ styleNo }: { styleNo: string }) {
+export function FitNotes({ styleNo, onMeasure }: { styleNo: string; onMeasure: () => void }) {
   const { status } = useSession();
   const { openAuth } = useShell();
   const agents = useAgents();
@@ -25,9 +26,12 @@ export function FitNotes({ styleNo }: { styleNo: string }) {
       <h3 id="fit-notes-h" className={styles.title}>
         About this item
       </h3>
-      <p className={styles.small}>Written by AI for everyone looking at this item. It doesn&apos;t know the numbers you entered above.</p>
+      <p className={styles.small}>{SIZE_TALK_ENABLED ? "Written by AI. We don't send AI the numbers you entered above, or any question with a measurement or about your body." : "Written by AI for everyone looking at this item. It doesn't know the numbers you entered above."}</p>
       {open ? (
-        <Notes styleNo={styleNo} />
+        <>
+          <Notes styleNo={styleNo} />
+          {SIZE_TALK_ENABLED && <SizeTalk styleNo={styleNo} onMeasure={onMeasure} />}
+        </>
       ) : (
         <p>
           Sign in to read AI notes.{" "}
