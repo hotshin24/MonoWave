@@ -110,7 +110,8 @@ class PricePhrasesTest {
                 row("type", "판매가", "target", "상품 전체", "amount", 80_000L, "startAt", "2026-12-20T00:00", "endAt", null, "state", "예약", "requestNo", "PCR-20261201-002", "approvalStatus", "반려"),
                 row("type", "판매가", "target", "상품 전체", "amount", 120_000L, "startAt", "2026-09-01T00:00", "endAt", null, "state", "적용 중")), row("plannedCnt", 1), row("styleNo", A), 3);
         assertThat(write("OTHER_PLANNED", A, prices)).isEqualTo("MW26FWKN103: 예약된 판매가 컬러 Black 90,000원, 2026-12-20 00:00부터, 요청 PCR-20261201-001.");
-        assertThat(write("PAST_PRICES", A, prices)).isEqualTo("MW26FWKN103: 지금 적용 중인 판매가 상품 전체 120,000원, 2026-09-01 00:00부터.");
+        assertThat(write("PAST_PRICES", A, prices)).isEqualTo("MW26FWKN103: 끝난 가격이 없습니다.");
+        assertThat(write("NOW_PRICES", A, prices)).isEqualTo("MW26FWKN103: 지금 판매가는 상품 전체 120,000원입니다 (끝나는 때 없음). 컬러마다 따로 정한 판매가는 없습니다.");
 
         Outcome facts = out("style_facts", List.of(), row("styleNo", A, "soldQty", 1234, "orderableQty", 0, "unconfirmedDays", 2), row("styleNo", A, "from", "2026-11-09", "to", "2026-12-08"), 0);
         assertThat(write("STOCK", A, facts)).contains("0장입니다");
@@ -140,6 +141,23 @@ class PricePhrasesTest {
         assertThat(P.checkPoints(Map.of("r1", request("checks", List.of())))).containsExactly("정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다");
         assertThat(P.checkPoints(Map.of("r1", request(), "r2", request("requestNo", "PCR-20261209-002")))).containsExactlyInAnyOrder("PCR-20261209-001: 특별 할인 결재 대상 상품 1개", "PCR-20261209-002: 특별 할인 결재 대상 상품 1개");
         assertThat(P.checkPoints(Map.of("r1", out("price_request", List.of(SALE), summary(), Map.of(), 60)))).anyMatch(x -> x.contains("앞의 1줄만"));
+    }
+
+    @Test
+    @DisplayName("지금 가격을 물으면 대상마다 끝나는 때까지 말한다. 모델이 줄 번호와 품번을 함께 골라도 버리지 않고(실제로 버려져 예약 문장만 남았다), 다른 항목만 골라도 지금 가격이 나온다")
+    void nowPrices() {
+        Outcome prices = out("style_prices", List.of(row("type", "판매가", "target", "컬러 Black", "amount", 1_791_000L, "startAt", "2026-12-20T00:00", "endAt", "2027-01-01T00:00", "state", "적용 중"),
+                row("type", "판매가", "target", "상품 전체", "amount", 1_990_000L, "startAt", "2026-11-01T00:00", "endAt", null, "state", "적용 중"), row("type", "정가", "target", "상품 전체", "amount", 1_990_000L, "startAt", "2026-11-01T00:00", "endAt", null, "state", "적용 중"),
+                row("type", "판매가", "target", "상품 전체", "amount", 1_500_000L, "startAt", "2026-10-01T00:00", "endAt", "2026-10-31T00:00", "state", "끝남")), row("plannedCnt", 0), row("styleNo", A), 4);
+        String now = "MW26FWKN103: 지금 판매가는 상품 전체 1,990,000원입니다 (끝나는 때 없음). 따로 정한 판매가: 컬러 Black 1,791,000원 (2027-01-01 00:00까지). 나머지 컬러는 상품 전체 가격으로 팔립니다. 정가: 상품 전체 1,990,000원 (끝나는 때 없음).";
+        assertThat(write("NOW_PRICES", A, prices)).isEqualTo(now);
+        assertThat(write("PAST_PRICES", A, prices)).contains("1,500,000원").doesNotContain("1,990,000원");
+        AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
+        AiAnswer rows = AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"NOW_PRICES\",\"styleNo\":\"" + A + "\",\"ref\":\"r2\",\"row\":0},{\"item\":\"NOW_PRICES\",\"styleNo\":\"" + A + "\",\"ref\":\"r2\",\"row\":1}]}", Map.of("r2", prices), rules, P);
+        assertThat(rows.text()).isEqualTo(now + "\n" + AiPhrases.HUMAN);
+        assertThat(rows.missingParts()).isEmpty();
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"OTHER_PLANNED\",\"ref\":\"r2\"}]}", Map.of("r2", prices), rules, P).text()).startsWith(now);
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"OTHER_PLANNED\",\"styleNo\":\"MW26FWKN999\",\"ref\":\"r2\",\"row\":0}]}", Map.of("r2", prices), rules, P).missingParts()).as("다른 품번은 그대로 버린다").isNotEmpty();
     }
 
     @Test

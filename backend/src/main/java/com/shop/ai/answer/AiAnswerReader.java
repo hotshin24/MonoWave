@@ -531,7 +531,7 @@ public class AiAnswerReader {
             String no = p.path("styleNo").asString(null), ref = p.path("ref").asString(null);
             Outcome o = ref == null ? null : evidence.get(ref);
             Integer row = p.path("row").isIntegralNumber() && p.path("row").canConvertToInt() ? Integer.valueOf(p.path("row").asInt()) : null;
-            boolean stray = p.path("row").isIntegralNumber() && (row == null || o == null || row < 0 || row >= o.rows().size() || no != null && !o.rows().get(row).containsValue(no));   // 없는 줄이거나 다른 상품의 줄
+            boolean stray = p.path("row").isIntegralNumber() && (row == null || o == null || row < 0 || row >= o.rows().size() || no != null && !no.equals(o.conditions().get("styleNo")) && !o.rows().get(row).containsValue(no));   // 없는 줄이거나 다른 상품의 줄. 상품 하나를 조회한 도구는 품번이 줄이 아니라 조건에 있다
             if (i == null || i.needsData() && (o == null || !o.ok() || stray || no != null && !holds(o, no))) {
                 unknown++;
                 continue;
