@@ -11,7 +11,7 @@ import { Panel, PanelEmpty, PanelFailed, PanelNote, StaleNote, type PanelQuery }
 import type { ServiceIconName } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
-import { AI_AGENT, AI_BUDGET, fetchAiRuns, fetchAiUsage, fetchDaily, fetchServices, fetchTestRuns, modelNotice, usd } from "../../../lib/aiAdmin";
+import { AI_AGENT, AI_BUDGET, fetchAiRuns, fetchAiUsage, fetchDaily, fetchServices, fetchTestRuns, modelNotice, usd, type Daily } from "../../../lib/aiAdmin";
 import { daysAgo, kstClock, num, shortDateTime } from "../../../lib/format";
 import { canOps, clock, fetchOpsAi, fetchOpsRun, gap, ms } from "../../../lib/opsCenter";
 import { useMe } from "../../../lib/session";
@@ -40,14 +40,17 @@ export function CenterPage() {
   // 실제 모델과 테스트 모델의 구분은 실행 전체를 센 일별 집계로만 말한다: 모델 호출 목록에는 호출 전에 끝난 실행이 없다
   const t = daily.data?.total, mix = t && t.real.runCnt + t.fake.runCnt > 0 ? (t.real.runCnt === 0 ? "모두 테스트 모델" : t.fake.runCnt === 0 ? "모두 실제 모델" : `실제 ${num(t.real.runCnt)} · 테스트 ${num(t.fake.runCnt)}`) : null;
   const notice = t && modelNotice([...(t.real.runCnt > 0 ? [false] : []), ...(t.fake.runCnt > 0 ? [true] : [])]);
+  // 섞였을 때만 나눠 적는다. 두 모델의 성공을 합친 수가 실제 AI의 성적으로 읽히지 않게
+  const mixed = !!t && t.real.runCnt > 0 && t.fake.runCnt > 0;
+  const split = (k: "succeededCnt" | "failedCnt" | "activeCnt") => (mixed ? `실제 ${num(t.real[k])} · 테스트 ${num(t.fake[k])}` : null);
   const active = now.data?.runs.value?.active.filter((x) => !x.parentRunNo).length;
   const tiles: { key: string; color: ColorKpiItem["color"]; name: string; value: number | undefined; icon: ServiceIconName; sub: string; to: string }[] = [
     { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: mix ?? "최근 7일 접수 기준", to: "/ai/runs" },
-    { key: "ok", color: "green", name: "성공", value: r?.succeededCnt, icon: "done", sub: "모든 단계 완료", to: "/ai/runs?status=SUCCEEDED" },
+    { key: "ok", color: "green", name: "성공", value: r?.succeededCnt, icon: "done", sub: split("succeededCnt") ?? "모든 단계 완료", to: "/ai/runs?status=SUCCEEDED" },
     { key: "part", color: "amber", name: "부분 성공", value: r?.partialCnt, icon: "check", sub: "일부 단계만 완료", to: "/ai/runs?status=PARTIALLY_SUCCEEDED" },
-    { key: "fail", color: "orange", name: "실패", value: r?.failedCnt, icon: "label", sub: "오류 또는 한도 도달", to: "/ai/runs?status=FAILED" },
+    { key: "fail", color: "orange", name: "실패", value: r?.failedCnt, icon: "label", sub: split("failedCnt") ?? "오류 또는 한도 도달", to: "/ai/runs?status=FAILED" },
     { key: "cancel", color: "gray", name: "취소", value: r?.canceledCnt, icon: "doc", sub: "사용자 요청으로 중단", to: "/ai/runs?status=CANCELED" },
-    { key: "active", color: "blue", name: "진행 중", value: r?.activeCnt, icon: "sales", sub: "대기 포함, 결과 집계 전", to: ops ? "/ops-center/ai" : "/ai/runs" },
+    { key: "active", color: "blue", name: "진행 중", value: r?.activeCnt, icon: "sales", sub: split("activeCnt") ?? "대기 포함, 결과 집계 전", to: ops ? "/ops-center/ai" : "/ai/runs" },
   ];
   return (
     <div className={styles.page}>
@@ -112,7 +115,7 @@ export function CenterPage() {
                     <tr key={x.runNo}>
                       <td className={table.nowrap}>{shortDateTime(x.acceptedAt)}</td>
                       <td className={table.nowrap}>{ops ? <Link to={`/ops-center/ai/${encodeURIComponent(x.runNo)}`}>{label(AI_AGENT, x.agentCd)}</Link> : label(AI_AGENT, x.agentCd)}</td>
-                      <td><AiRunBadge status={x.status} failure={x.failure} fake={x.fake} short /></td>
+                      <td><AiRunBadge status={x.status} failure={x.failure} fake={x.fake} short />{!x.fake && <span className={table.badge}>실제 모델</span>}</td>
                       <td className={table.num}>{x.finishedAt ? ms(gap(x.acceptedAt, x.finishedAt)) : "진행 중"}</td><td className={table.num}>{num(x.modelCallCnt)}</td><td className={table.num}>{usd(x.actualUsd + x.estimatedUsd)}{x.estimatedUsd > 0 && <small className={styles.guess}>추정 포함</small>}</td>
                     </tr>
                   ))}
@@ -126,7 +129,7 @@ export function CenterPage() {
         <Costs q={today} />
 
         <Panel title="서비스별 실행 비중" sub="최근 7일" to="/ai/services" link="AI 서비스" q={usage} className={ops ? styles.wide : undefined}>
-          {u && (u.agents.every((a) => a.runCnt === 0) ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : <Share agents={u.agents} total={total} />)}
+          {u && (u.agents.every((a) => a.runCnt === 0) ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : <Share agents={u.agents} total={total} real={mixed ? daily.data!.agents : null} />)}
         </Panel>
 
         <Panel title="HACDS 참여 에이전트" sub="역할 구성은 조회만 가능합니다" to={meeting ? "/ai/meeting" : undefined} link="운영 회의실" className={styles.wide}><Participants /></Panel>
@@ -190,9 +193,9 @@ function Costs({ q }: { q: Q & { data?: Awaited<ReturnType<typeof fetchAiUsage>>
   );
 }
 
-function Share({ agents, total }: { agents: { agentCd: string; runCnt: number }[]; total: number }) {
+function Share({ agents, total, real }: { agents: { agentCd: string; runCnt: number }[]; total: number; /** 실제와 테스트가 섞였을 때만: 날과 모델마다의 수 */ real: Daily["agents"] | null }) {
   const list = agents.filter((a) => a.runCnt > 0).sort((a, b) => b.runCnt - a.runCnt), top = list.slice(0, 6), rest = list.slice(6), pct = (n: number) => `${((n / Math.max(1, total)) * 100).toFixed(1)}%`;
-  const bars = top.map((a) => ({ label: label(AI_AGENT, a.agentCd).replace(/^HACDS | \(고객\)$/g, ""), value: a.runCnt, note: pct(a.runCnt) }));
+  const bars = top.map((a) => ({ label: label(AI_AGENT, a.agentCd).replace(/^HACDS | \(고객\)$/g, ""), value: a.runCnt, note: pct(a.runCnt) + (real ? ` (실제 ${num(real.filter((x) => x.agentCd === a.agentCd && !x.fake).reduce((n, x) => n + x.runCnt, 0))}건)` : "") }));
   const more = rest.reduce((a, x) => a + x.runCnt, 0);
   return (
     <>

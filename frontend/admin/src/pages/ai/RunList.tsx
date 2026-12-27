@@ -14,7 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 
-export const UsageHead = () => <><th className={table.num}>모델 호출</th><th className={table.num}>재시도</th><th className={table.num}>입력 토큰</th><th className={table.num}>출력 토큰</th><th className={table.num}>실제 비용</th><th className={table.num}>추정 비용</th></>;
+export const UsageHead = () => <><th className={table.num}>모델 호출</th><th className={table.num}>재시도</th><th className={table.num}>입력 토큰</th><th className={table.num}>출력 토큰</th><th className={table.num}>확정 금액</th><th className={table.num}>추정 금액</th></>;
 export const UsageCells = ({ r }: { r: { modelCallCnt: number; retryCnt: number; inputTokens: number; outputTokens: number; actualUsd: number; estimatedUsd: number } }) => (
   <>
     <td className={table.num}>{num(r.modelCallCnt)}</td><td className={table.num}>{num(r.retryCnt)}</td><td className={table.num}>{num(r.inputTokens)}</td>
@@ -44,7 +44,7 @@ export function RunList({ from, to, agentCd = "", status = "" }: { from: string;
                 {data.items.length === 0 && <tr><td colSpan={11} className={table.empty}>조건에 맞는 실행이 없습니다.</td></tr>}
                 {data.items.map((r) => (
                   <tr key={r.runNo}>
-                    <td className={table.nowrap}>{ops ? <Link to={`/ops-center/ai/${encodeURIComponent(r.runNo)}`} aria-label={`${shortDateTime(r.acceptedAt)} 실행 상세`}>{shortDateTime(r.acceptedAt)}</Link> : shortDateTime(r.acceptedAt)}</td><td className={table.nowrap}>{label(AI_AGENT, r.agentCd)}</td><td><AiRunBadge status={r.status} failure={r.failure} fake={r.fake} /></td>
+                    <td className={table.nowrap}>{ops ? <Link to={`/ops-center/ai/${encodeURIComponent(r.runNo)}`} aria-label={`${shortDateTime(r.acceptedAt)} 실행 상세`}>{shortDateTime(r.acceptedAt)}</Link> : shortDateTime(r.acceptedAt)}</td><td className={table.nowrap}>{label(AI_AGENT, r.agentCd)}</td><td><AiRunBadge status={r.status} failure={r.failure} fake={r.fake} />{!r.fake && <span className={table.badge}>실제 모델{r.modelNm ? ` ${r.modelNm}` : ""}</span>}</td>
                     <td className={table.num}>{num(r.toolCallCnt)}</td><UsageCells r={r} /><td className={table.num}>{usd(r.reservedUsd)}</td>
                   </tr>
                 ))}

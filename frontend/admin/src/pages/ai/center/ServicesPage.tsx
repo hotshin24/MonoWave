@@ -62,7 +62,7 @@ export function ServicesPage() {
         <div><dt>현재 실행</dt><dd>지금 처리 중인 요청 수</dd></div>
         <div><dt>확인 불가</dt><dd>서버에서 상태를 불러오지 못한 경우에만 표시하며, 중지나 미검증을 뜻하지 않음</dd></div>
       </dl>
-      <p className={styles.fake} role="note">테스트 모델은 외부 AI를 호출하지 않는 시험용 응답입니다.</p>
+      <p className={styles.fake} role="note">{states.data?.modelMode === "FAKE" ? "지금은 모든 서비스가 테스트 모델로 답합니다. " : states.data?.modelMode === "ANTHROPIC" ? "지금은 실제 AI로 답합니다. " : ""}테스트 모델은 외부 AI를 호출하지 않는 시험용 응답입니다.</p>
       {AI_SERVICES.map((g) => (
         <section key={g.title} className={styles.group} aria-labelledby={`sv-${g.items[0].agentCd}`}>
           <h2 id={`sv-${g.items[0].agentCd}`}>{g.title} <small>{g.items.length}개</small></h2>
@@ -85,10 +85,12 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
       </div>
       <dl className={styles.states}>
         <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? (spent ? styles.spent : styles.run) : styles.stop}>{!st ? "? 확인 불가" : st.running ? `● 운영 중${spent ? " · 오늘 예산 소진" : ""}` : "❚❚ 중지"}</dd></div>
+        {st?.running && st.fake != null && <div><dt>응답 모델</dt><dd>{st.fake ? "테스트 모델" : <b>실제 AI</b>}</dd></div>}
         <div><dt>검증 상태</dt><dd className={v && !paused ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
         <div><dt>현재 실행</dt><dd>{running == null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
       </dl>
       {st?.running && spent && <p className={styles.why}>오늘 예산이 소진되어 신규 요청이 거절됩니다. 예산은 다음 날 초기화됩니다.</p>}
+      {st?.running && st.fake === false && v?.state === "VERIFIED_TEST" && <p className={styles.why}>실제 AI로 운영 중이지만 독립 검증은 테스트 모델로만 했습니다.</p>}
       {st && !st.running && <p className={styles.why}>중지 사유: {st.reasons.length ? st.reasons.map((r) => label(STOP_REASON, r)).join(", ") : "확인 불가"}</p>}
       {st && !st.running && OPEN_PARTS[s.agentCd] && <p className={styles.inside}>{OPEN_PARTS[s.agentCd]}</p>}
       {inMeeting && (st && !st.running && st.worksInMeeting ? <p className={styles.inside}><b>HACDS에서 사용 가능</b> 단독 실행은 중지되었으나 운영 회의실에서는 참여 에이전트로 동작합니다.</p>
