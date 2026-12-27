@@ -236,7 +236,7 @@ function FailPanel({ me }: { me: Me }) {
         <SectionCard title="최근 실패한 배치" tools={<Link className={form.textLink} to="/batches/runs?status=FAILED">목록</Link>}>
           <ul className={h.sideList}>
             {runs.data.items.length === 0 && <li className={page.muted}>없습니다.</li>}
-            {runs.data.items.map((r) => (
+            {runs.data.items.slice(0, 3).map((r) => (
               <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{jobs.data?.find(j => j.jobCd === r.jobCd)?.jobNm ?? (r.jobCd === "ORD_PAYMENT_EXPIRY" ? "미결제 주문 만료 처리" : "배치 작업")} <small>({r.jobCd})</small></Link> <small>{shortDateTime(r.startedAt)}</small></li>
             ))}
           </ul>

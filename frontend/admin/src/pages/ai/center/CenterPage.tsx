@@ -32,7 +32,7 @@ export function CenterPage() {
   const usage = useQuery({ queryKey: ["aiUsage", from, to], queryFn: () => fetchAiUsage(from, to), refetchInterval: EVERY });
   const today = useQuery({ queryKey: ["aiUsage", to, to], queryFn: () => fetchAiUsage(to, to), refetchInterval: EVERY });
   const daily = useQuery({ queryKey: ["aiDaily", from, to], queryFn: () => fetchDaily(from, to), refetchInterval: EVERY });
-  const recent = useQuery({ queryKey: ["aiRuns", from, to, "recent"], queryFn: () => fetchAiRuns(from, to, { page: 1, size: 6 }), refetchInterval: EVERY });
+  const recent = useQuery({ queryKey: ["aiRuns", from, to, "recent"], queryFn: () => fetchAiRuns(from, to, { page: 1, size: 8 }), refetchInterval: EVERY });
   const tests = useQuery({ queryKey: ["aiTestRuns", "last"], queryFn: () => fetchTestRuns(1, 1) });
   const services = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: EVERY });
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
@@ -112,7 +112,7 @@ export function CenterPage() {
                     <tr key={x.runNo}>
                       <td className={table.nowrap}>{shortDateTime(x.acceptedAt)}</td>
                       <td className={table.nowrap}>{ops ? <Link to={`/ops-center/ai/${encodeURIComponent(x.runNo)}`}>{label(AI_AGENT, x.agentCd)}</Link> : label(AI_AGENT, x.agentCd)}</td>
-                      <td><AiRunBadge status={x.status} failure={x.failure} fake={x.fake} /></td>
+                      <td><AiRunBadge status={x.status} failure={x.failure} fake={x.fake} short /></td>
                       <td className={table.num}>{x.finishedAt ? ms(gap(x.acceptedAt, x.finishedAt)) : "진행 중"}</td><td className={table.num}>{num(x.modelCallCnt)}</td><td className={table.num}>{usd(x.actualUsd + x.estimatedUsd)}{x.estimatedUsd > 0 && <small className={styles.guess}>추정 포함</small>}</td>
                     </tr>
                   ))}
