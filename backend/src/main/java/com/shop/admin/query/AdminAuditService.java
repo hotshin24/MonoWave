@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,7 +142,7 @@ public class AdminAuditService {
         if (one && f.subjectTypeCd.equals("MEMBER") && f.subjectRefVal.matches("[0-9]{1,18}")) f.subjectMemberId = Long.valueOf(f.subjectRefVal);
         Period per = period(from, to, one);
         f.from = per.fromAt();
-        f.to = per.toAt();
+        f.to = until(per, now());
         int[] ps = paging(p);
         long total = mapper.countAccess(f);
         List<Map<String, Object>> items = mapper.findAccess(f, ps[1], (long) (ps[0] - 1) * ps[1]);
@@ -177,8 +178,13 @@ public class AdminAuditService {
     // ------------------------------------------------------------------ 점검 요약
 
     public Review review(LocalDate from, LocalDate to) {
+        return review(from, to, now());
+    }
+
+    /** 대시보드의 다른 오늘 실적과 같은 조회 시각을 사용한다. 날짜별 과거 끝은 유지한다. */
+    public Review review(LocalDate from, LocalDate to, LocalDateTime asOf) {
         Period per = period(from, to, false);
-        LocalDateTime f = per.fromAt(), t = per.toAt();
+        LocalDateTime f = per.fromAt(), t = until(per, asOf);
         Map<String, Object> c = mapper.reviewCounts(f, t, props.bulkDownloadCnt());
         List<Map<String, Object>> off = new ArrayList<>();
         long offCnt = 0;
@@ -296,7 +302,7 @@ public class AdminAuditService {
         check(targetId == null || f.targetTableNm != null, "대상 ID는 대상 테이블과 함께 주세요.");
         Period per = period(from, to, f.targetTableNm != null && targetId != null);
         f.from = per.fromAt();
-        f.to = per.toAt();
+        f.to = until(per, now());
         int[] ps = paging(p);
         long total = mapper.countAction(f);
         List<Map<String, Object>> items = mapper.findAction(f, ps[1], (long) (ps[0] - 1) * ps[1]);
@@ -333,7 +339,7 @@ public class AdminAuditService {
         check(targetId == null || f.targetTableNm != null, "대상 ID는 대상 테이블과 함께 주세요.");
         Period per = period(from, to, (f.targetTableNm != null && targetId != null) || adminActionLogId != null);
         f.from = per.fromAt();
-        f.to = per.toAt();
+        f.to = until(per, now());
         int[] ps = paging(p);
         long total = mapper.countChange(f);
         List<Map<String, Object>> items = mapper.findChange(f, ps[1], (long) (ps[0] - 1) * ps[1]);
@@ -357,6 +363,15 @@ public class AdminAuditService {
         if (MEMBER_PK_TABLES.contains(table)) return Subject.member(targetId);
         if (table.equals("MBR_LOGIN_ACCOUNT")) return Subject.member(mapper.findLoginAccountMember(targetId));
         return Subject.NONE;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static LocalDateTime until(Period period, LocalDateTime asOf) {
+        LocalDateTime end = period.toAt();
+        return end.isBefore(asOf) ? end : asOf;
     }
 
     // ------------------------------------------------------------------ 도우미

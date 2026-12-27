@@ -48,16 +48,17 @@ public class AiUsageService {
         this.clock = clock;
     }
 
-    private record Period(LocalDateTime from, LocalDateTime until) {}
+    private record Period(LocalDateTime from, LocalDateTime until, LocalDate through) {}
 
     @Transactional(readOnly = true)
     public Map<String, Object> usage(LocalDate from, LocalDate to) {
-        Period p = period(from, to);
-        LocalDate today = LocalDate.now(clock);
+        LocalDateTime now = now();
+        Period p = period(from, to, now);
+        LocalDate today = now.toLocalDate();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("environmentNm", props.environmentNm());
         m.put("budgetDt", today);
-        m.put("budgets", budgets(new Period(today.atStartOfDay(), today.plusDays(1).atStartOfDay())));
+        m.put("budgets", budgets(period(today, today, now)));
         Map<String, Object> runs = usage.countRuns(p.from(), p.until());
         runs.put("totalCnt", runs.remove("runCnt"));
         m.put("runs", runs);
@@ -89,7 +90,8 @@ public class AiUsageService {
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> daily(LocalDate from, LocalDate to) {
-        Period p = period(from, to);
+        LocalDateTime now = now();
+        Period p = period(from, to, now);
         Map<String, Map<String, Object>> agents = new LinkedHashMap<>();
         for (List<Map<String, Object>> rows : List.of(usage.countDaily(p.from(), p.until()), usage.sumDaily(p.from(), p.until()), usage.sumDailyReserved(p.from(), p.until())))
             for (Map<String, Object> r : rows) {
@@ -104,10 +106,9 @@ public class AiUsageService {
                 });
                 add(a, r);
             }
-        LocalDateTime now = LocalDateTime.now(clock);
         Map<String, Object> real = zero(), fake = zero();
         Map<String, Map<String, Object>> days = new LinkedHashMap<>();
-        for (LocalDate d = p.from().toLocalDate(); d.isBefore(p.until().toLocalDate()); d = d.plusDays(1)) {
+        for (LocalDate d = p.from().toLocalDate(); !d.isAfter(p.through()); d = d.plusDays(1)) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("dt", d.toString());
             m.put("counting", !d.isBefore(now.toLocalDate()));
@@ -167,7 +168,8 @@ public class AiUsageService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> runs(LocalDate from, LocalDate to, String agentCd, String status, int page, int size) {
-        Period p = period(from, to);
+        LocalDateTime now = now();
+        Period p = period(from, to, now);
         if (page < 1 || size < 1 || size > MAX_SIZE || agentCd != null && !agentCd.matches("[A-Z_]{1,50}") || status != null && !STATUS.contains(status)) throw invalid("조회 조건이 맞지 않습니다.");
         List<Map<String, Object>> items = usage.findRunList(p.from(), p.until(), agentCd, status, size, (long) (page - 1) * size);
         for (Map<String, Object> r : items) {
@@ -183,10 +185,16 @@ public class AiUsageService {
         return Map.of("page", page, "size", size, "totalCnt", usage.countRunList(p.from(), p.until(), agentCd, status), "items", items);
     }
 
-    private Period period(LocalDate from, LocalDate to) {
-        LocalDate end = to == null ? LocalDate.now(clock) : to, start = from == null ? end.minusDays(6) : from;
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private Period period(LocalDate from, LocalDate to, LocalDateTime asOf) {
+        LocalDate end = to == null ? asOf.toLocalDate() : to, start = from == null ? end.minusDays(6) : from;
         if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) >= MAX_DAYS) throw invalid("기간은 시작일부터 종료일까지 " + MAX_DAYS + "일 안에서 고릅니다.");
-        return new Period(start.atStartOfDay(), end.plusDays(1).atStartOfDay());
+        LocalDateTime until = end.plusDays(1).atStartOfDay();
+        // 표시할 날짜는 따로 유지한다. 오늘은 부분 집계여도 날짜 칸에서 빠지면 안 된다.
+        return new Period(start.atStartOfDay(), until.isBefore(asOf) ? until : asOf, end);
     }
 
     private static BigDecimal usd(Map<String, Object> m, String key) { return m.get(key) instanceof BigDecimal d ? d : new BigDecimal(m.getOrDefault(key, 0).toString()); }

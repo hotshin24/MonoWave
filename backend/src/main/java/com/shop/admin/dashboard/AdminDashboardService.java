@@ -147,8 +147,6 @@ public class AdminDashboardService {
     private record Ctx(long adminUserId, Set<String> perms, LocalDateTime now) {
         LocalDate today() { return now.toLocalDate(); }
         LocalDateTime dayStart() { return today().atStartOfDay(); }
-        // 보안 날짜별 검토는 담당 영역의 별도 기준으로 남긴다.
-        LocalDateTime tomorrow() { return today().plusDays(1).atStartOfDay(); }
         boolean can(String menu) { return perms.contains(menu + ":READ"); }
         List<Long> warehouses(AdminAuthorization a) {
             List<Long> s = a.warehouseScopes(adminUserId);
@@ -676,12 +674,12 @@ public class AdminDashboardService {
         }
         Map<String, Object> due = new LinkedHashMap<>();
         if (c.can("SYS_PII_ACCESS_LOG")) {
-            AdminAuditService.Review r = audit.review(c.today(), c.today());
+            AdminAuditService.Review r = audit.review(c.today(), c.today(), c.now);
             Map<String, Object> today = new LinkedHashMap<>();
             today.put("loginFailure", r.loginFailureCnt());
             today.put("offHours", r.offHoursCnt());
             today.put("download", r.downloadCnt());
-            today.put("unmask", mapper.unmaskCnt(c.dayStart(), c.tomorrow()));
+            today.put("unmask", mapper.unmaskCnt(c.dayStart(), c.now));
             out.put("today", today);
             due.put("PII_REVIEW", Map.of("lastAt", r.lastReview() == null ? "" : String.valueOf(r.lastReview().get("loggedAt")),
                     "dueDt", String.valueOf(r.nextReviewDueDt())));
@@ -689,7 +687,7 @@ public class AdminDashboardService {
             due.put("PURGE_REVIEW", Map.of("lastAt", p.lastReview() == null ? "" : String.valueOf(p.lastReview().get("loggedAt")),
                     "dueDt", String.valueOf(p.nextReviewDueDt())));
             LocalDate from = c.today().minusDays(TREND_DAYS - 1);
-            out.put("trend", fillDays(from, c.today(), mapper.securityTrend(from.atStartOfDay(), c.tomorrow()),
+            out.put("trend", fillDays(from, c.today(), mapper.securityTrend(from.atStartOfDay(), c.now),
                     List.of("loginFailureCnt", "bulkViewCnt", "downloadUnmaskCnt")));
         }
         if (c.can("SYS_ADMIN_ROLE")) {
