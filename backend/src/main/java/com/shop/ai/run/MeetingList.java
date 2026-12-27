@@ -79,15 +79,19 @@ final class MeetingList {
         }
     }
 
-    // 정해 둔 모양의 말만 조건으로 읽고 그 자리를 지운다. 지우고 남은 글에 숫자, 부정, 제외, 견줌, 다른 기간이 있으면 아무것도 거르지 않는다
+    // 정해 둔 모양의 말만 조건으로 읽고 그 자리를 지운다. 지우고 남은 말이 모두 아는 말일 때만 거른다. 위험한 말을 찾는 방식은 끝이 없다: "이하는 됐고", "이하의 반대", "입고 예정 재고"
     private static final String N = "(?<![0-9,.~-])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,7})(?![0-9,.~-]) ?(?:장|개|벌|켤레|점)?",
             OP = "(?: ?(이하|미만|이상|초과)(?:인|로|이고|이면서|이며|만큼|의)?|(?:을|를|이|가)? ?(넘)(?:게|는|은)|보다 ?(적|많)(?:은|게|이|고)|(?:도|이|가)? ?(?:채 )?(안 ?되|안 ?돼|못 ?되)(?:는|게)?)(?=[ ,.?!]|$)";
     private static final Pattern STOCK_N = Pattern.compile("재고(?:량|수량| 수량)?(?:이|가|은|는|도)? ?(?:지금 |현재 |총 |모두 )?" + N + OP + "(?: ?남(?:은|아 ?있는))?"), N_LEFT = Pattern.compile(N + OP + " ?남(?:은|아 ?있는)"),
-            SOLD_N = Pattern.compile("(?:판매(?: ?수량|량)?|팔린 ?(?:수량|수|게|건|것))(?:이|가|은|는|도)? ?" + N + OP + "(?: ?팔린)?"), N_SOLD = Pattern.compile(N + OP + " ?팔(?:린|렸는데|렸고|리고|렸지만)");
+            SOLD_N = Pattern.compile("(?:(?:판매 ?수량|판매량|팔린 ?(?:수량|수|게|건|것))(?:이|가|은|는|도)?|판매(?!가)) ?" + N + OP + "(?: ?팔린)?"), N_SOLD = Pattern.compile(N + OP + " ?팔(?:린|렸는데|렸고|리고|렸지만)");
     private static final Pattern BY_OPTION = Pattern.compile("사이즈|옵션"), NONE_LEFT = Pattern.compile("품절(?:된|인|난)|재고(?:가|는)? ?(?:하나도 |전혀 )?(?:없는|0인)"), FEW = Pattern.compile("재고(?:가|는)? ?(?:얼마 )?(?:적은|부족한|모자란|안 남은)(?! ?(?:순|것부터|거부터))|(?:얼마|거의) 안 남은"), PLENTY = Pattern.compile("재고(?:가|는)? ?(?:충분한|넉넉한|여유 ?있는|많은)(?! ?(?:순|것부터|거부터))"),
             LEAST = Pattern.compile("재고(?:가|는)? ?(?:가장|제일) (적|많)은(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|재고(?:가|는)? ?(적|많)은 ?(?:순|것부터|순서)(?:으로|대로)?"), MOST_SOLD = Pattern.compile("(?:가장|제일) (많이|적게) 팔린(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|(많이|적게) 팔린 ?(?:순|것부터|순서)(?:으로|대로)?"),
             FIRST = Pattern.compile("(?<![0-9가-힣])([0-9]{1,2}|한|두|세|네|다섯) ?(?:개|가지)만"), TIME = Pattern.compile("(?:이번|지난|저번|다음) ?(?:주|달|해)(?:에|의)?|오늘|어제|그제|최근|올해|작년|주말|평일|동안|하루|[0-9]+ ?(?:년|월|일|주|시간)");
-    private static final Pattern UNSURE = Pattern.compile("[0-9]|않|아닌|아니|못|빼고|빼면|제외|말고|외에|또는|거나|혹은|이나 |보다|대비|만큼|줄[어었]|늘[어었]|변[했하]|증가|감소|차이|떨어[지졌]|(?:열|스무|서른|백|천|만|몇|수십) ?(?:장|개|벌|켤레)|상위|하위|절반|평균|이하|미만|이상|초과|넘|품절|적[은게]|많[은이]|부족|모자|넉넉|충분|없[는던]|밖에|예약|할당|창고|센터|[가-힣]색|(?<![가-힣])[A-Za-z]{1,3} ?사이즈|이유|원인|왜");
+    /** 조건을 바꾸지 않는 말. 여기에 없는 말이 하나라도 남으면 거르지 않는다 */
+    private static final Pattern PLAIN = Pattern.compile("(?:것|거|건|게|걸|상품|제품|품목)(?:들)?(?:만|은|는|을|를|이|가|도|들만)?|만|인|이고|그리고|하고|(?:보여|추려|골라|알려|뽑아|찾아)(?:주세요|줘요?|줄래요?|주실래요)?|줘요?|주세요|줄래요?|있어요?|있나요?|있는|있을까요?|뭐야|뭐예요|뭐가|뭔가요|무엇인가요|어떤|어느|좀|다시|그럼|그러면|한번|지금|현재|가운데|중|중에|중에서|팔린|남은|재고|재고가|재고도|재고를|사이즈가|사이즈도|옵션이|옵션도");
+    /** 조건으로 보이는 말. 이것이 있는데 읽지 못했을 때만 읽지 못했다고 적는다 */
+    private static final Pattern LIKE = Pattern.compile("이하|미만|이상|초과|넘[는게은지]|품절|부족|모자|넉넉|충분|적은|적게|많은|많이|상위|하위|없는|장|벌|켤레"), WHY = Pattern.compile("이유|원인|왜|어떻게|설명");
+    private static final Pattern POINTS = Pattern.compile("(?:" + THE_MANY + "|" + THE_ONE + ")(?:에서|에|의|은|는|을|를|이|가|도|만)?");
     private static final Pattern ABOUT = Pattern.compile("재고|남은|남아|남았|품절|팔[린리렸]|판매");
     private static final Map<String, Integer> COUNT = Map.of("한", 1, "두", 2, "세", 3, "네", 4, "다섯", 5);
 
@@ -97,7 +101,7 @@ final class MeetingList {
      */
     static Asked asked(String now, int low, boolean samePeriod) {
         String q = STYLE.matcher(now).replaceAll(" ").replaceAll("\\s+", " ").strip();
-        boolean about = ABOUT.matcher(q).find();
+        boolean about = ABOUT.matcher(q).find() && LIKE.matcher(q).find() && !WHY.matcher(q).find();
         if (samePeriod) q = TIME.matcher(q).replaceAll(" ");
         else if (TIME.matcher(q).find()) return new Asked(List.of(), null, false, null, about);
         What stock = BY_OPTION.matcher(q).find() ? What.LOWEST : What.STOCK, order = null;
@@ -130,8 +134,10 @@ final class MeetingList {
             first = COUNT.containsKey(m.group(1)) ? COUNT.get(m.group(1)) : Integer.valueOf(m.group(1));
             q = cut(q, m);
         }
-        // 남은 글에 뜻을 바꿀 수 있는 말이 있거나, 한 값에 어긋나는 조건을 걸었으면 읽지 못한 것이다
-        if (UNSURE.matcher(q).find() || l.stream().map(Condition::what).distinct().count() < l.size() || Integer.valueOf(0).equals(first)) return new Asked(List.of(), null, false, null, about);
+        boolean plain = java.util.Arrays.stream(POINTS.matcher(q).replaceAll(" ").split("[ ,.?!~]+")).filter(w -> !w.isEmpty()).allMatch(w -> PLAIN.matcher(w).matches());
+        // "3장 이상인 사이즈가 있는"은 가장 적은 옵션이 아니라 가장 많은 옵션의 일이라 이 목록의 값으로는 고를 수 없다. 한 값에 조건을 둘 걸었어도 거르지 않는다
+        boolean many = stock == What.LOWEST && l.stream().anyMatch(c -> c.what() == What.LOWEST && c.n() > 0 && (c.op().equals("이상") || c.op().equals("초과")));
+        if (!plain || many || stock == What.LOWEST && order == What.STOCK || l.stream().map(Condition::what).distinct().count() < l.size() || Integer.valueOf(0).equals(first)) return new Asked(List.of(), null, false, null, about);
         return new Asked(List.copyOf(l), order, few, first, false);
     }
 
@@ -211,7 +217,7 @@ final class MeetingList {
         if (asked.unread()) text += "의 지금 재고를 다시 읽었습니다. 물은 조건은 뜻을 확실히 읽지 못해 거르지 않고 모두 보입니다.";
         else if (!asked.any()) text += "의 지금 재고를 다시 읽었습니다. 조건으로 좁히지는 않았습니다.";
         else if (lost == l.size()) text += "를 조건으로 좁히지 못했습니다. 조건에 쓸 값을 읽지 못했습니다.";
-        else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + ". 그 밖의 조건은 적용하지 않았습니다." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
+        else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + "." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
         return new Lineup(text + basis(from, to), List.copyOf(kept), from, to, rankBy, readAt);
     }
 
