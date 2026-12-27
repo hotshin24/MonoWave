@@ -24,13 +24,16 @@ class BrowsingTest {
     private static final AiAnswerReader.Rules FINDER = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false).forFinder();
     private static final ProductSearch.Hit COAT = new ProductSearch.Hit("MW26FWCT101", "Wool Coat", BigDecimal.valueOf(199_000), 0, "BK", List.of("Black"), List.of("M"), "Main: 90% Wool", "", false, false);
 
+    /** 실제 실행에서 답을 읽는 곳이 받는 글에는 이런 앞글이 붙는다. 고객이 쓴 글로 잘못 보면 둘러보는 말도 되묻는다 */
+    private static final String PROMPT = "[앞선 질문] umbrellas\n[지금 2026-12-27 09:00 KST]\nCategories: OUTER/COAT Coats\n";
+
     private static ProductSearch.Result result(SearchState s, List<Condition> removed) {
         return new ProductSearch.Result(s, List.of(), 239, 239, List.of(COAT), true, 0, List.of(), List.of(), Map.of(), List.of(), null, removed);
     }
 
     private static AiAnswer answer(String asked, ProductSearch.Result r) {
-        Outcome o = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 9, 0), List.of(Map.of("styleNo", "MW26FWCT101", "styleNm", "Wool Coat")), Map.of(), Map.of(), 239, true, new SearchAnswer.Turn(r), null);
-        return AiAnswerReader.read("{\"text\":\"We found 239 styles.\",\"checkPoints\":[],\"tables\":[],\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}],\"choices\":{\"question\":\"Which size?\",\"options\":[{\"kind\":\"SIZE\",\"value\":\"M\"},{\"kind\":\"SIZE\",\"value\":\"L\"}]}}", asked, Map.of("r1", o), FINDER);
+        Outcome o = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 9, 0), List.of(Map.of("styleNo", "MW26FWCT101", "styleNm", "Wool Coat")), Map.of(), Map.of(), 239, true, new SearchAnswer.Turn(r, asked), null);
+        return AiAnswerReader.read("{\"text\":\"We found 239 styles.\",\"checkPoints\":[],\"tables\":[],\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}],\"choices\":{\"question\":\"Which size?\",\"options\":[{\"kind\":\"SIZE\",\"value\":\"M\"},{\"kind\":\"SIZE\",\"value\":\"L\"}]}}", PROMPT + asked, Map.of("r1", o), FINDER);
     }
 
     @ParameterizedTest
