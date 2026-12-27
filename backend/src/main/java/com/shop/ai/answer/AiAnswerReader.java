@@ -1147,6 +1147,8 @@ public class AiAnswerReader {
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000
+            // 기간의 끝날은 이번에 조회한 날이어야 한다. 자료를 읽은 날(27일)이 우연히 맞아 "12월 14일부터 27일까지"가 지나가지 않게
+            if (typed && NEXT_DAY.matcher(rest).results().anyMatch(m -> m.group(3).matches(".*(?:부터|에서|[~∼〜–—-]).*") && !read.contains(two(m.group(1)) + "-" + two(m.group(4).replace("일", ""))))) return false;
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);
                 while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;
