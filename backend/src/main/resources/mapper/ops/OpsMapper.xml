@@ -3,8 +3,11 @@
 <!-- 관제 조회. 보통 SELECT만 쓰고 행을 잠그지 않는다. 문장마다 2초 제한 -->
 <mapper namespace="com.shop.ops.OpsMapper">
 
+    <!-- 실패 까닭. 비용의 문이 이 서비스의 몫만 막은 것(423)은 업체 오류로 저장되므로 읽을 때 나눈다 (AiMapper.serviceShareUsed와 같은 규칙). 실패한 줄에서만 호출을 찾는다 -->
+    <sql id="failure">CASE WHEN r.FAILURE_REASON_CD IN ('MODEL_ERROR', 'INTERNAL') AND EXISTS (SELECT 1 FROM SYS_AI_RUN sr JOIN SYS_AI_MODEL_CALL sm ON sm.AI_RUN_ID = sr.AI_RUN_ID
+               WHERE (sr.AI_RUN_ID = r.AI_RUN_ID OR sr.PARENT_AI_RUN_ID = r.AI_RUN_ID) AND sm.VENDOR_RESULT_CODE_RAW_VAL LIKE '423%') THEN 'SERVICE_LIMIT' ELSE r.FAILURE_REASON_CD END</sql>
     <sql id="run">r.AI_RUN_ID AS id, r.RUN_NO AS runNo, p.RUN_NO AS parentRunNo, r.CHILD_SN AS childSn, v.AI_AGENT_CD AS agentCd, v.AGENT_VER AS agentVer, v.MODEL_VENDOR_CD AS vendorCd, v.MODEL_NM AS modelNm,
-               r.AI_BUDGET_TYPE_CD AS budgetCd, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, r.PROGRESS_STEP_CD AS stepCd, r.ACCEPTED_AT AS acceptedAt, r.STARTED_AT AS startedAt, r.ENDED_AT AS endedAt,
+               r.AI_BUDGET_TYPE_CD AS budgetCd, r.AI_RUN_STATUS_CD AS status, <include refid="failure"/> AS failureCd, r.PROGRESS_STEP_CD AS stepCd, r.ACCEPTED_AT AS acceptedAt, r.STARTED_AT AS startedAt, r.ENDED_AT AS endedAt,
                r.CANCEL_REQUESTED_AT AS cancelRequestedAt, r.EXPIRES_AT AS expiresAt, r.EXPECTED_COST_AMT AS expectedUsd, r.ACTUAL_COST_AMT AS actualUsd</sql>
     <sql id="runFrom">SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_RUN p ON p.AI_RUN_ID = r.PARENT_AI_RUN_ID</sql>
     <!-- 건수로 세는 실행: 보통 실행과 가상 고객 한 명씩. 시험(TEST)의 부모는 고객을 묶는 줄일 뿐이고 고객이 모두 실패해도 성공으로 끝날 수 있어 세지 않는다 -->
@@ -25,9 +28,9 @@
     <!-- 오늘 합계의 범위: 건수는 위 owner만(회의실의 자식은 부모 하나로, 가상 고객은 따로), 금액과 호출은 자식까지 모두.
          금액에 owner 조건이 없어도 합이 같다: 부모가 비용을 맡는 자식은 예상·실제가 모두 0으로 저장된다 (AiMapper의 cost) -->
     <select id="countRunsByStatus" resultType="java.util.LinkedHashMap" timeout="2">
-        SELECT r.AI_BUDGET_TYPE_CD = 'TEST' AS test, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt
+        SELECT r.AI_BUDGET_TYPE_CD = 'TEST' AS test, r.AI_RUN_STATUS_CD AS status, <include refid="failure"/> AS failureCd, COUNT(*) AS cnt
           FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ACCEPTED_AT &lt; #{until} AND <include refid="owner"/>
-           AND COALESCE(r.FAILURE_REASON_CD, '') NOT IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+           AND COALESCE(r.FAILURE_REASON_CD, '') NOT IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY test, status, failureCd
     </select>
 
     <!-- 회의에서 부르지 못한 도우미 : 권한이 없거나 쓸 수 있는 설정이 없어 시작하지 않은 자식. 모델을 부르지 않았으므로 성공에도 실패에도 넣지 않는다 -->

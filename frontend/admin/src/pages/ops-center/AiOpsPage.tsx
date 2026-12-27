@@ -128,7 +128,7 @@ function Cost({ t }: { t: OpsToday }) {
     <>
       <CostGauge used={t.settledUsd} reserved={t.reservedUsd} limit={t.limitUsd} />
       <dl className={center.costs} aria-label="오늘의 비용">
-        {t.realSettledUsd == null ? <div><dt>사용 금액 (실제와 추정)</dt><dd>{usd(t.settledUsd)}</dd></div> : <><div><dt>실제 모델 사용 금액</dt><dd>{usd(t.realSettledUsd)}</dd></div><div><dt>테스트 모델 계산 금액</dt><dd>{usd(Math.max(0, t.settledUsd - t.realSettledUsd))}</dd></div></>}<div><dt><i className={center.hold} />예약 비용</dt><dd>{usd(t.reservedUsd)}</dd></div><div><dt>하루 한도</dt><dd>{usd(t.limitUsd)}</dd></div><div><dt>잔여 한도</dt><dd>{usd(t.remainingUsd)}</dd></div>
+        {t.realSettledUsd == null ? <div><dt>사용 금액 (실제와 추정)</dt><dd>{usd(t.settledUsd)}</dd></div> : <><div><dt>실제 비용</dt><dd>{usd(t.realSettledUsd)}</dd></div><div><dt>테스트 모델 금액</dt><dd>{usd(Math.max(0, t.settledUsd - t.realSettledUsd))}</dd></div></>}<div><dt><i className={center.hold} />예약 비용</dt><dd>{usd(t.reservedUsd)}</dd></div><div><dt>하루 한도</dt><dd>{usd(t.limitUsd)}</dd></div><div><dt>잔여 한도</dt><dd>{usd(t.remainingUsd)}</dd></div>
       </dl>
       <PanelNote>{t.realSettledUsd == null ? "테스트 모델의 계산 금액이 포함됩니다. 실제 모델과의 구분은 모델·비용에서 확인하세요." : "테스트 모델의 금액은 청구되지 않지만 하루 한도에는 함께 셉니다. 실제 모델의 금액은 업체가 알려 준 토큰 수로 계산하며, 응답을 받지 못한 호출은 최대 금액으로 셉니다."}</PanelNote>
     </>

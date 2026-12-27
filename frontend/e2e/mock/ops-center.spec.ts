@@ -100,13 +100,20 @@ test("AI: 실제 모델과 테스트 모델의 금액과 토큰을 나누고, �
   await page.goto(`${ADMIN}/ops-center/ai`);
   await expect(page.getByRole("alert").filter({ hasText: "지출 한도에 도달해 신규 질문을 받지 않습니다" })).toBeVisible();
   const cost = page.getByRole("region", { name: "오늘의 비용" });
-  await expect(cost.locator("dl > div").filter({ hasText: "실제 모델 사용 금액" })).toContainText("$0.0123");
-  await expect(cost.locator("dl > div").filter({ hasText: "테스트 모델 계산 금액" })).toContainText("$0.0377");
+  await expect(cost.locator("dl > div").filter({ hasText: "실제 비용" })).toContainText("$0.0123");
+  await expect(cost.locator("dl > div").filter({ hasText: "테스트 모델 금액" })).toContainText("$0.0377");
   await expect(page.getByRole("region", { name: "오늘의 사용량" })).toContainText("이 가운데 실제 모델: 호출 7회, 입력 12,345, 출력 678 토큰");
   const no = page.getByRole("region", { name: "접수하지 않은 질문" }).first();
   await expect(no).toContainText("3건 · 하루 금액 한도 2, 개인정보로 보이는 글 1");
   await expect(no.locator("tbody tr").first()).toContainText(/20:00:05.*HACDS 운영 회의실.*관리자.*하루 금액 한도/);
   await expect(no.locator("tbody tr").nth(1)).toContainText(/알 수 없음.*고객/);
+});
+
+test("실행 한 건: 이 서비스의 몫을 다 써서 막힌 호출은 업체 오류로 보이지 않는다", async ({ page }) => {
+  const run = node({ status: "FAILED", failureCd: "SERVICE_LIMIT", calls: [model({ status: "FAILED", stopCd: null, failureCd: "BAD_REQUEST", vendorResult: "423", costUsd: 0 })] });
+  await open(page, "ai/AAAAAAAA-1", { "ai/AAAAAAAA-1": { ...tree, value: { ...tree.value, run, children: [] } } });
+  await expect(page.getByRole("group", { name: "호출 목록" }).first()).toContainText("이 서비스의 몫을 다 씀 (423)");
+  await expect(page.locator("main")).not.toContainText("업체 오류");
 });
 
 test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛 값과 함께 알린다", async ({ page }) => {

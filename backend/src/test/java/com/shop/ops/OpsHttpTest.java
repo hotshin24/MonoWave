@@ -271,6 +271,27 @@ class OpsHttpTest {
     }
 
     @Test
+    @DisplayName("비용의 문이 한 서비스의 몫만 막은 실행(423)은 업체 오류가 아니라 몫을 다 쓴 것으로 나온다. 실제 모델의 금액과 토큰은 따로 센다")
+    void serviceShare() throws Exception {
+        String root = login(1);
+        long version = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION", Long.class);
+        long share = insertRun("ops-share", null, 0, version, "0.05", "0"), broken = insertRun("ops-broken", null, 0, version, "0.05", "0.002");
+        for (long run : new long[]{share, broken}) {
+            insertCall(run, "0");
+            jdbc.update("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'MODEL_ERROR' WHERE AI_RUN_ID = ?", run);
+            jdbc.update("UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', STOP_REASON_CD = NULL, FAILURE_REASON_CD = 'BAD_REQUEST', VENDOR_RESULT_CODE_RAW_VAL = ? WHERE AI_RUN_ID = ?", run == share ? "423" : "500", run);
+        }
+        JsonNode v = get(root, "/api/admin/ops/ai").at("/today/value");
+        assertThat(v.path("statuses").valueStream().map(x -> x.path("failureCd").asString() + x.path("cnt").asInt()).toList()).containsExactlyInAnyOrder("SERVICE_LIMIT1", "MODEL_ERROR1");
+        assertThat(get(root, "/api/admin/ops/ai/runs/ops-share").at("/value/run/failureCd").asString()).isEqualTo("SERVICE_LIMIT");
+        assertThat(v.path("settledUsd").decimalValue()).isEqualByComparingTo("0.002");
+        String vendor = jdbc.queryForObject("SELECT MODEL_VENDOR_CD FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_VERSION_ID = ?", String.class, version);
+        boolean fake = vendor.equals("FAKE");
+        assertThat(v.path("realSettledUsd").decimalValue()).as(vendor).isEqualByComparingTo(fake ? "0" : "0.002");
+        assertThat(v.at("/calls/realModelCallCnt").asInt()).as(vendor).isEqualTo(fake ? 0 : 2);
+    }
+
+    @Test
     @DisplayName("이어 물은 회차: 같은 대화의 실행이 물은 차례로 나오고, 다른 대화와 대화가 없는 실행은 섞이지 않는다. 질문의 글은 없다")
     void turns() throws Exception {
         String root = login(1);

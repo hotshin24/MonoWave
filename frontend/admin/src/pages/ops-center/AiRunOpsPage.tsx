@@ -110,6 +110,7 @@ export function AiRunOpsPage() {
 
 function result(c: Call): string {
   if (!c.endedAt) return "진행 중";
+  if (c.kind === "MODEL" && c.vendorResult?.startsWith("423")) return `${label(AI_FAILURE, "SERVICE_LIMIT")} (423)`;   // 비용의 문이 이 서비스만 막은 답. 업체는 이 번호로 답하지 않는다
   if (c.failureCd) return `${label(AI_FAILURE, c.failureCd)}${c.kind === "MODEL" && c.vendorResult ? ` (${c.vendorResult})` : ""}`;
   if (c.kind === "MODEL") return label(STOP, c.stopCd);
   return c.rejectionCd ? `거절: ${label(REJECTION, c.rejectionCd)}` : `${num(c.resultCnt)}건${c.truncated ? " (잘라서 보냄)" : ""}`;
