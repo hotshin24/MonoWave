@@ -51,6 +51,15 @@ ruleCd	규칙
 meaning	뜻	
 todo	할 일	
 verdict	판정	
+area	검증 영역	
+resultAt	결과가 나온 때	
+oldestResultAt	가장 오래된 결과	
+ageDays	지난 날수	일
+passedCnt	통과한 규칙	개
+pastPassedCnt	오래된 결과에서 통과한 규칙	개
+notBuiltCnt	아직 만들지 않은 검사	개
+openExceptionCnt	확인 중인 재고 예외	건
+detail	위반 내용	
 screen	확인할 화면	
 exceptionId	예외 번호	번호
 type	유형	
@@ -200,3 +209,6 @@ baseAmt	지금 판매가로 다시 곱한 기준값	원
 priceChangeAmt	그동안의 가격 변화	원
 listPrice	정가	원
 baseAfterCostAmt	기준값에서 원가를 뺀 금액 (가정)	원
+readStyleCnt	읽은 상품	개
+allStyleCnt	조건에 맞는 상품	개
+sentenceCnt	문장	건

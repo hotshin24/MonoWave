@@ -109,6 +109,32 @@
         SELECT COUNT(*) <include refid="listFrom"/>
     </select>
 
+    <!-- 상품의 글 : 목록과 같은 담당 브랜드 범위. JSON은 글자로 넓혀 찾는다 -->
+    <sql id="copyWords">
+        <if test="words != null and words.size() > 0">AND
+            <foreach collection="words" item="w" open="(" close=")" separator=" OR ">
+                CONCAT_WS(' ', s.STYLE_NM, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN, t.META_TITLE_NM, t.META_DESC, CAST(t.STORY_JSON AS CHAR) COLLATE utf8mb4_0900_ai_ci) LIKE CONCAT('%', #{w}, '%')
+            </foreach>
+        </if>
+    </sql>
+
+    <sql id="copyFrom">
+          FROM PRD_STYLE s
+          LEFT JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID
+         WHERE s.STYLE_ID IN (SELECT x.STYLE_ID FROM (SELECT s.STYLE_ID <include refid="listFrom"/>) x)
+    </sql>
+
+    <select id="countCopies" resultType="long">
+        SELECT COUNT(*) <include refid="copyFrom"/> <include refid="copyWords"/>
+    </select>
+
+    <select id="listCopies" resultType="java.util.LinkedHashMap">
+        SELECT s.STYLE_NO, s.STYLE_NM, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN, t.META_TITLE_NM, t.META_DESC, t.STORY_JSON
+        <include refid="copyFrom"/> <include refid="copyWords"/>
+         ORDER BY s.STYLE_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
     <select id="listStyles" resultType="java.util.LinkedHashMap">
         SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, b.BRAND_NM, s.SEASON_ID, se.SEASON_CD, s.CATEGORY_ID,
                CONCAT_WS(' > ', g.CATEGORY_NM, m.CATEGORY_NM, c.CATEGORY_NM) AS CATEGORY_PATH_NM,

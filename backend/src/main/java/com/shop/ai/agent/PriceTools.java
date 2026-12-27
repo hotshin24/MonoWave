@@ -12,6 +12,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,7 +34,7 @@ import static com.shop.ai.tool.AiTool.row;
 public class PriceTools {
 
     private static final String MENU = "PRD_PRICE_CHANGE";
-    private static final int REQUEST_ROWS = 50;
+    private static final int REQUEST_ROWS = 50, REVIEWED = 10;
     private static final String STATE_NOTE = "정가 대비 할인율이고 소수 첫째 자리까지다.";
 
     private final PriceChangeService prices;
@@ -48,7 +49,7 @@ public class PriceTools {
         this.clock = clock;
     }
 
-    public List<AiTool> all() { return List.of(requests(), request(), stylePrices()); }
+    public List<AiTool> all() { return List.of(requests(), reviewed(), request(), stylePrices()); }
 
     private AiTool requests() {
         return ToolKit.tool("price_requests", "가격 변경 요청 목록. 최근 것부터. 철회한 요청은 빼고 준다", List.of(
@@ -78,37 +79,73 @@ public class PriceTools {
                 return Found.none(cond);
             }
             if (brands.isEmpty() || !brands.stream().allMatch(c.brands()::contains)) return Found.none(cond);
-            Map<String, Object> d = prices.detail(no);
-            Map<Long, JsonNode> basis = new HashMap<>();
-            if (d.get("approvalBasis") instanceof JsonNode n) for (JsonNode e : n) basis.put(e.path("스타일 ID").asLong(), e);
-            LocalDateTime now = LocalDateTime.now(clock);
-            Map<Long, List<Map<String, Object>>> all = new HashMap<>();
-            // 돌아오는 줄은 그 특가 줄에 붙인다. 상품 가격은 돌려줄 줄의 상품만 읽는다 (D22)
-            List<Map<String, Object>> hists = maps(d.get("rows")), ends = maps(d.get("endChanges")), shown = hists.stream().filter(h -> !back(h, hists)).toList(), rows = new ArrayList<>();
-            for (Map<String, Object> h : shown.subList(0, Math.min(REQUEST_ROWS, shown.size()))) {
-                List<Map<String, Object>> style = all.computeIfAbsent(id(h, "styleId"), prices::stylePrices);
-                Map<String, Object> cur = shown(style, h, now), ret = returned(h, hists, style);
-                boolean sale = "SALE_PRICE".equals(h.get("priceRowTypeCd"));
-                Map<String, Object> m = row("styleNo", h.get("styleNo"), "type", type(h), "target", target(h), "reason", name(codes, "PRICE_CHANGE_REASON", h.get("priceChangeReasonCd")),
-                        "state", state(h, now), "currentPrice", cur == null ? null : won(cur.get("amount")), "newPrice", won(h.get("amount")), "startAt", at(h.get("applyStartAt")), "endAt", at(h.get("applyEndAt")),
-                        "discountRt", sale ? discount(style, h) : null, "returnPrice", ret == null ? null : won(ret.get("amount")), "returnAt", ret == null ? null : at(h.get("applyEndAt")),
-                        "otherPlannedCnt", style.stream().filter(x -> same(x, h) && !no.equals(x.get("requestNo")) && planned(x)).count());
-                limits(m, basis.get(id(h, "styleId")));
-                rows.add(m);
-            }
-            for (Map<String, Object> e : ends.subList(0, Math.min(REQUEST_ROWS - rows.size(), ends.size()))) {
-                Map<String, Object> m = row("styleNo", e.get("styleNo"), "type", "종료 바꾸기", "target", e.get("colorNm") == null ? "상품 전체" : e.get("colorNm"),
-                        "state", e.get("revokedAt") != null ? "철회" : e.get("appliedAt") != null ? "반영됨" : e.get("applyFailedAt") != null ? "반영하지 않음" : "예정",
-                        "newPrice", won(e.get("salePriceAmt")), "beforeEndAt", at(e.get("beforeApplyEndAt")), "endAt", at(e.get("afterApplyEndAt")));
-                limits(m, basis.get(id(e, "styleId")));
-                rows.add(m);
-            }
-            Map<String, Object> sum = row("requestNo", no, "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
-                    "approvalRequired", yes(d.get("approvalRequired")), "requestedAt", at(d.get("requestedAt")), "decidedAt", at(d.get("approvalDecidedAt")), "withdrawn", d.get("revokedAt") == null ? "아니오" : "예",
-                    "styleCnt", d.get("targetStyleCnt"), "maxDiscountRt", d.get("maxRequestedDiscountRt"), "limitRt", d.get("requestDefaultDiscountLimitRt"), "overLimitStyleCnt", d.get("overLimitStyleCnt"));
-            sum.put("checks", checks(rows, d, now));
-            return new Found(rows, shown.size() + ends.size(), sum, cond);
+            return read(no, cond);
         });
+    }
+
+    /**
+     * 요청 여럿을 한 번에: 요청마다 price_request와 같은 규칙으로 고른 확인할 점. 목록은 요청 화면과 같은 조회라 담당 브랜드의 요청만 나온다.
+     * 하나씩 열면 도구를 부를 수 있는 횟수가 모자라 "최근 요청 가운데 살필 것"에 답할 수 없었다
+     */
+    private AiTool reviewed() {
+        return ToolKit.tool("price_requests_review", "가격 변경 요청 여러 개를 한 번에 점검한 결과. 최근 것부터 " + REVIEWED + "개까지. checks는 서버의 규칙이 고른 확인할 점이고 비었으면 그 규칙에 걸린 것이 없다는 뜻일 뿐이다. 철회한 요청은 빼고 준다", List.of(
+                        Param.code("approval", "결재 상태", false, Set.of("NOT_REQUIRED", "PENDING", "APPROVED", "REJECTED", "EXPIRED")),
+                        ToolKit.yes("waitingForMe", "내가 결재할 수 있는 것만 보려면 Y"), ToolKit.styleNo(false),
+                        Param.date("from", "요청한 날의 시작", false), Param.date("to", "요청한 날의 끝 (그날까지)", false), Param.number("limit", "요청 수", false, 1, REVIEWED)),
+                MENU, Scope.BRAND, true, Set.of("requestNo", "approvalStatus", "requestedAt", "styleNo", "styleCnt", "maxDiscountRt", "limitRt", "overLimitStyleCnt", "checks"), REVIEWED, c -> {
+            LocalDate from = c.date("from"), to = c.date("to");
+            if (from != null && to != null && from.isAfter(to)) throw new ToolKit.BadArgument("기간");
+            var p = prices.list(ToolKit.admin(c), "ACTIVE", c.code("approval"), "Y".equals(c.code("waitingForMe")), from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay(),
+                    c.code("styleNo"), 1, c.number("limit", REVIEWED));
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (Map<String, Object> m : p.items()) {
+                Found one = read((String) m.get("requestNo"), row());
+                Map<String, Object> s = one.summary();
+                List<Object> checks = new ArrayList<>((List<?>) s.get("checks"));
+                if (one.totalCnt() > one.rows().size()) checks.add("줄이 많아 앞의 " + one.rows().size() + "줄만 읽음");
+                rows.add(row("requestNo", s.get("requestNo"), "approvalStatus", s.get("approvalStatus"), "requestedAt", s.get("requestedAt"), "styleNo", m.get("firstStyleNo"), "styleCnt", s.get("styleCnt"),
+                        "maxDiscountRt", s.get("maxDiscountRt"), "limitRt", s.get("limitRt"), "overLimitStyleCnt", s.get("overLimitStyleCnt"), "checks", checks));
+            }
+            Map<String, Object> cond = row("approval", c.code("approval") == null ? "전체" : name(codes, "PRICE_CHANGE_APPROVAL_STATUS", c.code("approval")), "waitingForMe", "Y".equals(c.code("waitingForMe")) ? "내가 결재할 것만" : "전체",
+                    "styleNo", c.code("styleNo"), "note", "철회한 요청은 빠져 있다. styleNo는 요청의 첫 상품이다.");
+            if (from != null) cond.put("from", from);
+            if (to != null) cond.put("to", to);
+            return new Found(rows, p.totalCnt(), Map.of(), cond);
+        });
+    }
+
+    /** 요청 하나의 줄과 확인할 점. 담당 브랜드는 부르는 쪽이 먼저 본다 */
+    private Found read(String no, Map<String, Object> cond) {
+        Map<String, Object> d = prices.detail(no);
+        Map<Long, JsonNode> basis = new HashMap<>();
+        if (d.get("approvalBasis") instanceof JsonNode n) for (JsonNode e : n) basis.put(e.path("스타일 ID").asLong(), e);
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Long, List<Map<String, Object>>> all = new HashMap<>();
+        // 돌아오는 줄은 그 특가 줄에 붙인다. 상품 가격은 돌려줄 줄의 상품만 읽는다 (D22)
+        List<Map<String, Object>> hists = maps(d.get("rows")), ends = maps(d.get("endChanges")), shown = hists.stream().filter(h -> !back(h, hists)).toList(), rows = new ArrayList<>();
+        for (Map<String, Object> h : shown.subList(0, Math.min(REQUEST_ROWS, shown.size()))) {
+            List<Map<String, Object>> style = all.computeIfAbsent(id(h, "styleId"), prices::stylePrices);
+            Map<String, Object> cur = shown(style, h, now), ret = returned(h, hists, style);
+            boolean sale = "SALE_PRICE".equals(h.get("priceRowTypeCd"));
+            Map<String, Object> m = row("styleNo", h.get("styleNo"), "type", type(h), "target", target(h), "reason", name(codes, "PRICE_CHANGE_REASON", h.get("priceChangeReasonCd")),
+                    "state", state(h, now), "currentPrice", cur == null ? null : won(cur.get("amount")), "newPrice", won(h.get("amount")), "startAt", at(h.get("applyStartAt")), "endAt", at(h.get("applyEndAt")),
+                    "discountRt", sale ? discount(style, h) : null, "returnPrice", ret == null ? null : won(ret.get("amount")), "returnAt", ret == null ? null : at(h.get("applyEndAt")),
+                    "otherPlannedCnt", style.stream().filter(x -> same(x, h) && !no.equals(x.get("requestNo")) && planned(x)).count());
+            limits(m, basis.get(id(h, "styleId")));
+            rows.add(m);
+        }
+        for (Map<String, Object> e : ends.subList(0, Math.min(REQUEST_ROWS - rows.size(), ends.size()))) {
+            Map<String, Object> m = row("styleNo", e.get("styleNo"), "type", "종료 바꾸기", "target", e.get("colorNm") == null ? "상품 전체" : e.get("colorNm"),
+                    "state", e.get("revokedAt") != null ? "철회" : e.get("appliedAt") != null ? "반영됨" : e.get("applyFailedAt") != null ? "반영하지 않음" : "예정",
+                    "newPrice", won(e.get("salePriceAmt")), "beforeEndAt", at(e.get("beforeApplyEndAt")), "endAt", at(e.get("afterApplyEndAt")));
+            limits(m, basis.get(id(e, "styleId")));
+            rows.add(m);
+        }
+        Map<String, Object> sum = row("requestNo", no, "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
+                "approvalRequired", yes(d.get("approvalRequired")), "requestedAt", at(d.get("requestedAt")), "decidedAt", at(d.get("approvalDecidedAt")), "withdrawn", d.get("revokedAt") == null ? "아니오" : "예",
+                "styleCnt", d.get("targetStyleCnt"), "maxDiscountRt", d.get("maxRequestedDiscountRt"), "limitRt", d.get("requestDefaultDiscountLimitRt"), "overLimitStyleCnt", d.get("overLimitStyleCnt"));
+        sum.put("checks", checks(rows, d, now));
+        return new Found(rows, shown.size() + ends.size(), sum, cond);
     }
 
     /** 확인할 점 (가격-2). 결재에 알아야 할 사실만 고르고 승인이나 반려는 말하지 않는다. 돌려주는 줄까지만 본다 */

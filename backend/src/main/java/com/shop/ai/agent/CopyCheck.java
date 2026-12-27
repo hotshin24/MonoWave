@@ -39,6 +39,33 @@ public final class CopyCheck {
         return out;
     }
 
+    /** 글을 문장으로. 확인할 낱말이 있으면 word와 group을 함께, 없으면 null. 문장이 아닌 짧은 말(색 이름, 코드)은 뺀다 */
+    static List<Map<String, Object>> sentences(Map<String, ?> copy) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        copy.forEach((field, v) -> split(field, v, out));
+        return out;
+    }
+
+    private static void split(String field, Object v, List<Map<String, Object>> out) {
+        if (v instanceof Map<?, ?> m) m.values().forEach(x -> split(field, x, out));
+        else if (v instanceof Iterable<?> l) l.forEach(x -> split(field, x, out));
+        else if (v instanceof String s) for (String line : SENTENCE.split(even(s))) {
+            String t = line.strip();
+            if (t.length() < 12 && GROUPS.values().stream().noneMatch(p -> p.matcher(t).find()) || !t.contains(" ")) continue;
+            Map<String, Object> m = row("field", field, "sentence", t.length() > MAX_SENTENCE ? t.substring(0, MAX_SENTENCE) : t, "word", null, "group", null);
+            for (Map.Entry<String, Pattern> g : GROUPS.entrySet()) {
+                Matcher x = g.getValue().matcher(t);
+                if (!x.find()) continue;
+                m.put("word", x.group());
+                m.put("group", g.getKey());
+                break;
+            }
+            out.add(m);
+        }
+    }
+
+    private static final int MAX_SENTENCE = 300;
+
     /** 붙임표의 종류, 전각 글자, 보이지 않는 글자를 하나로: water\u2011proof도 waterproof도 같은 말이다 */
     private static String even(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).replaceAll("[\\u2010-\\u2013\\u2212]", "-").replaceAll("[\\u00AD\\u200B-\\u200D\\u2060\\uFEFF]", "").replace('\u2019', '\''); }
 

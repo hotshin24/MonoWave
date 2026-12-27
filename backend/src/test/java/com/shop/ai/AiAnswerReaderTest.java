@@ -92,6 +92,13 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("문장 하나만 어긋나면 그 문장만 빠지고 나머지와 뺀 수가 보인다. 자료가 없어도 남은 말로 답한다")
+    void partly() {
+        AiAnswer a = read("{\"text\":\"급한 주문은 3건입니다. 매출은 41원입니다. 이는 어제보다 많습니다.\"}");
+        assertThat(a.text()).isEqualTo("급한 주문은 3건입니다.\n확인하지 못한 문장 2개를 뺐습니다.");
+    }
+
+    @Test
     @DisplayName("정해진 모양이 아니면 형식 오류다: JSON이 아님, 모르는 칸, 글이 없음")
     void malformed() {
         for (String bad : List.of("주문은 3건입니다.", "{\"text\":\"답\",\"html\":\"<script>\"}", "{\"tables\":[]}", "[]", "{\"text\":\"답\",\"links\":\"ORDERS\"}",

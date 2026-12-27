@@ -501,6 +501,22 @@ class AiBusinessToolTest {
     }
 
     @Test
+    @DisplayName("상품의 글 읽기 : 낱말표에 없는 문장도 그대로 주고, 훑을 때는 낱말이 든 문장만 상품마다 돌아가며, 읽은 상품 수와 전체를 함께 준다")
+    void copySentences() {
+        when(styles.copies(anyLong(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(new StyleAdminService.Page(1, 6, 40, List.of(
+                row("STYLE_NO", "MW26FWKN103", "STYLE_NM", "Cable Cardigan", "SUMMARY_DESC", "Everyone will envy you. Guaranteed warm. Guaranteed soft.", "STORY_JSON", "{\"intro\":{\"title\":\"NAVY\",\"body\":\"Knitted in a loose gauge.\"}}"),
+                row("STYLE_NO", "MW26FWCT101", "STYLE_NM", "Wool Coat", "SUMMARY_DESC", "100% waterproof."))));
+        AiTool t = new AdReviewChecks(styles, products, prices, codes, CLOCK).asks().getFirst();
+        Rows every = run(List.of(t), "copy_sentences");
+        assertThat(every.rows()).extracting(r -> r.get("sentence")).contains("Everyone will envy you.", "Knitted in a loose gauge.", "Cable Cardigan").doesNotContain("NAVY");
+        assertThat(every.rows()).filteredOn(r -> r.get("sentence").equals("Everyone will envy you.")).singleElement().satisfies(r -> assertThat(r).containsEntry("word", null).containsEntry("field", "요약 설명"));
+        assertThat(every.summary()).containsEntry("readStyleCnt", 2).containsEntry("allStyleCnt", 40L);
+        Rows flagged = run(List.of(t), "copy_sentences", "flagged", "Y");
+        assertThat(flagged.rows()).extracting(r -> r.get("styleNo")).containsExactly("MW26FWKN103", "MW26FWCT101", "MW26FWKN103");
+        assertThat(flagged.rows()).allSatisfy(r -> assertThat(r.get("word")).isNotNull());
+    }
+
+    @Test
     @DisplayName("비교 기준가: 앞 20일의 더 낮은 가격이 있었으면 다르다고 알린다")
     void priceDisplay() {
         when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", "MW26FWKN103", "STYLE_ID", 9L))));
@@ -595,9 +611,10 @@ class AiBusinessToolTest {
         all.addAll(new PriceTools(prices, styles, codes, CLOCK).all());
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(new AdReviewChecks(styles, products, prices, codes, CLOCK).all());
+        all.add(new AdReviewChecks(styles, products, prices, codes, CLOCK).asks().getFirst());
         all.addAll(new SizeTools(products, codes).all());
         all.addAll(new com.shop.ai.agent.SimulationTools(null).all());
-        assertThat(all).hasSize(16).extracting(AiTool::name).doesNotHaveDuplicates();
+        assertThat(all).hasSize(18).extracting(AiTool::name).doesNotHaveDuplicates();
         for (AiTool t : all) {
             java.util.Set<String> own = t.fields();
             assertThat(AgentTexts.labels().keySet()).as(t.name()).containsAll(own);
@@ -605,7 +622,7 @@ class AiBusinessToolTest {
             assertThat(t.maxRows()).isBetween(1, 92);
         }
         assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "compare_products");
-        assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(8).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
+        assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(10).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
         assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "simulate_sales");
     }
 
@@ -614,8 +631,8 @@ class AiBusinessToolTest {
     void promptsMatchTools() {
         java.util.Set<String> names = new java.util.HashSet<>(java.util.Set.of("find_products", "search_docs", "read_doc", "give_up"));
         for (List<AiTool> l : List.of(stat(500), new PriceTools(prices, styles, codes, CLOCK).all(), new StyleTools(styles, codes).all(), new SizeTools(products, codes).all(),
-                new com.shop.ai.agent.OperationsTools(null, null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null, null).all(), new com.shop.ai.agent.SimulationTools(null).all(), AgentRules.styleFacts())) l.forEach(t -> names.add(t.name()));
-        for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "OPERATIONS_MEETING", "VIRTUAL_CUSTOMER"))
+                new com.shop.ai.agent.OperationsTools(null, null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null, null).all(), new com.shop.ai.agent.SimulationTools(null).all(), new AdReviewChecks(styles, products, prices, codes, CLOCK).asks(), AgentRules.styleFacts())) l.forEach(t -> names.add(t.name()));
+        for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "AD_LABEL_ASK", "OPERATIONS_MEETING", "VIRTUAL_CUSTOMER"))
             assertThat(java.util.regex.Pattern.compile("\\b[a-z]+(?:_[a-z]+)+\\b").matcher(AgentTexts.system(a)).results().map(java.util.regex.MatchResult::group).toList()).as(a).isSubsetOf(names);
         assertThat(StyleTools.DRAFTS).hasSize(5).allSatisfy((k, f) -> assertThat(AgentTexts.system("PRODUCT_DRAFT")).contains(k + "(" + f.label() + ") " + f.maxLength()));
     }

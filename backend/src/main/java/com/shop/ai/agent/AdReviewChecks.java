@@ -76,6 +76,51 @@ public class AdReviewChecks {
                 tool("check_price_display", "할인으로 보이는 컬러의 비교 기준가가 앞 20일의 최저 판매가와 맞는지", "PRD_PRICE_CHANGE", Set.of("color", "shownPrice", "basePrice", "lowestIn20Days", "ok"), this::price));
     }
 
+    /** 자유 질문에 답할 때의 도구 : 여러 상품의 글을 읽는 것과, 상품 하나의 고시와 할인 표시 */
+    public List<AiTool> asks() {
+        List<AiTool> l = new ArrayList<>(List.of(sentences()));
+        all().stream().filter(t -> !t.name().equals("scan_copy")).forEach(l::add);
+        return l;
+    }
+
+    private static final int PAGE_STYLES = 6, ALL_STYLES = 3_000, SENTENCES = 60;
+
+    /**
+     * 상품의 글을 문장으로. 어느 문장이 문제가 될 수 있는지는 모델이 고르고, 여기서는 읽은 그대로와 정해 둔 낱말이 있는지만 준다.
+     * 몇 개를 읽었는지를 늘 함께 준다: 읽지 않은 상품을 괜찮다고 말하지 않게
+     */
+    private AiTool sentences() {
+        return ToolKit.tool("copy_sentences", "담당 브랜드 상품의 글을 문장으로. flagged가 Y면 담당 상품 전체에서 확인할 낱말이 든 문장만, words를 주면 그 말이 든 상품의 글을, 둘 다 없으면 최근 등록한 상품 " + PAGE_STYLES + "개의 글을 읽는다. word와 group은 서버의 낱말표가 찾은 것이고, 낱말표에 없는 문제는 문장을 읽고 골라야 한다", List.of(
+                        ToolKit.yes("flagged", "담당 상품 전체를 확인할 낱말로 훑으려면 Y"),
+                        AiTool.Param.text("words", "글에서 찾을 말. 상품의 글은 대부분 영어다. 여러 개면 쉼표로, 다섯 개까지", false, 2, 80),
+                        AiTool.Param.text("keyword", "상품명 일부 또는 품번 앞부분", false, 1, 20),
+                        AiTool.Param.code("saleStatus", "판매 상태", false, Set.of("READY", "ON_SALE", "SUSPENDED", "DISCONTINUED")),
+                        AiTool.Param.number("page", "다음 상품들을 이어 읽을 때 2부터", false, 1, 100)),
+                StyleTools.MENU, Scope.BRAND, true, Set.of("styleNo", "styleNm", "field", "sentence", "word", "group", "readStyleCnt", "allStyleCnt", "sentenceCnt"), SENTENCES, c -> {
+            boolean flagged = "Y".equals(c.code("flagged"));
+            String asked = c.text("words");
+            List<String> words = asked == null ? List.of() : java.util.Arrays.stream(asked.split(",")).map(String::strip).filter(w -> w.length() >= 2).limit(5).toList();
+            if (asked != null && words.isEmpty()) throw new ToolKit.BadArgument("찾을 말");
+            int size = flagged ? ALL_STYLES : PAGE_STYLES;
+            var p = styles.copies(ToolKit.admin(c), new StyleAdminService.Search(null, null, null, null, c.code("saleStatus"), null, c.text("keyword")), words, c.number("page", 1), size);
+            record Line(int at, Map<String, Object> row) {}
+            List<Line> found = new ArrayList<>();
+            for (Map<String, Object> s : p.items()) {
+                int i = 0;
+                for (Map<String, Object> m : CopyCheck.sentences(fields(s.get("STYLE_NM"), s))) {
+                    if (flagged && m.get("word") == null) continue;
+                    Map<String, Object> r = row("styleNo", s.get("STYLE_NO"), "styleNm", s.get("STYLE_NM"));
+                    r.putAll(m);
+                    found.add(new Line(i++, r));
+                }
+            }
+            if (flagged) found.sort(java.util.Comparator.comparingInt(Line::at));   // 한 상품의 문장이 앞을 다 차지하지 않게 상품마다 하나씩 돌아가며
+            Map<String, Object> cond = row("flagged", flagged ? "확인할 낱말이 든 문장만" : "모든 문장", "page", c.number("page", 1), "saleStatus", c.code("saleStatus") == null ? "전체" : c.code("saleStatus"),
+                    "note", "저장된 글만 읽었다. 사진 속 글자는 보지 않았다. 읽지 않은 상품은 알 수 없다.");
+            return new Found(found.stream().map(Line::row).limit(SENTENCES).toList(), found.size(), row("readStyleCnt", p.items().size(), "allStyleCnt", p.totalCnt(), "sentenceCnt", found.size()), cond);
+        });
+    }
+
     /** 가격 점검만 가격 조회 권한이 필요하다 (구현 명세 4장 #16) */
     private AiTool tool(String name, String description, String menu, Set<String> fields, java.util.function.Function<Map<String, Object>, Check> check) {
         return ToolKit.tool(name, description, List.of(ToolKit.styleNo(true)), menu, Scope.BRAND, true, fields, FOR_MODEL, c -> {
@@ -92,15 +137,20 @@ public class AdReviewChecks {
     public Long styleId(long adminUserId, String styleNo) { return styles.id(adminUserId, styleNo); }
 
     private Check copy(Map<String, Object> d) {
-        Map<String, Object> t = StyleTools.map(d.get("content")), copy = new LinkedHashMap<>();
-        copy.put("상품명", StyleTools.map(d.get("style")).get("STYLE_NM"));
+        return new Check("scan_copy", "문구", CopyCheck.scan(fields(StyleTools.map(d.get("style")).get("STYLE_NM"), StyleTools.map(d.get("content")))), "저장된 문구에서 정해 둔 낱말만 찾았다. 사진 속 글자는 보지 않았다.");
+    }
+
+    /** 고객이 읽는 글의 칸 이름 → 글 */
+    private static Map<String, Object> fields(Object styleNm, Map<String, Object> t) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        copy.put("상품명", styleNm);
         copy.put("요약 설명", t.get("SUMMARY_DESC"));
         copy.put("디자이너 노트", t.get("DESIGNER_NOTE_CN"));
         copy.put("스타일링 팁", t.get("STYLING_TIP_CN"));
         copy.put("검색 노출 제목", t.get("META_TITLE_NM"));
         copy.put("검색 노출 설명", t.get("META_DESC"));
         copy.put("상세 이야기", StyleTools.json(t.get("STORY_JSON")));
-        return new Check("scan_copy", "문구", CopyCheck.scan(copy), "저장된 문구에서 정해 둔 낱말만 찾았다. 사진 속 글자는 보지 않았다.");
+        return copy;
     }
 
     private Check notice(Map<String, Object> d) {
