@@ -114,6 +114,22 @@ class DashboardReadPlanTest {
         else System.out.println("[BI 미검증] 주문 190만 건에 못 미쳐 대용량 5초 판정은 보류");
     }
 
+    @Test
+    @DisplayName("애널리틱스의 가입 유입: 가입 일시로 센다. 행을 만든 시각이 기간 밖이어도 그 기간에 가입했으면 들고, 반대면 들지 않는다")
+    void sourceBuyersByJoinedAt(@Autowired com.shop.admin.dashboard.AdminDashboardMapper mapper) {
+        LocalDateTime from = LocalDateTime.of(2030, 1, 1, 0, 0), to = LocalDateTime.of(2030, 1, 8, 0, 0);
+        List<Long> two = jdbc.queryForList("SELECT MEMBER_ID FROM MBR_MEMBER WHERE TEST_ACCOUNT_YN = 'N' ORDER BY MEMBER_ID LIMIT 2", Long.class);
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT MEMBER_ID, JOINED_AT, CREATED_AT FROM MBR_MEMBER WHERE MEMBER_ID IN (?, ?)", two.toArray());
+        assertThat(mapper.sourceBuyers(from, to)).isEmpty();
+        try {
+            jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = '2030-01-03 10:00:00' WHERE MEMBER_ID = ?", two.get(0));
+            jdbc.update("UPDATE MBR_MEMBER SET CREATED_AT = '2030-01-03 10:00:00' WHERE MEMBER_ID = ?", two.get(1));
+            assertThat(mapper.sourceBuyers(from, to)).hasSize(1).first().satisfies(r -> assertThat(((Number) r.get("joinCnt")).longValue()).isEqualTo(1));
+        } finally {
+            before.forEach(m -> jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = ?, CREATED_AT = ? WHERE MEMBER_ID = ?", m.get("JOINED_AT"), m.get("CREATED_AT"), m.get("MEMBER_ID")));
+        }
+    }
+
     private String explain(String id, Map<String, Object> args) {
         var conf = sessions.getConfiguration();
         var bound = conf.getMappedStatement(id).getBoundSql(args);

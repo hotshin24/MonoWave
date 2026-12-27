@@ -458,7 +458,7 @@
 
     <!-- ============================================================ 6. 애널리틱스 -->
 
-    <!-- 가입 유입 출처별: 기간 안 가입 수, 그중 기간 안 결제한 회원 수 (출처 묶음은 통계 와 같음) -->
+    <!-- 가입 유입 출처별: 기간 안 가입 수, 그중 기간 안 결제한 회원 수 (출처 묶음은 통계 와 같음). 가입한 때는 회원 통계와 같은 가입 일시로 본다. 행을 만든 시각에는 색인이 없어 회원 전체를 읽었다 -->
     <select id="sourceBuyers" resultType="java.util.LinkedHashMap">
         SELECT COALESCE(ja.JOIN_UTM_SOURCE_VAL, CONCAT(ja.REFERRER_DOMAIN_VAL, ' (referral)'), '(direct)') AS sourceVal,
                COUNT(*) AS joinCnt,
@@ -466,7 +466,7 @@
                              AND o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to})) AS buyerCnt
           FROM MBR_MEMBER m
           LEFT JOIN MBR_JOIN_ATTRIBUTION ja ON ja.MEMBER_ID = m.MEMBER_ID
-         WHERE m.CREATED_AT &gt;= #{from} AND m.CREATED_AT &lt; #{to} AND m.TEST_ACCOUNT_YN = 'N'
+         WHERE m.JOINED_AT &gt;= #{from} AND m.JOINED_AT &lt; #{to} AND m.TEST_ACCOUNT_YN = 'N'
          GROUP BY sourceVal
     </select>
 
