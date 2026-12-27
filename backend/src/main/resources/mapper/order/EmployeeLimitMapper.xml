@@ -8,7 +8,10 @@
          WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{employeeAnnualDiscountLimitId}</sql>
 
     <select id="findEligibility" resultType="com.shop.order.mapper.EmployeeLimitMapper$Eligibility">
-        SELECT EMPLOYEE_YN, EMPLOYEE_REVERIFICATION_DUE_DT, COUPON_POINT_RESTRICTED_YN, RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = #{memberId}
+        /* 거짓 인증이나 강제 취소를 확인하는 중이면 새 할인만 막는다. 이미 한 주문은 그대로다  */
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.MEMBER_ID = e.MEMBER_ID AND t.TERMINATION_STATUS_CD = 'REVIEWING') THEN 'N' ELSE e.EMPLOYEE_YN END AS EMPLOYEE_YN,
+               e.EMPLOYEE_REVERIFICATION_DUE_DT, e.COUPON_POINT_RESTRICTED_YN, e.RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT
+          FROM MBR_MEMBER_ELIGIBILITY e WHERE e.MEMBER_ID = #{memberId}
     </select>
 
     <select id="findByYear" resultType="com.shop.order.mapper.EmployeeLimitMapper$Limit">
