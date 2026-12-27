@@ -138,4 +138,43 @@ class FinderWordsTest {
         assertThat(part.text()).startsWith("Here is the one style that matches.").contains("We couldn't check everything");
         assertThat(part.execution().text()).contains("Nothing was added to your bag or ordered.");
     }
+
+    @Test
+    @DisplayName("우리말로 물으면 답의 글, 표의 이름, 까닭이 우리말이다. 사실은 영어의 답과 같다")
+    @SuppressWarnings("unchecked")
+    void korean() {
+        Result r = result(List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.COLOR, "NAVY"), said(Kind.SIZE, "M"), said(Kind.PRICE_BELOW, "200000"), said(Kind.ON_SALE, "Y")), List.of(said(Kind.MATERIAL, "WOOL")), 12, COAT);
+        assertThat(FinderWords.say("네이비 코트 보여 주세요", r, null, null, Map.of()).text()).isEqualTo("모든 조건에 맞는 상품이 없어 가장 가까운 상품을 보여 드립니다.");
+        assertThat(FinderWords.cards(List.of(), r, "네이비 코트")).extracting(AiAnswer.Product::why).containsExactly("맞는 조건: 코트, 네이비, 사이즈 M 구매 가능, 200,000원 미만, 20% 할인");
+        assertThat(FinderWords.cards(List.of(), r, "navy coat")).extracting(AiAnswer.Product::why).containsExactly("Matches: Coats, Navy, size M in stock, under ₩200,000, 20% off");
+        Result over = result(List.of(), List.of(said(Kind.MAX_PRICE, "200000")), 2, KNIT);
+        assertThat(FinderWords.cards(List.of(), over, "니트")).extracting(AiAnswer.Product::why).containsExactly("맞지 않는 조건: 200,000원 이하");
+        assertThat(ShopTalk.result(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 12, COAT), true)).isEqualTo("조건에 맞는 상품을 12개 찾았습니다. 그중 일부를 보여 드립니다.");
+        assertThat(ShopTalk.result(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 2, COAT, KNIT), true)).isEqualTo("조건에 맞는 상품을 2개 찾았습니다.");
+        assertThat(ShopTalk.result(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 1, COAT), true)).isEqualTo("조건에 맞는 상품이 하나 있습니다.");
+        assertThat(ShopTalk.result(result(List.of(said(Kind.COLOR, "NAVY")), List.of(), 0), true)).startsWith("지금은 모든 조건에 맞는 상품이 없습니다.");
+
+        Result missing = new Result(new SearchState(List.of(said(Kind.CATEGORY, "OUTER/COAT")), List.of(), List.of(), List.of(), SearchState.Sort.NEW), List.of(), 3, 3, List.of(COAT), true, 0, List.of(), List.of(), Map.of("OUTER/COAT", "Coats"), List.of("Occasion", "Not Wool", "Not Coats", "Size M", "New name"), null, List.of());
+        assertThat(FinderWords.say("여행에 입을 코트", missing, null, null, Map.of()).text()).isEqualTo("적용할 수 있는 조건으로 찾은 결과입니다. 적용하지 못한 조건: 입는 상황, 울 제외, 코트 제외, 사이즈 M, New name.");
+
+        Map<String, Object> a = goods("MW26FWCT101", "Wool Coat", 350_000L), b = goods("MW26FWJK104", "Quilted Jacket", 199_000L), none = goods("MW26FWKN103", "Vest", null);
+        FinderWords.Said two = FinderWords.say("둘을 견줘 줘", null, outcome("compare_products", null, a, b), null, Map.of());
+        assertThat(two.text()).isEqualTo("Quilted Jacket이 Wool Coat보다 151,000원 저렴합니다. 나머지는 표에서 확인해 주세요.");
+        assertThat(two.table().columns()).containsExactly("상품", "가격 (원)", "소재", "살 수 있는 사이즈");
+        assertThat(FinderWords.say("둘을 견줘 줘", null, outcome("compare_products", null, a, none), null, Map.of()).table().rows().getLast()).contains("품절").doesNotContain("Sold out");
+        assertThat(FinderWords.say("실측 알려 주세요", null, null, outcome("product_info", null, row("styleNo", "MW26FWCT101", "styleNm", "Wool Coat", "materials", "90% Wool")), Map.of()).text()).isEqualTo("Wool Coat의 실측 정보는 등록되어 있지 않습니다. Wool Coat의 상품 정보입니다.");
+        assertThat(FinderWords.say("소재 알려 주세요", null, null, outcome("product_info", null, row("styleNo", "MW26FWCT101", "styleNm", "Wool Coat", "materials", "90% Wool")), Map.of()).text()).as("있는 것을 없다고 하지 않는다").isEqualTo("Wool Coat의 상품 정보입니다.");
+        assertThat(FinderWords.say("배송비 얼마예요?", null, null, null, Map.of()).text()).startsWith("분류, 색상");
+    }
+
+    @Test
+    @DisplayName("언어는 고객이 이번에 쓴 글로만 정한다. 서버가 붙인 우리말 앞글, 앞 질문, 대화의 조건 줄은 보지 않는다")
+    void languageOfTheShopper() {
+        String head = "[Categories: OUTER/COAT Coats]\n[앞선 질문] 네이비 코트\n[앞선 답] 조건에 맞는 상품을 찾았습니다.\n[지금 2026-12-27 09:00 KST, 화면 PRODUCT]\n[Current filters: COLOR=NAVY]\n";
+        assertThat(FinderWords.say(head + "How much is shipping?", null, null, null, Map.of()).text()).isEqualTo(FinderWords.HELP);
+        assertThat(ShopKo.korean(head + "배송비는요?")).isTrue();
+        assertThat(ShopKo.asked(head + "What is it?\n[note]")).isEqualTo("What is it?\n[note]");
+        assertThat(ShopKo.korean(null)).isFalse();
+        assertThat(ShopKo.korean("")).isFalse();
+    }
 }

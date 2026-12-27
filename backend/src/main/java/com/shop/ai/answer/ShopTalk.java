@@ -84,6 +84,18 @@ final class ShopTalk {
         return found.total() == 1 ? "Here is the one style that matches." : "We found " + String.format("%,d", found.total()) + " styles that match. Here are some of them.".replace(found.total() <= found.hits().size() && found.total() <= 4 ? " Here are some of them." : "\0", "");
     }
 
+    /** @param ko 고객이 우리말로 물었는가. 뜻은 영어 문장과 같다 */
+    static String result(Result found, boolean ko) {
+        if (!ko) return result(found);
+        boolean none = found.hits().isEmpty();
+        if (Browsing.nothing(found)) return none ? ShopKo.say("가", FinderWords.HELP) : "저희 상품 가운데 일부입니다. 어떤 상품을 찾으세요?";
+        if (!found.notApplied().isEmpty()) return none ? "적용할 수 있는 조건으로 찾았지만 맞는 상품이 없습니다." : "적용할 수 있는 조건으로 찾은 결과입니다.";
+        if (none) return "지금은 모든 조건에 맞는 상품이 없습니다. 조건을 하나 바꿔 보세요.";
+        if (!found.exact() || !found.relaxed().isEmpty()) return "모든 조건에 맞는 상품이 없어 가장 가까운 상품을 보여 드립니다.";
+        if (found.total() == 1) return "조건에 맞는 상품이 하나 있습니다.";
+        return "조건에 맞는 상품을 " + String.format("%,d", found.total()) + "개 찾았습니다." + (found.total() <= found.hits().size() && found.total() <= 4 ? "" : " 그중 일부를 보여 드립니다.");
+    }
+
     /** 낱말의 줄기. 보통 말은 뺀다 */
     static Set<String> stems(String s) { return words(s).stream().filter(w -> !PLAIN.contains(w)).map(ShopTalk::stem).collect(java.util.stream.Collectors.toSet()); }
 

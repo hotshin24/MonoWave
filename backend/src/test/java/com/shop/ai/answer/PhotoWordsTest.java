@@ -68,4 +68,20 @@ class PhotoWordsTest {
         }
         assertThat(PhotoWords.found(null)).isEqualTo(PhotoWords.FOUND);
     }
+
+    @Test
+    @DisplayName("우리말로 물으면 우리말로. 서버의 문장은 하나도 빠짐없이 옮겨져 있고, 글이 없으면 영어다")
+    void korean() {
+        for (String l : List.of(PhotoWords.UNCLEAR, PhotoWords.SIMILAR, PhotoWords.NONE, PhotoWords.FOUND, PhotoWords.TABLE, PhotoWords.CLOSEST, PhotoWords.DIFFERENT)) {
+            assertThat(ShopKo.say("이거랑 비슷한 거", l)).as(l).matches("(?s).*[가-힣].*").doesNotMatch("(?s).*[A-Za-z].*");
+            assertThat(ShopKo.say("", l)).isEqualTo(l);
+        }
+        assertThat(PhotoWords.found(null, "더 싼 거")).isEqualTo("조건에 맞는 상품입니다.");
+        assertThat(PhotoWords.line(null, null, "비슷한 거")).startsWith("저희 상품 가운데 비슷한 것입니다.");
+        ProductSearch.Result black = new ProductSearch.Result(SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), true), List.of(), 1, 0, List.of(), true, 0, List.of(), List.of(), Map.of(), List.of(), null, List.of());
+        AiAnswer.ImageFeatures seen = new AiAnswer.ImageFeatures("COAT", "BLACK", null, null);
+        assertThat(PhotoWords.reason(seen, "BK", black, "비슷한 거")).isEqualTo("블랙 색상이 있습니다.");
+        assertThat(PhotoWords.reason(seen, "BK", black, "")).isEqualTo("Available in black.");
+        assertThat(PhotoWords.reason(seen, null, black, "비슷한 거")).isEmpty();
+    }
 }

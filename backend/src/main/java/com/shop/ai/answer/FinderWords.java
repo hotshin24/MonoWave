@@ -30,8 +30,8 @@ import java.util.stream.Collectors;
 final class FinderWords {
 
     static final String NOT_SOLD = "We don't have a category for that. I can search our products by category, color, size, material and price. What are you looking for?", HELP = "I can search our products by category, color, size, material and price. What are you looking for?", FAILED = "We couldn't load the details. Please try again.";
-    private static final Pattern MATERIALS = Pattern.compile("(?i)\\b(?:materials?|fabrics?|made (?:of|from|out of)|composition)\\b"), MEASUREMENTS = Pattern.compile("(?i)\\b(?:measure\\w*|dimensions?|(?:how|too) (?:long|wide)|lengths?|widths?|chest|sleeves?|waist|inseam)\\b"),
-            STOCK = Pattern.compile("(?i)\\b(?:in stock|stock|available|availability|sold out)\\b");
+    private static final Pattern MATERIALS = Pattern.compile("(?i)\\b(?:materials?|fabrics?|made (?:of|from|out of)|composition)\\b|소재|재질|원단|혼용률|무엇으로 만|뭘로 만|뭐로 만"), MEASUREMENTS = Pattern.compile("(?i)\\b(?:measure\\w*|dimensions?|(?:how|too) (?:long|wide)|lengths?|widths?|chest|sleeves?|waist|inseam)\\b|실측|치수|총장|기장|길이|어깨|가슴|소매|허리|밑위|너비"),
+            STOCK = Pattern.compile("(?i)\\b(?:in stock|stock|available|availability|sold out)\\b|재고|품절|남았|남아|살 수 있|구매할 수");
 
     private FinderWords() {}
 
@@ -43,42 +43,48 @@ final class FinderWords {
 
     /** @param noFilter 조건 없이 찾은 까닭 (SearchAnswer.Turn) */
     static Said say(String asked, String noFilter, Result found, Outcome compared, Outcome info, Map<String, String> labels) {
+        boolean ko = ShopKo.korean(asked);
+        if (ko) labels = ShopKo.LABELS;
         List<Map<String, Object>> two = compared == null ? List.of() : compared.rows(), one = info == null ? List.of() : info.rows();
         if (found != null) {
-            Said c = two.size() < 2 ? new Said("", null) : compare(two, labels);
-            String missing = found.notApplied().isEmpty() ? "" : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
-            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP) + missing).strip(), c.table());
-            return new Said((ShopTalk.result(found) + missing + " " + c.text()).strip(), c.table());
+            Said c = two.size() < 2 ? new Said("", null) : compare(two, labels, ko);
+            String missing = found.notApplied().isEmpty() ? "" : ko ? " 적용하지 못한 조건: " + String.join(", ", found.notApplied().stream().map(n -> ShopKo.note(n, found.categories())).toList()) + "." : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
+            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : ShopKo.say(asked, "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP)) + missing).strip(), c.table());
+            return new Said((ShopTalk.result(found, ko) + missing + " " + c.text()).strip(), c.table());
         }
-        if (two.size() > 1) return compare(two, labels);
-        if (two.size() == 1) return new Said("Here are the details we have for " + name(two.getFirst(), two) + ".", table(two, labels));
-        if (!one.isEmpty()) return details(asked, one.getFirst(), labels);
-        return new Said(compared != null || info != null ? FAILED : HELP, null);
+        if (two.size() > 1) return compare(two, labels, ko);
+        if (two.size() == 1) return new Said(about(name(two.getFirst(), two), ko), table(two, labels, ko));
+        if (!one.isEmpty()) return details(ShopKo.asked(asked), one.getFirst(), labels, ko);
+        return new Said(ShopKo.say(asked, compared != null || info != null ? FAILED : HELP), null);
     }
 
-    private static Said compare(List<Map<String, Object>> rows, Map<String, String> labels) {
+    private static String about(String names, boolean ko) { return ko ? names + "의 상품 정보입니다." : "Here are the details we have for " + names + "."; }
+
+    private static Said compare(List<Map<String, Object>> rows, Map<String, String> labels, boolean ko) {
         List<BigDecimal> prices = rows.stream().map(r -> number(r.get("price"))).toList();
-        Table t = table(rows, labels);
-        if (prices.contains(null)) return new Said("Here are the details we have for " + rows.stream().map(r -> name(r, rows)).collect(Collectors.joining(", ")) + ".", t);   // 품절이라 값이 없는 것이 있으면 값을 견주지 않는다
+        Table t = table(rows, labels, ko);
+        if (prices.contains(null)) return new Said(about(rows.stream().map(r -> name(r, rows)).collect(Collectors.joining(", ")), ko), t);   // 품절이라 값이 없는 것이 있으면 값을 견주지 않는다
         BigDecimal low = prices.stream().min(BigDecimal::compareTo).orElseThrow();
         List<Map<String, Object>> cheapest = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) if (prices.get(i).compareTo(low) == 0) cheapest.add(rows.get(i));
         String text;
-        if (rows.size() == 2 && cheapest.size() == 2) text = "Both are " + won(low) + ".";
+        if (rows.size() == 2 && cheapest.size() == 2) text = ko ? "두 상품 모두 " + ShopKo.won(low) + "입니다." : "Both are " + won(low) + ".";
         else if (rows.size() == 2) {
             Map<String, Object> other = rows.get(cheapest.getFirst() == rows.getFirst() ? 1 : 0);
-            text = name(cheapest.getFirst(), rows) + " is " + won(number(other.get("price")).subtract(low)) + " less than " + name(other, rows) + ".";
-        } else text = cheapest.size() == 1 ? name(cheapest.getFirst(), rows) + " has the lowest price of these " + rows.size() + "." : "The lowest price here is " + won(low) + ".";
-        return new Said(text + " The table shows the rest.", t);
+            BigDecimal gap = number(other.get("price")).subtract(low);
+            text = ko ? Ko.subject(name(cheapest.getFirst(), rows)) + " " + name(other, rows) + "보다 " + ShopKo.won(gap) + " 저렴합니다." : name(cheapest.getFirst(), rows) + " is " + won(gap) + " less than " + name(other, rows) + ".";
+        } else if (ko) text = cheapest.size() == 1 ? "이 " + rows.size() + "개 가운데 " + Ko.subject(name(cheapest.getFirst(), rows)) + " 가장 저렴합니다." : "이 가운데 가장 낮은 가격은 " + ShopKo.won(low) + "입니다.";
+        else text = cheapest.size() == 1 ? name(cheapest.getFirst(), rows) + " has the lowest price of these " + rows.size() + "." : "The lowest price here is " + won(low) + ".";
+        return new Said(text + (ko ? " 나머지는 표에서 확인해 주세요." : " The table shows the rest."), t);
     }
 
     /** 없다고 하는 것은 고객이 물었고, 조회가 성공했고, 그 칸이 비었을 때뿐이다 */
-    private static Said details(String asked, Map<String, Object> r, Map<String, String> labels) {
+    private static Said details(String asked, Map<String, Object> r, Map<String, String> labels, boolean ko) {
         List<String> none = new ArrayList<>();
-        if (MATERIALS.matcher(asked).find() && empty(r.get("materials"))) none.add("materials");
-        if (MEASUREMENTS.matcher(asked).find() && empty(r.get("measurements"))) none.add("measurements");
-        if (STOCK.matcher(asked).find() && empty(r.get("colors"))) none.add("stock");
-        String nm = name(r, List.of(r)), missing = none.isEmpty() ? "" : "We don't have " + String.join(" or ", none) + " listed for " + nm + ".";
+        if (MATERIALS.matcher(asked).find() && empty(r.get("materials"))) none.add(ko ? "소재" : "materials");
+        if (MEASUREMENTS.matcher(asked).find() && empty(r.get("measurements"))) none.add(ko ? "실측" : "measurements");
+        if (STOCK.matcher(asked).find() && empty(r.get("colors"))) none.add(ko ? "재고" : "stock");
+        String nm = name(r, List.of(r)), missing = none.isEmpty() ? "" : ko ? nm + "의 " + String.join(", ", none) + " 정보는 등록되어 있지 않습니다." : "We don't have " + String.join(" or ", none) + " listed for " + nm + ".";
         List<List<String>> rows = new ArrayList<>();
         for (String k : List.of("category", "fit", "materials")) if (!empty(r.get(k))) rows.add(List.of(labels.getOrDefault(k, k), r.get(k).toString()));
         Map<String, List<String>> sizes = new LinkedHashMap<>();
@@ -86,32 +92,36 @@ final class FinderWords {
         sizes.forEach((z, l) -> rows.add(List.of(labels.getOrDefault("measurements", "measurements") + " (" + z + ")", String.join(", ", l))));
         for (Map<?, ?> c : maps(r.get("colors"))) {
             String in = maps(c.get("sizes")).stream().filter(z -> Boolean.TRUE.equals(z.get("inStock"))).map(z -> z.get("size").toString()).collect(Collectors.joining(", "));
-            rows.add(List.of(labels.getOrDefault("sizesInStock", "sizesInStock") + " (" + c.get("color") + ")", in.isEmpty() ? "Sold out" : in));
+            rows.add(List.of(labels.getOrDefault("sizesInStock", "sizesInStock") + " (" + c.get("color") + ")", in.isEmpty() ? ko ? "품절" : "Sold out" : in));
         }
-        if (rows.isEmpty()) return new Said(missing.isEmpty() ? FAILED : missing, null);
-        return new Said((missing + " Here are the details we have for " + nm + ".").strip(), new Table("", List.of(labels.getOrDefault("styleNm", "styleNm"), nm), rows));
+        if (rows.isEmpty()) return new Said(missing.isEmpty() ? ShopKo.say(asked, FAILED) : missing, null);
+        return new Said((missing + " " + about(nm, ko)).strip(), new Table("", List.of(labels.getOrDefault("styleNm", "styleNm"), nm), rows));
     }
 
-    private static Table table(List<Map<String, Object>> rows, Map<String, String> labels) {
+    private static Table table(List<Map<String, Object>> rows, Map<String, String> labels, boolean ko) {
         List<String> cols = List.of("styleNm", "price", "materials", "fit", "size", "measurements", "sizesInStock").stream().filter(k -> rows.stream().anyMatch(r -> !empty(r.get(k)))).toList();
-        return new Table("", cols.stream().map(k -> labels.getOrDefault(k, k)).toList(), rows.stream().map(r -> cols.stream().map(k -> empty(r.get(k)) ? "-" : r.get(k).toString()).toList()).toList());
+        return new Table("", cols.stream().map(k -> labels.getOrDefault(k, k)).toList(), rows.stream().map(r -> cols.stream().map(k -> empty(r.get(k)) ? "-" : ko && r.get(k).equals("Sold out") ? "품절" : r.get(k).toString()).toList()).toList());
     }
 
     /** 모델이 고른 상품. 고르지 않았으면 찾은 차례로 앞의 것: "몇 개를 보인다"고 하고 카드가 없으면 안 된다 */
-    static List<Product> cards(List<Product> picked, Result found) {
+    static List<Product> cards(List<Product> picked, Result found) { return cards(picked, found, ""); }
+
+    /** @param asked 고객이 이번에 쓴 글. 까닭을 그 언어로 쓴다 */
+    static List<Product> cards(List<Product> picked, Result found, String asked) {
+        boolean ko = ShopKo.korean(asked);
         List<Product> l = !picked.isEmpty() || found == null ? picked : found.hits().stream().limit(ProductSearch.SHOWN).map(h -> new Product(h.styleNo(), "", h.colorCd())).toList();
-        return l.stream().map(p -> new Product(p.styleNo(), why(found == null ? null : SearchAnswer.hit(found, p.styleNo()), found), p.colorCd())).toList();
+        return l.stream().map(p -> new Product(p.styleNo(), why(found == null ? null : SearchAnswer.hit(found, p.styleNo()), found, ko), p.colorCd())).toList();
     }
 
     /** 고객이 말한 조건 가운데 이 상품의 자료로 맞거나 맞지 않다고 확인한 것만. 확인할 자료가 없는 조건은 말하지 않는다 */
-    static String why(Hit h, Result found) {
+    static String why(Hit h, Result found, boolean ko) {
         if (h == null || found.soldOutHits().contains(h)) return "";
         List<String> yes = new ArrayList<>(), no = new ArrayList<>();
         Map<Kind, List<String>> said = new LinkedHashMap<>(), dropped = new LinkedHashMap<>();
         found.state().conditions().stream().filter(c -> c.source() != Source.SUGGESTED).forEach(c -> said.computeIfAbsent(c.kind(), k -> new ArrayList<>()).add(c.value()));
         found.relaxed().stream().filter(c -> c.source() != Source.SUGGESTED).forEach(c -> dropped.computeIfAbsent(c.kind(), k -> new ArrayList<>()).add(c.value()));
         said.forEach((k, vs) -> {
-            String s = match(k, vs, h, found);
+            String s = match(k, vs, h, found, ko);
             if (s != null) yes.add(s);
         });
         dropped.forEach((k, vs) -> {
@@ -124,22 +134,24 @@ final class FinderWords {
                 case ON_SALE -> h.discountRt() == 0;
                 default -> false;   // 찾은 상품에 색 계열, 소재, 분류의 답이 다 있지는 않다
             };
-            if (off) no.add(SearchAnswer.spoken(k, vs.getFirst(), found.categories()));
+            if (off) no.add(spoken(k, vs.getFirst(), found, ko));
         });
-        String a = yes.isEmpty() ? "" : "Matches: " + String.join(", ", yes), b = no.isEmpty() ? "" : "Not matched: " + String.join(", ", no);
+        String a = yes.isEmpty() ? "" : (ko ? "맞는 조건: " : "Matches: ") + String.join(", ", yes), b = no.isEmpty() ? "" : (ko ? "맞지 않는 조건: " : "Not matched: ") + String.join(", ", no);
         return a.isEmpty() ? b : b.isEmpty() ? a : a + ". " + b;
     }
 
-    private static String match(Kind k, List<String> vs, Hit h, Result found) {
+    private static String spoken(Kind k, String v, Result found, boolean ko) { return ko ? ShopKo.spoken(k, v, found.categories()) : SearchAnswer.spoken(k, v, found.categories()); }
+
+    private static String match(Kind k, List<String> vs, Hit h, Result found, boolean ko) {
         return switch (k) {
-            case COLOR -> h.colorCd() == null || vs.size() > 1 ? null : SearchAnswer.spoken(k, vs.getFirst(), found.categories());   // 여럿 가운데 어느 색이 맞았는지는 카드의 컬러가 보인다
+            case COLOR -> h.colorCd() == null || vs.size() > 1 ? null : spoken(k, vs.getFirst(), found, ko);   // 여럿 가운데 어느 색이 맞았는지는 카드의 컬러가 보인다
             case SIZE -> {
                 List<String> in = vs.stream().filter(h.sizesInStock()::contains).toList();
-                yield in.isEmpty() ? null : "size " + String.join(", ", in) + " in stock";
+                yield in.isEmpty() ? null : ko ? "사이즈 " + String.join(", ", in) + " 구매 가능" : "size " + String.join(", ", in) + " in stock";
             }
-            case MATERIAL -> h.liningOnly() || vs.size() > 1 || h.materials() == null ? null : SearchAnswer.spoken(k, vs.getFirst(), found.categories());   // 안감에만 있는 소재는 그 소재의 옷이라고 하지 않는다
-            case ON_SALE -> h.discountRt() > 0 ? h.discountRt() + "% off" : null;
-            case MAX_PRICE, PRICE_BELOW, MIN_PRICE, CATEGORY -> vs.size() > 1 ? null : SearchAnswer.spoken(k, vs.getFirst(), found.categories());
+            case MATERIAL -> h.liningOnly() || vs.size() > 1 || h.materials() == null ? null : spoken(k, vs.getFirst(), found, ko);   // 안감에만 있는 소재는 그 소재의 옷이라고 하지 않는다
+            case ON_SALE -> h.discountRt() > 0 ? h.discountRt() + (ko ? "% 할인" : "% off") : null;
+            case MAX_PRICE, PRICE_BELOW, MIN_PRICE, CATEGORY -> vs.size() > 1 ? null : spoken(k, vs.getFirst(), found, ko);
             case GENDER -> null;   // 공용 상품이 섞일 수 있어 말하지 않는다
         };
     }

@@ -33,6 +33,15 @@ public final class PhotoWords {
     /** 사진 없이 이어 물은 답의 글. 뺀 조건이 있으면 맞는 상품이라고 하지 않는다 */
     static String found(ProductSearch.Result found) { return found != null && !found.relaxed().isEmpty() ? CLOSEST : FOUND; }
 
+    static String found(ProductSearch.Result found, String asked) { return ShopKo.say(asked, found(found)); }
+
+    static String line(ImageFeatures seen, ProductSearch.Result found, String asked) { return ShopKo.say(asked, line(seen, found)); }
+
+    static String reason(ImageFeatures seen, String colorCd, ProductSearch.Result found, String asked) {
+        String s = reason(seen, colorCd, found);
+        return s.isEmpty() || !ShopKo.korean(asked) ? s : ShopKo.color(seen.color()) + " 색상이 있습니다.";
+    }
+
     /** 상품마다의 까닭. 모델의 글은 쓰지 않고, 사진에서 읽은 컬러로 찾아 그 컬러가 실제로 있는 상품일 때만 말한다. 비슷한 까닭을 지어내지 않는다 */
     static String reason(ImageFeatures seen, String colorCd, ProductSearch.Result found) {
         if (seen == null || seen.color() == null || seen.color().equals("MULTI") || colorCd == null || found == null || !found.state().values(SearchState.Kind.COLOR).equals(List.of(seen.color()))) return "";

@@ -43,7 +43,7 @@ class BrowsingTest {
     @DisplayName("알아듣지 못한 말: 되묻고, 상품 카드와 건수와 단추가 함께 빠진다")
     void unclear(String asked) {
         AiAnswer a = answer(asked, result(SearchState.EMPTY, List.of()));
-        assertThat(a.text()).isEqualTo(FinderWords.HELP);
+        assertThat(a.text()).isEqualTo(ShopKo.say(asked, FinderWords.HELP));   // 고객이 쓴 언어로
         assertThat(a.products()).isEmpty();
         assertThat(a.search()).isNull();
         assertThat(a.choices()).isNull();
@@ -57,7 +57,7 @@ class BrowsingTest {
         AiAnswer a = answer(asked, result(SearchState.EMPTY, List.of()));
         assertThat(a.products()).extracting(AiAnswer.Product::styleNo).containsExactly("MW26FWCT101");
         assertThat(a.search().totalCount()).isEqualTo(239);
-        assertThat(a.text()).startsWith("Here are some of our styles.").doesNotContain("match");
+        assertThat(a.text()).startsWith(ShopKo.korean(asked) ? "저희 상품 가운데 일부입니다." : "Here are some of our styles.").doesNotContain("match", "맞는");
     }
 
     @Test
@@ -70,6 +70,7 @@ class BrowsingTest {
         assertThat(no.products()).isEmpty();
         assertThat(no.search()).isNull();
         assertThat(no.text()).isEqualTo(FinderWords.NOT_SOLD);
+        assertThat(answer("우산 같은 거", "NOT_SOLD", result(SearchState.EMPTY, List.of())).text()).startsWith("그 상품의 분류는 저희에게 없습니다.").doesNotContain("239");
         assertThat(answer("What's new?", "UNCLEAR", result(SearchState.EMPTY, List.of())).products()).isEmpty();
         assertThat(answer("a coat", "NOT_SOLD", result(SearchState.EMPTY.set(Kind.CATEGORY, List.of("OUTER/COAT"), true), List.of())).products()).hasSize(1);
     }
