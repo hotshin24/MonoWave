@@ -3,6 +3,12 @@
 
 export type CodeList = readonly (readonly [string, string])[];
 
+/** 시스템 공통 행위자 유형. 처리자 식별 값은 이름 뒤에 그대로 표시한다. */
+export const ACTOR_TYPE: CodeList = [
+  ["MEMBER", "회원"], ["ADMIN", "관리자"], ["SYSTEM", "시스템"],
+  ["BATCH", "배치"], ["EXTERNAL", "외부 연동"], ["GUEST", "비회원"],
+];
+
 /** ORDER_STATUS_CD */
 export const ORDER_STATUS: CodeList = [
   ["PAYMENT_PENDING", "결제 대기"],
@@ -54,13 +60,19 @@ export const ITEM_STATUS_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** HOLD_REASON_CD */
-export const HOLD_REASON: CodeList = [
+/** 수동 주문 보류 API가 받는 사유. 시스템 전용 사유는 선택지에 넣지 않는다. */
+export const MANUAL_HOLD_REASON: CodeList = [
   ["RESALE_SUSPECTED", "재판매 의심"],
   ["PAYMENT_REVIEW", "결제 확인 필요"],
   ["ADDRESS_CHECK", "배송지 확인 필요"],
   ["CUSTOMER_REQUEST", "고객 요청"],
   ["OTHER", "기타"],
+];
+
+/** HOLD_REASON_CD: 자동 보류를 포함한 화면 표시용 이름. */
+export const HOLD_REASON: CodeList = [
+  ...MANUAL_HOLD_REASON,
+  ["EMPLOYEE_ELIGIBILITY_REVIEW", "임직원 자격 확인"],
 ];
 
 /** HOLD_RELEASE_REASON_CD */

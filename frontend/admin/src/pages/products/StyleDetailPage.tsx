@@ -1,3 +1,4 @@
+import { ACTOR_TYPE } from "../../config/codes";
 import { Fragment, useState } from "react";
 import { READY } from "../../config/ready";
 import { Link, useNavigate, useParams } from "react-router";
@@ -645,7 +646,7 @@ export function StyleDetailPage() {
                     {histLabel(h, h.BEFORE_STATUS_CD)} → <b>{histLabel(h, h.AFTER_STATUS_CD)}</b>
                   </td>
                   <td>{h.STATUS_CHANGE_REASON_CN ?? "-"}</td>
-                  <td>{h.CREATED_BY_ADMIN_NM ?? `${h.CREATED_BY_TYPE_CD} ${h.CREATED_BY}`}</td>
+                  <td>{h.CREATED_BY_ADMIN_NM ?? `${label(ACTOR_TYPE, h.CREATED_BY_TYPE_CD)} ${h.CREATED_BY}`}</td>
                 </tr>
               ))}
             </tbody>

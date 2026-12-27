@@ -1,3 +1,4 @@
+import { ACTOR_TYPE } from "../../config/codes";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -254,7 +255,7 @@ export function TransferDetailPage() {
                   <td className={table.num}>{signed(l.DEFECTIVE_DELTA_QTY)}</td>
                   <td>{l.REASON_NOTE_CN ?? "-"}</td>
                   <td>
-                    {l.ADMIN_NM ?? `${l.CREATED_BY_TYPE_CD} ${l.CREATED_BY}`}
+                    {l.ADMIN_NM ?? `${label(ACTOR_TYPE, l.CREATED_BY_TYPE_CD)} ${l.CREATED_BY}`}
                     {l.APPROVED_BY_ADMIN_USER_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_BY_ADMIN_USER_ID}</div>}
                     {l.REVERSED_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REVERSED_STOCK_LEDGER_ID} 되돌림</div>}
                     {l.REPOSTED_FROM_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REPOSTED_FROM_STOCK_LEDGER_ID} 정정 기록</div>}

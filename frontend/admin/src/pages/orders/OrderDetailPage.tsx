@@ -1,3 +1,4 @@
+import { ACTOR_TYPE } from "../../config/codes";
 
 import { OrderFreebies } from "../../components/OrderFreebies";
 import { useState } from "react";
@@ -487,7 +488,7 @@ export function OrderDetailPage() {
                       {h.STATUS_CHANGE_REASON_CN ? <span className={styles.muted}> · {h.STATUS_CHANGE_REASON_CN}</span> : null}
                     </td>
                     <td className={table.nowrap}>
-                      {h.CREATED_BY_TYPE_CD} {h.CREATED_BY}
+                      {label(ACTOR_TYPE, h.CREATED_BY_TYPE_CD)} {h.CREATED_BY}
                     </td>
                   </tr>
                 );

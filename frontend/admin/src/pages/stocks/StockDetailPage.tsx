@@ -1,3 +1,4 @@
+import { ACTOR_TYPE } from "../../config/codes";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -391,7 +392,7 @@ function Ledger({ stockId, me, onNotice }: { stockId: string; me: Me | undefined
                 <td className={table.nowrap}>
                   {dateTime(l.CREATED_AT)}
                   <div className={styles.muted}>
-                    {l.CREATED_BY_TYPE_CD} {l.CREATED_BY}
+                    {label(ACTOR_TYPE, l.CREATED_BY_TYPE_CD)} {l.CREATED_BY}
                     {l.APPROVED_BY_ADMIN_USER_ID && ` · 승인 ${l.APPROVED_BY_ADMIN_USER_ID}`}
                   </div>
                   {write && DEFECT_KINDS.includes(String(l.STOCK_LEDGER_REASON_CD)) && !l.REVERSED_STOCK_LEDGER_ID && (

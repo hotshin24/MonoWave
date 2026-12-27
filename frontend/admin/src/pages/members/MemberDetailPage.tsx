@@ -1,3 +1,4 @@
+import { ACTOR_TYPE } from "../../config/codes";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -159,7 +160,7 @@ export function MemberDetailPage() {
               {data.gradeHists.map((h, i) => (
                 <tr key={i}>
                   <td className={table.nowrap}>{shortDateTime(h.CHANGED_AT)}</td><td>{h.PREVIOUS_GRADE_CD ?? "-"} → <b>{h.NEW_GRADE_CD}</b></td>
-                  <td>{label(GRADE_CHANGE_REASON, h.CHANGE_REASON_CD)}</td><td>{h.CHANGE_MEMO_CN ?? "-"}</td><td>{h.CREATED_BY_TYPE_CD} {h.CREATED_BY}</td>
+                  <td>{label(GRADE_CHANGE_REASON, h.CHANGE_REASON_CD)}</td><td>{h.CHANGE_MEMO_CN ?? "-"}</td><td>{label(ACTOR_TYPE, h.CREATED_BY_TYPE_CD)} {h.CREATED_BY}</td>
                 </tr>
               ))}
             </tbody>

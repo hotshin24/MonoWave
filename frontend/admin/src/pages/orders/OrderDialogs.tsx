@@ -10,7 +10,7 @@ import {
   changeAddress, holdOrder, releaseOrder, resendContract, unmaskOrder,
   type AddressInput, type OrderDetail, type Row, type Unmasked,
 } from "../../lib/orders";
-import { ACCESS_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, HOLD_RELEASE_REASON, label, REQUEST_CHANNEL, REQUESTER_TYPE } from "../../config/codes";
+import { ACCESS_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, MANUAL_HOLD_REASON, HOLD_RELEASE_REASON, label, REQUEST_CHANNEL, REQUESTER_TYPE } from "../../config/codes";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -75,7 +75,7 @@ export function HoldDialog({ order, onClose }: { order: Row; onClose: () => void
       <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={form.small}>아직 창고를 떠나지 않은 출고 요청이 모두 보류됩니다. 1차에는 고객 안내를 보내지 않습니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        <SelectField label="보류 사유" value={reasonCd} onChange={setReasonCd} list={HOLD_REASON} empty="고르세요" />
+        <SelectField label="보류 사유" value={reasonCd} onChange={setReasonCd} list={MANUAL_HOLD_REASON} empty="고르세요" />
         <RequesterFields requester={requester} channel={channel} onRequester={setRequester} onChannel={setChannel} />
         <Memo value={memo} onChange={setMemo} required />
       </form>
