@@ -1,6 +1,6 @@
 // 운영 회의실의 글과 에이전트의 모양 한곳. 색과 글을 바꾸려면 여기만 고친다.
 // 서버의 규칙이 찾은 것을 "AI 분석 결과"라고 하지 않는다. 값은 서버가 준 것만 넣고, 재고가 적다고 "부족"이라 단정하지 않는다.
-export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "stock" | "check" | "simulate"; color: string; ink: string; onNavy: string; target: string; done: string };
+export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "stock" | "check" | "sim"; color: string; ink: string; onNavy: string; target: string; done: string };
 
 /** color: 막대와 아이콘, ink: 흰 바탕의 글자(대비 5 이상), onNavy: 남색 위의 큰 수(대비 6 이상) */
 export const AGENT_FACE: Record<string, AgentFace> = {
@@ -9,7 +9,7 @@ export const AGENT_FACE: Record<string, AgentFace> = {
   SALES_ANALYST: { name: "매출 분석 에이전트", icon: "sales", color: "var(--c-series-2)", ink: "var(--c-ink-2)", onNavy: "var(--c-hero-2)", target: "매출 · 상품 판매 순위", done: "판매 통계 조회 완료" },
   OPERATIONS_ASSISTANT: { name: "재고·운영 에이전트", icon: "stock", color: "var(--c-series-3)", ink: "var(--c-ink-3)", onNavy: "var(--c-hero-3)", target: "주문 · 출고 · 재고", done: "운영 자료 조회 완료" },
   DAILY_CHECK_EXPLAINER: { name: "시스템 검증 에이전트", icon: "check", color: "var(--c-series-4)", ink: "var(--c-ink-4)", onNavy: "var(--c-hero-4)", target: "매일 검증 · 배치 결과", done: "조회 완료, 결과는 상세에서" },
-  BUSINESS_SIMULATOR: { name: "경영 시뮬레이션 에이전트", icon: "simulate", color: "var(--c-ink-5)", ink: "var(--c-ink-5)", onNavy: "var(--c-series-5)", target: "할인과 판매량을 바꾼 계산", done: "가정으로 계산 완료" },
+  BUSINESS_SIMULATOR: { name: "경영 시뮬레이션 에이전트", icon: "sim", color: "var(--c-ink-5)", ink: "var(--c-ink-5)", onNavy: "var(--c-series-5)", target: "할인과 판매량을 바꾼 계산", done: "가정으로 계산 완료" },
 };
 export const faceOf = (agentCd: string, name: string): AgentFace => AGENT_FACE[agentCd] ?? { ...AGENT_FACE.OPERATIONS_MEETING, name, target: "맡은 자료", done: "조회 완료" };
 

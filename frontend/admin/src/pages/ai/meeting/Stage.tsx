@@ -25,7 +25,7 @@ const ICONS: Record<AgentFace["icon"], ReactNode> = {
   sales: <path d="M4 20v-9M10 20V5M16 20v-7M22 20H2" />,
   stock: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   check: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
-  simulate: <><path d="M4 7h9M19 7h1M4 17h2M12 17h8" /><circle cx="16" cy="7" r="2.6" /><circle cx="9" cy="17" r="2.6" /></>,
+  sim: <path d="M3 17l6-6 4 4 8-9M15 6h6v6" />,
 };
 export const Icon = ({ name }: { name: AgentFace["icon"] }) => <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[name]}</svg>;
 export const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProperties;
