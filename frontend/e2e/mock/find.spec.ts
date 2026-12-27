@@ -225,7 +225,8 @@ test("담기·색: 서버가 고른 색으로 열리고, 품절 사이즈는 막
 
 test("AI의 말은 사실의 글과 나뉘어 표지를 달고 보이고, 한국어 답은 한국어로 읽히게 하며, 글로만 그려진다. 없으면 칸도 없다", async ({ page }) => {
   const note = "걷기 편한 넉넉한 모양을 먼저 골랐어요. <b>굵게</b>";
-  const { d, art, log } = await open(page, [], [answer({ text: "조건에 맞는 상품 6개를 찾았어요.", note }), answer({ text: "These coats fit your budget." })]);
+  const runs = [answer({ text: "조건에 맞는 상품 6개를 찾았어요.", note })];
+  const { d, art, log } = await open(page, [], runs);
   const mine = art.getByRole("note", { name: "AI's note" });
   await expect(mine).toContainText(note);
   await expect(mine.locator("p")).toHaveAttribute("lang", "ko");
@@ -233,6 +234,7 @@ test("AI의 말은 사실의 글과 나뉘어 표지를 달고 보이고, 한국
   await expect(mine).not.toContainText("6개");
   const axe = await new AxeBuilder({ page }).include("dialog[open]").analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
+  runs[0] = answer();   // 다음 질문의 답에는 AI의 말이 없다
   await d.getByLabel("Your question").fill("Something lighter");
   await d.getByRole("button", { name: "Send" }).click();
   await expect.poll(() => log.starts.length).toBe(2);
