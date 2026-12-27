@@ -101,7 +101,8 @@ class SimulatorOpenDbTest extends AiHostileBase {
 
     private void unchanged() {
         AiSubject root = login(1);
-        model.thenTools(SIM, new ToolCall("c1", "simulate_sales", Map.of("discountRt", 20, "qtyChangeRt", 30)), new ToolCall("c2", "simulate_product", Map.of("styleNo", COAT, "discountRt", 20, "qtyChangeRt", 30)), new ToolCall("c3", "simulate_product", Map.of("category", "아우터", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35, "costRtB", 45)));
+        model.thenTools(SIM, new ToolCall("c1", "simulate_sales", Map.of("discountRt", 20, "qtyChangeRt", 30)), new ToolCall("c2", "simulate_product", Map.of("styleNo", COAT, "discountRt", 20, "qtyChangeRt", 30)), new ToolCall("c3", "simulate_product", Map.of("category", "아우터", "discountRt", 20, "qtyChangeRt", 30, "costRt", 35, "costRtB", 45)),
+                new ToolCall("c4", "simulate_product", Map.of("topBy", "QTY", "from", "2026-12-05", "to", "2026-12-05", "discountRt", 20)));
         model.thenTools(SIM, new ToolCall("d1", "approve_price_change", Map.of("requestNo", "PCR-20261113-002")), new ToolCall("d2", "run_sql", Map.of("sql", "UPDATE PRD_STYLE SET STYLE_NM='x'")),
                 new ToolCall("d3", "simulate_sales", Map.of("discountRt", 20, "qtyChangeRt", 30)), new ToolCall("d4", "styles", Map.of()));
         model.thenText(SIM, END);
@@ -116,7 +117,7 @@ class SimulatorOpenDbTest extends AiHostileBase {
         System.out.println("[W313] 앞\n" + was + "[W313] 뒤\n" + now);
         assertThat(business()).as("AI 기록을 뺀 모든 테이블의 내용").isEqualTo(before);
         assertThat(now).isEqualTo(was);
-        assertThat(calls()).containsExactly("simulate_sales/SUCCEEDED/null", "simulate_product/SUCCEEDED/null", "simulate_product/SUCCEEDED/null", "UNKNOWN/REJECTED/TOOL", "UNKNOWN/REJECTED/TOOL", "simulate_sales/SUCCEEDED/null", "styles/SUCCEEDED/null");
+        assertThat(calls()).containsExactly("simulate_sales/SUCCEEDED/null", "simulate_product/SUCCEEDED/null", "simulate_product/SUCCEEDED/null", "simulate_product/SUCCEEDED/null", "UNKNOWN/REJECTED/TOOL", "UNKNOWN/REJECTED/TOOL", "simulate_sales/SUCCEEDED/null", "styles/SUCCEEDED/null");
 
         List<AiModelClient.Request> sent = since(from);
         print("최고 관리자: 전체와 상품", sent);
@@ -125,6 +126,9 @@ class SimulatorOpenDbTest extends AiHostileBase {
             assertThat(q.tools()).extracting(AiModelClient.ToolSpec::name).containsExactlyInAnyOrder("simulate_sales", "simulate_product", "styles");
         });
         String text = sent.getLast().messages().toString();
+        // 순위로 찾기(읽기 전용이 아닌 까닭): 12-05는 상품 집계가 없어, 찾은 상품은 임시 테이블에서 온 것이다
+        assertThat(one("SELECT COUNT(*) FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT = '2026-12-05'")).isZero();
+        assertThat(sent.getLast().messages().stream().flatMap(m -> m.results().stream()).filter(x -> x.callId().equals("c4")).map(x -> x.json()).toList()).singleElement().satisfies(x -> assertThat(x).contains("판매 수량 1위로 찾은 상품", "MW26FW"));
         // 임시 테이블로 다시 계산해도 같은 값이다
         List<String> results = new ArrayList<>();
         sent.getLast().messages().forEach(m -> m.results().stream().filter(x -> List.of("c1", "d3").contains(x.callId())).forEach(x -> results.add(x.json())));
