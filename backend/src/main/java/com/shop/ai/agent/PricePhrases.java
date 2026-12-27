@@ -86,7 +86,7 @@ final class PricePhrases implements AiPhrases {
         });
         for (int i = 0; i < read.size(); i++) for (int j = i + 1; j < read.size(); j++) times.addAll(overlaps(read.get(i), read.get(j)));
         rates.removeIf(Objects::isNull);
-        if (rates.isEmpty() && picked(picks, "COMPARE_RATES")) rates.add("할인율을 견줄 요청이 둘 이상 읽히지 않았습니다.");
+        if (rates.isEmpty() && picked(picks, "COMPARE_RATES")) rates.add("요청을 다 읽지 못했거나 할인율이 없는 요청이 있어 견주지 못했습니다.");
         if (times.isEmpty() && picked(picks, "OVERLAP")) times.add("읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.");
         (picked(picks, "COMPARE_RATES") ? first : last).addAll(rates);
         (picked(picks, "OVERLAP") ? first : last).addAll(times);
@@ -123,7 +123,7 @@ final class PricePhrases implements AiPhrases {
             boolean same = Objects.equals(r.get("target"), q.get("target"));
             if (same && (open(r) || open(q))) {   // 끝나는 때 없이 쓰이는 값은 새 값이 시작하면 물러난다. 둘이 함께 쓰이는 것처럼 겹친다고 하지 않는다
                 Map<String, Object> next = open(r) ? q : r;
-                if (!open(next) && "예약".equals(next.get("state"))) l.add(r.get("styleNo") + " " + target(next) + ": " + (open(r) ? x : y) + "의 가격은 끝나는 때 없이 적용 중이고, " + at(next.get("startAt")) + "부터는 " + (open(r) ? y : x) + "의 가격으로 팔립니다.");
+                if (!open(next) && "예약".equals(next.get("state"))) l.add(r.get("styleNo") + " " + target(next) + ": " + (open(r) ? x : y) + "의 가격은 끝나는 때 없이 적용 중이고, " + at(next.get("startAt")) + "부터는 " + (waiting((open(r) ? b : a).summary()) ? "승인되면 " : "") + (open(r) ? y : x) + "의 가격으로 팔립니다.");
                 continue;
             }
             near = true;
@@ -132,6 +132,7 @@ final class PricePhrases implements AiPhrases {
             l.add(x + "(" + target(r) + ")와 " + y + "(" + target(q) + ")는 " + r.get("styleNo") + "에서 " + at(from) + "부터 " + (to == null ? "겹치고, 끝나는 때가 없습니다." : at(to) + " 전까지 겹칩니다.")
                     + (same ? "" : " 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다."));
         }
+        if (!l.isEmpty() && (waiting(a.summary()) || waiting(b.summary()))) l.add("결재를 기다리는 요청의 가격은 승인되어야 적용됩니다.");
         if (l.isEmpty() && near && !a.truncated() && !b.truncated()) l.add(x + "와 " + y + "의 판매가 기간은 겹치지 않습니다.");
         return cut(l);
     }

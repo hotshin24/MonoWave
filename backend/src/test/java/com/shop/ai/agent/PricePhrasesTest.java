@@ -229,7 +229,7 @@ class PricePhrasesTest {
         assertThat(read(two, Map.of("r2", list(2, 58, 55)))).startsWith("PCR-001: ").endsWith(lower + "\n" + AiPhrases.HUMAN);
         assertThat(read(two, Map.of("r2", list(2, new BigDecimal("55.0"), 55)))).contains("PCR-001, PCR-002(55%)의 최대 할인율은 같습니다.");
         assertThat(read(one, Map.of("r2", list(2, 58, 55)))).doesNotContain("보다 낮습니다", "가장 낮은");
-        assertThat(read(two + ask, Map.of("r2", list(2, 58, null)))).startsWith("할인율을 견줄 요청이 둘 이상 읽히지 않았습니다.");
+        assertThat(read(two + ask, Map.of("r2", list(2, 58, null)))).startsWith("요청을 다 읽지 못했거나 할인율이 없는 요청이 있어 견주지 못했습니다.");
         assertThat(read(three, Map.of("r2", list(4, 58, 55, 57, 40)))).as("40%를 고르지 않음").contains("여기 적은 요청 3건 가운데 최대 할인율이 가장 낮은 요청은 PCR-002(55%)");
         assertThat(read(three, Map.of("r2", list(30, 58, 55, 57)))).as("다 읽지 못함").contains("여기 적은 요청 3건 가운데");
         assertThat(read(all, Map.of("r2", list(4, 58, 55, 40, 40)))).contains("\n최대 할인율이 가장 낮은 요청은 PCR-003, PCR-004(40%), 가장 높은 요청은 PCR-001(58%)입니다.");
@@ -241,9 +241,9 @@ class PricePhrasesTest {
     @Test
     @DisplayName("두 요청의 겹치는 때: 물어서 고르면 맨 앞, 고르지 않으면 뒤. 끝나는 때에 시작하는 것은 겹치지 않고, 다른 컬러끼리와 반려·철회한 것은 견주지 않는다")
     void overlap() {
-        String X = "PCR-20261227-004", Y = "PCR-20261227-005", change = "{\"item\":\"CHANGE\",\"ref\":\"r2\"}", none = "읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.";
+        String X = "PCR-20261227-004", Y = "PCR-20261227-005", change = "{\"item\":\"CHANGE\",\"ref\":\"r2\"}", wait = "결재를 기다리는 요청의 가격은 승인되어야 적용됩니다.", none = "읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.";
         Outcome all = sale(X, "상품 전체", "2027-01-05T00:00", "2027-01-12T00:00", "예약"), black = sale(Y, "컬러 Black", "2027-01-08T00:00", "2027-01-15T00:00", "예약", "maxDiscountRt", 58);
-        String said = X + "(상품 전체)와 " + Y + "(컬러 Black)는 " + A + "에서 2027-01-08 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.";
+        String said = X + "(상품 전체)와 " + Y + "(컬러 Black)는 " + A + "에서 2027-01-08 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.\n" + wait;
         Map<String, Outcome> both = new java.util.TreeMap<>(Map.of("r2", all, "r3", black));
         assertThat(read(change + ",{\"item\":\"OVERLAP\",\"ref\":\"r2\"}", both)).startsWith(said + "\n").doesNotContain("답하지 못한 것").contains("최대 할인율은 " + X + "(40%)가 " + Y + "(58%)보다 낮습니다.");
         assertThat(read("{\"item\":\"STATUS\",\"ref\":\"r2\"}", both)).startsWith("요청 " + X + ": 결재를 기다리고 있습니다.").contains(said);
@@ -253,9 +253,9 @@ class PricePhrasesTest {
         assertThat(times(all, sale(Y, "상품 전체", "2027-01-08T00:00", null, "철회"))).containsExactly(none);
         assertThat(times(all, sale(X, "상품 전체", "2027-01-08T00:00", null, "예약"))).as("같은 요청을 두 번 읽음").containsExactly(none);
         assertThat(times(sale(X, "컬러 Red", "2027-01-05T00:00", null, "예약"), sale(Y, "컬러 Black", "2027-01-05T00:00", null, "예약"))).as("다른 컬러").containsExactly(none);
-        assertThat(times(sale(X, "상품 전체", "2027-01-05T00:00", null, "예약"), sale(Y, "상품 전체", "2027-01-08T00:00", null, "예약"))).singleElement().asString().contains("2027-01-08 00:00부터 겹치고, 끝나는 때가 없습니다.");
-        assertThat(times(all, sale(Y, "상품 전체", "2026-12-01T00:00", null, "적용 중"))).as("끝나는 때 없이 쓰이는 값은 물러난다").containsExactly(A + " 상품 전체: " + Y + "의 가격은 끝나는 때 없이 적용 중이고, 2027-01-05 00:00부터는 " + X + "의 가격으로 팔립니다.");
-        assertThat(times(all, sale(Y, "컬러 Black", "2026-12-01T00:00", null, "적용 중"))).singleElement().asString().contains("2027-01-05 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.");
+        assertThat(times(sale(X, "상품 전체", "2027-01-05T00:00", null, "예약", "approvalStatus", "승인"), sale(Y, "상품 전체", "2027-01-08T00:00", null, "예약", "approvalStatus", "승인"))).as("둘 다 승인됨").singleElement().asString().contains("2027-01-08 00:00부터 겹치고, 끝나는 때가 없습니다.");
+        assertThat(times(all, sale(Y, "상품 전체", "2026-12-01T00:00", null, "적용 중"))).as("끝나는 때 없이 쓰이는 값은 물러난다").containsExactly(A + " 상품 전체: " + Y + "의 가격은 끝나는 때 없이 적용 중이고, 2027-01-05 00:00부터는 승인되면 " + X + "의 가격으로 팔립니다.", wait);
+        assertThat(times(all, sale(Y, "컬러 Black", "2026-12-01T00:00", null, "적용 중"))).hasSize(2).first().asString().contains("2027-01-05 00:00부터 2027-01-12 00:00 전까지 겹칩니다. 겹치는 동안 그 컬러는 컬러 가격으로 팔립니다.");
     }
 
     @Test
