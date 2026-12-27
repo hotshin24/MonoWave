@@ -183,4 +183,39 @@ class ProductSearchTest {
         for (int i = 651; i <= ProductSearch.MAX_CARDS + 100; i++) many.add(card(i + 100_000, "MANY%05d".formatted(i), "BK", 1_000 + i, "M"));
         assertThat(over(many).search(SearchState.EMPTY, false, false, 20).exact()).isFalse();
     }
+
+    private static Result within(SearchState s, List<String> only, String... look) { return SEARCH.search(SalesChannel.PC, s, false, false, 20, List.of(), List.of(), new ProductSearch.Within(only, List.of(look))); }
+
+    @Test
+    @DisplayName("방금 보인 것 가운데서만: 건수, 남은 수, 바꿀 조건의 수가 모두 그 안에서 세어지고 품절은 빠진다")
+    void onlyAmong() {
+        List<String> on = List.of("COAT0001", "SOLD0004", "KNIT0003");
+        SearchState s = SearchState.EMPTY.show(on);
+        assertThat(within(s, on)).satisfies(r -> {
+            assertThat(nos(r.hits())).containsExactly("COAT0001", "KNIT0003");
+            assertThat(r.total()).isEqualTo(2);
+            assertThat(r.remaining()).isZero();
+        });
+        assertThat(within(s.set(Kind.MAX_PRICE, List.of("100000"), true), on)).satisfies(r -> assertThat(nos(r.hits())).as("전체에는 하나 더 있다").containsExactly("KNIT0003"));
+        assertThat(within(s.set(Kind.COLOR, List.of("WHITE"), true).set(Kind.SIZE, List.of("S"), true), on).options()).extracting(Option::kind, Option::count).contains(org.assertj.core.groups.Tuple.tuple(Kind.COLOR, 1));
+    }
+
+    @Test
+    @DisplayName("상품의 글에서 찾는 말은 거르지 않고 맞는 것을 앞에 둔다. 값의 차례를 골랐으면 그 차례를 지킨다")
+    void lookOrders() {
+        assertThat(within(SearchState.EMPTY, List.of(), "lambswool")).satisfies(r -> { assertThat(r.hits().getFirst().styleNo()).isEqualTo("KNIT0003"); assertThat(r.total()).isEqualTo(4); });
+        assertThat(within(SearchState.EMPTY, List.of(), "waterproof").total()).isEqualTo(4);
+        assertThat(nos(within(SearchState.EMPTY.sort(Sort.PRICE_ASC), List.of(), "lambswool").hits())).startsWith("NOTE0005");
+    }
+
+    @Test
+    @DisplayName("싫다고 한 색은 빼고, 다른 색이 있는 상품은 그 색의 값으로 남는다. 색을 다시 말하면 그 색으로 찾는다")
+    void refusedColor() {
+        SearchState s = SearchState.EMPTY.refuse(Kind.COLOR, "BLACK");
+        assertThat(run(s)).satisfies(r -> {
+            assertThat(nos(r.hits())).containsExactly("COAT0001", "KNIT0003", "NOTE0005");
+            assertThat(r.hits().getFirst()).satisfies(h -> { assertThat(h.colorCd()).isEqualTo("WH"); assertThat(h.colors()).containsExactly("WH"); assertThat(h.price()).isEqualByComparingTo("280000"); });
+        });
+        assertThat(nos(run(s.set(Kind.COLOR, List.of("BLACK"), true)).hits())).contains("COAT0002");
+    }
 }
