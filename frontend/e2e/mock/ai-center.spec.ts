@@ -198,7 +198,7 @@ test("서버 전체가 요청을 받지 않으면 한 번 크게 알리고, 회�
   const all = services.services.map((x) => ({ ...x, running: false, reasons: ["SPEND_LIMIT"], worksInMeeting: x.worksInMeeting === null ? null : false }));
   await open(page, "/ai/services", true, { services: [{ ...services, services: all }, 200] });
   await expect(page.getByText("전체 서비스가 신규 요청을 받지 않습니다: AI 업체 지출 한도 도달")).toBeVisible();
-  await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(4);
+  await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(5);
 });
 
 test("고객 예산이 소진되면 운영 중인 고객 서비스에만 따로 표시한다", async ({ page }) => {
