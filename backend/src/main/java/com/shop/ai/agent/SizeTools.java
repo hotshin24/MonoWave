@@ -80,10 +80,15 @@ public class SizeTools {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c, c.code("styleNo"));
             if (d == null) return Found.none(cond);
-            return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d),
+            return new Found(List.of(facts(d)), 1, Map.of(), cond);
+        });
+    }
+
+    /** 이 도구가 모델에 주는 상품 한 줄. 사이즈를 글로 물었을 때 서버가 바로 하는 답도 같은 값에서 고른다 */
+    public Map<String, Object> facts(ProductDetail d) {
+        return row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d),
                     "modelInfo", d.colors.stream().filter(x -> x.fittingModelHeightCmVal != null).map(x -> row("color", x.colorDisplayNm, "heightCm", x.fittingModelHeightCmVal, "size", x.fittingSizeCd)).toList(),
                     "colors", d.colors.stream().map(x -> row("color", x.colorDisplayNm, "sizes", x.skus.stream().map(k -> row("size", k.sizeCd, "inStock", k.purchasable)).toList())).toList(),
-                    "deliveryFee", d.deliveryFee == null ? null : row("baseFee", d.deliveryFee.baseDeliveryFeeAmt(), "freeFrom", d.deliveryFee.freeShippingThresholdAmt()))), 1, Map.of(), cond);
-        });
+                    "deliveryFee", d.deliveryFee == null ? null : row("baseFee", d.deliveryFee.baseDeliveryFeeAmt(), "freeFrom", d.deliveryFee.freeShippingThresholdAmt()));
     }
 }

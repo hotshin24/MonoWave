@@ -82,3 +82,11 @@
 .topic:disabled {
   cursor: not-allowed;
 }
+
+/* 서버가 상품 자료에서 바로 고른 답 */
+.facts {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs14);
+}

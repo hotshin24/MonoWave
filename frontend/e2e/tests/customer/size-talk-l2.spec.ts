@@ -58,10 +58,12 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
     await ask(page, "Is it warm enough for winter?");
     await expect(d.getByText("You asked: Is it warm enough for winter?")).toBeVisible();
     await expect(d.getByText("Your words weren't sent to AI. We asked it only about: warmth and thickness.")).toBeVisible();
+    await expect(d.getByRole("region", { name: "From the product details" })).toContainText("Materials: ");
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     await expect(d.getByText("Test model answer (no external AI is called)")).toBeVisible();
     await ask(page, "How long are the sleeves?");
     await expect(d.getByText("You asked: How long are the sleeves?")).toBeVisible();
+    await expect(d.getByRole("region", { name: "From the product details" })).toContainText(/Sleeve length [0-9.]+ cm/);
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
     expect(runs()).toBe(before + 2);
     expect(log()).not.toMatch(/enough for winter|long are the sleeves|tell me a joke/);

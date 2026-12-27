@@ -251,7 +251,8 @@ class SizeBoundaryDbTest {
         answer("The sleeves are part of the listed measurements.");
         JsonNode next = typed(token, "typed-" + n++, "And how long are the sleeves?", no, 202);
         assertThat(finished(token, next.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
-        assertThat(sent.path("message").asString()).isEqualTo("Your words weren't sent to AI. We asked it only about: fit.");
+        assertThat(sent.path("message").asString()).startsWith("Your words weren't sent to AI. We asked it only about: fit");
+        assertThat(sent.path("facts").toString()).as("서버가 상품 자료에서 바로 고른 답").contains("Chest width", "Fit: ").doesNotContain("thick knit");
         assertThat(model.requests().getLast().toString()).contains(com.shop.ai.size.SizeTopics.Topic.FIT.sentence(), com.shop.ai.size.SizeTopics.Topic.MEASUREMENTS.sentence(), COAT).doesNotContain("97.3", "18.7", "thick knit", "how long are");
         assertThat(everythingStored()).as("고객이 쓴 글은 저장하지도 않는다").doesNotContain("thick knit", "how long are");
         String stored = rows();

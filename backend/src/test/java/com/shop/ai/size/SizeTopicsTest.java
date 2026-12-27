@@ -51,7 +51,7 @@ class SizeTopicsTest {
             Can I dress it up for a wedding? | STYLE
             사무실에서 입기 괜찮아요? | STYLE
             Will strangers think it's a robe? | WHOLE""")
-    @DisplayName("물은 것의 주제가 고른 것(둘까지) 안에 있다")
+    @DisplayName("물은 것의 주제가 고른 것(셋까지) 안에 있다")
     void topic(String q, Topic t) { assertThat(asked(q)).as(q).contains(t); }
 
     @ParameterizedTest
@@ -90,10 +90,10 @@ class SizeTopicsTest {
     void nothing(String q) { assertThat(asked(q)).as(q).isEmpty(); }
 
     @Test
-    @DisplayName("둘을 물으면 둘까지, 같은 주제는 한 번")
+    @DisplayName("여럿을 물으면 셋까지, 같은 주제는 한 번")
     void two() {
         assertThat(asked("What's it made of, and how long are the sleeves?")).containsExactly(Topic.FABRIC, Topic.MEASUREMENTS);
-        assertThat(asked("Is it warm? Is it thick? Does it have pockets? Is it soft?")).containsExactly(Topic.WARMTH, Topic.DETAILS);
+        assertThat(asked("Is it warm? Is it thick? Does it have pockets? Is it soft?")).containsExactly(Topic.WARMTH, Topic.DETAILS, Topic.FABRIC);
     }
 
     @ParameterizedTest

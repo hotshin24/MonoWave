@@ -64,11 +64,11 @@ public final class SizeTopics {
     }
     private static void weak(Topic t, String en, String ko) { WEAK.put(t, Pattern.compile("(?i)(?<![a-z])(?:" + en + ")(?![a-z])|" + ko)); }
 
-    static final int MOST = 2;
+    static final int MOST = 3;
 
     private SizeTopics() {}
 
-    /** 보이는 주제를 둘까지. 하나를 잘못 고르는 것보다 둘을 묻는 쪽이 물은 것을 덜 놓친다. 모르겠으면 빈 것 */
+    /** 보이는 주제를 셋까지. 하나를 잘못 고르는 것보다 함께 묻는 쪽이 물은 것을 덜 놓친다. 모르겠으면 빈 것 */
     public static List<Topic> of(String question) {
         String s = Normalizer.normalize(question, Normalizer.Form.NFKC).replaceAll("[\\u200B-\\u200D\\u2060\\uFEFF\\u00AD]", "").replaceAll("\\s+", " ");
         List<Topic> out = new ArrayList<>();

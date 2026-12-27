@@ -42,8 +42,11 @@ public class SizeQuestionService {
      * @param kind AI 모델에 물었음(run이 있음), COMPARED 서버가 견줌(results가 있음), MEASURE 무엇을 쟀는지 모자라 칸으로 받음, BODY 수 없이 몸을 말해 칸으로 받음
      * @param message 서버의 문장. AI가 글을 읽지 않았다는 것을 알린다. 받은 값을 되적지 않는다
      * @param parts 이 상품에서 견줄 수 있는 부위
+     * @param facts 물은 낱말에 이어지는 상품 자료 (SizeDirect). AI의 답보다 먼저 보인다
      */
-    public record Answer(String kind, String message, List<SizeCheckService.Result> results, List<Part> parts, AiRunService.Accepted run) {
+    public record Answer(String kind, String message, List<SizeCheckService.Result> results, List<Part> parts, AiRunService.Accepted run, List<String> facts) {
+        public Answer(String kind, String message, List<SizeCheckService.Result> results, List<Part> parts, AiRunService.Accepted run) { this(kind, message, results, parts, run, List.of()); }
+
         @Override public String toString() { return "SizeAnswer." + kind; }
     }
 
@@ -75,8 +78,9 @@ public class SizeQuestionService {
         if (read.kind() == SizeWords.Kind.SEND || unsure && !someone) {
             List<SizeTopics.Topic> topics = SizeTopics.orWhole(text), ai = topics.stream().filter(t -> t.sentence() != null).toList();
             String care = topics.contains(SizeTopics.Topic.CARE) ? care(d, korean) : null;
+            List<String> facts = SizeDirect.lines(text, new com.shop.ai.agent.SizeTools(products, codes).facts(d), java.util.stream.Stream.of(SizeDirect.story(d.story), SizeDirect.page(d.summaryDesc, d.designerNoteCn, d.stylingTipCn)).flatMap(List::stream).toList(), korean);
             if (!ai.isEmpty()) return new Answer("AI", (korean ? "쓰신 글은 AI에 보내지 않았어요. 주제만 물었어요: " : "Your words weren't sent to AI. We asked it only about: ") + ai.stream().map(t -> korean ? t.korean : t.english).collect(java.util.stream.Collectors.joining(", ")) + "."
-                    + (care == null ? "" : " " + care), List.of(), List.of(), runs.askSize(member, channel, key, d.styleNo, q.conversationNo(), ai));
+                    + (care == null ? "" : " " + care), List.of(), List.of(), runs.askSize(member, channel, key, d.styleNo, q.conversationNo(), ai), facts);
             if (care != null) return new Answer("MEASURE", care + (korean ? " 상품 자료로 답했고 AI에 묻지 않았어요." : " This comes from the product's care labels, not from AI."), List.of(), List.of(), null);
         }
         List<Part> parts = parts(d);

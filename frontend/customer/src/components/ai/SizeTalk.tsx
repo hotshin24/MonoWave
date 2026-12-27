@@ -17,7 +17,7 @@ import styles from "./Size.module.css";
 const MAX = 300;   // 서버와 같음 (SizeQuestionService.MAX)
 const memoryOnly: TurnStore = { load: () => [], save: () => {} };
 
-type Reply = { kind: string; message?: string; run?: AiRun; results?: unknown[]; parts?: unknown[] };
+type Reply = { kind: string; message?: string; facts?: string[]; run?: AiRun; results?: unknown[]; parts?: unknown[] };
 /** AI를 부르지 않은 답. canMeasure: 치수 칸에서 견줄 수 있는 상품 */
 type Ours = { message: string; results: SizeResult[]; canMeasure: boolean };
 
@@ -25,7 +25,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const [text, setText] = useState("");
   const [empty, setEmpty] = useState(false);
   const [ours, setOurs] = useState<Record<string, Ours>>({});
-  const [topic, setTopic] = useState<Record<string, string>>({});   // AI에 무엇을 물었는지 서버가 알려 준 말
+  const [topic, setTopic] = useState<Record<string, { message: string; facts: string[] }>>({});   // AI에 무엇을 물었는지와, 서버가 상품 자료에서 바로 고른 답
   const api = useMemo<AiApi>(
     () => ({
       ...aiApi,
@@ -42,7 +42,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
           return done({ message: "Your question looks like it includes a measurement, so we didn't send it to AI.", results: [], canMeasure: true });
         }
         if (r.kind === "AI" && r.run) {
-          setTopic(r.message ? { [key]: r.message } : {});
+          setTopic(r.message ? { [key]: { message: r.message, facts: r.facts ?? [] } } : {});
           return r.run;
         }
         if (!r.message || !["COMPARED", "MEASURE", "BODY"].includes(r.kind)) throw { status: 502 };
@@ -90,7 +90,23 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
         t && (
           <div className={styles.result}>
             <p className={styles.small}>You asked: {t.question}</p>
-            {topic[t.key] && <p className={styles.small} lang={koreanLang(topic[t.key])}>{topic[t.key]}</p>}
+            {topic[t.key]?.facts.length > 0 && (
+              <section aria-label="From the product details">
+                <p className={styles.small}>From the product details, not AI</p>
+                <ul className={styles.facts}>
+                  {topic[t.key].facts.map((f) => (
+                    <li key={f} lang={koreanLang(f)}>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {topic[t.key] && (
+              <p className={styles.small} lang={koreanLang(topic[t.key].message)}>
+                {topic[t.key].message}
+              </p>
+            )}
             <TurnState key={t.key} turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
           </div>
         )

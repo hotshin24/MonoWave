@@ -10,7 +10,7 @@ const parts = [{ code: "CHEST_WIDTH", name: "Chest" }];
 const compared = { part: "CHEST_WIDTH", measuredOn: "GARMENT", ask: null, rows: [{ size: "M", piece: null, garmentCm: 57, roomCm: null, differenceCm: -0.3, inStock: true }] };
 type Reply = { status?: number; body: unknown };
 const TOPIC = "Your words weren't sent to AI. We asked it only about: fit.";
-const run = (n: number): Reply => ({ status: 202, body: { kind: "AI", message: TOPIC, run: { runNo: `Q${n}`, conversationNo: "C1", status: "ACCEPTED" } } });
+const run = (n: number): Reply => ({ status: 202, body: { kind: "AI", message: TOPIC, facts: ["Laid flat: Chest width 52 cm (XS) to 64 cm (XL)."], run: { runNo: `Q${n}`, conversationNo: "C1", status: "ACCEPTED" } } });
 
 async function open(page: Page, reply: (body: { question: string; conversationNo?: string }, n: number) => Reply) {
   const asked: { body: { question: string; conversationNo?: string }; key: string; url: string }[] = [], others: string[] = [];
@@ -53,6 +53,7 @@ test("AI에게 간 물음: 답을 보이고, 이어 물으면 같은 대화로, 
   expect(asked).toHaveLength(0);
   await ask("Is the collar soft?");
   await expect(d.getByText("You asked: Is the collar soft?")).toBeVisible();
+  await expect(d.getByRole("region", { name: "From the product details" })).toContainText("Chest width 52 cm (XS) to 64 cm (XL)");
   await expect(d.getByText(TOPIC)).toBeVisible();   // AI에 무엇을 물었는지 알린다
   await expect(d.getByText("It has a relaxed fit.")).toBeVisible();
   await expect(box).toHaveValue("");
