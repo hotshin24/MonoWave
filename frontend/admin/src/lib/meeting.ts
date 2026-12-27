@@ -20,7 +20,7 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
 /** 종합과 개선안. effort는 조회한 값이 아니라 AI의 어림이다 */
-export type Synthesis = { findings: { text: string; agents: string[] }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
+export type Synthesis = { findings: { text: string; agents: string[]; /** AI가 틀리게 쓴 자리를 서버가 조회한 값으로 바로잡은 문장인가. 아니면 AI가 쓴 것이다 */ byServer: boolean }[]; actions: { no: number; text: string; agent: string | null; effort: "LOW" | "MID" | "HIGH" | null }[] };
 /** 앞 에이전트가 다음 에이전트에게 실제로 넘긴 것. 서버가 넘긴 글에서 읽어 적는다. 표가 비었으면 서버가 쓴 요약만 넘긴 것이다 */
 export type Handed = { from: string; to: string; tables: { title: string; rows: number; leftOut: number }[]; styleNos: string[]; periods: string[] };
 /** 첫 답들을 본 총괄이 에이전트 하나를 한 번 더 부르려 한 것. 글은 모두 서버의 것이고, 더 물은 말은 받지 않는다. failed: 부르지 못함, 답을 받지 못함 */
@@ -68,7 +68,7 @@ function synthesisOf(v: unknown): Synthesis | null {
   if (!obj(v)) return null;
   const f = v.findings ?? [], a = v.actions ?? [];
   if (!Array.isArray(f) || !Array.isArray(a) || !(f.length + a.length) || ![...f, ...a].every((x) => obj(x) && text(x.text))) return null;
-  return { findings: (f as Obj[]).map((x) => ({ text: x.text as string, agents: Array.isArray(x.agents) ? x.agents.filter(text) : [] })),
+  return { findings: (f as Obj[]).map((x) => ({ text: x.text as string, agents: Array.isArray(x.agents) ? x.agents.filter(text) : [], byServer: x.writer === "SERVER" })),
     actions: (a as Obj[]).map((x, i) => ({ no: nums(x.no) ? x.no : i + 1, text: x.text as string, agent: opt(x.agent), effort: x.effort === "LOW" || x.effort === "MID" || x.effort === "HIGH" ? x.effort : null })) };
 }
 
