@@ -12,6 +12,7 @@ import { KpiGrid } from "../../components/ui/KpiGrid";
 import { RankTable } from "../../components/ui/RankTable";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
 import { label, type CodeList } from "../../config/codes";
+import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
 import { DashboardFrame, Section } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
@@ -115,7 +116,7 @@ function CategoryMap({ today, baseAt, allowed }: { today: string; baseAt: string
     staleTime:60_000, refetchOnWindowFocus:false });
   const list = q.data?.rows ?? [], hidden = list.filter(r => typeof r.netAmt !== "number" || r.netAmt <= 0).length;
   return <Section id="prd-category" title="상품 분류별 판매 트리맵" note={`${from}~${today} · 순판매 금액 · 등록 상품 수가 아님`}>
-    {!allowed ? <p>상품 판매 통계 조회 권한이 필요합니다.</p> : q.isPending ? <p>분류별 판매 자료를 불러오는 중입니다.</p> : q.isError ? <p role="alert">분류별 판매 자료를 읽지 못했습니다. <button type="button" onClick={() => q.refetch()}>다시 시도</button></p> : <>
+    {!allowed ? <p>상품 판매 통계 조회 권한이 필요합니다.</p> : q.isPending ? <p>분류별 판매 자료를 불러오는 중입니다.</p> : q.isError ? <p role="alert">분류별 판매 자료를 읽지 못했습니다. <button type="button" className={form.textLink} onClick={() => q.refetch()}>다시 시도</button></p> : <>
       <Treemap showTable={false} label="관리 분류별 순판매 금액" format={(value) => `${shortWon(value)}원`} items={list.filter(r=>typeof r.netAmt === "number" && r.netAmt>0).map(r=>({key:String(r.keyId),label:String(r.keyNm),value:r.netAmt as number}))} />
       <p className={d.cellSub}>상품 통계 조회 범위의 판매 금액입니다. 위 담당 브랜드의 등록 상품 수와 기준이 다릅니다. 할인 전 금액에서 취소·반품을 뺀 기존 상품 판매 집계입니다. 오늘은 진행 중이며 원장 대조 전입니다. 0 이하 또는 미집계 {hidden}개는 표에만 표시합니다.{list.length >= 500 && " 최대 500개 분류입니다."}</p>
       {!!q.data?.coverage?.missingDates.length && <p>일 집계가 없는 날짜 {q.data.coverage.missingDates.length}일이 있습니다.</p>}

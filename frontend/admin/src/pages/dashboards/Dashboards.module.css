@@ -75,6 +75,18 @@
   gap: var(--sp15);
 }
 
+/* 줄 사이는 gap이 정한다: 글과 제목의 브라우저 여백이 더해져 벌어지지 않게 */
+.stack > p,
+.stack h3 {
+  margin: 0;
+}
+
+.stack h3 {
+  margin-bottom: var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
 /* 매출 현황 표의 큰 숫자 */
 .cellNum {
   display: block;

@@ -43,6 +43,9 @@
 }
 
 .tick {
+  stroke: var(--c-surface); /* 눈금 줄과 겹쳐도 읽히게 */
+  stroke-width: 3px;
+  paint-order: stroke;
   font-size: var(--fs11);
   text-anchor: middle;
   fill: var(--c-text-muted);

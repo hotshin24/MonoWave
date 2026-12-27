@@ -39,7 +39,7 @@ test('상품 순금액 끝 열을 버튼과 키보드로 읽는다', async ({ pa
 });
 
 for (const [sent, failed, waiting] of [[4, 0, 3], [3, 1, 3], [0, 0, 7]]) {
-  test(`메시지 분모는 처리 완료 ${sent + failed}건이며 대기 ${waiting}건은 제외한다`, async ({ page }) => {
+  test(`메시지 분모는 처리 완료 ${sent + failed}건(실패 ${failed})이며 대기 ${waiting}건은 제외한다`, async ({ page }) => {
     await adminSession(page, ['SYS_NOTIFICATION:READ'], []);
     await page.route('**/api/admin/dashboards/notifications**', r => json(r, {
       name: 'notifications', baseAt: '2026-12-26T15:00:00',
