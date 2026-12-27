@@ -24,13 +24,17 @@ final class DraftFacts {
     /** 초안을 쓸 재료가 없을 때 고객 대신 담당자에게 보일 말, 있으면 null */
     final String notReady;
 
-    private DraftFacts(String facts, String notReady) {
+    /** 지금 적혀 있는 문구. 사실로 치지 않고, 고시와 어긋나는지만 본다 */
+    private final String written;
+
+    private DraftFacts(String facts, String written, String notReady) {
         this.facts = facts;
+        this.written = written;
         this.notReady = notReady;
     }
 
     /** 상품 하나에 대해 읽은 글을 근거로 (고객 도우미의 약속을 볼 때, HX-12) */
-    static DraftFacts about(String facts) { return new DraftFacts(facts, null); }
+    static DraftFacts about(String facts) { return new DraftFacts(facts, "", null); }
 
     /** 등록 내용을 읽은 상품의 품번 */
     static Set<String> styles(Collection<Outcome> outcomes) {
@@ -43,19 +47,20 @@ final class DraftFacts {
 
     /** @param styleNo 이 상품의 고시만 근거로 본다: 옆 상품의 캐시미어를 이 상품의 것으로 치지 않는다. null이면 읽은 것 모두 */
     static DraftFacts of(Collection<Outcome> outcomes, String styleNo) {
-        StringBuilder facts = new StringBuilder();
+        StringBuilder facts = new StringBuilder(), written = new StringBuilder();
         boolean read = false, material = false;
         Set<String> missing = new LinkedHashSet<>();
         for (Outcome o : outcomes) if (o.ok() && o.tool().equals("style_info")) for (Map<String, Object> r : o.rows()) {
             if (styleNo != null && !styleNo.equals(r.get("styleNo"))) continue;
             read = true;
             for (String k : List.of("notice", "styleNm", "category")) if (r.get(k) != null) facts.append(r.get(k)).append('\n');
+            for (String k : com.shop.ai.agent.StyleTools.DRAFTS.keySet()) if (r.get(k) != null) written.append(r.get(k)).append('\n');
             if (r.get("notice") instanceof Map<?, ?> n) material |= n.entrySet().stream().anyMatch(e -> e.getKey().toString().contains("소재") && e.getValue() != null && !e.getValue().toString().isBlank());
             if (r.get("missing") instanceof Collection<?> l) l.forEach(x -> missing.add(x.toString()));
         }
         String not = !read ? "상품의 등록 내용을 읽지 않아 초안을 보이지 않습니다. 상품 상세 화면에서 다시 부탁해 주세요."
                 : !material ? "상품 고시의 소재가 비어 있어 초안을 만들지 않았습니다. 먼저 채울 항목: " + (missing.isEmpty() ? "소재" : String.join(", ", missing)) : null;
-        return new DraftFacts(facts.toString(), not);
+        return new DraftFacts(facts.toString(), written.toString(), not);
     }
 
     /** Materials가 보지 않는 소재. down은 "turn down"처럼 다른 뜻이 많아, 채움재로 쓴 꼴만 본다 */
@@ -82,7 +87,19 @@ final class DraftFacts {
         String known = facts.toLowerCase(Locale.ROOT);
         for (Matcher m = NOT_COPY.matcher(draft); m.find(); ) if (!known.contains(m.group().toLowerCase(Locale.ROOT))) out.add(m.group().toLowerCase(Locale.ROOT));
         numbers(draft, out);
+        lining(draft, out);
         return List.copyOf(out);
+    }
+
+    private static final Pattern LINED = Pattern.compile("안감(?! ?[:：]? ?(?:이|은)? ?(?:없|無|해당))|\\blining ?[:：](?! ?(?:none|n/?a)\\b)", Pattern.CASE_INSENSITIVE), UNLINED = Pattern.compile("\\bunlined\\b|\\bno lining\\b|\\bwithout (?:a )?lining\\b|안감 ?(?:이|은)? ?없", Pattern.CASE_INSENSITIVE),
+            SAYS_LINING = Pattern.compile("\\b(?:un)?lin(?:ed|ing)\\b|안감", Pattern.CASE_INSENSITIVE);
+
+    /** 고시에는 안감이 있는데 지금 문구나 초안은 없다고 한다. 어느 쪽이 맞는지는 옷을 봐야 안다 */
+    private void lining(String draft, Set<String> out) {
+        Matcher m = SAYS_LINING.matcher(draft);
+        if (!m.find() || !LINED.matcher(facts).find()) return;
+        if (UNLINED.matcher(draft).find()) out.add(m.group() + " (고시에는 안감이 있음)");
+        else if (UNLINED.matcher(written).find()) out.add(m.group() + " (고시에는 있고 지금 문구에는 없다고 적힘)");
     }
 
     /** 등록된 사실에 없는 소재와 나라, 근거를 확인할 말(waterproof, the best). 초안의 글자 그대로 */
