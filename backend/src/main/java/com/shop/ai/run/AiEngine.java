@@ -75,7 +75,7 @@ public class AiEngine implements DisposableBean {
     private Thread keeper;
     private volatile Runnable everyMinute = () -> {};
 
-    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
+    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, com.shop.designreview.DesignAgentTools design, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
                     AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env, AiSecurityReadLog securityReads) {
         if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 테스트 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
@@ -97,6 +97,7 @@ public class AiEngine implements DisposableBean {
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
         Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor, note));
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
+        if (client != null && design.ready()) defs.put("DESIGN_DOC", catalog.designDoc(design.all(), vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
         this.meeting = new AiMeeting(store, loop, gate, reads = catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));

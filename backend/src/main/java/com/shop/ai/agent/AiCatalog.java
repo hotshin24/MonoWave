@@ -243,6 +243,11 @@ public class AiCatalog {
         return define(code, name, examples, true, "ADMIN", tools, start, drafts, input, output, vendor);
     }
 
+    /** 설계·아키텍처 검토 (#21). 자료(색인)가 있는 서버에서만 등록한다. 도구마다 최고 관리자인지 다시 확인한다 (켜기-문서 A) */
+    public AiDefinition designDoc(List<AiTool> tools, String vendor) {
+        return admin("DESIGN_DOC", "설계·아키텍처 검토", List.of("비교 기준가는 왜 20일로 정했나요?", "환불 관련 표가 서로 어떻게 이어지나요?"), tools, readMenus(tools), Map.of(), 64_000, 8_000, vendor);
+    }
+
     /** 부모 1 + 자식 3. 도구는 서버가 직접 돌리고 모델은 부르지 않는다. 몫은 부모와 자식이 함께 쓴다: 자식마다 한 번 묻고 한 번까지 다시 */
     private static AiDefinition review(String code, String name, List<String> examples, List<AiTool> tools, String vendor) {
         Caps full = new Caps(6, 10, 96_000, 8_000, 32_000, 2_400, BigDecimal.ZERO, PRICES);
