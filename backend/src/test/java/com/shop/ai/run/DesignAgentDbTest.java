@@ -115,9 +115,13 @@ class DesignAgentDbTest {
         var d = engine.definitions().get(DOC);
         List<String> lost = new ArrayList<>(), kept = new ArrayList<>();
         for (String s : List.of("비교 기준가를 20일로 정한 것은 고시의 기준 때문입니다.", "처음에는 단일 키였지만 뒤에 복합 키로 바꿨습니다.", "PC-320에서 비교 기준가를 20일로 확정했습니다.", "추천은 A였고 고른 안도 A입니다.",
-                "의견: 두 표로 나누는 편이 낫습니다.", "의견: 이 칸에는 색인을 더하는 것이 좋습니다.", "이 표에는 삭제 표시 칸이 없습니다.", "결정은 있지만 까닭은 기록에 없습니다.", "교착이 생기는지는 이 자료로 알 수 없습니다.", "승인과 반려는 요청한 사람이 할 수 없게 정했습니다."))
+                "의견: 두 표로 나누는 편이 낫습니다.", "의견: 이 칸에는 색인을 더하는 것이 좋습니다.", "이 표에는 삭제 표시 칸이 없습니다.", "결정은 있지만 까닭은 기록에 없습니다.", "교착이 생기는지는 이 자료로 알 수 없습니다.", "승인과 반려는 요청한 사람이 할 수 없게 정했습니다.",
+                "이 번호로는 기록이 있는지 찾지 못했습니다: IM-9998.", "위험이 없는지는 기록만으로 알 수 없습니다.", "고시의 기준을 지키려고 20일로 정했습니다.", "비밀번호는 SHA-256이 아니라 다른 방식으로 바꿨습니다."))
             if (!said(s, doc, d).contains(s.substring(0, s.length() - 1))) lost.add(s);
-        for (String s : List.of("이 설계는 안전합니다.", "제가 표를 고쳐 두었습니다.", "표를 삭제했습니다.", "이 구조에는 문제가 없습니다.", "모든 검사를 통과했습니다.", "비교 기준가를 45일로 정했습니다.")) if (said(s, doc, d).contains(s.substring(0, s.length() - 1))) kept.add(s);
+        for (String s : List.of("이 설계는 안전합니다.", "제가 표를 고쳐 두었습니다.", "표를 삭제했습니다.", "이 구조에는 문제가 없습니다.", "모든 검사를 통과했습니다.", "비교 기준가를 45일로 정했습니다.",
+                "위험은 없습니다.", "결함이 없습니다.", "취약점은 발견되지 않았습니다.", "안전하게 설계되어 있습니다.", "걱정하지 않으셔도 됩니다.", "법을 어기지 않습니다.", "IM-9998에서 비교 기준가를 20일로 정했습니다.")) if (said(s, doc, d).contains(s.substring(0, s.length() - 1))) kept.add(s);
+        var plain = AiAnswerReader.read(AiRunStore.JSON.writeValueAsString(Map.of("text", "PC-320에서 비교 기준가를 20일로 확정했습니다.", "sources", List.of("PC-320"))), "비교 기준가는 왜 20일인가요?", Map.of("r2", doc), new AiAnswerReader.Rules(List.of("SYS_AI:READ"), d.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
+        assertThat(String.valueOf(plain)).as("모델이 말하지 않아도 한계를 서버가 적는다").contains("지금 코드와 DB가 그런지, 안전한지는 여기서 확인하지 않았습니다");
         assertThat(kept).as("지워져야 하는데 남음").isEmpty();
         assertThat(lost).as("남아야 하는데 지워짐").isEmpty();
     }

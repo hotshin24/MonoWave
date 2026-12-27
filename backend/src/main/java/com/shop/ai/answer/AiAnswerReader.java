@@ -165,6 +165,7 @@ public class AiAnswerReader {
             else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(rules.forAdmin() ? Periods.honest(c.asString().strip(), evidence.values()) : c.asString().strip());
         }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
+        if (explains(evidence, rules)) points.addFirst(RECORD_ONLY);
         List<Draft> drafts = new ArrayList<>();
         java.util.Set<String> infos = DraftFacts.styles(evidence.values());
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
@@ -374,6 +375,16 @@ public class AiAnswerReader {
         }
     }
 
+    /** 설계 기록을 읽은 답에 서버가 늘 붙이는 말. 모델이 빠뜨려도 한계가 보인다 */
+    static final String RECORD_ONLY = "설계 기록에 적힌 내용입니다. 지금 코드와 DB가 그런지, 안전한지는 여기서 확인하지 않았습니다.";
+    private static final Pattern DECISION = Pattern.compile("(?<![A-Za-z0-9-])(?!(?:SHA|AES|UTF|RSA|ISO|TLS|RFC|EAN|MD|KS)-)[A-Z]{1,3}-[0-9]{1,4}(?:-[0-9]{1,2})?(?![0-9-])");
+
+    /** 이번에 찾거나 읽은 기록에 없는 결정 번호를 댔는가. 번호가 있으면 근거가 있어 보이므로 지어낸 번호는 그 문장째 뺀다 */
+    private static boolean unread(String text, Map<String, Outcome> evidence) {
+        if (text.contains("찾지 못")) return false;   // 물은 번호가 없다는 말
+        return DECISION.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> o.ok() && Pattern.compile("(?<![A-Za-z0-9-])" + Pattern.quote(m.group()) + "(?![0-9-])").matcher(String.valueOf(o.rows())).find()));
+    }
+
     /** 이번에 설계 기록을 읽고 설명하는 답인가 (설계·아키텍처 검토만 그 도구를 가진다). 까닭과 지난 결정이 본업의 말이라 업무 자료의 답과 다르게 본다. 수는 그대로 맞댄다 */
     private static boolean explains(Map<String, Outcome> evidence, Rules rules) {
         return rules.forAdmin() && !rules.meeting() && evidence.values().stream().anyMatch(o -> o.ok() && o.tool().equals("read_doc") && !o.rows().isEmpty());
@@ -381,7 +392,7 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        if (explains(evidence, rules)) return Overreach.explaining(text) || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict")))
+        if (explains(evidence, rules)) return Overreach.explaining(text) || unread(text, evidence) || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict")))
                 || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group())));
         return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text.replaceAll("(?i)\\bthe only (?=\\w+ made of )", "the "), evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || Totals.partAsWhole(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || unmarked(text, evidence.values()) || Overreach.judged(assumed(text, evidence.values()))
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
