@@ -115,9 +115,11 @@ test("스스로 포기한 고객은 판정 안 됨으로 흐리지 않고, 포�
     customer("P8-1", { success: null, verdictCd: "UNDECIDED", steps: [step(1), step(2), { ...step(3), path: "/bag", action: "give_up give up" }] }),
     customer("P8-2", { success: null, verdictCd: "UNDECIDED", steps: [step(1)], elapsedMs: 299700 }),
     customer("P8-3", { elapsedMs: 59970 }),
+    customer("P8-4", { success: false, verdictCd: "LIMITED", verdictNote: "업무 결과는 맞음", failure: { code: "CALL_LIMIT" }, status: "FAILED", steps: [step(1)] }),
   ] });
   const t = page.getByRole("table", { name: "고객마다의 결과" });
-  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["스스로 포기함", "판정 안 됨", "실패"]);
-  await expect(t.getByRole("row", { name: /^걸린 시간/ }).getByRole("cell")).toHaveText(["1분 42초", "5분 0초", "1분 0초"]);
-  await expect(t.getByRole("row", { name: /^막힌 곳/ }).getByRole("cell")).toHaveText(["3단계, /bag (여기서 포기)", "없음", "3단계, /checkout"]);
+  await expect(t.getByRole("row", { name: /^결과/ }).getByRole("cell")).toHaveText(["스스로 포기함", "판정 안 됨", "실패", "한도에 닿아 멈춤"]);
+  await expect(t.getByRole("row", { name: /^까닭/ }).getByRole("cell").last()).toHaveText("호출 수 상한. 과제대로 된 것은 DB로 확인했지만, 끝났다고 알리기 전에 한도에 닿아 성공으로 세지 않음");
+  await expect(t.getByRole("row", { name: /^걸린 시간/ }).getByRole("cell")).toHaveText(["1분 42초", "5분 0초", "1분 0초", "1분 42초"]);
+  await expect(t.getByRole("row", { name: /^막힌 곳/ }).getByRole("cell")).toHaveText(["3단계, /bag (여기서 포기)", "없음", "3단계, /checkout", "없음"]);
 });
