@@ -81,7 +81,7 @@ class FinderWordsTest {
         AiAnswer a = answer("anything", "[]", found(result(List.of(new Condition(Kind.COLOR, "NAVY", false, Source.SUGGESTED)), List.of(), 5, five)));
         assertThat(a.products()).hasSize(4).allMatch(p -> p.why().isEmpty());
         assertThat(a.search().shown()).hasSize(4);
-        assertThat(answer("anything", "[]", found(result(List.of(), List.of(), 0))).text()).startsWith("Nothing matches all of your conditions");
+        assertThat(answer("a red coat", "[]", found(result(List.of(said(Kind.COLOR, "RED")), List.of(), 0))).text()).startsWith("Nothing matches all of your conditions");
     }
 
     @Test
@@ -133,7 +133,7 @@ class FinderWordsTest {
         clean(a);
         assertThat(a.text()).isEqualTo(FinderWords.HELP);
         assertThat(a.products()).isEmpty();
-        Outcome o = found(result(List.of(), List.of(), 1, COAT));
+        Outcome o = found(result(List.of(said(Kind.CATEGORY, "OUTER/COAT")), List.of(), 1, COAT));
         AiAnswer part = Executions.settle(answer("coat", "[]", o), "{}", Map.of("r1", o), new ArrayList<>(List.of(new com.shop.ai.engine.AiRunLoop.Missed("compare_products", com.shop.ai.tool.AiToolGate.Denial.FAILED, false))), FINDER, false);
         assertThat(part.text()).startsWith("Here is the one style that matches.").contains("We couldn't check everything");
         assertThat(part.execution().text()).contains("Nothing was added to your bag or ordered.");
