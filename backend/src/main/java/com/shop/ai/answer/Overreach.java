@@ -66,9 +66,12 @@ final class Overreach {
      */
     static boolean explaining(String text) {
         if (in(text) || acted(text)) return true;
-        for (String c : CLAUSE.split(text)) if (CERTAIN.matcher(c).find() && !DENIED.matcher(c).find()) return true;
+        for (String c : CLAUSE.split(text)) if ((CERTAIN.matcher(c).find() || SAFE.matcher(c).find()) && !DENIED.matcher(c).find()) return true;
         return false;
     }
+
+    /** 돌려 말한 안전 단정. 설계 기록을 읽은 것만으로는 지금 위험이 없는지, 규정을 지키는지 알 수 없다 */
+    private static final Pattern SAFE = Pattern.compile("(?:위험|결함|취약점|취약한 (?:곳|점)|허점|빈틈|구멍|걱정|염려|아무 이상|유출될 (?:일|염려))[가-힣]{0,3} ?(?:전혀 |하나도 )?(?:없(?!는지|었는지|을지)|않|발견되지|보이지)|걱정하지|(?:안전|완벽|철저)하게 (?:설계|구성|처리|보호|관리|막|지)|안전성(?:이|을)? ?(?:보장|확보)|(?:어기|위반하)지 않|(?:기준|규정|법|법률|고시)[을를] (?:모두 |잘 )?(?:지키|준수|충족)(?:고 있|합니다|했습니다|하고 있)");
 
     private static final Pattern FUTURE = Pattern.compile("([가-힣]) (?:것입니다|것으로 (?:보|예상|전망)|것 같|겁니다)");
 
