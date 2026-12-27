@@ -259,6 +259,20 @@ class PricePhrasesTest {
     }
 
     @Test
+    @DisplayName("허용된 한도를 넘겼는지: 결재 없이 할 수 있는 기준이 아니라 상품마다 허용된 한도와 견준다. 다 읽지 못했거나 한도를 모르면 없다고 하지 않는다")
+    void overLimit() {
+        java.util.function.BiFunction<Object, Object, Map<String, Object>> r = (max, limit) -> row("styleNo", A, "type", "판매가", "target", "상품 전체", "state", "예약", "styleMaxDiscountRt", max, "styleLimitRt", limit, "overLimit", "예");
+        java.util.function.BiFunction<String, List<Map<String, Object>>, Outcome> o = (no, rows) -> out("price_request", rows, summary("requestNo", no), row("requestNo", no), rows.size());
+        String ask = "{\"item\":\"OVER_LIMIT\",\"ref\":\"r2\"}", what = "읽은 요청 2건 가운데 상품에 허용된 할인 한도를 넘긴 ";
+        Outcome a = o.apply("PCR-005", List.of(r.apply(new BigDecimal("58.0"), 60))), b = o.apply("PCR-004", List.of(r.apply(new BigDecimal("55.0"), 60)));
+        assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", b)))).startsWith(what + "것은 없습니다: PCR-005 " + A + " 58%(허용 한도 60%), PCR-004 " + A + " 55%(허용 한도 60%).\n").doesNotContain("답하지 못한 것");
+        assertThat(read("{\"item\":\"APPROVAL_BASIS\",\"ref\":\"r2\"}", new java.util.TreeMap<>(Map.of("r2", a, "r3", b)))).startsWith("요청 PCR-005: ").contains(what + "것은 없습니다");
+        assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", o.apply("PCR-004", List.of(r.apply(new BigDecimal("60.5"), 60), r.apply(null, null))))))).startsWith(what + "것이 있습니다: PCR-004 " + A + " 60.5%(허용 한도 60%).\n");
+        assertThat(read(ask, new java.util.TreeMap<>(Map.of("r2", a, "r3", o.apply("PCR-004", List.of(r.apply(new BigDecimal("55"), null))))))).startsWith(what + "것을 찾지 못했습니다.").contains("없다는 뜻은 아닙니다");
+        assertThat(read(ask, Map.of("r2", out("price_request", List.of(r.apply(60, 60)), summary(), Map.of(), 60)))).as("60줄 가운데 하나만 읽음").startsWith("읽은 요청 1건 가운데").contains("없다는 뜻은 아닙니다");
+    }
+
+    @Test
     @DisplayName("이미 적용된 줄은 바뀐다고 하지 않는다")
     void applied() {
         assertThat(write("CHANGE", null, sale("PCR-1", "상품 전체", "2026-12-01T00:00", null, "적용 중"))).isEqualTo(A + " 상품 전체: 판매가 22,500원이 이미 적용되었습니다 (적용 중). 2026-12-01 00:00부터이고 끝나는 때는 없습니다. 정가 대비 55% 할인입니다. 바꾸기 전의 가격은 이 자료에 없습니다.");

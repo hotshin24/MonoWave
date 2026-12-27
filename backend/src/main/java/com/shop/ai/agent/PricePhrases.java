@@ -28,6 +28,7 @@ final class PricePhrases implements AiPhrases {
             new Item("RETURN", "돌아오는 가격과 때", "언제 얼마로 돌아오는지, 끝나는 때를 물을 때. price_request의 결과", true),
             new Item("REASON", "요청한 사유와 때", "왜, 언제 요청했는지 물을 때. price_request의 결과", true),
             new Item("COMPARE_RATES", "할인율 견주기", "여러 요청 가운데 할인율이 더 낮거나 높은 것을 물을 때. price_requests의 결과면 견줄 요청의 REQUEST_LIST도 함께 고른다", true),
+            new Item("OVER_LIMIT", "허용 한도를 넘었는지", "요청의 할인율이 그 상품에 허용된 한도를 넘었는지 물을 때. 요청이 여럿이면 하나씩 읽은 뒤 고른다. price_request의 결과", true),
             new Item("OVERLAP", "겹치는 기간", "두 요청의 기간이 겹치는지, 언제 겹치는지 물을 때. price_request의 결과", true),
             new Item("NOW_PRICES", "지금 가격", "상품이 지금 얼마인지, 컬러마다 다른지, 지금 가격이 언제까지인지 물을 때. style_prices의 결과", true),
             new Item("OTHER_PLANNED", "다른 예약", "같은 상품에 다른 가격 예약이 있는지 물을 때. price_request나 style_prices의 결과", true),
@@ -45,7 +46,7 @@ final class PricePhrases implements AiPhrases {
         return switch (p.item()) {
             case "HUMAN_DECIDES" -> HUMAN;
             case "COMPARE_RATES" -> (is(o, "price_requests") || is(o, "price_requests_review")) && !o.rows().isEmpty() || request(o) ? "" : null;   // 둘을 함께 봐야 해서 together가 말한다
-            case "OVERLAP" -> request(o) ? "" : null;
+            case "OVERLAP", "OVER_LIMIT" -> request(o) ? "" : null;
             case "ASK_TARGET" -> ASK;
             case "NO_DATA" -> "이 도우미가 읽는 자료로는 답할 수 없는 부분이 있습니다. 매출 예측, 할인의 효과, 법에 맞는지는 다루지 않습니다.";
             case "REQUEST_LIST" -> is(o, "price_requests") ? p.row() == null ? list(o) : listed(o.rows().get(p.row())) + "." : null;
@@ -88,10 +89,38 @@ final class PricePhrases implements AiPhrases {
         rates.removeIf(Objects::isNull);
         if (rates.isEmpty() && picked(picks, "COMPARE_RATES")) rates.add("요청을 다 읽지 못했거나 할인율이 없는 요청이 있어 견주지 못했습니다.");
         if (times.isEmpty() && picked(picks, "OVERLAP")) times.add("읽은 요청에서 같은 상품의 기간을 견줄 수 있는 판매가를 찾지 못했습니다.");
+        if (picked(picks, "OVER_LIMIT") || read.size() > 1 && picked(picks, "APPROVAL_BASIS")) (picked(picks, "OVER_LIMIT") ? first : last).add(limits(read));
         (picked(picks, "COMPARE_RATES") ? first : last).addAll(rates);
         (picked(picks, "OVERLAP") ? first : last).addAll(times);
         return new Both(first.stream().distinct().toList(), last.stream().distinct().toList());
     }
+
+    /**
+     * 읽은 요청의 상품마다 할인율과 그 상품에 허용된 한도를 견준다. 결재 없이 할 수 있는 기준(limitRt)이나 특별 할인 결재 대상과는 다른 값이다.
+     * 넘긴 것이 하나라도 있으면 그것을 말하고, 다 읽지 못했거나 한도가 없는 줄이 있으면 넘긴 것이 없다고 하지 않는다
+     */
+    private static String limits(List<Outcome> read) {
+        List<String> over = new ArrayList<>(), within = new ArrayList<>();
+        boolean all = true;
+        for (Outcome o : read) {
+            all &= !o.truncated() && !o.rows().isEmpty();
+            for (Map<String, Object> r : o.rows()) {
+                if (r.get("styleLimitRt") == null || r.get("styleMaxDiscountRt") == null) {
+                    all = false;
+                    continue;
+                }
+                BigDecimal max = new BigDecimal(r.get("styleMaxDiscountRt").toString()), limit = new BigDecimal(r.get("styleLimitRt").toString());
+                String s = o.summary().get("requestNo") + " " + r.get("styleNo") + " " + rate(max) + "(허용 한도 " + rate(limit) + ")";
+                List<String> to = max.compareTo(limit) > 0 ? over : within;
+                if (!to.contains(s)) to.add(s);
+            }
+        }
+        String what = "읽은 요청 " + read.stream().map(o -> o.summary().get("requestNo")).distinct().count() + "건 가운데 상품에 허용된 할인 한도를 넘긴 ";
+        if (!over.isEmpty()) return what + "것이 있습니다: " + some(over) + ".";
+        return all ? what + "것은 없습니다: " + some(within) + "." : what + "것을 찾지 못했습니다. 다 읽지 못했거나 한도를 알 수 없는 줄이 있어, 없다는 뜻은 아닙니다.";
+    }
+
+    private static String some(List<String> l) { return String.join(", ", l.subList(0, Math.min(LINES, l.size()))) + (l.size() > LINES ? " 외 " + (l.size() - LINES) + "개" : ""); }
 
     private static boolean picked(List<Pick> picks, String item) { return picks.stream().anyMatch(p -> p.item().equals(item)); }
 
