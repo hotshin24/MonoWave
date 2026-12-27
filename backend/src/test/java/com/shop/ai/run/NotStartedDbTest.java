@@ -179,7 +179,7 @@ class NotStartedDbTest {
         }
         for (String topic : engine.definitions().get("SIZE_HELPER").topics().keySet())
             assertThat(refused(() -> runs.ask(me, SalesChannel.PC, "not-started-topic-" + topic, "SIZE_HELPER", style, topic))).as("사이즈의 정해 둔 물음").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
-        assertThat(refused(() -> runs.askSize(me, SalesChannel.PC, "not-started-size", style, null, "Is this coat lined?"))).as("사이즈의 글").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
+        assertThat(refused(() -> runs.askSize(me, SalesChannel.PC, "not-started-size", style, null, List.of(com.shop.ai.size.SizeTopics.Topic.DETAILS)))).as("사이즈의 글에서 고른 주제").isEqualTo(String.valueOf(ErrorCode.AI_UNAVAILABLE));
         assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM SYS_AI_RUN WHERE CREATED_AT IS NOT NULL AND REQUEST_KEY_VAL LIKE 'not-started%')", Integer.class)).as("질문을 저장하지 않는다").isZero();
         assertThat(BODIES).as("업체로 나간 글").isEmpty();
 
