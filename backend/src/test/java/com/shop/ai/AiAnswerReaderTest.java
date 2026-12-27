@@ -87,6 +87,14 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("사이즈를 고른 표에 색이 빠지면 서버가 넣는다")
+    void colorBesideSize() {
+        Outcome s = new Outcome("selling_short", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("name", "Slipper Mules In Black", "color", "Yellow and Multi", "size", "S240", "soldQty", 9)), Map.of(), Map.of(), 1, false);
+        Rules r = new Rules(List.of(), Map.of("name", "상품", "color", "컬러", "size", "사이즈"), Map.of(), Map.of(), true);
+        assertThat(AiAnswerReader.read("{\"text\":\"한 옵션입니다.\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"name\",\"size\"],\"rows\":[0]}]}", "", Map.of("r1", s), r).tables().getFirst().columns()).containsExactly("상품", "컬러", "사이즈");
+    }
+
+    @Test
     @DisplayName("오늘 할 일의 여러 줄을 차례로 옮긴 문장은 남는다")
     void todoSentences() {
         List<String> gone = new java.util.ArrayList<>();

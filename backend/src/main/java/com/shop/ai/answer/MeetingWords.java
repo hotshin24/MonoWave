@@ -59,6 +59,7 @@ public final class MeetingWords {
 
     /** 매일 검증은 조회한 줄 수가 아니라 서버가 센 오늘의 검사로 */
     public static String key(AiAnswer.SystemCheck c) {
+        if (c.doneCnt() == 0) return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 끝난 것이 아직 없어, 위반이 있는지 알 수 없습니다.";   // 돌지 않은 검사의 위반 0건은 없다는 뜻이 아니다
         return "오늘의 검사 작업 " + Ko.n(c.jobCnt()) + "개 가운데 " + Ko.n(c.doneCnt()) + "개가 끝났고, 찾은 위반은 " + Ko.n(c.violatedCnt()) + "건입니다." + (c.unverifiedCnt() > 0 ? " 확인하지 못한 검사가 " + Ko.n(c.unverifiedCnt()) + "개 있습니다." : "");
     }
 

@@ -708,6 +708,7 @@ public class AiAnswerReader {
     }
 
     private static final int TABLE_COLUMNS = 7, TABLE_ROWS = 10;
+    private static final Map<String, String> COLOR_OF = Map.of("size", "color", "sizeNm", "colorNm");
 
     private static boolean plain(Outcome o, String key) { return o.rows().stream().anyMatch(r -> r.get(key) != null) && o.rows().stream().noneMatch(r -> r.get(key) instanceof Map || r.get(key) instanceof Collection); }
 
@@ -725,6 +726,13 @@ public class AiAnswerReader {
         }
         if (cols.isEmpty() && fill) o.rows().stream().flatMap(r -> r.keySet().stream()).distinct().filter(k -> rules.labels().containsKey(k) && plain(o, k)).limit(TABLE_COLUMNS).forEach(cols::add);
         if (cols.isEmpty()) return null;
+        COLOR_OF.forEach((size, color) -> {   // 상품명에 다른 색이 든 상품이 있어, 사이즈만 있고 색이 없는 줄은 다른 옷으로 읽힌다
+            if (!cols.contains(size) || cols.contains(color) || !plain(o, color)) return;
+            List<String> all = new ArrayList<>(cols);
+            all.add(all.indexOf(size), color);
+            cols.clear();
+            cols.addAll(all);
+        });
         java.util.LinkedHashSet<Integer> picked = new java.util.LinkedHashSet<>();
         for (JsonNode n : t.path("rows")) if (n.isInt() && n.asInt() >= 0 && n.asInt() < o.rows().size()) picked.add(n.asInt());
         if (picked.isEmpty() && fill) for (int i = 0; i < Math.min(TABLE_ROWS, o.rows().size()); i++) picked.add(i);

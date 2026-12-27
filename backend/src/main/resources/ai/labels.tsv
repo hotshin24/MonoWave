@@ -63,6 +63,7 @@ ageDays	지난 날수	일
 passedCnt	통과한 규칙	개
 pastPassedCnt	오래된 결과에서 통과한 규칙	개
 notBuiltCnt	아직 만들지 않은 검사	개
+knownExceptionCnt	확인해 둔 예외만 남은 규칙	개
 openExceptionCnt	확인 중인 재고 예외	건
 detail	위반 내용	
 screen	확인할 화면	
