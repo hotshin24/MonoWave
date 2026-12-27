@@ -643,6 +643,26 @@ class ReviewFlowTest {
         assertThat(violations(NOW)).as("못 거둔 것은 담당자가 본다").isEqualTo(List.of());
     }
 
+    /** 적립 500원 가운데 used원을 쓰고 나머지는 기한이 지나 사라진 뒤 상품평을 지웠을 때, 매일 검증이 "덜 거둠"으로 보는지. other는 따로 가진 적립금 */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}원 사용, 다른 적립금 {1}원, 소멸 작업이 돌았음 {2} → 부족 {3}")
+    @org.junit.jupiter.params.provider.CsvSource({"0,0,true,false", "0,0,false,false", "0,1000,true,false", "200,1000,true,false", "200,0,true,true", "200,0,false,true", "500,100,true,true"})
+    @DisplayName("적립: 쓰지 못하고 기한이 지나 사라진 금액은 부족으로 알리지 않고, 쓴 금액을 못 거둔 것만 알린다 ")
+    void rewardShortageWithoutLapsed(long used, long other, boolean expired, boolean shortage) {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = write(a);
+        if (used > 0) inTx(() -> { points.reserveUse(a.memberId, a.orderItemId, used); points.confirmUse(a.orderItemId); });
+        if (other > 0) inTx(() -> points.grant(new com.shop.payment.point.PointLedgerService.Accrual(a.memberId, "ACCRUAL:SHORTAGE:OTHER", "OTHER", "EVENT", other, "다른 적립", null, a.orderItemId, null, BASE + 501), java.time.LocalDate.of(2028, 12, 31)));
+        LocalDateTime later = LocalDateTime.of(2028, 1, 10, 12, 0);
+        clock.set(later);
+        if (expired) inTx(() -> points.expire(a.memberId));
+        submits.delete(a.memberId, id);
+        assertThat(jdbc.queryForObject("SELECT REVOCATION_TARGET_AMT FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, id)).as("지웠으므로 거둘 대상은 500원").isEqualTo(500);
+        assertThat(jdbc.update("UPDATE PRM_REVIEW_REWARD SET UPDATED_AT = ? WHERE REVIEW_ID = ?", later, id)).isEqualTo(1);   // 어제부터 바뀐 것만 보는 조건에 확실히 들게 한다
+        String reward = jdbc.queryForObject("SELECT CAST(REVIEW_REWARD_ID AS CHAR) FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", String.class, id);
+        assertThat(jobMapper.check("REWARD_SHORTAGE", later, later.minusYears(1), 3, 1000).contains(reward)).isEqualTo(shortage);
+    }
+
     @Test
     @DisplayName("예산 겹침: 같은 적립을 여덟 번 함께 적어도 한 번만 쓰고, 되돌리기 여덟 번도 한 번만 돌아온다. 적립과 되돌리기가 섞여도 교착이 없다")
     void rewardBudgetConcurrent() throws Exception {
