@@ -12,6 +12,8 @@ import com.shop.stat.service.SalesSimulation.Assumption;
 import com.shop.stat.service.SimulationService;
 import com.shop.stat.service.SimulationService.NewPrice;
 import com.shop.stat.service.SimulationService.Scenario;
+import com.shop.stat.service.SimulationService.SizeRow;
+import com.shop.stat.service.SimulationService.SoldOut;
 import com.shop.stat.service.SimulationService.View;
 
 import java.util.ArrayList;
@@ -145,6 +147,9 @@ public class SimulationTools {
             if (plans.stream().anyMatch(Said::unknownQty)) notes.add("주문량 변화를 말하지 않은 안은 예상 금액 대신 주문이 그대로라고 가정한 금액(sameQtySalesAmt, 기준값과의 차이 sameQtyDiffAmt)을 계산했다. 예측이 아니다. 할인하면 얼마나 더 팔릴지는 자료로 알 수 없다. breakEvenRt만큼 주문이 늘어야 매출이 그대로다.");
             if (plans.stream().anyMatch(p -> !p.discounted())) notes.add("할인율을 말하지 않은 안은 지금 판매가 그대로 계산했다.");
         }
+        List<String> gone = v.sizes().stream().filter(SimulationTools::none).filter(z -> z.soldQty() > 0).map(z -> z.color() + " / " + z.size()).toList();
+        if (!gone.isEmpty()) notes.add("이 기간에 팔렸지만 지금 이미 재고가 없는 사이즈: " + String.join(", ", gone.subList(0, Math.min(5, gone.size()))) + (gone.size() > 5 ? " 등" : "")
+                + ". 앞으로 떨어지는 것이 아니라 이미 없는 것이고, firstSoldOut은 이 사이즈를 빼고 골랐다. stockLimitedAmt는 사이즈마다 모자란 몫을 뺀 것이라 예상 금액보다 적어도 재고 전체가 모자란다는 뜻이 아니다. 전체는 orderableQty와 projectedQty를 견준다.");
         java.math.BigDecimal target = target(c, v);
         if (target != null) notes.add("neededQtyChangeRt와 neededQty는 목표에 닿으려면 필요한 주문이고, 그만큼 팔린다는 예상이 아니다. 목표는 실적과 같은 " + v.days() + "일 동안의 상품 판매가 합계로 보았다.");
         if (v.scenarios().stream().anyMatch(s -> s.cost() != null) || cost(c) != null) notes.add("원가율은 사용자가 말한 가정이고 회사의 원가 자료가 아니다. 지금 판매가 대비이고, 원가를 뺀 금액은 부가세를 포함하고 취소와 환불을 빼기 전이다. 순매출에서 구한 매출총이익과는 기준이 달라 금액이 다르다.");
@@ -179,17 +184,27 @@ public class SimulationTools {
         r.putAll(row("targetAmt", target.setScale(0, java.math.RoundingMode.HALF_UP).longValueExact(), "neededQtyChangeRt", n.changeRt(), "neededQty", n.qty()));
     }
 
+    private static boolean none(SizeRow z) { return z.orderableQty() != null && z.orderableQty() <= 0; }
+
+     
+    private static SoldOut next(Scenario s, View v) {
+        Set<String> gone = v.sizes().stream().filter(SimulationTools::none).map(SizeRow::skuNo).collect(java.util.stream.Collectors.toSet());
+        if (s.firstSoldOut() == null || !gone.contains(s.firstSoldOut().skuNo())) return s.firstSoldOut();
+        return s.soldOut().stream().filter(x -> x.days() != null && !gone.contains(x.skuNo())).min(java.util.Comparator.comparingLong(SoldOut::days)).orElse(null);
+    }
+
     /** 안 하나의 줄. 주문량을 모르면 주문량이 있어야 하는 값을, 가정이 없으면 계산한 금액을 비운다 */
     private static Map<String, Object> plan(List<Said> plans, int i, View v, boolean bare) {
         Said p = plans.get(i);
         Scenario s = v.scenarios().get(i);
         boolean amounts = !p.unknownQty() && !bare, first = plans.getFirst().unknownQty();
+        SoldOut next = p.unknownQty() ? null : next(s, v);
         SalesSimulation.Cost k = s.cost(), k1 = v.scenarios().getFirst().cost();
         Map<String, Object> r = row("plan", bare ? "가정 없음" : PLAN.get(i), "discountRt", p.discountRt(), "cutAmt", p.cutAmt(), "setPriceAmt", p.setPriceAmt(), "qtyChangeRt", p.qtyChangeRt(), "projectedQty", amounts ? s.projectedQty() : null, "projectedSalesAmt", amounts ? s.projectedAmt() : null,
                 "salesDiffAmt", amounts ? s.diffAmt() : null, "salesDiffRt", amounts ? s.diffRt() : null, "fromFirstPlanAmt", amounts && !first && i > 0 ? s.projectedAmt() - v.scenarios().getFirst().projectedAmt() : null,
                 "discountGivenAmt", amounts ? s.discountGivenAmt() : null, "stockLimitedAmt", amounts ? s.stockLimitedAmt() : null, "sellOutAmt", s.sellOutAmt(), "sellOutQty", s.sellOutQty(),
                 "breakEvenRt", !p.discounted() ? null : s.breakEvenRt(), "afterCostAmt", null, "newPrices", s.prices().stream().map(SimulationTools::price).toList(),
-                "firstSoldOut", p.unknownQty() || s.firstSoldOut() == null ? null : s.firstSoldOut().color() + " / " + s.firstSoldOut().size(), "firstSoldOutDt", p.unknownQty() || s.firstSoldOut() == null ? null : s.firstSoldOut().soldOutDt());
+                "firstSoldOut", next == null ? null : next.color() + " / " + next.size(), "firstSoldOutDt", next == null ? null : next.soldOutDt());
         if (p.unknownQty()) r.putAll(row("sameQtySalesAmt", s.projectedAmt(), "sameQtyDiffAmt", s.diffAmt(), "sameQtyDiffRt", s.diffRt()));
         if (p.unknownQty() && k != null) r.putAll(row("sameQtyAfterCostAmt", k.afterAmt(), "sameQtyAfterCostDiffAmt", k.diffAmt()));
         if (k != null) r.putAll(row("costRt", k.rt(), "afterCostAmt", amounts ? k.afterAmt() : null, "afterCostDiffAmt", amounts ? k.diffAmt() : null,

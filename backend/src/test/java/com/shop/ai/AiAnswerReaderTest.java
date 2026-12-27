@@ -65,6 +65,23 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("시뮬레이터: 매출이 그대로이려면 늘어야 하는 주문 앞에 붙은 '주문이 그대로라고 가정하면'은 지운다. 그 뒤에 금액을 말한 문장은 그대로 둔다 ")
+    void breakEvenIsNotSameQuantity() {
+        Map<String, Object> ten = new java.util.HashMap<>(Map.of("plan", "둘째 안", "discountRt", 10, "qtyChangeRt", 20, "breakEvenRt", new BigDecimal("11.1"), "sameQtySalesAmt", 1_373_400L, "sameQtyDiffAmt", -152_600L));
+        Map<String, Object> twenty = new java.util.HashMap<>(Map.of("plan", "셋째 안", "discountRt", 20, "qtyChangeRt", 40, "breakEvenRt", new BigDecimal("25.0")));
+        Outcome o = new Outcome("simulate_product", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 28, 0, 0), List.of(ten, twenty), Map.of("baseAmt", 1_526_000L), Map.of(), 2, false);
+        Rules rules = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of("sameQtySalesAmt", "주문이 그대로일 때 판매가 합계 (가정)"), Map.of(), Map.of("simulate_product", "상품 할인 계산"), true).assuming(true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"지금 판매가로는 1,526,000원입니다. " + t + "\"}", "10% 내리고 주문이 20% 늘면?", Map.of("r1", o), rules).text();
+        String base = "지금 판매가로는 1,526,000원입니다.";
+        assertThat(said.apply("주문이 그대로라고 가정하면 매출이 같으려면 주문이 11.1% 늘어야 합니다.")).startsWith(base).contains("매출이 같으려면 주문이 11.1% 늘어야 합니다.").doesNotContain("그대로라고 가정");
+        assertThat(said.apply("주문이 그대로라고 가정하면 매출이 같으려면 주문이 25.0% 늘어야 합니다.")).contains("매출이 같으려면 주문이 25.0% 늘어야 합니다.").doesNotContain("그대로라고 가정");
+        assertThat(said.apply("주문이 그대로라고 가정하면 매출은 첫째 안과 같고, 둘째 안은 매출이 그대로이려면 주문이 11.1% 늘어야 하며, 셋째 안은 25.0% 늘어야 합니다."))
+                .contains("둘째 안은 매출이 그대로이려면 주문이 11.1% 늘어야 하며, 셋째 안은 25.0% 늘어야 합니다.").doesNotContain("그대로라고 가정", "첫째 안과 같고");
+        for (String fine : List.of("주문이 그대로라고 가정하면 매출은 1,373,400원으로 152,600원 줄고, 매출이 그대로이려면 주문이 11.1% 늘어야 합니다.", "주문이 그대로라고 가정하면 1,373,400원입니다.", "매출이 그대로이려면 주문이 11.1% 늘어야 합니다."))
+            assertThat(said.apply(fine)).as(fine).contains(fine);
+    }
+
+    @Test
     @DisplayName("시뮬레이터: 계산하기 전에는 되묻거나 구할 수 없다는 말만 남는다. 변화가 없다고 단정하는 말은 빠진다 ")
     void beforeCalculating() {
         Rules rules = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true).assuming(true);
