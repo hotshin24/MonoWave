@@ -62,6 +62,19 @@ class FinderWordsTest {
     private static Map<String, Object> goods(String no, String nm, Object price) { return row("styleNo", no, "styleNm", nm, "price", price, "materials", "Wool", "sizesInStock", price == null ? "Sold out" : "M"); }
 
     @Test
+    @DisplayName("주문과 배송을 물었는데 찾은 조건이 없으면, 모델이 '없는 분류'라고 적었어도 여기서 답할 수 없다고 하고 내 계정으로 보낸다. 상품은 보이지 않는다 (12-28 실제 모델, 찾8)")
+    void ordersAreNotHere() {
+        Result all = result(List.of(), List.of(), 239, COAT, KNIT);
+        for (String why : List.of("NOT_SOLD", "UNCLEAR")) {
+            assertThat(FinderWords.say("어제 주문한 거 언제 도착해?", why, all, null, null, Map.of()).text()).startsWith("주문과 배송은 여기서 답해 드릴 수 없으니 내 계정에서");
+            assertThat(FinderWords.say("When will my order arrive?", why, all, null, null, Map.of()).text()).isEqualTo(FinderWords.NOT_HERE);
+        }
+        assertThat(FinderWords.say("어제 주문한 거 언제 도착해?", null, null, null, Map.of()).text()).as("도구를 부르지 않은 답").startsWith("주문과 배송은");
+        assertThat(FinderWords.say("뭐 괜찮은 거 없어?", null, null, null, Map.of()).text()).doesNotContain("주문");
+        assertThat(FinderWords.say("우산 있어요?", "NOT_SOLD", all, null, null, Map.of()).text()).startsWith("그 상품의 분류는");
+    }
+
+    @Test
     @DisplayName("찾은 답: 글은 건수의 문장, 까닭은 말한 조건 가운데 자료로 맞은 것만. 모델의 글, 확인할 점, 표 제목, 질문은 하나도 나오지 않는다")
     void found() {
         Result r = result(List.of(said(Kind.CATEGORY, "OUTER/COAT"), said(Kind.COLOR, "NAVY"), said(Kind.MATERIAL, "WOOL"), said(Kind.SIZE, "M"), said(Kind.PRICE_BELOW, "200000"), said(Kind.ON_SALE, "Y")), List.of(), 12, COAT, KNIT);

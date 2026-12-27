@@ -37,6 +37,7 @@ final class ShopKo {
 
     private static final Map<String, String> SENTENCES = Map.ofEntries(
             Map.entry(FinderWords.HELP, "분류, 색상, 사이즈, 소재, 가격으로 상품을 찾아 드릴 수 있습니다. 어떤 상품을 찾으세요?"),
+            Map.entry(FinderWords.NOT_HERE, "주문과 배송은 여기서 답해 드릴 수 없으니 내 계정에서 확인해 주세요. 상품은 분류, 색상, 사이즈, 소재, 가격으로 찾아 드릴 수 있습니다. 어떤 상품을 찾으세요?"),
             Map.entry(FinderWords.NOT_SOLD, "그 상품의 분류는 저희에게 없습니다. 분류, 색상, 사이즈, 소재, 가격으로 상품을 찾아 드릴 수 있습니다. 어떤 상품을 찾으세요?"),
             Map.entry(FinderWords.FAILED, "상품 정보를 불러오지 못했습니다. 다시 시도해 주세요."),
             Map.entry(PhotoWords.UNCLEAR, "사진에서 옷을 또렷하게 알아보지 못했습니다. 다른 사진이나 더 가까이 찍은 사진으로 다시 시도해 주세요."),

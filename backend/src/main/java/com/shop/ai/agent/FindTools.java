@@ -42,6 +42,9 @@ class FindTools {
     private static final int WON = 999_999_999;
     /** 품절을 따로 달라고 했을 때 주는 수 */
     private static final int SOLD_OUT = 4;
+    /** 모델에 돌려주는 줄 전체의 크기(바이트). 20줄을 다 적으면 한 번에 보낼 수 있는 양(32,000)을 넘어 두 번째 호출을 못 하고 끝난다 (12-28 실제 모델, 찾8). 견줌과 상품 정보를 이어 부를 자리도 남긴다 */
+    static final int ROWS_BYTES = 10_000;
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
     private static final String FAMILY = "BLACK|WHITE|GRAY|BEIGE|BROWN|NAVY|BLUE|GREEN|KHAKI|RED|PINK|PURPLE|YELLOW|ORANGE|MULTI";
     private static final String FIBER = com.shop.ai.search.Materials.names();
     /** 색을 바꿔 달라는 말. "말고"와 "빼고"는 Said.rejects가 본다 */
@@ -103,7 +106,7 @@ class FindTools {
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
                         Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC")),
-                        Param.code("noFilter", "Only when you give no filter at all, say why. BROWSE: the shopper wants to look around, or wants ideas for an occasion, place, weather or feeling. NOT_SOLD: the shopper wants a thing no category here covers. UNCLEAR: you cannot tell what they want", false, Set.of("BROWSE", "NOT_SOLD", "UNCLEAR"))),
+                        Param.code("noFilter", "Only when you give no filter at all, say why. BROWSE: the shopper wants to look around, or wants ideas for an occasion, place, weather or feeling. NOT_SOLD: the shopper wants a thing no category here covers. UNCLEAR: you cannot tell what they want, or it is not about products (an order, a delivery)", false, Set.of("BROWSE", "NOT_SOLD", "UNCLEAR"))),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run).withDue(this::due);
     }
@@ -210,13 +213,13 @@ class FindTools {
         List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();
         remove = new ArrayList<>(remove);
         for (Kind k : READ) if (state.has(k) && !remove.contains(k) && asked.stream().noneMatch(a -> a.kind() == k) && stated.takesBack(k, state.values(k))) remove.add(k);   // 거두는 말을 모델이 알아듣지 못해도 말없이 남기지 않는다 (: 누르는 것이 동의다)
+        List<String> screen = c.code("among") == null || whole(c, s) ? List.of() : s.last();
         Result r = search.search(c.talk().screen().channel(), s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked,
-                new ProductSearch.Within(c.code("among") == null ? List.of() : s.last(), list(c, "look")));
+                new ProductSearch.Within(screen, list(c, "look")));
         List<String> left = r.state().has(Kind.COLOR) ? List.of() : ProductSearch.COLOR_FAMILIES.stream().filter(v -> state.refused(Kind.COLOR, v)).map(v -> "Not " + SearchAnswer.label(Kind.COLOR, v, Map.of())).toList();   // 이제 뺀 색이다
         r = r.telling(stated.notes(r.state(), r.categories()).stream().filter(n -> !left.contains(n)).toList(), gone);
-        List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
-                r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();
-        Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
+        List<Map<String, Object>> rows = fit(r);
+        Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", Math.min(rows.size(), r.hits().size()), "soldOutCount", r.soldOut());
         if (!r.relaxed().isEmpty()) summary.put("relaxed", r.relaxed().stream().map(x -> x.kind() + "=" + SearchState.sent(x.value())).toList());
         if (!r.exact()) summary.put("moreThanCounted", true);
         if (!dropped.isEmpty()) summary.put("dropped", dropped);
@@ -225,7 +228,7 @@ class FindTools {
         r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), SearchState.sent(x.value()), (a, b) -> a + "," + b));
         used.put("sort", r.state().sort().name());
         if (!left.isEmpty()) used.put("withoutColors", String.join(", ", ProductSearch.COLOR_FAMILIES.stream().filter(v -> state.refused(Kind.COLOR, v)).toList()));
-        if (c.code("among") != null && !state.last().isEmpty()) used.put("among", "products on screen");
+        if (!screen.isEmpty()) used.put("among", "products on screen");
         if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + SearchState.sent(x.value())).toList()));
         if (!r.notApplied().isEmpty()) used.put("cannotFilterBy", String.join(", ", r.notApplied()));
         return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r, c.talk().said(), c.code("noFilter")));
@@ -290,9 +293,39 @@ class FindTools {
         return (added.isEmpty() || !x.values.containsAll(now) ? x.values : added).stream().allMatch(v -> said.wants(x.kind, v));
     }
 
-    private static Map<String, Object> line(Hit h, String note) {
-        String text = h.summary() == null || h.summary().length() <= 200 ? h.summary() : h.summary().substring(0, 200);
+    /** 고객이 화면의 것이라고 짚은 말. 이때는 카드로 보인 것만 본다 */
+    private static final java.util.regex.Pattern ON_SCREEN = java.util.regex.Pattern.compile("(?i)보여 ?(?:준|줬|주신|주었)|화면|(?:이|저) ?(?:두|세|네|[2-4]) ?(?:개|가지|벌|켤레|상품)|(?:둘|셋|넷|(?:두|세|네|[2-4]) ?(?:개|가지|벌|켤레|상품)) ?(?:중|가운데)|보이는 ?(?:것|거|상품)|위에 ?(?:있는|것|거)|방금 본|(?:첫|두|세|네) ?번째|\\b(?:the two|both|first (?:two|three))\\b|\\b(?:these|those) (?:two|three|four|[2-4])\\b|\\bon (?:the |my )?screen\\b|\\b(?:showed|shown|showing)\\b");
+
+    /**
+     * "그중에서 여성용만"의 "그중"은 앞에서 찾았다고 말한 전체다. 카드는 많아야 네 개라, 카드만 보면 있는 상품을 없다고 하게 된다 (12-28 실제 모델, 찾2).
+     * 새로 좁히는 것이 없는 물음("이 가운데 뭐가 나아?")과 화면의 것이라고 짚은 말은 카드만 본다
+     */
+    private boolean whole(Call c, SearchState now) {
+        if (!(c.talk().state() instanceof SearchState before) || before.last().isEmpty() || before.conditions().isEmpty()) return false;
+        if (now.conditions().equals(before.conditions()) && now.sort() == before.sort() && list(c, "look").isEmpty() && c.code("avoidColors") == null || ON_SCREEN.matcher(c.talk().said()).find()) return false;
+        return search.search(c.talk().screen().channel(), before, false, false, 1).total() > before.last().size();
+    }
+
+    /** 정한 크기 안에 들게 설명을 줄이고, 그래도 넘으면 뒤의 줄을 뺀다. 건수는 summary의 totalCount가 그대로 말한다 */
+    private static List<Map<String, Object>> fit(Result r) {
+        List<Map<String, Object>> rows = List.of();
+        for (int length : new int[]{200, 120, 60, 0}) {
+            rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null, length)),
+                    r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out", length))).toList();
+            if (bytes(rows) <= ROWS_BYTES) return rows;
+        }
+        while (rows.size() > 1 && bytes(rows) > ROWS_BYTES) rows = rows.subList(0, rows.size() - 1);
+        return List.copyOf(rows);
+    }
+
+    /** 도구 결과는 글 한 칸에 담겨 따옴표마다 한 글자가 더 붙는다 */
+    private static int bytes(List<Map<String, Object>> rows) { return JSON.writeValueAsBytes(JSON.writeValueAsString(rows)).length; }
+
+    /** @param length 설명의 길이. 0이면 뺀다 */
+    private static Map<String, Object> line(Hit h, String note, int length) {
+        String text = length == 0 || h.summary() == null ? null : h.summary().length() <= length ? h.summary() : h.summary().substring(0, length);
         Map<String, Object> m = row("styleNo", h.styleNo(), "styleNm", h.styleNm(), "category", h.category(), "price", h.price(), "discountRt", h.discountRt(), "colors", h.colors(), "sizesInStock", h.sizesInStock(), "materials", h.materials(), "summary", text);
+        if (length == 0) m.remove("summary");
         if (note != null) m.put("note", note);
         return m;
     }

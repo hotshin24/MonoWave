@@ -29,9 +29,15 @@ import java.util.stream.Collectors;
  */
 final class FinderWords {
 
-    static final String NOT_SOLD = "We don't have a category for that. I can search our products by category, color, size, material and price. What are you looking for?", HELP = "I can search our products by category, color, size, material and price. What are you looking for?", FAILED = "We couldn't load the details. Please try again.";
+    static final String NOT_SOLD = "We don't have a category for that. I can search our products by category, color, size, material and price. What are you looking for?", HELP = "I can search our products by category, color, size, material and price. What are you looking for?",
+            NOT_HERE = "I can't answer about orders or delivery here; please check your account. I can search our products by category, color, size, material and price. What are you looking for?", FAILED = "We couldn't load the details. Please try again.";
     private static final Pattern MATERIALS = Pattern.compile("(?i)\\b(?:materials?|fabrics?|made (?:of|from|out of)|composition)\\b|소재|재질|원단|혼용률|무엇으로 만|뭘로 만|뭐로 만"), MEASUREMENTS = Pattern.compile("(?i)\\b(?:measure\\w*|dimensions?|(?:how|too) (?:long|wide)|lengths?|widths?|chest|sleeves?|waist|inseam)\\b|실측|치수|총장|기장|길이|어깨|가슴|소매|허리|밑위|너비"),
             STOCK = Pattern.compile("(?i)\\b(?:in stock|stock|available|availability|sold out)\\b|재고|품절|남았|남아|살 수 있|구매할 수");
+
+    /** 주문을 물은 말. 찾은 것이 없을 때 어떤 안내를 붙일지만 가른다: 주문의 값은 여기서 말하지 않는다 */
+    private static final Pattern ORDERS = Pattern.compile("(?i)주문|배송(?!비)|도착|반품|환불|교환|\\b(?:orders?|ordered|deliver(?:y|ed|s)?|refund(?:s|ed)?|returns?|arrive[sd]?)\\b");
+
+    private static String help(String asked, String otherwise) { return asked != null && ORDERS.matcher(asked).find() ? NOT_HERE : otherwise; }
 
     private FinderWords() {}
 
@@ -52,13 +58,13 @@ final class FinderWords {
         if (found != null) {
             Said c = two.size() < 2 ? new Said("", null) : compare(two, labels, ko);
             String missing = found.notApplied().isEmpty() ? "" : ko ? " 적용하지 못한 조건: " + String.join(", ", found.notApplied().stream().map(n -> ShopKo.note(n, found.categories())).toList()) + "." : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
-            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : ShopKo.say(tongue, "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP)) + missing).strip(), c.table());
+            if (Browsing.unclear(asked, noFilter, found)) return new Said(((!c.text().isEmpty() ? c.text() : ShopKo.say(tongue, help(asked, "NOT_SOLD".equals(noFilter) ? NOT_SOLD : HELP))) + missing).strip(), c.table());
             return new Said((ShopTalk.result(found, ko) + missing + " " + c.text()).strip(), c.table());
         }
         if (two.size() > 1) return compare(two, labels, ko);
         if (two.size() == 1) return new Said(about(name(two.getFirst(), two), ko), table(two, labels, ko));
         if (!one.isEmpty()) return details(ShopKo.asked(asked), one.getFirst(), labels, ko);
-        return new Said(ShopKo.say(tongue, compared != null || info != null ? FAILED : HELP), null);
+        return new Said(ShopKo.say(tongue, compared != null || info != null ? FAILED : help(asked, HELP)), null);
     }
 
     private static String about(String names, boolean ko) { return ko ? names + "의 상품 정보입니다." : "Here are the details we have for " + names + "."; }
