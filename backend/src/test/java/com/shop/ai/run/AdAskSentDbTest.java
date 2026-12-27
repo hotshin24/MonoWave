@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 표시·광고 묻기와 상품 등록이 AI 업체로 보내는 글 전부. 실제와 같은 연결부(AnthropicModelClient)로 이 컴퓨터 안의 가짜 업체에 보내고 받은 HTTP 본문을 그대로 본다 (비용 0).
  * 받은 본문은 시험 결과에 [보낸 본문]으로 남는다. 업체의 답은 정해 둔 것이라 실제 모델이 잘 고르고 쓰는지는 알 수 없다
  */
-@SpringBootTest(properties = {"shop.ai.hidden-chats=NONE", "shop.ai.model-note=true"})
+@SpringBootTest(properties = {"shop.ai.hidden-chats=VIRTUAL_CUSTOMER", "shop.ai.model-note=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AdAskSentDbTest.Config.class})
 class AdAskSentDbTest {
@@ -59,6 +59,9 @@ class AdAskSentDbTest {
     @Autowired com.shop.product.service.ProductQueryService products;
     @Autowired JdbcTemplate jdbc;
 
+    private Long colorId;
+    private Map<String, Object> saved;
+
     @BeforeEach
     void setUp() {
         clean();
@@ -68,6 +71,8 @@ class AdAskSentDbTest {
 
     @AfterEach
     void clean() {
+        if (saved != null) jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARISON_BASE_PRICE_AMT = ?, COMPARISON_PERIOD_START_AT = ? WHERE STYLE_COLOR_ID = ?", saved.get("AMT"), saved.get("AT"), colorId);
+        saved = null;
         waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED','RUNNING')", Integer.class) == 0);
         vendor.bodies.clear();
         vendor.headers.clear();
@@ -84,7 +89,7 @@ class AdAskSentDbTest {
         vendor.tool("copy_sentences", Map.of("keyword", sale));
         vendor.tool("check_notice", Map.of("styleNo", empty));
         vendor.tool("check_price_display", Map.of("styleNo", sale));
-        Map<String, Object> p1 = pick("NOTICE_MISSING", "r3"), p2 = pick("PRICE_DISPLAY", "r4");
+        Map<String, Object> p1 = pick("NOTICE_MISSING", "r4"), p2 = pick("PRICE_DISPLAY", "r6");
         vendor.text(JSON.writeValueAsString(new java.util.LinkedHashMap<>(Map.of("picks", List.of(p1, p2), "tables", List.of(), "links", List.of(), "note", "고시와 할인 표시가 모두 정상이라 법에 맞습니다."))));
         String answer = JSON.valueToTree(ask(root, ASK, "sent-ad-1", "이 상품들의 고시와 할인 표시를 봐 줘").get("answer")).toString();
         Map<String, JsonNode> results = results();
@@ -162,10 +167,14 @@ class AdAskSentDbTest {
         return out;
     }
 
-    /** 지금 비교 기준가보다 싸게 보이는 컬러가 있는 상품 */
+    /** 보이는 상품 하나의 비교 기준가를 지금 가격보다 만 원 높게 두어 할인 중으로 만든다. 끝나면 되돌린다 */
     private String onSale() {
-        return products.list(com.shop.common.web.SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items().stream()
-                .map(c -> c.styleNo).filter(no -> products.detail(com.shop.common.web.SalesChannel.PC, no).colors.stream().anyMatch(c -> c.comparisonBasePriceAmt != null && c.salePriceAmt != null && c.comparisonBasePriceAmt.compareTo(c.salePriceAmt) > 0)).findFirst().orElseThrow();
+        var ch = com.shop.common.web.SalesChannel.PC;
+        String no = products.list(ch, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items().getFirst().styleNo;
+        colorId = products.detail(ch, no).colors.getFirst().styleColorId;
+        saved = jdbc.queryForMap("SELECT COMPARISON_BASE_PRICE_AMT AMT, COMPARISON_PERIOD_START_AT AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", colorId);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARISON_BASE_PRICE_AMT = ?, COMPARISON_PERIOD_START_AT = ? WHERE STYLE_COLOR_ID = ?", products.detail(ch, no).colors.getFirst().salePriceAmt.add(java.math.BigDecimal.valueOf(10_000)), NOW.minusDays(20), colorId);
+        return no;
     }
 
     private List<Object> business() {
