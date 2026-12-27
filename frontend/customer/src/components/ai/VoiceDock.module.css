@@ -59,6 +59,7 @@
 }
 
 .ask input {
+  display: block;   /* 글자 줄의 여백 때문에 단추와 높이가 어긋나지 않게 */
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
@@ -128,19 +129,26 @@
 }
 
 .reply {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp10);
   margin-bottom: var(--sp05);
 }
 
-.reply summary {
+.reply p {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.reply button {
+  flex: none;
+}
+
+.reply p.oneLine {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.reply p {
-  max-height: 15dvh;
-  overflow-y: auto;
 }
 
 .voiceAnswer ul.products {
@@ -208,9 +216,10 @@
   line-height: 1.4;
 }
 
+/* 넓은 화면: 사진은 정사각형 그대로 두고, 첫 줄의 상품이 창 안에 다 보이게 상품 하나의 폭을 창 높이에 맞춘다 */
 @media (min-width: 768px) {
-  .products article > a {
-    height: min(32dvh, calc(var(--sp140) * 2));
-    aspect-ratio: auto;
+  .voiceAnswer ul.products {
+    max-width: calc(var(--grid-cols) * min(28dvh, var(--sp140) * 2) + (var(--grid-cols) - 1) * var(--sp10));
+    margin-inline: auto;
   }
 }

@@ -177,18 +177,34 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
   );
 }
 
+/** 음성 쇼핑에서 상품과 함께 온 글. 상품이 먼저 보이게 긴 글만 한 줄로 줄이고, 글은 한 번만 둔다 (읽어 주는 프로그램이 두 번 읽지 않게) */
+function VoiceReply({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const long = text.length > 60 || text.includes("\n");
+  return (
+    <div className={voice.reply}>
+      <p className={long && !all ? voice.oneLine : undefined}>{text}</p>
+      {long && (
+        <button type="button" className={styles.link} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "글 접기" : "글 모두 보기"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
     <article data-ai-products={!numbered && a.products.length > 0 ? "" : undefined} className={`${styles.answer} ${numbered ? voice.voiceAnswer : ""}`} aria-label={numbered ? "AI의 답" : "AI answer"}>
       <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
-      {a.text && (numbered && a.products.length ? <details className={voice.reply}><summary>{a.text}</summary><p>{a.text}</p></details> : <p>{a.text}</p>)}
+      {a.text && (numbered && a.products.length > 0 ? <VoiceReply text={a.text} /> : <p>{a.text}</p>)}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (
         <ul className={`${styles.products} ${numbered ? voice.products : ""}`} aria-label={numbered ? "음성 상품 결과" : undefined}>
           {a.products.map((p, i) => (
             <li key={p.styleNo}>
-              {numbered && <span className={styles.badge}>No. {i + 1}</span>}
+              {numbered && <span className={styles.badge}>{i + 1}번</span>}
               <ProductCard product={p} sizeOpen="float" from={{ source: "RECOMMENDATION" }} />
             </li>
           ))}

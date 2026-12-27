@@ -55,6 +55,7 @@ async function orders(page: Page) {
 async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
   const quote = { paymentAmt: 202000, productTotalAmt: 199000, gradeDiscountAmt: 0, deliveryFeeAmt: 3000, appliedTermsVer: "2026-12-01", lines: [{ skuId: 11, qty: 1, productAmt: 199000 }] };
   const addr = { deliveryAddressId: 1, defaultYn: true, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  await page.route("**/api/members/payments/pg-config", (r) => json(r, { pg: "FAKE" }));   // 정하지 않으면 화면은 결제를 열지 않는다
   await page.route("**/api/members/orders/quote", (r) => json(r, quote));
   await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [addr] }));
   await page.route("**/api/members/me/addresses/1", (r) => json(r, addr));
@@ -65,7 +66,7 @@ async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
   await expect(dock(page).getByRole("button", { name: /말하기|듣기/ })).toHaveCount(0);
   await expect(dock(page).getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: /^Pay now/ }).waitFor();
+  await page.getByRole("checkbox", { name: /I agree to the Terms/ }).waitFor();
   for (const c of await page.getByRole("checkbox").all()) await c.check();
   await page.getByRole("button", { name: /^Pay now/ }).click();
 }
@@ -495,7 +496,9 @@ test("다른 검색 뒤 추가 요청은 앞서 담은 상품으로 이어지지
 test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 조절을 유지한다", async ({ page }) => {
   await memberSession(page);
   await voice(page);
-  const thumbnailUrl = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="120" height="180" fill="tan"/></svg>');
+  // 사진 주소는 서버처럼 /media 아래의 경로로 준다. data: 주소를 주면 화면이 /media/data:…로 바꿔 사진이 깨진다
+  const thumbnailUrl = "mock/tall.svg";
+  await page.route("**/media/mock/tall.svg", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="120" height="180" fill="tan"/></svg>' }));
   await fakeAi(page, "members", [ok({ text: "상품 안내 ".repeat(120), products: Array.from({ length: 8 }, (_, i) => ({ ...card, styleId: i + 1, styleNo: `MOCK00${i + 1}`, thumbnailUrl })) })]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(CUSTOMER);
@@ -503,6 +506,13 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
   await say(page, "상품 보여 줘");
   const products = dock(page).getByRole("list", { name: "음성 상품 결과" });
   await expect(products.locator(":scope > li")).toHaveCount(8);
+  // 긴 글은 한 줄로 줄고, 화면에 한 번만 있으며, 눌러서 모두 볼 수 있다
+  const reply = dock(page).getByRole("article", { name: "AI의 답" }).getByText(/^상품 안내/);
+  await expect(reply).toHaveCount(1);
+  const short = (await reply.boundingBox())!.height;
+  await dock(page).getByRole("button", { name: "글 모두 보기" }).click();
+  expect((await reply.boundingBox())!.height).toBeGreaterThan(short);
+  await dock(page).getByRole("button", { name: "글 접기" }).click();
   for (const [width, height, columns] of [[390, 844, 2], [768, 1024, 3], [1440, 900, 4]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => products.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
@@ -511,8 +521,7 @@ test("음성 상품은 화면 폭에 맞는 열로 보이고 입력과 크기 �
       return items.filter((item) => { const r = item.getBoundingClientRect(); return r.top >= log.top && r.bottom <= log.bottom; }).length;
     })).toBeGreaterThanOrEqual(columns);
     for (const image of await products.locator(":scope > li").first().locator("img").all()) {
-      await expect(image).toHaveJSProperty("complete", true);
-      expect(await image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       await expect(image).toHaveCSS("object-fit", "contain");
     }
     const first = products.locator(":scope > li").first();
@@ -611,6 +620,9 @@ test("OPEN_PRODUCT로 쪽을 열면 마이크를 끄고 자동 축소하며 다�
   await say(page, "코트 보여 줘");
   const resize = dock(page).getByRole("button", { name: "작게", exact: true });
   await expect(resize).toHaveAttribute("aria-expanded", "true");
+  // 상품이 보여 창이 커진 뒤의 높이. 답이 오기 전의 낮은 창과 견주면 안 된다
+  const tall = page.viewportSize()!.height * 0.8;
+  await expect.poll(async () => (await dock(page).boundingBox())!.height).toBeGreaterThan(tall);
   const before = (await dock(page).boundingBox())!.height;
   steps[0] = ok({ text: "상품을 열었습니다.", products: [card], actions: [{ type: "OPEN_PRODUCT", styleNo: "MOCK001" }] });
   await say(page, "첫 번째 상품 열어 줘");
