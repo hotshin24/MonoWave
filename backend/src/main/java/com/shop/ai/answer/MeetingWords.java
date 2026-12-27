@@ -183,7 +183,8 @@ public final class MeetingWords {
 
     private static String products(Outcome o, Function<String, Goods> goods) {
         String by = Objects.toString(o.conditions().get("groupBy"), "상품");
-        if (o.rows().isEmpty()) return o.conditions().containsKey("coverageNote") ? "확인된 집계에는 상품 판매 행이 없습니다." + today(o) : period(o) + "에 팔린 상품이 없습니다.";
+        if (o.rows().isEmpty()) return o.conditions().containsKey("coverageNote") ? "확인된 집계에는 상품 판매 행이 없습니다." + today(o) : o.conditions().get("returnNote") != null && Objects.toString(o.conditions().get("sortBy"), "").contains("반품") ? "이 기간의 반품 수량은 알 수 없어 그 순서로 세우지 못했습니다."
+                : o.conditions().get("sortBy") != null ? period(o) + "에 " + o.conditions().get("sortBy") + "으로 보일 상품이 없습니다. 팔린 상품이 없다는 뜻은 아닙니다." : period(o) + "에 팔린 상품이 없습니다.";
         Map<String, Object> top = o.rows().stream().min(Comparator.comparingLong(r -> Ko.num(r.get("rank")))).orElseThrow();
         boolean style = top.get("styleNo") != null;
         String who = Objects.toString(top.get("name"), "") + (style ? "(" + top.get("styleNo") + ")" : ""), unit = style ? goods.apply(top.get("styleNo").toString()).unit() : "개";

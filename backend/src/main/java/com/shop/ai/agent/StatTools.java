@@ -137,7 +137,7 @@ public class StatTools {
         cond.put("previousTo", before.to().toString());
         long a = missing.applyAsLong(now), b = missing.applyAsLong(before);
         if (a + b > 0) {
-            cond.put("previousNote", what + " 집계가 빠진 날이 있어 비교할 수 없다. 이번 기간은 " + now.days() + "일 가운데 " + (now.days() - a) + "일, 앞 기간은 " + before.days() + "일 가운데 " + (before.days() - b) + "일만 확인됐다.");
+            cond.put("previousNote", what + " 집계가 없거나 하루 매출의 합과 맞지 않는 날이 있어 비교할 수 없다. 팔린 것이 없다는 뜻이 아니다. 이번 기간은 " + now.days() + "일 가운데 " + (now.days() - a) + "일, 앞 기간은 " + before.days() + "일 가운데 " + (before.days() - b) + "일만 확인됐다.");
             return new Compare(now, before, false);
         }
         List<String> notes = new ArrayList<>();
@@ -464,7 +464,7 @@ public class StatTools {
 
     private AiTool products() {
         List<Param> params = samePeriod(Param.code("groupBy", "무엇으로 묶을지. 없으면 상품", false, Set.of("STYLE", "CATEGORY", "BRAND")), Param.text("category", "이 분류의 상품만. 분류의 한글 이름(예: 아우터, 코트)", false, 1, 30), ToolKit.styleNo(false),
-                Param.code("sortBy", "큰 순서. 없으면 판매 금액. 판매 수량 QTY, 순판매 수량 NET_QTY, 반품 RETURN, 취소 CANCEL, 앞 기간보다 늘어난 금액 UP, 줄어든 금액 DOWN", false, SORTS.keySet()));
+                Param.code("sortBy", "큰 순서. 잘 팔린 것, 많이 팔린 것, 인기 있는 것은 비우거나(판매 금액) QTY(판매 수량). 앞 기간보다 는 것이나 준 것을 물었을 때만 UP, DOWN. 순판매 수량 NET_QTY, 반품 RETURN, 취소 CANCEL", false, SORTS.keySet()));
         params.addAll(sameAgainst());
         params.add(ToolKit.limit());
         return ToolKit.tool("product_stat", "상품 판매. 줄은 판매 금액(할인 전)이 큰 순이고 sortBy로 바꾼다. 수량이 가장 많은 것(topByQty)과 금액이 가장 큰 것(topBySales)은 늘 함께 준다: 둘은 다를 수 있다. 분류나 품번으로 좁힐 수 있다. 비교하면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
@@ -510,12 +510,13 @@ public class StatTools {
             }
             Map<Object, Long> prev = before, cur = now;
             List<Map<String, Object>> list = raw;
-            if (moved) {   // 앞 기간에만 팔린 것도 줄어든 것이다. 비교하지 못했으면 줄을 주지 않는다: 다른 차례를 그 차례로 읽지 않게
+            if (moved && prev == null) {   // 0건을 주면 "팔린 것이 없다"로 읽는다(실제 회의에서 그랬다). 판매 금액 순으로 주고 무엇의 차례인지 밝힌다
+                cond.put("sortBy", "판매 금액이 큰 순");
+                cond.put("sortNote", "앞 기간과 비교하지 못해 " + SORTS.get(sort) + " 순으로는 세우지 못했다. 이 줄은 판매 금액이 큰 순이다. 늘었거나 줄어든 상품이라고 말하지 않는다.");
+            } else if (moved) {   // 앞 기간에만 팔린 것도 줄어든 것이다
                 Map<Object, Map<String, Object>> both = new LinkedHashMap<>();
-                if (prev != null) {
-                    raw.forEach(r -> both.put(r.get("keyId"), r));
-                    if (!prev.containsKey(null) && !cur.containsKey(null)) last.forEach(r -> both.computeIfAbsent(r.get("keyId"), k -> row("keyId", k, "keyCd", r.get("keyCd"), "keyNm", r.get("keyNm"), "orderQty", 0L, "orderAmt", 0L, "canceledQty", 0L, "canceledAmt", 0L, "returnedQty", 0L)));
-                }
+                raw.forEach(r -> both.put(r.get("keyId"), r));
+                if (!prev.containsKey(null) && !cur.containsKey(null)) last.forEach(r -> both.computeIfAbsent(r.get("keyId"), k -> row("keyId", k, "keyCd", r.get("keyCd"), "keyNm", r.get("keyNm"), "orderQty", 0L, "orderAmt", 0L, "canceledQty", 0L, "canceledAmt", 0L, "returnedQty", 0L)));
                 int sign = "UP".equals(sort) ? 1 : -1;
                 java.util.function.Function<Map<String, Object>, Long> diff = r -> { Long x = amount(cur, r.get("keyId")), y = amount(prev, r.get("keyId")); return x == null || y == null ? 0 : sign * (x - y); };
                 list = both.values().stream().filter(r -> diff.apply(r) > 0).sorted(Comparator.comparingLong((Map<String, Object> r) -> diff.apply(r)).reversed()).toList();

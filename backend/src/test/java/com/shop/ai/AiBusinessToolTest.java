@@ -553,11 +553,14 @@ class AiBusinessToolTest {
         assertThat(cond(blind).get("returnNote").toString()).contains("2026-12-01").contains("0개가 아니다");
         assertThat(run(stat(500), "product_stat", "sortBy", "RETURN").rows()).isEmpty();
         when(stats.lastWithoutReturns(any(), any())).thenReturn(null);
-        // 앞 기간을 확인하지 못했으면 차례를 지어내지 않는다
+        // 앞 기간을 확인하지 못했으면 차례를 지어내지 않고, 팔린 것이 없다고도 하지 않는다
         when(stats.unconfirmedProductDays(any(), any())).thenReturn(1);
-        Rows unknown = run(stat(500), "product_stat", "sortBy", "DOWN");
-        assertThat(unknown.rows()).isEmpty();
-        assertThat(cond(unknown)).containsKey("previousNote");
+        for (String way : List.of("UP", "DOWN")) {
+            Rows unknown = run(stat(500), "product_stat", "sortBy", way);
+            assertThat(order(unknown)).isEqualTo(order(run(stat(500), "product_stat"))).isNotEmpty();
+            assertThat(cond(unknown)).containsEntry("sortBy", "판매 금액이 큰 순").containsKeys("previousNote", "sortNote");
+            assertThat(unknown.rows()).allSatisfy(r -> assertThat(r).doesNotContainKeys("salesAmtDiff", "previousSalesAmt"));
+        }
     }
 
     private static List<Object> order(Rows r) { return r.rows().stream().map(m -> m.get("styleNo")).toList(); }
