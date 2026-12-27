@@ -323,6 +323,18 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("비용의 문이 한 도우미의 몫만 막으면(423) 그 답에만 까닭이 나오고, 접수는 닫히지 않아 다음 질문이 그대로 답한다")
+    void serviceShare() {
+        model.thenError(OPS, Kind.BAD_REQUEST);
+        AiRunService.Accepted a = ask(root, "key-share-1", "질문");
+        assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("MODEL_ERROR");
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET VENDOR_RESULT_CODE_RAW_VAL = '423 permission_error' WHERE AI_RUN_ID = (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_NO = ?)", no(a));
+        assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("SERVICE_LIMIT");
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        assertThat(done(root, no(ask(root, "key-share-2", "다음 질문")))).doesNotContainKey("failure");
+    }
+
+    @Test
     @DisplayName("업체 지출 한도: 다시 부르지 않고, 새 접수를 모두 막는다. 막힘은 실행 행에서 읽으므로 서버를 다시 켜도 남는다")
     void spendLimit() {
         model.thenText(OPS, "{\"text\":\"네\"}");

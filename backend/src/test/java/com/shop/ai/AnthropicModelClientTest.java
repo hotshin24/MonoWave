@@ -178,6 +178,7 @@ class AnthropicModelClientTest {
         assertThat(fails(429, "rate_limit_error", "limit", "ramp_limit_exceeded")).isEqualTo(Kind.RATE_LIMIT);
         assertThat(fails(401, "authentication_error", "invalid x-api-key", null)).isEqualTo(Kind.BAD_REQUEST);
         assertThat(fails(402, "billing_error", "x", null)).isEqualTo(Kind.SPEND_LIMIT);
+        assertThat(fails(423, "permission_error", "gate: x", null)).as("비용의 문이 한 도우미의 몫만 막음: 전체를 닫지 않는다").isEqualTo(Kind.BAD_REQUEST);
         assertThat(fails(500, "api_error", "x", null)).isEqualTo(Kind.SERVER_ERROR);
         assertThat(fails(529, "overloaded_error", "x", null)).isEqualTo(Kind.OVERLOADED);
         retryAfter = "7";
