@@ -450,7 +450,7 @@ public class AiAnswerReader {
 
     private static final Pattern SAME_QTY = Pattern.compile("그대로|가정|같다면|같다고");
     private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|(?:가정|가정이|원가율|원가율이|주문량|주문량이|기간|기간이|품번|품번이|값|값이) (?:꼭 |더 |함께 )?필요합니다|(?:알|구할|계산할|말할|말씀드릴|답할) 수(?:는|가|도)? 없습니다|(?:계산|답|설명)\\S* ?(?:하겠습니다|드리겠습니다|드릴게요)|계산할 수 있습니다)[.]?)\\s*$"),
-            HAPPENED = Pattern.compile("실제|실적|(?<!계산)[았었했됐였렸졌]습니다|고 있습니다|추세|증가세|감소세");
+            HAPPENED = Pattern.compile("실제|실적|(?<!계산)[았었했됐였렸졌랐췄왔꿨]습니다|고 있습니다|추세|증가세|감소세");
 
     /** 질문의 수를 가정으로 적은 문장인가. 계산하기 전에는 되묻거나 못 한다는 말만 된다: "10% 내리면 매출도 10% 줄어듭니다"는 계산하지 않은 값이다 */
     private static boolean supposed(String line, Collection<Outcome> evidence) {
