@@ -12,7 +12,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswer.Line;
@@ -31,18 +30,20 @@ final class MeetingList {
 
     static final int MOST = 10;
 
-    /** 앞에 나온 상품들을 가리키는 말. "그 가운데"처럼 앞을 가리키는 말이 있어야만 좁힌다: "재고 10장 이하 상품"은 새로 묻는 것이다 */
-    private static final Pattern THOSE = Pattern.compile("(?:그|이|요|저) ?(?:중|가운데)|(?:그|이|저) ?(?:상품|제품|품목|옷|것|아이템|목록|리스트|표|결과)들?|(?:그|이|저)것들|(?:거|여)기(?:서|에서)|(?:아까|방금|앞(?:의|에서|서)?|위(?:의|에서)?|이전) ?[^.?!]{0,14}?(?:상품|제품|품목|목록|리스트|표|결과|것)");
-
-    /** 여럿을 가리키는 말. 하나를 가리키는 말("그 상품")은 조건이 있을 때만 목록으로 본다: 상품 하나를 두고 이어 묻는 것일 수 있다 */
-    private static final Pattern MANY = Pattern.compile("(?:그|이|요|저) ?(?:중|가운데)|들|목록|리스트|표|(?:거|여)기(?:서|에서)");
+    /** 앞에 나온 상품들을 가리키는 말. 이런 말이 있어야만 좁힌다: "재고 10장 이하 상품"은 새로 묻는 것이다. "이 중요한", "이 표현"은 가리키는 말이 아니다 */
+    private static final String END = "(?=[ ,.?!]|$|(?:에서|에|의|은|는|을|를|이|가|도|만)(?:[ ,.?!]|$))";
+    private static final String THE_MANY = "(?<![가-힣])(?:(?:그|이|요) ?(?:중|가운데)" + END + "|(?:그|이|저) ?(?:상품|제품|품목|옷|아이템)들" + END + "|(?:그|이|저)것들" + END + "|(?:그|이|위|앞) ?(?:의 )?(?:목록|리스트|표)" + END + "|(?:거|여)기(?:서|에서)" + END + "|(?:아까|방금|앞에서|앞의|위의|이전) ?[^.?!0-9]{0,10}?(?:상품들|제품들|품목들|목록|리스트|표)" + END + ")";
+    private static final String THE_ONE = "(?<![가-힣])(?:그|이) ?(?:상품|제품|품목|옷)" + END;
+    /** 여럿을 가리키는 말, 하나일 수도 있는 말. 하나일 수도 있는 말("그 상품")은 조건이 있을 때만 목록으로 본다 */
+    private static final Pattern MANY = Pattern.compile(THE_MANY), ONE = Pattern.compile(THE_ONE);
+    /** "그 상품들 말고", "그중에 없는": 앞 목록이 아닌 것을 묻는다 */
+    private static final Pattern NOT_THOSE = Pattern.compile("(?:" + THE_MANY + "|" + THE_ONE + ")(?:에서|에|의|은|는|을|를|이|가)? ?(?:말고|빼고|빼면|제외|외에|이외|아닌|아니|없는|없던|안 ?나온)");
     private static final Pattern STYLE = Pattern.compile("MW[0-9A-Z]{6,}");
 
     /** 이번 질문이 앞 회차의 목록을 가리키면 그 상품들. 아니면 null */
     static List<String> carried(String now, JsonNode previous, Asked asked) {
         if (previous == null || STYLE.matcher(now).find()) return null;   // 품번을 적었으면 그 상품을 묻는 것이다
-        Matcher m = THOSE.matcher(now);
-        if (!m.find() || !asked.any() && !MANY.matcher(now).find()) return null;
+        if (NOT_THOSE.matcher(now).find() || !MANY.matcher(now).find() && !(asked.any() && ONE.matcher(now).find())) return null;
         Set<String> l = new LinkedHashSet<>();
         previous.path("lineup").path("lines").forEach(x -> l.add(x.path("styleNo").asString("")));
         l.remove("");
@@ -51,6 +52,12 @@ final class MeetingList {
 
     // ---- 조건
     enum What { STOCK, LOWEST, SOLD }
+
+    /** 이번 질문이 말한 기간이 앞 목록의 판매 기간인가. 기간을 말하지 않았으면 null을 받아 거짓이고, 그때는 글에 기간의 말이 있는지로 정한다 */
+    static boolean same(com.shop.ai.answer.Periods.Asked period, JsonNode previous) {
+        JsonNode u = previous == null ? null : previous.path("lineup");
+        return period != null && u != null && String.valueOf(period.from()).equals(u.path("from").asString("")) && String.valueOf(period.to()).equals(u.path("to").asString(""));
+    }
 
     record Condition(What what, String op, long n) {
         boolean met(Line l) {
@@ -61,7 +68,7 @@ final class MeetingList {
         String text() { return name(what) + " " + Ko.n(n) + "개 " + op; }
     }
 
-    /** @param order 재고나 판매의 차례로 놓으라는 말. 없으면 null @param first 차례의 앞 몇 개만. 없으면 null @param unread 숫자가 있는데 적용하지 못한 조건이 있는가 */
+    /** @param order 재고나 판매의 차례로 놓으라는 말. 없으면 null @param first 차례의 앞 몇 개만. 없으면 null @param unread 재고나 판매의 조건으로 보이는데 뜻을 확실히 읽지 못했는가. 그러면 조건이 하나도 없다: 반은 읽고 반은 빠뜨린 목록을 보이지 않는다 */
     record Asked(List<Condition> conditions, What order, boolean fewFirst, Integer first, boolean unread) {
         boolean any() { return !conditions.isEmpty() || order != null; }
 
@@ -72,51 +79,73 @@ final class MeetingList {
         }
     }
 
-    private static final String NUM = "([0-9][0-9,]*)", UNIT = " ?(?:장|개|벌|켤레|점)?(?:이|가|은|는|을|를|도|보다|밖에)? ?", OP = "(이하|미만|이상|초과|넘|적|많|안 ?(?:되|돼|남)|못 ?되)";
-    private static final Pattern STOCK_N = Pattern.compile("(?:재고|남은|남아|남았)(?:(?!팔|판매)[^0-9.?!]){0,14}" + NUM + UNIT + OP), N_STOCK = Pattern.compile(NUM + UNIT + OP + "(?:(?!팔|판매)[^0-9.?!,]){0,6}(?:남|재고)"),
-            SOLD_N = Pattern.compile("(?:팔린|팔렸|판매)(?:(?!재고|남)[^0-9.?!]){0,14}" + NUM + UNIT + OP), N_SOLD = Pattern.compile(NUM + UNIT + OP + "(?:(?!재고|남)[^0-9.?!,]){0,6}(?:팔|판매)");
-    private static final Pattern BY_OPTION = Pattern.compile("사이즈|옵션|컬러|색상"), NONE_LEFT = Pattern.compile("품절|재고(?:가|는|도)? ?(?:하나도 |전혀 |아예 )?없|(?:하나|한 ?장)도 ?(?:안|없|남지)|다 ?팔린"),
-            FEW = Pattern.compile("재고(?:가|는|도)? ?(?:얼마 ?)?(?:적|부족|모자|없어 ?가|간당|빠듯|안 ?남)|(?:거의|얼마) ?(?:안 ?남|없)|곧 ?(?:떨어|품절|동)"), PLENTY = Pattern.compile("재고(?:가|는|도)? ?(?:충분|넉넉|여유|많|남아)"),
-            LEAST = Pattern.compile("재고(?:가|는)? ?(?:가장|제일|젤) ?(적|많)|(?:가장|제일|젤) ?재고(?:가|는)? ?(적|많)|재고(?:가|는)? ?(적|많)은 ?(?:순|것부터|거부터)"), MOST_SOLD = Pattern.compile("(?:가장|제일|젤) ?(많이|적게|안) ?팔린|(많이|적게|안) ?팔린 ?(?:순|것부터|거부터)"),
-            FIRST = Pattern.compile("([0-9]{1,2}|한|두|세|네|다섯|하나|둘|셋|넷) ?(?:개|가지|상품)?만"), OTHER = Pattern.compile("[0-9][0-9,.]* ?(?:%|퍼센트|프로|원|만 ?원|천 ?원|억)|(?:반품|취소|할인|가격|매출|마진)[^.?!]{0,12}[0-9]+[^.?!]{0,6}(?:이하|미만|이상|초과|넘)");
-    private static final Map<String, Integer> COUNT = Map.of("한", 1, "하나", 1, "두", 2, "둘", 2, "세", 3, "셋", 3, "네", 4, "넷", 4, "다섯", 5);
+    // 정해 둔 모양의 말만 조건으로 읽고 그 자리를 지운다. 지우고 남은 글에 숫자, 부정, 제외, 견줌, 다른 기간이 있으면 아무것도 거르지 않는다
+    private static final String N = "(?<![0-9,.~-])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,7})(?![0-9,.~-]) ?(?:장|개|벌|켤레|점)?",
+            OP = "(?: ?(이하|미만|이상|초과)(?:인|로|이고|이면서|이며|만큼|의)?|(?:을|를|이|가)? ?(넘)(?:게|는|은)|보다 ?(적|많)(?:은|게|이|고)|(?:도|이|가)? ?(?:채 )?(안 ?되|안 ?돼|못 ?되)(?:는|게)?)(?=[ ,.?!]|$)";
+    private static final Pattern STOCK_N = Pattern.compile("재고(?:량|수량| 수량)?(?:이|가|은|는|도)? ?(?:지금 |현재 |총 |모두 )?" + N + OP + "(?: ?남(?:은|아 ?있는))?"), N_LEFT = Pattern.compile(N + OP + " ?남(?:은|아 ?있는)"),
+            SOLD_N = Pattern.compile("(?:판매(?: ?수량|량)?|팔린 ?(?:수량|수|게|건|것))(?:이|가|은|는|도)? ?" + N + OP + "(?: ?팔린)?"), N_SOLD = Pattern.compile(N + OP + " ?팔(?:린|렸는데|렸고|리고|렸지만)");
+    private static final Pattern BY_OPTION = Pattern.compile("사이즈|옵션"), NONE_LEFT = Pattern.compile("품절(?:된|인|난)|재고(?:가|는)? ?(?:하나도 |전혀 )?(?:없는|0인)"), FEW = Pattern.compile("재고(?:가|는)? ?(?:얼마 )?(?:적은|부족한|모자란|안 남은)(?! ?(?:순|것부터|거부터))|(?:얼마|거의) 안 남은"), PLENTY = Pattern.compile("재고(?:가|는)? ?(?:충분한|넉넉한|여유 ?있는|많은)(?! ?(?:순|것부터|거부터))"),
+            LEAST = Pattern.compile("재고(?:가|는)? ?(?:가장|제일) (적|많)은(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|재고(?:가|는)? ?(적|많)은 ?(?:순|것부터|순서)(?:으로|대로)?"), MOST_SOLD = Pattern.compile("(?:가장|제일) (많이|적게) 팔린(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|(많이|적게) 팔린 ?(?:순|것부터|순서)(?:으로|대로)?"),
+            FIRST = Pattern.compile("(?<![0-9가-힣])([0-9]{1,2}|한|두|세|네|다섯) ?(?:개|가지)만"), TIME = Pattern.compile("(?:이번|지난|저번|다음) ?(?:주|달|해)(?:에|의)?|오늘|어제|그제|최근|올해|작년|주말|평일|동안|하루|[0-9]+ ?(?:년|월|일|주|시간)");
+    private static final Pattern UNSURE = Pattern.compile("[0-9]|않|아닌|아니|못|빼고|빼면|제외|말고|외에|또는|거나|혹은|이나 |보다|대비|만큼|줄[어었]|늘[어었]|변[했하]|증가|감소|차이|떨어[지졌]|(?:열|스무|서른|백|천|만|몇|수십) ?(?:장|개|벌|켤레)|상위|하위|절반|평균|이하|미만|이상|초과|넘|품절|적[은게]|많[은이]|부족|모자|넉넉|충분|없[는던]|밖에|예약|할당|창고|센터|[가-힣]색|(?<![가-힣])[A-Za-z]{1,3} ?사이즈|이유|원인|왜");
+    private static final Pattern ABOUT = Pattern.compile("재고|남은|남아|남았|품절|팔[린리렸]|판매");
+    private static final Map<String, Integer> COUNT = Map.of("한", 1, "두", 2, "세", 3, "네", 4, "다섯", 5);
 
-    /** @param low 옵션의 재고가 적다고 보는 수. 화면의 "남은 수량" 정책값과 같다 */
-    static Asked asked(String now, int low) {
-        String q = now.replaceAll("MW[0-9A-Z]{6,}", " ").replaceAll("\\s+", " ");
-        What stock = BY_OPTION.matcher(q).find() ? What.LOWEST : What.STOCK;
-        Set<Condition> l = new LinkedHashSet<>();
-        for (Pattern p : List.of(STOCK_N, N_STOCK)) each(p, q, stock, l);
-        for (Pattern p : List.of(SOLD_N, N_SOLD)) each(p, q, What.SOLD, l);
-        What order = null;
+    /**
+     * @param low 옵션의 재고가 적다고 보는 수. 화면의 "남은 수량" 정책값과 같다
+     * @param samePeriod 이번 질문이 말한 기간이 앞 목록의 판매 기간과 같은가. 다른 기간을 말했으면 앞 기간의 판매로 거르지 않는다
+     */
+    static Asked asked(String now, int low, boolean samePeriod) {
+        String q = STYLE.matcher(now).replaceAll(" ").replaceAll("\\s+", " ").strip();
+        boolean about = ABOUT.matcher(q).find();
+        if (samePeriod) q = TIME.matcher(q).replaceAll(" ");
+        else if (TIME.matcher(q).find()) return new Asked(List.of(), null, false, null, about);
+        What stock = BY_OPTION.matcher(q).find() ? What.LOWEST : What.STOCK, order = null;
+        List<Condition> l = new ArrayList<>();
         boolean few = true;
+        q = each(STOCK_N, q, stock, l);
+        q = each(SOLD_N, q, What.SOLD, l);
+        q = each(N_LEFT, q, stock, l);
+        q = each(N_SOLD, q, What.SOLD, l);
         Matcher m = LEAST.matcher(q);
         if (m.find()) {
             order = What.STOCK;
-            few = java.util.stream.IntStream.rangeClosed(1, 3).mapToObj(m::group).anyMatch("적"::equals);
-        } else if ((m = MOST_SOLD.matcher(q)).find()) {
+            few = "적".equals(m.group(1) == null ? m.group(2) : m.group(1));
+            q = cut(q, m);
+        }
+        m = MOST_SOLD.matcher(q);
+        if (m.find()) {
+            if (order != null) return new Asked(List.of(), null, false, null, true);   // 차례를 둘 말했다
             order = What.SOLD;
-            few = !"많이".equals(m.group(1) == null ? m.group(2) : m.group(1));
+            few = "적게".equals(m.group(1) == null ? m.group(2) : m.group(1));
+            q = cut(q, m);
         }
-        boolean aboutStock = l.stream().anyMatch(c -> c.what() != What.SOLD) || order == What.STOCK;
-        if (!aboutStock && NONE_LEFT.matcher(q).find()) l.add(new Condition(What.LOWEST, "이하", 0));
-        else if (!aboutStock && FEW.matcher(q).find()) l.add(new Condition(What.LOWEST, "이하", low));
-        else if (!aboutStock && PLENTY.matcher(q).find()) l.add(new Condition(What.LOWEST, "초과", low));
+        for (Map.Entry<Pattern, Condition> w : List.of(Map.entry(NONE_LEFT, new Condition(What.LOWEST, "이하", 0)), Map.entry(FEW, new Condition(What.LOWEST, "이하", low)), Map.entry(PLENTY, new Condition(What.LOWEST, "초과", low)))) {
+            m = w.getKey().matcher(q);
+            if (m.find()) { l.add(w.getValue()); q = cut(q, m); }
+        }
         Integer first = null;
-        if (order != null) {
-            m = FIRST.matcher(q);
-            first = m.find() ? (Integer) COUNT.getOrDefault(m.group(1), m.group(1).matches("[0-9]+") ? Integer.valueOf(m.group(1)) : 1) : null;
+        m = FIRST.matcher(q);
+        if (order != null && m.find()) {
+            first = COUNT.containsKey(m.group(1)) ? COUNT.get(m.group(1)) : Integer.valueOf(m.group(1));
+            q = cut(q, m);
         }
-        return new Asked(List.copyOf(l), order, few, first, OTHER.matcher(q).find());
+        // 남은 글에 뜻을 바꿀 수 있는 말이 있거나, 한 값에 어긋나는 조건을 걸었으면 읽지 못한 것이다
+        if (UNSURE.matcher(q).find() || l.stream().map(Condition::what).distinct().count() < l.size() || Integer.valueOf(0).equals(first)) return new Asked(List.of(), null, false, null, about);
+        return new Asked(List.copyOf(l), order, few, first, false);
     }
 
-    private static void each(Pattern p, String q, What what, Set<Condition> out) {
+    private static String cut(String q, Matcher m) { return q.substring(0, m.start()) + " " + q.substring(m.end()); }
+
+    private static String each(Pattern p, String q, What what, List<Condition> out) {
         Matcher m = p.matcher(q);
         while (m.find()) {
-            String n = m.group(1).replace(",", ""), op = m.group(2).replace(" ", "");
-            if (n.isEmpty() || n.length() > 9) continue;
-            out.add(new Condition(what, switch (op) { case "이하", "미만", "이상", "초과" -> op; case "넘", "많" -> "초과"; default -> "미만"; }, Long.parseLong(n)));
+            String op = java.util.stream.IntStream.rangeClosed(2, 5).mapToObj(m::group).filter(Objects::nonNull).findFirst().orElseThrow().replace(" ", "");
+            out.add(new Condition(what, switch (op) { case "이하", "미만", "이상", "초과" -> op; case "넘", "많" -> "초과"; default -> "미만"; }, Long.parseLong(m.group(1).replace(",", ""))));
+            q = cut(q, m);
+            m = p.matcher(q);
         }
+        return q;
     }
 
     private static String name(What w) { return switch (w) { case STOCK -> "모든 옵션을 더한 재고"; case LOWEST -> "가장 적은 옵션의 재고"; case SOLD -> "판매 수량"; }; }
@@ -179,10 +208,10 @@ final class MeetingList {
         if (asked.order() != null) kept.sort(asked.fewFirst() ? Comparator.comparing(x -> value(x, asked.order())) : Comparator.comparing((Line x) -> value(x, asked.order())).reversed());
         if (asked.first() != null && asked.first() < kept.size()) kept = new ArrayList<>(kept.subList(0, asked.first()));
         String text = "앞 회의에서 나온 상품 " + l.size() + "개";
-        if (!asked.any()) text += "의 지금 재고를 다시 읽었습니다. 조건으로 좁히지는 않았습니다.";
+        if (asked.unread()) text += "의 지금 재고를 다시 읽었습니다. 물은 조건은 뜻을 확실히 읽지 못해 거르지 않고 모두 보입니다.";
+        else if (!asked.any()) text += "의 지금 재고를 다시 읽었습니다. 조건으로 좁히지는 않았습니다.";
         else if (lost == l.size()) text += "를 조건으로 좁히지 못했습니다. 조건에 쓸 값을 읽지 못했습니다.";
-        else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + "." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
-        if (asked.unread()) text += " 금액, 비율, 반품 같은 다른 숫자의 조건은 이 목록에 적용하지 않았습니다.";
+        else text += " 가운데 조건에 맞는 것은 " + (kept.isEmpty() ? "없습니다." : kept.size() + "개입니다.") + " 적용한 조건: " + asked.text() + ". 그 밖의 조건은 적용하지 않았습니다." + (lost == 0 ? "" : " 값을 읽지 못한 " + lost + "개는 넣지 않았습니다.");
         return new Lineup(text + basis(from, to), List.copyOf(kept), from, to, rankBy, readAt);
     }
 
@@ -192,11 +221,10 @@ final class MeetingList {
 
     private static Long number(JsonNode n, String key) { return n.path(key).isNumber() ? (Long) n.path(key).asLong() : null; }
 
-    /** 총괄이 모을 때 읽는 줄. 서버가 고른 것과 다른 상품을 들지 않게 글도 함께 준다 */
-    static String told(Lineup u) {
-        return u == null || u.text() == null ? "" : "\n[서버가 정리한 상품 목록. 이 목록과 다르게 고르지 않는다] " + u.text() + u.lines().stream().map(x -> "\n- " + x.styleNo() + (x.name() == null ? "" : " " + x.name()) + (x.rank() == null ? "" : ", 판매 순위 " + x.rank() + "위") + (x.soldQty() == null ? "" : ", " + x.soldQty() + "장 판매")
-                + (x.stockQty() == null ? "" : ", 재고 " + x.stockQty() + "장") + (x.low() == null ? "" : ", 가장 적은 옵션 " + x.low().color() + " / " + x.low().size() + " " + x.low().qty() + "장")).collect(Collectors.joining());
-    }
+    static final String PICKED = "Public demo assistant. Use only the supplied example data. Keep the documented JSON response schema and permitted tools. If evidence is missing, say it is unknown.";
+
+    /** 총괄이 모을 때 읽는 줄. 상품명이 들어 있으므로 질문 자리가 아니라 자료 자리에만 넣는다 (표식 시험이 잡음). 보이지 않는 목록이면 null */
+    static Map<String, Object> told(Lineup u) { return u == null || u.text() == null ? null : Map.of("text", u.text(), "lines", u.lines()); }
 
     static List<Map<String, Object>> rows(Lineup u) {
         List<Map<String, Object>> out = new ArrayList<>();

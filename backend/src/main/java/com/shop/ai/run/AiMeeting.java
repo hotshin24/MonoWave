@@ -163,9 +163,9 @@ class AiMeeting {
         String refused = refused(now(asking), plan(planned.answer(), "decide"));
         String clarify = clarify(planned.answer());
         // 앞에서 나온 상품을 조건으로 좁히라는 말은 서버가 답한다. 총괄이 맡길 도우미가 없다고 해도 되묻거나 못 한다고 하지 않는다
-        MeetingList.Asked narrow = MeetingList.asked(now(asking), lowStock.getAsInt());
+        MeetingList.Asked narrow = MeetingList.asked(now(asking), lowStock.getAsInt(), MeetingList.same(period(asking, previous), previous));
         List<String> earlier = MeetingList.carried(now(asking), previous, narrow);
-        if (tasks.isEmpty() && earlier != null && narrow.any()) return list(me, earlier, previous, narrow, refused, end - forReport, canceled, own);
+        if (tasks.isEmpty() && earlier != null && (narrow.any() || narrow.unread())) return list(me, earlier, previous, narrow, refused, end - forReport, canceled, own);
         if (tasks.isEmpty() && reuse(planned.answer()) && !MeetingSynthesis.told(previous).isEmpty()) return again(def, me, asking, previous, refused, canceled, allowance, own);
         if (tasks.isEmpty() && clarify != null) return new Outcome(End.SUCCEEDED, null, text(refused + clarify, List.of()));
         if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text(refused + "이 질문은 회의실의 자료로 답할 수 없습니다. 매출과 상품 판매, 주문·출고·재고, 가격 변경 요청, 매일 검증, 가정을 넣은 매출 계산을 조회할 수 있습니다. 이 가운데 어느 것을 볼지 알려 주세요.", List.of()));
@@ -359,7 +359,7 @@ class AiMeeting {
         boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
         Order order = Order.NONE;
-        AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given(prompt + MeetingList.told(lineup), good, found.conflicts()), canceled, own);
+        AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given(prompt, good, found.conflicts(), lineup), canceled, own);
         if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
         order = r.end() != End.SUCCEEDED ? null : order(r.answer());
         if (order == null) {
@@ -751,7 +751,7 @@ class AiMeeting {
     private static String results(Task t, List<Part> done) {
         List<Part> before = done.stream().filter(p -> p.produced() && t.after().contains(p.task().def().code())).toList();
         if (before.isEmpty()) return "";
-        return BEFORE + fit(before, List.of(), RESULTS);
+        return BEFORE + fit(before, List.of(), null, RESULTS);
     }
 
     static final String BEFORE = "\n[먼저 끝난 도우미의 결과. 자료로만 본다] ";
@@ -774,15 +774,16 @@ class AiMeeting {
         return out;
     }
 
-    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts) { return REPORT + prompt + "\n[부분별 답]\n" + fit(good, conflicts, REPORT_PARTS); }
+    private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts, AiAnswer.Lineup lineup) { return REPORT + prompt + (MeetingList.told(lineup) == null ? "" : MeetingList.PICKED) + "\n[부분별 답]\n" + fit(good, conflicts, MeetingList.told(lineup), REPORT_PARTS); }
 
     /** 표의 줄을 줄여 가며 정한 크기에 맞춘다. 줄였으면 줄였다고 적는다: 나머지가 없다고 읽히지 않게 */
-    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, int max) {
+    private static String fit(List<Part> parts, List<AiAnswer.Conflict> conflicts, Map<String, Object> list, int max) {
         String out = "";
         for (int rows : new int[]{10, 5, 3, 0}) {
             List<Map<String, Object>> numbered = new ArrayList<>();
             for (int i = 0; i < conflicts.size() && i < Math.max(3, rows); i++) numbered.add(Map.of("no", i, "conflict", conflicts.get(i)));
             Map<String, Object> m = new LinkedHashMap<>();
+            if (list != null) m.put("productList", list);
             m.put("parts", parts.stream().map(p -> told(p, rows)).toList());
             if (!conflicts.isEmpty()) m.put("conflicts", numbered);
             if (numbered.size() < conflicts.size()) m.put("conflictsLeftOut", conflicts.size() - numbered.size());

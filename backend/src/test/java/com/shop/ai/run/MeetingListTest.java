@@ -33,7 +33,7 @@ class MeetingListTest {
 
     private static final List<Seen> ALL = List.of(sales(), stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5));
 
-    private static MeetingList.Asked asked(String q) { return MeetingList.asked(q, 5); }
+    private static MeetingList.Asked asked(String q) { return MeetingList.asked(q, 5, false); }
 
     private static Lineup of(List<Seen> seen, List<String> carried, JsonNode previous, String q) { return MeetingList.of(seen, carried, previous, asked(q), no -> Goods.UNKNOWN); }
 
@@ -69,26 +69,42 @@ class MeetingListTest {
         assertThat(of(List.of(stock(A, 0, 40)), those, p, q).text()).contains("값을 읽지 못한 2개는 넣지 않았습니다");
         assertThat(of(List.of(), those, p, q).text()).contains("좁히지 못했습니다");
         assertThat(of(List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5)), those, p, "그중 재고 1장 미만인 상품").text()).contains("없습니다");
-        assertThat(of(List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5)), those, p, "그 상품들 재고가 가장 적은 것부터 2개만").lines()).extracting(AiAnswer.Line::styleNo).containsExactly(C, A);
-        assertThat(of(List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5)), those, p, "그 목록에서 10만 원 이상인 것").text()).contains("좁히지는 않았습니다", "금액, 비율");
+        assertThat(of(List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5)), those, p, "그 상품들 재고가 가장 적은 순으로 2개만").lines()).extracting(AiAnswer.Line::styleNo).containsExactly(C, A);
+        assertThat(of(List.of(stock(A, 0, 40), stock(B, 30, 170), stock(C, 3, 5)), those, p, "그 목록에서 재고 10장을 넘지 않는 것").text()).contains("거르지 않고 모두 보입니다").doesNotContain("적용한 조건");
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "그중 재고가 10장 이하인 상품|STOCK 이하 10", "그중 재고 10개도 안 되는 것|STOCK 미만 10", "거기서 사이즈별로 재고가 3장 이하로 남은 게 있는 상품|LOWEST 이하 3", "그중에 100장 넘게 팔렸는데 재고가 20장 미만인 것|STOCK 미만 20,SOLD 초과 100",
-            "그 상품들 가운데 팔린 것 중 재고가 10장 이하|STOCK 이하 10", "이 중에서 품절된 사이즈가 있는 상품|LOWEST 이하 0", "그중 재고가 적은 것만|LOWEST 이하 5", "그중 재고가 넉넉한 상품만|LOWEST 초과 5", "그중 1,000장 이상 남은 것|STOCK 이상 1000", "그중 많이 팔린 이유가 뭐야|"})
-    @DisplayName("숫자가 붙은 말을 재고와 판매로 나눠 읽는다. 읽지 못하면 조건이 없는 것이다")
+            "그중 재고가 10장 이하인 상품|STOCK 이하 10", "그중 재고 10개도 안 되는 것|STOCK 미만 10", "거기서 재고가 3장 이하 남은 사이즈가 있는 상품|LOWEST 이하 3", "그중에 100장 넘게 팔렸는데 재고가 20장 미만인 것|STOCK 미만 20,SOLD 초과 100",
+            "그 상품들 가운데 팔린 것 중 재고가 10장 이하|STOCK 이하 10", "이 중에서 품절된 사이즈가 있는 상품|LOWEST 이하 0", "그중 재고가 적은 것만|LOWEST 이하 5", "그중 재고가 넉넉한 상품만|LOWEST 초과 5", "그중 1,000장 이상 남은 것|STOCK 이상 1000", "그중 판매 100장 이상 재고 10장 이하|STOCK 이하 10,SOLD 이상 100", "그중 재고가 10장보다 적은 것|STOCK 미만 10"})
+    @DisplayName("정해 둔 모양의 말만 재고와 판매의 조건으로 읽는다")
     void conditions(String q, String expected) {
         List<String> l = new ArrayList<>();
         asked(q).conditions().forEach(c -> l.add(c.what() + " " + c.op() + " " + c.n()));
         assertThat(String.join(",", l)).isEqualTo(expected == null ? "" : expected);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "그중 재고가 10장을 넘지 않는 것", "그중 재고 10장 이하가 아닌 것", "그중 재고 10장 이하는 빼고", "그중 재고가 부족하지 않은 것", "그중 품절 아닌 것만", "그중 어제보다 재고가 10장 이상 줄어든 것", "그중 이번 주에 50장 이상 팔린 것", "그중 재고 10~30장인 것",
+            "그중 재고가 열 장 이하인 것", "그중 재고가 1천 장 이상인 것", "그중 판매 상위 3개", "그중 재고 10장 이하 또는 100장 이상 팔린 것", "그중 재고가 10장 이하로 줄어든 것", "그중 재고가 평균 이하인 것", "그중 재고 10장 이상 재고 5장 이하", "그중 많이 팔리지 않은 것 중 재고 많은 것", "그중 M 사이즈 재고 10장 이하", "그중 검정색 재고 3장 이하", "그중 이천 창고 재고 10장 이하", "그중 예약 재고가 10장 이상인 것", "그중 재고가 10장밖에 안 남은 것", "그중 재고보다 판매가 100장 이상 많은 것", "그중 재고가 적은 이유"})
+    @DisplayName("부정, 제외, 또는, 견줌, 다른 기간, 읽지 못한 수가 있으면 하나도 거르지 않고 읽지 못했다고 한다 ")
+    void notSure(String q) {
+        assertThat(asked(q)).satisfies(a -> assertThat(a.conditions() + "" + a.order() + a.first()).isEqualTo("[]nullnull")).satisfies(a -> assertThat(a.unread()).isTrue());
+    }
+
+    @Test
+    @DisplayName("앞 목록과 같은 기간을 다시 말한 것은 다른 기간이 아니다")
+    void samePeriod() {
+        assertThat(MeetingList.asked("그중 지난주에 100장 넘게 팔린 것", 5, true).conditions()).hasSize(1);
+        assertThat(MeetingList.asked("그중 지난주에 100장 넘게 팔린 것", 5, false).unread()).isTrue();
+    }
+
     @Test
     @DisplayName("앞을 가리키지 않았거나, 품번을 적었거나, 상품 하나를 두고 이어 물었으면 앞 목록을 쓰지 않는다")
     void notCarried() {
         JsonNode p = previous(of(ALL, null, null, "x"));
-        for (String q : List.of("재고가 10장 이하인 상품 보여 줘", "그 상품 할인해도 돼?", A + " 그중 재고 10장 이하", "이번 주 매출은?")) assertThat(MeetingList.carried(q, p, asked(q))).as(q).isNull();
+        for (String q : List.of("재고가 10장 이하인 상품 보여 줘", "그 상품 할인해도 돼?", A + " 그중 재고 10장 이하", "이번 주 매출은?", "그 상품들 말고 재고 10장 이하인 것", "그중에 없는 상품 가운데 재고 10장 이하", "이 중요한 상품의 재고가 적은 것", "이 표현이 맞아? 재고가 적은 것")) assertThat(MeetingList.carried(q, p, asked(q))).as(q).isNull();
         assertThat(MeetingList.carried("그중 재고 적은 것", null, asked("그중 재고 적은 것"))).isNull();
         assertThat(MeetingList.carried("그 상품 중 재고 적은 것", previous(null), asked("재고 적은 것"))).isNull();
     }
@@ -99,8 +115,8 @@ class MeetingListTest {
         Lineup u = of(ALL, null, null, "x");
         JsonNode sales = previous(null);
         assertThat(AiRunService.lastMeeting(List.of(sales, previous(u))).path("lineup").path("lines").size()).isEqualTo(3);
-        assertThat(MeetingList.told(u)).contains(A, "135장 판매", "재고 40장", "Black / M 0장");
+assertThat(AiRunStore.JSON.writeValueAsString(MeetingList.told(u))).contains(A, "\"soldQty\":135", "\"stockQty\":40");
         assertThat(MeetingSynthesis.facts(List.of(), u, AT).rows()).anySatisfy(r -> assertThat(r).containsEntry("styleNo", A).containsEntry("soldQty", 135L).containsEntry("orderableQty", 40L));
-        assertThat(MeetingList.told(null)).isEmpty();
+        assertThat(MeetingList.told(null)).isNull();
     }
 }
