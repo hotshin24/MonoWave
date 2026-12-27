@@ -57,6 +57,13 @@ function synthesisOf(v: unknown): Synthesis | null {
     actions: (a as Obj[]).map((x, i) => ({ no: nums(x.no) ? x.no : i + 1, text: x.text as string, agent: opt(x.agent), effort: x.effort === "LOW" || x.effort === "MID" || x.effort === "HIGH" ? x.effort : null })) };
 }
 
+/** 서버의 글 앞에는 같은 종합이 한 번 더 들어 있다(화면과 음성이 함께 쓰는 글). 카드로 그린 줄만 빼고 나머지는 그대로 둔다 */
+export function withoutSynthesis(t: string, s: Synthesis | null): string {
+  if (!s) return t;
+  const same = (x: string) => x === "해 볼 일 (드는 품은 AI의 어림):" || s.findings.some((f) => f.text === x) || s.actions.some((a) => x.startsWith(`${a.no}. ${a.text} (`));
+  return t.split("\n").filter((x) => !same(x.trim())).join("\n").trim();
+}
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;

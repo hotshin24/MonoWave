@@ -33,6 +33,7 @@ export const TEXT = {
   /** 앞 에이전트의 결과를 받아 시작하는 일이 있다. 무엇을 기다리는지는 서버가 주지 않아 단정하지 않는다 */
   queued: "차례를 기다리는 중",
   synthesisNote: "AI가 에이전트들의 결과를 이어 쓴 글입니다. 수량과 금액은 아래의 DB 조회값으로 확인하고, 실행할지는 관리자가 정합니다.",
+  direct: "총괄 에이전트의 답",
   synthesis: "종합 결론", actions: "개선안", from: "근거",
   /** 드는 품은 조회한 값이 아니다 */
   effort: { LOW: "적음", MID: "보통", HIGH: "큼" }, effortNote: (x: string) => `AI의 어림 · 드는 품 ${x}`,
@@ -85,6 +86,7 @@ export const TEXT = {
   /** 총괄의 끝난 상태. 근거를 확보한 에이전트의 수에서만 나온다 */
   chiefDone: (canceled: boolean, n: number, sent: number, whole: boolean, partial: boolean) => (canceled ? "회의가 중단됨" : n === 0 ? "종합하지 못함" : n < sent ? `확인된 ${n}개로 종합` : !whole ? "일부 자료로 종합" : partial ? "일부를 마치지 못함" : "종합 완료"),
   /** 마지막 AI 호출(보여 줄 차례 고르기)만 실패한 때. 조사와 서버의 종합은 끝났다 */
+  noSynthesis: "AI가 종합 글과 결과의 순서를 만들지 못해, 정해 둔 순서로 조회한 값만 보입니다.",
   noOrder: "AI가 결과의 순서를 정하지 못해 정해 둔 순서로 보입니다. 조회한 값과 결론은 그대로입니다.",
   stopped: { MODEL_ERROR: "AI와의 연결이 끊기거나 오류가 나서 이번 질문의 결과를 만들지 못했습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다.", SERVER_STOPPED: "서버가 다시 시작되어 회의가 중간에 멈췄습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다." } as Record<string, string>,
   notAccepted: "지금은 AI 회의를 할 수 없어 질문이 접수되지 않았습니다. 다시 시도해도 같으면 담당자에게 알려 주세요.",

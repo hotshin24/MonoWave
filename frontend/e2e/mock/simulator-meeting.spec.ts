@@ -968,3 +968,30 @@ test("회의실: 앞 에이전트를 기다리는 에이전트는 멈춤도 분�
   await expect(page.getByText("총괄 에이전트가 결과를 모으고 있습니다")).toHaveCount(0);
   await expect(page.getByText("동시에")).toHaveCount(0);
 });
+
+for (const [name, answer, title, words] of [
+  ["되묻는 답", { ...REPORT, text: "어느 기간의 매출을 볼까요?", meeting: null, links: [], checkPoints: [] }, "총괄 에이전트의 답", ["어느 기간의 매출을 볼까요?"]],
+  ["앞 제안의 정리", { ...REPORT, links: [], checkPoints: [], text: `앞 회차에서 조회한 값으로 다시 정리했습니다. 새로 조회하지 않았습니다.\n${SYNTHESIS.findings[0].text}\n해 볼 일 (드는 품은 AI의 어림):\n1. 밀린 출고부터 처리하기 (적음)\n최종 판단과 승인은 사람이 합니다.`, meeting: { ...PLAIN, basis: [], synthesis: SYNTHESIS } }, "종합 결론", ["새로 조회하지 않았습니다.", "밀린 출고부터 처리하기"]],
+] as const) {
+  test(`회의실: 에이전트를 부르지 않은 답은 미완료로 보이지 않고 한 번만 보인다: ${name}`, async ({ page }) => {
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
+    await fakeAi(page, "admin", [ok(answer, { children: [], missingParts: [] })]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    for (const w of words) await expect(page.getByText(w)).toHaveCount(1);
+    for (const w of ["종합 분석 미완료", "종합한 결과가 없습니다."]) await expect(page.getByText(w)).toHaveCount(0);
+  });
+}
+
+test("회의실: 서버의 글에 같은 종합이 들어 있어도 두 번 보이지 않고, 종합을 만들지 못하면 그렇다고 말한다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], ROOM);
+  await fakeAi(page, "admin", [ok({ ...REPORT, text: `${SYNTHESIS.findings[0].text}\n해 볼 일 (드는 품은 AI의 어림):\n1. 밀린 출고부터 처리하기 (적음)\n${REPORT.text}`, meeting: { ...PLAIN, synthesis: SYNTHESIS } }, { children: [SIMULATOR], missingParts: ["종합과 급한 차례 (정해 둔 차례로 보임)"] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByText(SYNTHESIS.findings[0].text)).toHaveCount(1);
+  await expect(page.getByText("밀린 출고부터 처리하기")).toHaveCount(1);
+  await expect(page.getByText("AI가 종합 글과 결과의 순서를 만들지 못해")).toBeVisible();
+});

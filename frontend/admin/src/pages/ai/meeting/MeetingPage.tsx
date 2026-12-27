@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -156,6 +156,9 @@ function Changed({ before, turn }: { before: AiTurn[]; turn: AiTurn }) {
   return from && to && from !== to ? <p className={form.notice} role="note">{TEXT.changed(a.name ?? from, b.name ?? to)}</p> : null;
 }
 
+/** 에이전트를 부르지 않고 총괄이 바로 답한 것: 되묻기, 거절, 앞 제안의 정리. 답을 위의 카드 하나로 보이므로 보고서를 되풀이하지 않는다 */
+const isDirect = (run: AiRun) => childrenOf(run)?.length === 0 && !!readAnswer(run.answer)?.text;
+
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
 function Now({ renewed, c, turn, label, no, box, ask, list, before, voice }: { /** 이어 물었는데 서버가 새 회의로 시작함 */ renewed: boolean; label: string; list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
   const run = turn.run, done = isDone(run);
@@ -174,7 +177,7 @@ function Now({ renewed, c, turn, label, no, box, ask, list, before, voice }: { /
       {!turn.error && (
         <>
           {list ? <><Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />{list}</> : <Stage key={turn.runNo ?? "wait"} asked={<Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />} run={run} runNo={turn.runNo} question={`${turn.question} ${styleOf(turn) ?? ""}`} done={done} again={no > 1} prior={priorOf(before, styleOf(turn))} before={lastOf(before)} voice={voice} />}
-          {!list && done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
+          {!list && done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && !isDirect(run!) && <Report run={run!} />}
         </>
       )}
       {ask}
@@ -220,7 +223,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
       <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {syn && <SynthesisCard s={syn} lead={period} fake={fakeRun} left={over.filter((c) => !good(c)).map((c) => `${faceOf(c.agentCd, c.name).name}: ${labels.get(c.agentCd) ?? TEXT.status[c.status]}`)} />}
+        {syn && <SynthesisCard s={syn} lead={<>{period}{isDirect(run!) && <p className={form.notice} role="note" data-say>{withoutSynthesis(readAnswer(run!.answer)!.text, syn)}</p>}</>} fake={fakeRun} left={over.filter((c) => !good(c)).map((c) => `${faceOf(c.agentCd, c.name).name}: ${labels.get(c.agentCd) ?? TEXT.status[c.status]}`)} />}
         {ok && first ? <Insight lead={<>{otherPeriod}{reads.get("PRICE_REVIEW") === "EMPTY" && !first.discount && <p className={form.notice} role="note" data-say>{TEXT.noRequest}</p>}</>} request={reads.get("PRICE_REVIEW") !== "EMPTY" || !!first.discount} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good) && (!syn || !!first.discount)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h">{otherPeriod}<h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
@@ -229,7 +232,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
               <ul>{found.keyLines.map((x) => <li key={x.agentCd + x.text}><b>{faceOf(x.agentCd, x.agentCd).name}</b><span data-say>{x.text}</span></li>)}</ul>
               {over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : syn ? null : ok && l.length > 0 ? <section className={stage.incomplete}>{otherPeriod}{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
-            : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
+            : <div className={stage.pending} data-merging={merging || undefined}><h2>{ok && isDirect(run!) ? TEXT.direct : "종합 결과"}</h2>{ok && isDirect(run!) && <>{fakeRun && <p><span className={table.badge}>{FAKE}</span></p>}<p data-say>{readAnswer(run!.answer)!.text}</p></>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} at={ok ? read : null} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
         {pair && <Compare key={pair.styleNo} m={pair} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
@@ -241,16 +244,17 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
 }
 
 /** 서버가 마지막 호출의 실패를 적는 말 (AiMeeting.NOT_ORDERED) */
-const NO_ORDER = "급한 차례 정하기", ORDER_ITEM = "급한 차례 정하기 (정해 둔 차례로 보임)";
+const NO_ORDER = ["종합과 급한 차례", "급한 차례 정하기"], isNoOrder = (x: string) => NO_ORDER.some((o) => x.startsWith(o));
 /** 서버의 글에도 같은 말이 "확인하지 못한 부분"으로 들어 있다. 조회하지 못한 자료가 아니므로 그 항목만 빼고 noOrder로 따로 알린다. 다른 항목은 그대로 둔다 */
 const withoutOrder = (t: string) => t.split("\n").flatMap((l) => {
-  if (!l.startsWith("확인하지 못한 부분: ") || !l.includes(ORDER_ITEM)) return [l];
-  const rest = l.replace(`, ${ORDER_ITEM}`, "").replace(`${ORDER_ITEM}, `, "");
-  return rest.includes(ORDER_ITEM) ? [] : [rest];
+  const item = NO_ORDER.map((o) => `${o} (정해 둔 차례로 보임)`).find((o) => l.includes(o));
+  if (!l.startsWith("확인하지 못한 부분: ") || !item) return [l];
+  const rest = l.replace(`, ${item}`, "").replace(`${item}, `, "");
+  return rest.includes(item) ? [] : [rest];
 }).join("\n");
 
 function Report({ run }: { run: AiRun }) {
-  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unordered = (run.missingParts ?? []).some((x) => x.startsWith(NO_ORDER)), missing = missingWith((run.missingParts ?? []).filter((x) => !x.startsWith(NO_ORDER)), all, found);
+  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unordered = (run.missingParts ?? []).find(isNoOrder), missing = missingWith((run.missingParts ?? []).filter((x) => !isNoOrder(x)), all, found);
   const name = (x: string) => renamed(x, all, (c) => faceOf(c.agentCd, c.name).name), m1 = found?.conflicts[0]?.styleNo, unit = useStyleCard(m1 && found!.conflicts.every((c) => c.styleNo === m1) ? m1 : undefined, undefined).unit;
   const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다
@@ -260,8 +264,8 @@ function Report({ run }: { run: AiRun }) {
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
-        {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
+        {unordered && <p className={form.notice} role="note">{unordered.startsWith(NO_ORDER[0]) ? TEXT.noSynthesis : TEXT.noOrder}</p>}
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(withoutSynthesis(answer.text, found?.synthesis ?? null)))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         <details>
