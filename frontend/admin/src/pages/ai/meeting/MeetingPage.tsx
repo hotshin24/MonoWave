@@ -7,7 +7,7 @@ import { MEETING_AGENTS } from "../../../config/aiCenter";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type FollowUp, type Handed, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { withoutSynthesis, refusedTurn, arrived, callsOf, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type FollowUp, type Handed, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -205,7 +205,8 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   // 이번 회차에 가격 요청을 다시 견주지 않았어도, 같은 상품의 요청을 앞에서 찾았으면 대안을 볼 수 있다
   const pair = !ok ? undefined : first?.discount ? first : prior && (!first || first.styleNo === prior.styleNo) ? { ...prior, stock: first?.stock ?? prior.stock } : undefined;
   const facts = useStyleFacts(first?.styleNo);
-  const reads = new Map((l ?? []).map((c) => [c.agentCd, readOf(c, found)])), labels = new Map((l ?? []).flatMap((c) => { const x = readLabel(c, readOf(c, found), done); return x ? [[c.agentCd, x] as const] : []; }));
+  const calls = (l ?? []).flatMap(callsOf);
+  const reads = new Map(calls.map(({ key, c }) => [key, readOf(c, found)])), labels = new Map(calls.flatMap(({ key, c }) => { const x = readLabel(c, readOf(c, found), done); return x ? [[key, x] as const] : []; }));
   useEffect(() => {
     // 답이 끝나면 질문이 아니라 결론을 화면 위로: 에이전트 다섯 줄 아래라 묻는 칸에 가렸다
     if (live && ok) (top.current?.querySelector("[data-result]") ?? top.current)?.scrollIntoView({ block: "start" });

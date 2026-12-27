@@ -7,7 +7,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, type AiRun } from "../../../lib/aiRun";
-import { productOf, childrenOf, isEnded, isQueued, isSkipped, isUnstarted, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
+import { productOf, callsOf, childrenOf, isEnded, isQueued, isSkipped, isUnstarted, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
@@ -38,7 +38,7 @@ export type Clock = { lanes: Lane[]; elapsed: number; ops: Reading<RunTree> | un
  * 다시 묻는 사이에는 도는 막대만 지난 시간만큼 이어 그린다.
  */
 export function useClock(run: AiRun | undefined, runNo: string | undefined): Clock {
-  const { data: me } = useMe(), allowed = canOps(me), done = isDone(run), kids = childrenOf(run) ?? [];
+  const { data: me } = useMe(), allowed = canOps(me), done = isDone(run), kids = (childrenOf(run) ?? []).flatMap((c) => callsOf(c).map((x) => x.c));   // 부름마다 막대 하나
   const q = useQuery({
     queryKey: ["ops", "run", runNo], queryFn: () => fetchOpsRun(runNo!), enabled: allowed && !!runNo,
     refetchInterval: (s) => { const v = s.state.data?.value; if ((isApiError(s.state.error) && [401, 403, 404].includes(s.state.error.status)) || (v && [v.run, ...v.children].every((r) => r.endedAt))) return false;

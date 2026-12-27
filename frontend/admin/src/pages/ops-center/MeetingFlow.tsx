@@ -12,7 +12,7 @@ import panel from "../../components/ui/Panel.module.css";
 import styles from "./MeetingFlow.module.css";
 
 const face = (r: RunNode) => faceOf(r.agentCd, r.agentCd);
-const names = (l: RunNode[]) => l.map((r) => face(r).name).join(", ");
+const names = (l: RunNode[]) => [...new Set(l.map((r) => face(r).name))].join(", ");
 const again = (n: number) => n > 0 && `모델 재시도 ${num(n)}번`;
 
 /** 회의의 순서: 배정 → 에이전트의 차례 → 종합. 순서와 앞 결과의 흐름은 저장된 시각으로 정하고, 기록에 없는 것은 없다고 적는다 */

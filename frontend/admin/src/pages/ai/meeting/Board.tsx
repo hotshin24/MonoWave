@@ -4,7 +4,7 @@ import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { readAnswer } from "../../../lib/aiRun";
-import { checksRead, earlyDiscount, isQueued, isSkipped, isUnstarted, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
+import { callsOf, checksRead, earlyDiscount, isQueued, isSkipped, isUnstarted, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { clock as hour } from "../../../lib/opsCenter";
 import type { VoiceState } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
@@ -23,7 +23,7 @@ export type BoardProps = {
 
 type Line = { key: string; d: string; color: string; on: boolean; go: boolean };
 /** 총괄에서 줄로, 줄에서 종합으로 가는 선. 자리를 재서 그리므로 줄의 높이가 달라져도 붙어 있다 */
-function useLines(box: RefObject<HTMLDivElement | null>, state: (agentCd: string) => { sent: boolean; live: boolean; back: boolean; merging: boolean }) {
+function useLines(box: RefObject<HTMLDivElement | null>, state: (call: string) => { sent: boolean; live: boolean; back: boolean; merging: boolean }) {
   const [lines, setLines] = useState<Line[]>([]), [size, setSize] = useState(0);
   useLayoutEffect(() => {
     const o = new ResizeObserver(() => setSize((n) => n + 1));
@@ -35,10 +35,10 @@ function useLines(box: RefObject<HTMLDivElement | null>, state: (agentCd: string
     if (!e || !from || !to) return;
     const b = e.getBoundingClientRect(), f = from.getBoundingClientRect(), t = to.getBoundingClientRect(), wide = t.left > f.right + 100, next: Line[] = [];
     if (wide) e.querySelectorAll<HTMLElement>("[data-agent]").forEach((l) => {
-      const cd = l.dataset.agent!, r = l.getBoundingClientRect(), s = state(cd), color = faceOf(cd, "").color, y = Math.round(r.top + r.height / 2 - b.top), curve = (x1: number, y1: number, x2: number, y2: number) => { const m = (x1 + x2) / 2; return `M${Math.round(x1)} ${Math.round(y1)}C${Math.round(m)} ${Math.round(y1)} ${Math.round(m)} ${Math.round(y2)} ${Math.round(x2)} ${Math.round(y2)}`; };
+      const cd = l.dataset.agent!, call = l.dataset.call!, r = l.getBoundingClientRect(), s = state(call), color = faceOf(cd, "").color, y = Math.round(r.top + r.height / 2 - b.top), curve = (x1: number, y1: number, x2: number, y2: number) => { const m = (x1 + x2) / 2; return `M${Math.round(x1)} ${Math.round(y1)}C${Math.round(m)} ${Math.round(y1)} ${Math.round(m)} ${Math.round(y2)} ${Math.round(x2)} ${Math.round(y2)}`; };
       if (!s.sent) return;
-      next.push({ key: `${cd}>`, color, on: true, go: s.live, d: curve(f.right - b.left, f.top + f.height / 2 - b.top, r.left - b.left, y) });
-      next.push({ key: `${cd}<`, color, on: s.back, go: s.back && s.merging, d: curve(r.right - b.left, y, t.left - b.left, t.top + t.height / 2 - b.top) });
+      next.push({ key: `${call}>`, color, on: true, go: s.live, d: curve(f.right - b.left, f.top + f.height / 2 - b.top, r.left - b.left, y) });
+      next.push({ key: `${call}<`, color, on: s.back, go: s.back && s.merging, d: curve(r.right - b.left, y, t.left - b.left, t.top + t.height / 2 - b.top) });
     });
     setLines((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, [box, state, size]);
@@ -46,15 +46,15 @@ function useLines(box: RefObject<HTMLDivElement | null>, state: (agentCd: string
 }
 
 export function Board({ list, agents, clock, status, ended, labels, reads, question, basis, metrics, unit, check, done, merging, voice, spots, byServer, idle, children }: BoardProps) {
-  const box = useRef<HTMLDivElement>(null), by = new Map(list.map((c) => [c.agentCd, c]));
+  const box = useRef<HTMLDivElement>(null), by = new Map(list.map((c) => [c.agentCd, c])), calls = new Map(list.flatMap(callsOf).map((x) => [x.key, x.c]));
   const [once] = useState(() => new Set<string>());   // 이 화면이 도는 것을 본 에이전트만 도착할 때 움직인다
-  for (const c of list) if (c.status === "RUNNING" || c.status === "ACCEPTED") once.add(c.agentCd);
-  const lines = useLines(box, (cd) => { const c = by.get(cd), live = c?.status === "RUNNING" || c?.status === "ACCEPTED"; return { sent: !!c && !isSkipped(c), live: live && !isQueued(c), back: !!c && !live && usable(reads.get(cd) ?? null), merging }; });
+  for (const [key, c] of calls) if (c.status === "RUNNING" || c.status === "ACCEPTED") once.add(key);
+  const lines = useLines(box, (key) => { const c = calls.get(key), live = c?.status === "RUNNING" || c?.status === "ACCEPTED"; return { sent: !!c && !isSkipped(c), live: live && !isQueued(c), back: !!c && !live && usable(reads.get(key) ?? null), merging }; });
   const max = [15_000, 30_000, 60_000, 90_000, 120_000].find((x) => x >= Math.max(clock.elapsed, ...clock.lanes.flatMap((l) => l.parts.map((p) => p.to)))) ?? 150_000;
-  const pct = (n: number) => `${Math.min(100, (n / max) * 100)}%`, chief = clock.lanes.find((l) => l.agentCd === START), order = [...agents, ...list.map((c) => c.agentCd).filter((cd) => !agents.includes(cd))], sent = list.filter((c) => !isSkipped(c)).length;
+  const pct = (n: number) => `${Math.min(100, (n / max) * 100)}%`, chief = clock.lanes.find((l) => l.agentCd === START), order = [...agents, ...list.map((c) => c.agentCd).filter((cd) => !agents.includes(cd))], sent = [...calls.values()].filter((c) => !isSkipped(c)).length;   // 한 에이전트를 두 번 부르면 맡긴 업무는 2건
   // 모이는 움직임의 출발 자리: 끝나기 전 줄의 결과
   useLayoutEffect(() => {
-    if (!done) box.current?.querySelectorAll<HTMLElement>("[data-agent]").forEach((e) => spots.current.set(e.dataset.agent!, (e.querySelector("[data-num]") ?? e).getBoundingClientRect()));
+    if (!done) box.current?.querySelectorAll<HTMLElement>("[data-agent]").forEach((e) => e.dataset.call === e.dataset.agent && spots.current.set(e.dataset.agent!, (e.querySelector("[data-num]") ?? e).getBoundingClientRect()));
   });
   return (
     <div className={styles.board} ref={box} data-idle={idle || undefined}>
@@ -76,7 +76,10 @@ export function Board({ list, agents, clock, status, ended, labels, reads, quest
           {order.map((cd) => {
             const c = by.get(cd);
             if (!c) { const f = faceOf(cd, cd); return <li key={cd} className={`${styles.lane} ${styles.out}`} style={colors(f)} aria-labelledby={`agent-${cd}`} data-wait={!list.length || undefined}><div className={styles.id}><Icon name={f.icon} /><div><h3 id={`agent-${cd}`}>{f.name}</h3></div></div><p className={styles.outText}>{list.length ? TEXT.absent : f.target}</p></li>; }
-            return <AgentLane key={cd} c={c} parts={clock.lanes.find((l) => l.agentCd === cd)?.parts ?? []} pct={pct} label={labels.get(cd)} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} unit={unit} check={check} read={reads.get(cd) ?? null} done={done} arrive={once.has(cd)} byServer={!!byServer} />;
+            // 총괄이 한 번 더 부른 에이전트는 부름마다 한 줄. 막대, 시간, 근거, 답이 서로 섞이거나 덮이지 않는다
+            const mine = callsOf(c), bars = clock.lanes.filter((l) => l.agentCd === cd).sort((a, b) => a.parts[0].from - b.parts[0].from), read = (x: Child, b: Meeting["basis"][number]) => (x.answer.sources ?? []).some((s) => s.label === b.what);
+            const from = mine.length > 1 ? (mine.find((x) => metrics && Array.isArray(x.c.facts) && x.c.facts.some((f: { styleNo?: unknown } | null) => f?.styleNo === metrics.styleNo)) ?? mine.find((x) => x.key === cd)) : undefined;
+            return mine.map((x, i) => <AgentLane key={x.key} call={x.key} again={i > 0} c={x.c} parts={bars[i]?.parts ?? []} pct={pct} label={labels.get(x.key)} question={question} basis={basis.find((b) => b.agent === c.name && (mine.length === 1 || read(x.c, b)))} m={!from || from === x ? metrics : undefined} unit={unit} check={check} read={reads.get(x.key) ?? null} done={done} arrive={once.has(x.key)} byServer={!!byServer} />);
           })}
         </ul>
         <div className={styles.axis} aria-hidden="true">
@@ -93,9 +96,9 @@ export function Board({ list, agents, clock, status, ended, labels, reads, quest
 }
 
 /** 자료를 읽지 않은 에이전트의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
-function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, read, done, arrive, byServer }: { c: Child; parts: Clock["lanes"][number]["parts"]; pct: (n: number) => string; label?: string; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; arrive: boolean; byServer: boolean }) {
+function AgentLane({ call, again, c, parts, pct, label, question, basis: b, m, unit, check, read, done, arrive, byServer }: { /** 이 부름의 이름 (callsOf) */ call: string; /** 총괄이 한 번 더 부른 줄 */ again: boolean; c: Child; parts: Clock["lanes"][number]["parts"]; pct: (n: number) => string; label?: string; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; arrive: boolean; byServer: boolean }) {
   const [open, setOpen] = useState(false);
-  const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = usable(read), note = readNote(c, read, done), bad = c.status === "FAILED" || read === "FAILED";
+  const f = faceOf(c.agentCd, c.name), id = `agent-${call}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = usable(read), note = readNote(c, read, done), bad = c.status === "FAILED" || read === "FAILED";
   const answer = ok && wrote(c) && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
   // 서버가 검사의 결과를 따로 주면 그것만 쓴다. 답의 표는 도우미가 고른 줄이다
@@ -104,8 +107,8 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
   const num = !ok ? null : c.agentCd === "PRICE_REVIEW" && (m?.discount ?? early) ? [`${m?.discount ?? early}%`, TEXT.discount] : c.agentCd === "SALES_ANALYST" && m?.rank ? [`${m.rank.rank}위`, TEXT.rank(m.rank.period, m.rank.by)] : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? [`${m.stock.qty}${unit}`, TEXT.stockOf(optionOf(m.stock.what))] : null;
   return (
-    <li className={`${styles.lane} ${bad ? styles.bad : ""} ${isSkipped(c) ? styles.out : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
-      <div className={styles.id}><Icon name={f.icon} /><div><h3 id={id}>{f.name}</h3><p>{readLabel(c, read, done) ?? (isQueued(c) ? TEXT.queued : TEXT.status[c.status])}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p></div></div>
+    <li className={`${styles.lane} ${bad ? styles.bad : ""} ${isSkipped(c) ? styles.out : ""}`} style={colors(f)} data-agent={c.agentCd} data-call={call} aria-labelledby={again ? `${id} ${id}-again` : id}>
+      <div className={styles.id}><Icon name={f.icon} /><div><h3 id={id}>{f.name}</h3><p>{again && <><span id={`${id}-again`}>추가 확인</span> · </>}{readLabel(c, read, done) ?? (isQueued(c) ? TEXT.queued : TEXT.status[c.status])}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p></div></div>
       {isSkipped(c) ? <p className={styles.outText}>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p> : (
         <>
           <div className={styles.track} aria-hidden="true">
@@ -117,7 +120,7 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
                 : ok ? (found.length ? found.map((x, i) => <p key={x} className={i ? "" : styles.plain}>{x}</p>) : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></> : <p className={styles.plain} data-num>{finished}</p>)
                   : isUnstarted(c) ? <p className={styles.plain}>{TEXT.unstarted}</p> : c.status === "FAILED" && !read ? <p className={styles.plain}>{TEXT.failed}</p> : null}
           </div>
-          {(ok || answer) && !live ? <button type="button" className={styles.why} aria-expanded={open} aria-label={`${f.name} ${TEXT.detail}`} onClick={() => setOpen(!open)}>{TEXT.basisOpen}</button> : <span />}
+          {(ok || answer) && !live ? <button type="button" className={styles.why} aria-expanded={open} aria-label={`${f.name} ${again ? "추가 확인 " : ""}${TEXT.detail}`} onClick={() => setOpen(!open)}>{TEXT.basisOpen}</button> : <span />}
         </>
       )}
       {(note || c.failure || bad) && !isSkipped(c) && !live && (
