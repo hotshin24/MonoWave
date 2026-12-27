@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { Pagination } from "../../components/ui/Pagination";
 import { label, SETTLEMENT_FILE_STATUS, SETTLEMENT_FILE_TYPE } from "../../config/codes";
-import { isApiError } from "../../lib/api";
+import { adminDownload, isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, isAmount, num, shortDateTime, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { fetchFiles, fetchReconOptions, FILE_KEYS, uploadFile, type FileInfo } from "../../lib/settlementRecon";
+import { BANK_STATEMENT_TEMPLATE, fetchFiles, fetchReconOptions, FILE_KEYS, uploadFile, type FileInfo } from "../../lib/settlementRecon";
 import { useSafeAction } from "../../lib/useSafeAction";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { ReconTabs } from "./ReconTabs";
@@ -70,6 +70,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
   const options = useQuery({ queryKey: ["settlementReconOptions"], queryFn: fetchReconOptions, staleTime: 60_000 });
   const [v, setV] = useState({ type: "", vendor: "", start: "", end: "", supply: "", vat: "", invoice: "", issued: "" });
   const [file, setFile] = useState<File | null>(null);
+  const template = useMutation({ mutationFn: () => adminDownload(BANK_STATEMENT_TEMPLATE) });
   const put = (k: keyof typeof v) => (x: string) => setV((p) => ({ ...p, [k]: x }));
   const bank = v.type === "BANK_STATEMENT", bill = BILL.includes(v.type);
   const m = useSafeAction(["settlementFiles", "settlementDifferences"], (i: FileInfo) => uploadFile(i, file!), (r: { lineCnt: number }) => onDone(`파일을 받았습니다. ${num(r.lineCnt)}줄입니다.`));
@@ -78,7 +79,8 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
   const invoiceOk = !bill || ((v.supply === "") === (v.vat === "") && (v.invoice === "") === (v.issued === "") && (v.invoice === "" || v.supply !== "") && [v.supply, v.vat].every((x) => x === "" || isAmount(x)));
   const supported = options.data?.uploadFileTypeCds ?? [];
   const vendorOk = options.data?.vendors.some((x) => String(x.externalVendorId) === v.vendor && x.fileTypeCds.includes(v.type));
-  const ok = supported.includes(v.type) && (bank || !!vendorOk) && !!v.start && !!v.end && v.start <= v.end && !!file && invoiceOk;
+  const fileOk = !!file && /\.xlsx$/i.test(file.name);
+  const ok = supported.includes(v.type) && (bank || !!vendorOk) && !!v.start && !!v.end && v.start <= v.end && fileOk && invoiceOk;
   const text = (k: keyof typeof v, name: string, type = "text") => <label className={form.field}><span>{name}</span><input className={form.control} type={type} value={v[k]} onChange={(e) => put(k)(e.target.value)} /></label>;
   return (
     <FormDialog id="settlement-file" title="파일 올리기" okText="올리기" wide ok={ok} busy={m.isPending} error={m.error} onClose={onClose}
@@ -92,7 +94,12 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
       {text("end", "기간 끝", "date")}
       {bill && <>{text("supply", "청구 공급가액 (선택)")}{text("vat", "청구 부가세 (선택)")}{text("invoice", "세금계산서 승인번호 (선택)")}{text("issued", "세금계산서 작성 일자 (선택)", "date")}</>}
       {!invoiceOk && <p className={form.small}>공급가액과 부가세, 승인번호와 작성 일자는 짝으로 적습니다. 승인번호를 적으면 금액도 적어야 합니다.</p>}
-      <label className={form.field}><span>파일 (.xlsx 또는 .csv)</span><input type="file" className={form.control} accept=".xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      {bank && <>
+        <button type="button" className={form.textLink} disabled={template.isPending || m.isPending} onClick={() => template.mutate()}>{template.isPending ? "받는 중…" : "양식 받기"}</button>
+        {template.error && <p className={form.alert} role="alert">{errorText(template.error)}</p>}
+      </>}
+      <label className={form.field}><span>파일 (.xlsx)</span><input type="file" className={form.control} accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      {file && !fileOk && <p className={form.alert} role="alert">.xlsx 파일만 올릴 수 있습니다.</p>}
       {bank && <p className={form.small}>상대 계좌번호는 가린 값만 저장합니다.</p>}
       <p className={form.small}>틀린 줄이 하나라도 있으면 파일을 받지 않습니다.</p>
     </FormDialog>

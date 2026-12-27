@@ -29,6 +29,7 @@ export const RUN_KEYS = ["kind", "status", "from", "to", "page", "size"] as cons
 export const BANK_KEYS = ["direction", "match", "from", "to", "unidentified", "page", "size"] as const;
 
 const A = "/api/admin";
+export const BANK_STATEMENT_TEMPLATE = `${A}/settlement-bank/transactions/template`;
 const post = (path: string, body: unknown): Promise<unknown> => adminCall(path, { method: "POST", body: JSON.stringify(body) });
 
 export const fetchReconOptions = (): Promise<ReconOptions> => adminCall(`${A}/settlement-files/options`);

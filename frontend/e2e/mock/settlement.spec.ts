@@ -218,15 +218,31 @@ test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않�
   const d = page.getByRole("dialog", { name: "파일 올리기" }), go = d.getByRole("button", { name: "올리기", exact: true });
   const pick = async (name: string, option: string) => { await d.getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option }).click(); };
   await pick("종류", "은행 거래 내역");
+  await expect(d.getByLabel("파일 (.xlsx)")).toHaveAttribute("accept", ".xlsx");
+  await page.route("**/api/admin/settlement-bank/transactions/template", r => r.fulfill({
+    status: 200, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    headers: { "Content-Disposition": 'attachment; filename="bank-statement-template.xlsx"' },
+    body: Buffer.from("모의 다운로드 응답: 실제 엑셀 해석 시험은 아님"),
+  }));
+  const downloading = page.waitForEvent("download");
+  await d.getByRole("button", { name: "양식 받기", exact: true }).click();
+  expect((await downloading).suggestedFilename()).toBe("bank-statement-template.xlsx");
+  await page.route("**/api/admin/settlement-bank/transactions/template", r => json(r, { code: "ADMIN_PERMISSION_DENIED", detail: "양식을 받을 권한이 없습니다." }, 403));
+  await d.getByRole("button", { name: "양식 받기", exact: true }).click();
+  await expect(d.getByRole("alert").filter({ hasText: "양식을 받을 권한이 없습니다." })).toBeVisible();
   await expect(d.getByRole("combobox", { name: "보낸 곳" })).toHaveCount(0);
   await expect(d).toContainText("상대 계좌번호는 가린 값만 저장합니다.");
   await pick("종류", "택배 청구서");
+  await expect(d.getByRole("button", { name: "양식 받기", exact: true })).toHaveCount(0);
   await d.getByRole("combobox", { name: "보낸 곳" }).click();
   await expect(page.getByRole("option", { name: "시연 PG" })).toHaveCount(0);
   await page.getByRole("option", { name: "시연 택배" }).click();
   await d.getByLabel("기간 시작").fill("2026-11-01");
   await d.getByLabel("기간 끝").fill("2026-11-30");
-  await d.getByLabel("파일 (.xlsx 또는 .csv)").setInputFiles({ name: "nov.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") });
+  await d.getByLabel("파일 (.xlsx)").setInputFiles({ name: "nov.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") });
+  await expect(d.getByRole("alert").filter({ hasText: ".xlsx 파일만" })).toBeVisible();
+  await expect(go).toBeDisabled();
+  await d.getByLabel("파일 (.xlsx)").setInputFiles({ name: "nov.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("모의 업로드 응답용 자료") });
   await d.getByLabel("세금계산서 승인번호 (선택)").fill("DEMO-1");
   await expect(go).toBeDisabled();
   await d.getByLabel("세금계산서 작성 일자 (선택)").fill("2026-11-30");
