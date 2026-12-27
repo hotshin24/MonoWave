@@ -189,6 +189,26 @@ class OutfitSentDbTest {
     }
 
     @Test
+    @DisplayName("건강, 임신, 장애, 체형을 적은 질문은 거절한다: 업체로 0건, 저장 0. 앞서 저장된 그런 글도 이어 물을 때 실려 나가지 않는다")
+    void healthStaysHere() {
+        for (String q : List.of("임신 7개월인데 하객으로 입을 여자 코디 골라 줘", "임산부용 원피스로 하객 코디 해 줘", "휠체어를 타는데 앉아서 편한 남자 코디 골라 줘", "아토피가 있어요. 남자 하객 코디 200만 원 이하로", "무지외반이라 발이 아파요. 신발까지 골라 줘", "배가 많이 나온 남자 하객 코디 골라 줘",
+                "I'm pregnant, a women's outfit for a wedding please", "I use a wheelchair. Build a men's outfit", "I have eczema, a men's outfit under 2,000,000 won")) {
+            Throwable t = catchThrowable(() -> as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-sent-" + System.nanoTime(), new Start(AGENT, null, q, new Context("STYLIST", null)))));
+            assertThat(t).as(q).isInstanceOf(BusinessException.class);
+            assertThat(((BusinessException) t).code()).as(q).isEqualTo(com.shop.common.web.ErrorCode.AI_MEASUREMENT_NOT_SENT);
+        }
+        assertThat(vendor.bodies).as("업체로 나간 글").isEmpty();
+        for (String t : List.of("SYS_AI_RUN", "SYS_AI_CONVERSATION", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL")) assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + t, Integer.class)).as(t).isZero();
+
+        // 이 검사가 없던 때에 저장된 글
+        Map<String, Object> r = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC=? WHERE RUN_NO=?", cipher.encrypt(new AiAsked("임신 7개월인데 하객 코디 골라 줘", null, null).write()), r.get("runNo"));
+        vendor.bodies.clear();
+        ask(SalesChannel.PC, (String) r.get("conversationNo"), "신발만 바꿔 줘", vendor.tools("outfit_sets", Map.of("keep", "TOP,BOTTOM")), vendor.text(PICK));
+        assertThat(sent()).isNotEmpty().doesNotContain("임신");
+    }
+
+    @Test
     @DisplayName("답한 뒤 숨긴 상품은 이어 물을 때 품번도 이름도 다시 나가지 않는다")
     void hiddenAfterwards() {
         Map<String, Object> r = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
