@@ -170,12 +170,17 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
         public ProductFacts noticed(String notice, String decide) { return new ProductFacts(styleNo, styleNm, unit, discounts, ranks, stock, (notice + (conclusion == null ? "" : " " + conclusion.replace(decide, ""))).strip()); }
     }
 
+    /** 무엇의 순위인가. 칸이 없는 옛 기록은 판매 금액이다 */
+    public static final String BY_SALES = "SALES_AMT", BY_QTY = "SOLD_QTY";
+
     /** 조회한 기간의 상품 판매 순위 앞의 다섯 줄. 도우미가 표에 고른 줄이 아니라 조회한 줄이다 */
-    public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows) {}
+    public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy) {}
 
     public record Ranked(long rank, String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String name, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt) {}
 
-    public record Rank(long rank, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt) {}
+    public record Rank(long rank, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, @JsonInclude(JsonInclude.Include.NON_NULL) String rankBy) {
+        public boolean byQty() { return BY_QTY.equals(rankBy); }
+    }
 
     /**
      * 모든 창고를 더한 주문 가능 재고.

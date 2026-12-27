@@ -598,7 +598,7 @@ class AiMeeting {
         AiRunLoop.Result kept = reading.rescue(d, r);
         boolean cut = kept != r;
         Failure why = r.failure();
-        r = kept;
+        r = colored(kept);
         AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r, focus, cut);
         List<MeetingConflicts.Seen> seen = new ArrayList<>();
         if (a != null) r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).forEach(o -> seen.add(MeetingConflicts.seen(d.name(), o)));   // 모델이 표에 고른 줄이 아니라 조회한 줄 모두 (HX-11)
@@ -824,7 +824,8 @@ class AiMeeting {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
         AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis());
-        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
+        String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다."
+                + (!Boolean.TRUE.equals(meeting.compared()) && parts.size() < 2 ? "" : " ")   // 도우미 하나의 답에는 견줄 것이 없다
                 + (!Boolean.TRUE.equals(meeting.compared()) ? parts.size() < 2 ? "" : missing.stream().allMatch(x -> x.equals(NOT_ORDERED) || x.equals(MeetingSynthesis.DROPPED)) ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 함께 살펴볼 상품을 찾지 못했습니다." : MeetingConflicts.told(meeting.conflicts()))
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths(), t.note()))).toList();
@@ -834,6 +835,28 @@ class AiMeeting {
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */
+    private static final Map<String, String> COLOR_OF = Map.of("size", "color", "sizeNm", "colorNm");
+
+    /** 표가 사이즈를 골랐는데 색을 빼면 그 앞에 넣는다. 상품명에 다른 색이 든 상품이 있어 색이 없으면 다른 옷으로 읽힌다 (12-27 회의10). 읽을 수 없는 답은 그대로 두어 답 검사가 정하게 한다 */
+    static AiRunLoop.Result colored(AiRunLoop.Result r) {
+        if (r.end() != End.SUCCEEDED || r.answer() == null) return r;
+        try {
+            JsonNode a = AiRunStore.JSON.readTree(r.answer().strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+            boolean changed = false;
+            for (JsonNode t : a.path("tables")) {
+                com.shop.ai.tool.AiToolGate.Outcome o = r.evidence().get(t.path("ref").asString(""));
+                List<String> columns = t.path("columns").valueStream().map(c -> c.asString("")).toList();
+                for (Map.Entry<String, String> e : COLOR_OF.entrySet()) if (o != null && columns.contains(e.getKey()) && !columns.contains(e.getValue()) && o.rows().stream().anyMatch(x -> x.get(e.getValue()) != null)) {
+                    ((tools.jackson.databind.node.ArrayNode) t.path("columns")).insert(columns.indexOf(e.getKey()), e.getValue());
+                    changed = true;
+                }
+            }
+            return changed ? new AiRunLoop.Result(r.end(), r.failure(), AiRunStore.JSON.writeValueAsString(a), r.evidence(), r.missed()) : r;
+        } catch (tools.jackson.core.JacksonException e) {
+            return r;
+        }
+    }
+
     /** 도우미가 조회한 것을 옆에서 함께 적어 둔다: 실패로 끝난 실행의 결과에는 조회한 자료가 없다 */
     static final class Reading implements AiRunLoop.Recorder {
         /** 글만 못 쓴 것. 권한이 거두어졌거나 멈춘 실행은 살리지 않는다 */
