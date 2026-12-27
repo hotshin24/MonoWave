@@ -265,9 +265,9 @@ class AiRunDbTest {
     @Test
     @DisplayName("관리자가 이어 물으면 앞 조회의 조건이 함께 간다. 조건 없이 조회했거나 조회하지 않았으면 붙이지 않는다")
     void earlierCondition() {
-        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of()), new ToolCall("c2", "supply_deadlines", Map.of("reason", "REQUEST_HELD", "limit", 3))).thenText(OPS, "{\"text\":\"\"}");
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of()), new ToolCall("c2", "supply_deadlines", Map.of("reason", "REQUEST_HELD", "limit", 3))).thenText(OPS, "{\"text\":\"네\"}");
         AiRunService.Accepted a = ask(root, "key-cond-1", "보류된 주문의 기한은?");
-        done(root, no(a));
+        assertThat(done(root, no(a)).get("status")).isEqualTo("SUCCEEDED");   // 실패한 실행은 이어 묻는 글에 들지 않는다
         model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, "{\"text\":\"네\"}");
         AiRunService.Accepted b = ask(root, "key-cond-2", "멈춘 출고는?", (String) a.run().get("conversationNo"));
         done(root, no(b));
