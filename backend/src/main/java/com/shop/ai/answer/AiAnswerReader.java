@@ -501,7 +501,10 @@ public class AiAnswerReader {
      * 글을 쓰지 않는 도우미의 답. 정해 둔 모양이 아니면 null이고 그 실행은 형식 오류로 끝난다: 글이 든 칸이 하나라도 있으면 모양이 다른 것이다.
      * 모르는 항목, 이번 실행에서 읽지 않은 자료, 그 자료에 없는 품번은 버린다. 화면의 글은 모두 {@link AiPhrases}가 쓴 것이다.
      */
-    public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
+    public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) { return readPicks(raw, null, evidence, rules, phrases); }
+
+    /** @param question 이번에 물은 글. 서버가 질문만 보고 먼저 말할 것이 있는지 본다 */
+    public static AiAnswer readPicks(String raw, String question, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
         JsonNode a;
         try {
             a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
@@ -566,6 +569,8 @@ public class AiAnswerReader {
         }
         List<Source> sources = new ArrayList<>();
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
+        List<String> first = question == null ? List.of() : phrases.onQuestion(question);
+        said.addAll(0, first);
         if (said.isEmpty()) said.add(AiPhrases.CANNOT);
         said.remove(AiPhrases.HUMAN);
         said.add(AiPhrases.HUMAN);

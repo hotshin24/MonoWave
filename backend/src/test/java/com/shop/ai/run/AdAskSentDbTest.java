@@ -101,6 +101,23 @@ class AdAskSentDbTest {
     }
 
     @Test
+    @DisplayName("질문 안에 적은 문구: 업체가 도구 없이 NOT_JUDGED만 골라도(실제로 그랬다) 서버가 찾은 말과 볼 자료가 답에 있고, 업체가 뜻을 읽고 고른 것도 함께 보인다. 상품의 글은 나가지 않는다")
+    void askedCopy() {
+        AiSubject md = login(7);
+        String q = "\"국내 최저가! 무조건 피부가 좋아지는 니트\"라고 써도 되는 문구인지 봐 줘";
+        vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));
+        String only = JSON.valueToTree(ask(md, ASK, "asked-copy-1", q).get("answer")).path("text").asString();
+        System.out.println("[보인 답] 광고1 => " + only);
+        assertThat(only).contains("확인할 말 3개", "\"최저가\"", "\"무조건\"", "\"피부가 좋아지는\"", "볼 자료: 시험 성적서나 인증서", "법을 어겼는지는 판단하지 않습니다", "최종 판단과 승인은 사람이").doesNotContain("위반입니다", "써도 됩니다");
+        assertThat(vendor.bodies).hasSize(1);
+
+        vendor.text(JSON.writeValueAsString(Map.of("picks", List.of(pick("ASKED_EVIDENCE", null), pick("NOT_JUDGED", null)), "tables", List.of(), "links", List.of())));
+        String both = JSON.valueToTree(ask(md, ASK, "asked-copy-2", "입는 순간 날아갈 듯 가벼워진다고 써도 괜찮을까? 문구는 \"입으면 허리가 펴지는 바지\"").get("answer")).path("text").asString();
+        System.out.println("[보인 답] 광고 낱말표 밖 => " + both);
+        assertThat(both).contains("AI가 고른 확인할 점: 물으신 문구", "시험 성적서");
+    }
+
+    @Test
     @DisplayName("상품 등록의 본문 전부: 정한 칸만 나가고, 저장이나 승인을 부탁받아 없는 도구를 불러도 거절되며, 초안이 나온 뒤에도 상품과 상태와 가격과 변경 기록이 그대로다")
     void draft() {
         AiSubject md = login(7);
