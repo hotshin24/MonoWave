@@ -60,6 +60,7 @@ public interface AdminDashboardMapper {
     Map<String, Object> buyers(@Param("prevFrom") LocalDateTime prevFrom, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     // 7. 재고·물류 (warehouseIds NULL = 전체)
+    long countCheckingExceptions(@Param("warehouseIds") List<Long> warehouseIds);
     List<Map<String, Object>> stockByWarehouse(@Param("warehouseIds") List<Long> warehouseIds);
     List<Map<String, Object>> logisticsTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("warehouseIds") List<Long> warehouseIds);
     /** by = CATEGORY(대분류) 또는 BRAND */

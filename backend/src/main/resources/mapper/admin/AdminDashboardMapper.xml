@@ -438,6 +438,25 @@
 
     <!-- ============================================================ 7. 재고·물류 (담당 창고) -->
 
+    <!-- 건수 카드: 상세 500행·예외별 원장/대사 조회 대신 상태와 담당 창고만 센다. -->
+    <select id="countCheckingExceptions" resultType="long">
+        SELECT COUNT(*) FROM INV_STOCK_EXCEPTION e
+        <if test="warehouseIds != null and !warehouseIds.isEmpty()">
+          LEFT JOIN INV_STOCK s ON s.STOCK_ID = e.STOCK_ID
+          LEFT JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = e.INBOUND_PLAN_ID
+          LEFT JOIN INV_STOCK ps ON ps.STOCK_ID = p.STOCK_ID
+        </if>
+         WHERE e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+        <if test="warehouseIds != null">
+          <choose>
+            <when test="warehouseIds.isEmpty()">AND 1 = 0</when>
+            <otherwise>AND COALESCE(s.WAREHOUSE_ID, ps.WAREHOUSE_ID) IN
+              <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </otherwise>
+          </choose>
+        </if>
+    </select>
+
     <select id="stockByWarehouse" resultType="java.util.LinkedHashMap">
         SELECT w.WAREHOUSE_ID AS warehouseId, w.WAREHOUSE_CD AS warehouseCd, w.WAREHOUSE_NM AS warehouseNm,
                SUM(st.NORMAL_QTY) AS normal, SUM(st.AVAILABLE_QTY) AS available, SUM(st.RESERVED_QTY) AS reserved,

@@ -616,7 +616,7 @@ public class AdminDashboardService {
                     "byBrand", none ? List.of() : mapper.stockShare("BRAND", ws).stream().map(AdminDashboardService::nums).toList()));
             out.put("shortage", none ? List.of() : mapper.shortage(ws).stream().map(AdminDashboardService::nums).toList());
             out.put("shortageCnt", none ? 0L : mapper.countShortage(ws));
-            todo.put("EXCEPTION_CHECKING", none ? 0L : (long) stockExceptions.list(null, "CHECKING", ws, null, null).size());
+            todo.put("EXCEPTION_CHECKING", none ? 0L : mapper.countCheckingExceptions(ws));
             todo.put("TRANSFER_OVERDUE", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, true, false), 1, 1, raw).totalCnt());
             todo.put("TRANSFER_PLANNED", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch("PLANNED", null, null, null, null, null, null, false, false), 1, 1, raw).totalCnt());
             todo.put("TRANSFER_LOSS_PENDING", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, false, true), 1, 1, raw).totalCnt());
