@@ -309,17 +309,27 @@ public class AiRunLoop {
                 List<AiRunExecutor.Branch<Outcome>> done = new ArrayList<>();
                 for (int i = 0; i < work.size(); i += TOOLS_AT_ONCE)
                     done.addAll(executor.fork(work.subList(i, Math.min(i + TOOLS_AT_ONCE, work.size())), Duration.ofNanos(Math.max(1_000_000, end - System.nanoTime()))));
-                List<ToolResult> results = new ArrayList<>();
+                List<Outcome> outcomes = new ArrayList<>();
+                for (int i = 0; i < done.size(); i++) outcomes.add(done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, reply.calls().get(i).name()), AiToolGate.Denial.INTERRUPTED));
+                int[] keep = outcomes.stream().mapToInt(o -> o.rows() == null ? 0 : o.rows().size()).toArray();
+                List<ToolResult> results = resultsOf(reply, outcomes, keep, firstToolSeq, agent, alias);
+                // 줄이 많아 다음 요청이 몫을 넘으면 오류로 끝내지 않고, 줄이 가장 많은 조회의 뒤쪽을 덜 보낸다. 잘렸다고 알리고 건수와 합계는 그대로다. 화면의 표는 서버가 조회한 전체로 만든다 (12-28 시험대 찾8)
+                for (int big; (big = widest(keep)) >= 0; ) {
+                    List<Message> next = new ArrayList<>(messages);
+                    next.add(Message.model(reply));
+                    next.add(Message.tools(results));
+                    if (inputUpper(agent, next, specs, known) <= allowance.inputRoom()) break;
+                    keep[big] /= 2;
+                    results = resultsOf(reply, outcomes, keep, firstToolSeq, agent, alias);
+                }
                 boolean revoked = false;
-                for (int i = 0; i < done.size(); i++) {
+                for (int i = 0; i < outcomes.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
-                    Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
-                    String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())))));   // 관리자가 적은 글(요청 제목 등)에 든 번호
-                    recorder.toolEnded(firstToolSeq + i, o, sent.length());
+                    Outcome o = outcomes.get(i);
+                    recorder.toolEnded(firstToolSeq + i, o, results.get(i).json().length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     asks.add(new Asked(o.tool(), c.args() == null ? Map.of() : c.args(), o.denial(), o.ok() ? com.shop.ai.tool.AiSeen.gap(o) : null));
                     revoked |= o.denial() != null && o.denial().fatal;
-                    results.add(new ToolResult(c.id(), !o.ok(), sent));
                 }
                 if (revoked) return Result.failed(Failure.SUBJECT_REVOKED);
                 messages.add(Message.model(reply));
@@ -340,6 +350,23 @@ public class AiRunLoop {
             log.error("AI 실행 내부 오류 {} {} {}", agent.code(), e.getClass().getName(), at);
             return Result.failed(Failure.INTERNAL);
         }
+    }
+
+    /** 줄을 더 줄일 수 있는 조회 가운데 줄이 가장 많은 것. 없으면 -1 */
+    private static int widest(int[] keep) {
+        int at = -1;
+        for (int i = 0; i < keep.length; i++) if (keep[i] > 1 && (at < 0 || keep[i] > keep[at])) at = i;
+        return at;
+    }
+
+    private static List<ToolResult> resultsOf(Reply reply, List<Outcome> outcomes, int[] keep, int firstToolSeq, Agent agent, AiNumberAlias alias) {
+        List<ToolResult> out = new ArrayList<>();
+        for (int i = 0; i < outcomes.size(); i++) {
+            Outcome o = outcomes.get(i);
+            // 관리자가 적은 글(요청 제목 등)에 든 번호도 가린다
+            out.add(new ToolResult(reply.calls().get(i).id(), !o.ok(), alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units(), keep[i])))))));
+        }
+        return out;
     }
 
     private record Asked(String tool, Map<String, Object> args, AiToolGate.Denial denial, String gap) {}
@@ -410,7 +437,7 @@ public class AiRunLoop {
         return d.abs().compareTo(java.math.BigDecimal.valueOf(1000)) < 0 ? n : String.format("%,d", d.toBigInteger()) + (d.stripTrailingZeros().scale() > 0 ? "." + d.stripTrailingZeros().toPlainString().split("[.]")[1] : "");
     }
 
-    private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels) {
+    private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels, int keep) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
             // 마지막 답은 ref와 줄 번호 i로 자료를 가리킨다. 값은 서버가 채운다 (구현 명세 2장)
@@ -423,10 +450,10 @@ public class AiRunLoop {
             units(o.rows(), labels, units);
             m.put("units", units);
             m.put("totalCnt", o.totalCnt());
-            m.put("truncated", o.truncated());
+            m.put("truncated", o.truncated() || keep < o.rows().size());
             if (!o.summary().isEmpty()) m.put("summary", readable(o.summary(), labels));
             List<Map<String, Object>> rows = new ArrayList<>();
-            for (Map<String, Object> r : o.rows()) {
+            for (Map<String, Object> r : o.rows().subList(0, keep)) {
                 Map<String, Object> x = new LinkedHashMap<>();
                 x.put("i", rows.size());
                 ((Map<?, ?>) readable(r, labels)).forEach((k, v) -> x.put(k.toString(), v));

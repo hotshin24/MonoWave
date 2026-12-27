@@ -225,6 +225,21 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("조회한 줄이 너무 많아 다음 요청이 몫을 넘으면 오류로 끝내지 않고 뒤쪽 줄을 덜 보낸다. 잘렸다고 알리고, 서버의 근거는 전체 그대로다")
+    void tooManyRowsAreTrimmed() {
+        allow(List.of(1L));
+        List<Map<String, Object>> many = java.util.stream.IntStream.range(0, 40).mapToObj(i -> Map.<String, Object>of("SKU_NO", "S" + i + "-" + "x".repeat(400), "QTY", i)).toList();
+        AiTool wide = new AiTool("wide", "재고", List.of(), "INV_STOCK", Scope.WAREHOUSE, true, Set.of("SKU_NO", "QTY"), 50, c -> new Rows(many, 40));
+        used = new AiRunAllowance(new Caps(5, 5, 9_000, 8_000, 9_000, 500, BigDecimal.ONE, PRICES));
+        model.thenTools(A, call("c1", "wide", Map.of())).thenText(A, "{\"text\":\"40개\"}");
+        Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(wide), timing(0, 5000), com.shop.ai.model.AiModelClient.Options.DEFAULT, FORM, Map.of()), used, ME, "재고 보여줘", () -> false, recorder));
+        assertThat(r.end()).isEqualTo(End.SUCCEEDED);
+        assertThat(r.evidence().get("r2").rows()).hasSize(40);
+        String sent = model.everyRequest().getLast().messages().getLast().toString();
+        assertThat(sent).contains("\"truncated\":true", "\"totalCnt\":40", "S0-").doesNotContain("S39-");
+    }
+
+    @Test
     @DisplayName("다시 물어도 부르지 않았는데 도구 없이 답할 수 없는 말이면 서버가 한 번 찾고, 모델이 찾은 것이 아니라고 남긴다")
     void serverLooksLast() {
         allow(List.of(1L));
