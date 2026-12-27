@@ -173,6 +173,9 @@ class MeetingSynthesisTest {
         assertThat(fixed("Denim Indigo W30은 품절입니다.", stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Black", "W32", P, 0)))).contains("이천 출고 센터 8개");
         Outcome plain = stock("selling_short", 0, left("Indigo", "W30", null, 11), left("Black", "W32", null, 0));
         for (String t : List.of("Denim Black W32는 품절이고 Indigo W30은 넉넉합니다.", "Denim은 결품 신고가 없습니다.")) assertThat(fixed(t, plain)).as(t).isEqualTo("둠");
+        assertThat(fixed("Denim Indigo W30은 11개가 팔렸고 지금은 품절입니다.", plain)).as("팔린 수가 남은 수와 같아도 재고를 바르게 적은 것이 아니다").contains("11개 남아 있습니다");
+        Outcome one = new Outcome("stock_search", null, Map.of(), null, new com.shop.ai.tool.AiTool.Warehouses(false, List.of(1L)), null, AT, List.of(left("Indigo", "W30", I, 8), left("Black", "W32", I, 0)), Map.of(), Map.of(), 2, false);
+        assertThat(fixed("Denim Indigo W30은 품절입니다.", one)).as("담당 창고만 읽었으면 다른 창고도 0이라고 하지 않는다").contains("이천 출고 센터 8개").doesNotContain("0인 옵션");
         assertThat(fixed("Denim Indigo W30은 잘 팔리지만 재고가 없습니다.", plain)).contains("11개 남아 있습니다");
     }
 

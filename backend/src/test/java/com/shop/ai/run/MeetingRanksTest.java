@@ -146,6 +146,18 @@ class MeetingRanksTest {
         assertThat(MeetingRanks.kept("11월 판매 금액 1위는 " + G + "입니다.", List.of(before))).isEmpty();
     }
 
+    @Test
+    @DisplayName("차례와 달: 각각은 하나씩, 두 달은 달마다 맞춰 본다 ")
+    void eachOne() {
+        assertThat(MeetingRanks.kept("11월 판매 금액 1위와 2위는 각각 MW26SSJK105와 MW26SSJK118입니다.", READ)).isEmpty();
+        assertThat(MeetingRanks.kept("11월 판매 금액 1위와 2위는 각각 MW26SSJK118과 MW26SSJK105입니다.", READ)).isNotEmpty();
+        List<Outcome> two = List.of(NOV, OCT);
+        assertThat(MeetingRanks.kept("10월에는 MW26SSJK118이 판매 금액 1위였고 11월에는 MW26SSSB101이 판매 금액 1위입니다.", two)).isEmpty();
+        assertThat(MeetingRanks.kept("10월에는 MW26SSSB101이 판매 금액 1위였고 11월에는 MW26SSJK118이 판매 금액 1위입니다.", two)).isNotEmpty();
+        assertThat(MeetingRanks.kept("두 달 모두 판매 금액 1위는 MW26SSSB101입니다.", two)).isEmpty();
+        assertThat(MeetingRanks.kept("10월과 11월 모두 순매출이 늘었습니다.", List.of(NOV))).as("순위를 말하지 않았다").isNotEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"MW26SSSB101 재고를 최소 30개로 채우세요.", "가장 많이 팔린 MW26SSBT101의 재고 부족이 가장 급합니다.", "11월 판매 금액 4위 MW26SSSB101의 재고를 최우선으로 확인하세요."})
     @DisplayName("순위가 아닌 말은 둔다")

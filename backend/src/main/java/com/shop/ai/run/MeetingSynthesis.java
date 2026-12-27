@@ -130,7 +130,7 @@ final class MeetingSynthesis {
     private record Left(String styleNo, String color, String size, Long total, Map<String, Long> places, boolean whole) {
         boolean some() { return total != null ? total > 0 : places.values().stream().anyMatch(n -> n > 0); }
 
-        boolean none() { return total != null ? total == 0 : whole && !places.isEmpty() && places.values().stream().allMatch(n -> n == 0); }
+        boolean none() { return total != null ? whole && total == 0 : whole && !places.isEmpty() && places.values().stream().allMatch(n -> n == 0); }
 
         String name() { return color + " / " + size; }
     }
@@ -141,19 +141,20 @@ final class MeetingSynthesis {
         // 서버가 읽은 값을 다시 적은 표는 먼저 놓는다: 도구가 직접 읽은 줄이 있으면 그것이 이긴다
         List<Outcome> l = evidence.stream().sorted(java.util.Comparator.comparing((Outcome o) -> !o.tool().equals("meeting_facts")).thenComparing(Outcome::asOf, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))).toList();
         for (Outcome o : l) {
-            boolean whole = !o.truncated() && (o.args() == null || !"Y".equals(o.args().get("soldOut")));
+            // 담당 창고만 읽었으면 다른 창고에 남았는지 모른다
+            boolean mine = o.warehouses() == null || o.warehouses().all(), whole = mine && !o.truncated() && (o.args() == null || !"Y".equals(o.args().get("soldOut")));
             Map<List<String>, Map<String, Long>> places = new LinkedHashMap<>();
             for (Map<String, Object> r : o.rows()) {
                 if (!(r.get("orderableQty") instanceof Number n) || r.get("size") == null || r.get("color") == null) continue;
                 List<String> k = List.of(Objects.toString(r.get("styleNo"), ""), r.get("color").toString(), r.get("size").toString());
                 if (r.get("warehouse") != null) places.computeIfAbsent(k, x -> new LinkedHashMap<>()).put(r.get("warehouse").toString(), n.longValue());
-                else out.merge(k, new Left(k.get(0), k.get(1), k.get(2), n.longValue(), Map.of(), true), (a, b) -> new Left(b.styleNo(), b.color(), b.size(), b.total(), a.places(), a.whole()));
+                else out.merge(k, new Left(k.get(0), k.get(1), k.get(2), n.longValue(), Map.of(), mine), (a, b) -> new Left(b.styleNo(), b.color(), b.size(), b.total(), a.places(), mine));
             }
             places.forEach((k, p) -> out.merge(k, new Left(k.get(0), k.get(1), k.get(2), null, p, whole), (a, b) -> {
                 if (whole) return b;
                 Map<String, Long> m = new LinkedHashMap<>(a.places());
                 m.putAll(b.places());
-                return new Left(b.styleNo(), b.color(), b.size(), m.size() == a.places().size() && a.whole() ? null : a.total(), m, a.whole() && !a.places().isEmpty());
+                return new Left(b.styleNo(), b.color(), b.size(), m.size() == a.places().size() && a.whole() ? null : a.total(), m, a.whole() && (a.total() != null || !a.places().isEmpty()));
             }));
         }
         return List.copyOf(out.values());
@@ -229,7 +230,7 @@ final class MeetingSynthesis {
     /** 바로 뒤에 그 옵션의 수를 바르게 적었고 그 마디에서 없다고 하지 않았는가 */
     private static boolean tells(String after, Left x, Map<String, Long> here) {
         long qty = !here.isEmpty() ? here.values().stream().mapToLong(Long::longValue).sum() : x.total() != null ? x.total() : x.places().values().stream().mapToLong(Long::longValue).sum();
-        java.util.regex.Matcher m = Pattern.compile("^[^0-9]{0,8}" + qty + "(?![0-9,])").matcher(after.replace(",", ""));
+        java.util.regex.Matcher m = Pattern.compile("^[^0-9]{0,8}" + qty + "(?![0-9,])(?! ?(?:개|장|벌|켤레)?(?:가|이|를|을)? ?(?:팔|판매))").matcher(after.replace(",", ""));
         return m.find() && !says(after.replace(",", "").substring(m.end()).split("고 |지만 |으며 |며 ", 2)[0]);
     }
 

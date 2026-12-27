@@ -53,7 +53,7 @@ final class MeetingRanks {
     /** 확인한 말을 지우고도 남은 견주는 말. 상품이 있는 문장에 이것이 남으면 확인하지 못한 순위다 */
     private static final Pattern LEFT = Pattern.compile("(?:가장|제일)(?! ?(?:먼저|최근|급|시급|중요|우선|서둘))|최고|최다|최하|최저|최[대소](?! ?[0-9])|으뜸|선두|상위|하위|TOP|top|[0-9] ?등(?!급|록)|(?<![가-힣])[일이삼사오]위|번째|[0-9]위|" + HOLE + "[)가-힣 ]{0,3}보다|→|이어서?(?= )|베스트|이끌|견인|주도|잘 ?나[가갔]|효자|돋보|두드러|압도|독보|단연|순(?:입니다|으로|이며|이고|서)");
     private static final Map<Character, Integer> ORD = Map.of('첫', 1, '둘', 2, '두', 2, '셋', 3, '세', 3, '넷', 4, '네', 4, '다', 5);
-    private static final Pattern BOTH = Pattern.compile("모두|둘 ?다|두 ?달|연속|각각|매달|내내"), THAN = Pattern.compile("(?:[0-9]{4}년 ?)?[0-9]{1,2}월(?:에|의|에는)?(?: ?(?:판매|매출|판매량))? ?(?:보다|에 ?비해|대비)");
+    private static final Pattern MONTHLY = Pattern.compile("(?:두|세|네) ?달|매달|달마다|연속|내내"), PER_MONTH = Pattern.compile("(?<=[가-힣](?:고|며|만|데|나))[ ,]+(?=(?:[0-9]{4}년 ?)?[0-9]{1,2}월|지난 ?달|저번 ?달|이번 ?달|전달)"), THAN = Pattern.compile("(?:[0-9]{4}년 ?)?[0-9]{1,2}월(?:에|의|에는)?(?: ?(?:판매|매출|판매량))? ?(?:보다|에 ?비해|대비)");
     static final String UNKNOWN = "말하려던 순위는 조회한 자료로 확인하지 못했습니다.";
 
     /** 틀린 순위를 말한 첫 문장부터 뒤를 뺀 글. 뒤 문장은 앞 문장의 상품을 받아 말하기 쉬워 함께 뺀다 */
@@ -72,6 +72,16 @@ final class MeetingRanks {
             List<Board> now = period(t, all, today), asked = now == null && then == null ? period(question, all, today) : null;
             List<Board> mine = category(t, now != null ? now : then != null ? then : asked != null && !asked.isEmpty() ? asked : all);
             List<Mention> said = mentions(t, all);
+            // "10월에는 A가 1위였고 11월에는 B가 1위": 마디마다 그 달의 표로 본다
+            String[] parts = PER_MONTH.split(t);
+            if (parts.length > 1) {
+                Fixed bad = java.util.Arrays.stream(parts).map(x -> fix(x, question, evidence)).filter(x -> x.server() != null).findFirst().orElse(null);
+                if (bad != null) return new Fixed(String.join(" ", out), bad.server());
+                if (now != null) then = now;
+                if (!said.isEmpty()) last = said.getLast().nos();
+                out.add(t);
+                continue;
+            }
             Matcher b = BASIS.matcher(t);
             String own = null;
             while (b.find()) own = b.group(1) != null ? AiAnswer.BY_SALES : AiAnswer.BY_QTY;
@@ -82,11 +92,15 @@ final class MeetingRanks {
             if (day != null) return new Fixed(String.join(" ", out), day);
             if (STOCK_TOP.matcher(t).find()) return new Fixed(String.join(" ", out), "");
             String[] at = {basis};
-            // 두 달을 함께 말했으면 달마다 맞아야 한다
-            List<LocalDate> months = now == null || !BOTH.matcher(t).find() ? List.of() : now.stream().map(Board::from).distinct().toList();
-            boolean bad = now != null && BOTH.matcher(t).find() && MONTH.matcher(t).results().map(x -> x.group(2)).distinct().count() > months.size();
-            for (LocalDate m : months) if (!bad) bad = wrong(t, said, was, last, mine.stream().filter(x -> m.equals(x.from())).toList(), at);
-            if (bad || months.isEmpty() && wrong(t, said, was, last, mine, at)) return new Fixed(String.join(" ", out), table(t, at[0], mine));
+            // 달이 둘이면 달마다 맞아야 한다. 읽지 않은 달의 순위는 확인할 수 없다
+            List<Board> them = mine;
+            boolean each = now == null && MONTHLY.matcher(t).find();
+            if (each) them = category(t, all);
+            List<LocalDate> months = now == null && !each ? List.of() : them.stream().map(Board::from).distinct().toList();
+            boolean many = months.size() > 1 || now != null && MONTH.matcher(THAN.matcher(t).replaceAll(" ")).results().map(x -> x.group(2)).distinct().count() > 1, bad = false;
+            if (many && now != null && MONTH.matcher(THAN.matcher(t).replaceAll(" ")).results().map(x -> x.group(2)).distinct().count() > now.stream().map(Board::from).distinct().count()) bad = wrong(t, said, was, last, List.of(), at);
+            if (many) for (LocalDate m : months) if (!bad) bad = wrong(t, said, was, last, them.stream().filter(x -> Objects.equals(m, x.from())).toList(), at);
+            if (bad || !many && wrong(t, said, was, last, mine, at)) return new Fixed(String.join(" ", out), table(t, at[0], them));
             if (now != null) then = now;
             if (!said.isEmpty()) last = said.getLast().nos();
             out.add(t);
@@ -126,6 +140,9 @@ final class MeetingRanks {
                 int end = m.end();
                 List<Mention> after = said.stream().filter(x -> x.start() >= end).toList(), them = after.isEmpty() ? said : after;
                 List<Board> mine = of(boards, basis(q, m.start(), carried));
+                List<Long> each = p == MANY ? Pattern.compile("[0-9]+").matcher(m.group()).results().map(x -> Long.parseLong(x.group())).toList() : p == RANGE && b - a > 0 && b - a < 9 && q.matches(".*(?:각각|차례|순(?:입|으|이|서)).*") ? java.util.stream.LongStream.rangeClosed(a, b).boxed().toList() : List.of();
+                // 순위와 상품의 수가 같으면 차례대로 하나씩이다: "1위와 2위는 각각 A와 B"
+                if (each.size() == them.size() && mine.stream().noneMatch(k -> java.util.stream.IntStream.range(0, each.size()).allMatch(i -> k.has(them.get(i).nos(), each.get(i), each.get(i))))) return true;
                 if (them.isEmpty() || p == MANY && them.size() < 2 || !them.stream().allMatch(x -> mine.stream().anyMatch(k -> k.has(x.nos(), Math.min(a, b), Math.max(a, b))))) return true;
                 q = blank(q, m);
                 m = p.matcher(q);
