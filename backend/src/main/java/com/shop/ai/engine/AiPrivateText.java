@@ -50,11 +50,18 @@ public final class AiPrivateText {
         return EMAIL.matcher(plain).find() || SECRET.matcher(plain).find() || ADDRESS.matcher(plain).find();
     }
 
-    /** 모델에 보낼 글을 정규화해 검사한다. 개인정보가 없으면 원문을 유지한다. */
+    
+
+
+
     public static String hide(String text) {
         if (text == null) return null;
-        String plain = AiPhoneNumber.plain(text);
-        String source = in(plain) ? plain : text;
+        if (!in(AiPhoneNumber.plain(text))) return cover(text);
+        String byLine = java.util.Arrays.stream(text.split("\\R", -1)).map(l -> { String p = AiPhoneNumber.plain(l); return cover(in(p) ? p : l); }).collect(java.util.stream.Collectors.joining("\n"));
+        return in(AiPhoneNumber.plain(byLine)) ? cover(AiPhoneNumber.plain(text)) : byLine;
+    }
+
+    private static String cover(String source) {
         String s = SECRET.matcher(source).replaceAll(Matcher.quoteReplacement(SECRET_HIDDEN));
         s = EMAIL.matcher(s).replaceAll(Matcher.quoteReplacement(EMAIL_HIDDEN));
         return ADDRESS.matcher(s).replaceAll(Matcher.quoteReplacement(ADDRESS_HIDDEN));

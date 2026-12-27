@@ -27,6 +27,16 @@ class AiPrivateTextTest {
     }
 
     @Test
+    @DisplayName("여러 줄의 글에서는 개인정보가 든 줄만 바뀌고 줄바꿈은 남는다. 줄을 넘어 이어진 개인정보도 가린다")
+    void keepsLines() {
+        String text = "[단계: 모으기]\n1. 코트를 본다\n2. 받는 곳: 서울 강남구 테헤란로 152\n\n3. 메일 kim@example.com\n4. 그만둔다";
+        assertThat(AiPrivateText.hide(text).split("\n", -1)).containsExactly("[단계: 모으기]", "1. 코트를 본다", "2. 받는 곳: [주소]", "", "3. 메일 [이메일]", "4. 그만둔다");
+        assertThat(AiPrivateText.hide("코트\n니트\n바지 10,000원")).isEqualTo("코트\n니트\n바지 10,000원");
+        for (String split : new String[]{"비밀번호는\nabcd1234 입니다", "서울 강남구\n테헤란로 152", "메일은 kim@\nexample.com"})
+            assertThat(AiPrivateText.in(AiPhoneNumber.plain(AiPrivateText.hide("첫 줄\n" + split + "\n끝 줄")))).as(split).isFalse();
+    }
+
+    @Test
     @DisplayName("접수와 전송의 개인정보 검사를 함께 확인한다")
     void privacyBoundaries() {
         for (String text : new String[]{"비밀번호: 1234", "비번 1234", "비밀번호 qwerasdf", "password=qwerasdf", "테헤란로 152", "역삼동 12-3", "ｈｏｎｇ＠ｅｘａｍｐｌｅ．ｃｏｍ"}) {
