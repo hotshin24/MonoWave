@@ -338,6 +338,36 @@ class AiToolDbTest {
         }
     }
 
+    @Test
+    @DisplayName("환불: 상태가 여럿이고 기한이 지난 것, 오지 않은 것, 없는 것이 섞여도 조회되고, 가장 이른 기한에서 지난 날수를 준다")
+    void openRefundsWithRows() {
+        // 시험 자료의 환불은 모두 완료라 이 조회가 비어 있었고, 줄이 있을 때의 실패를 보지 못했다 (실제 모델 검증에서 찾음)
+        String cols = "REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT, POINT_RESTORE_COMPLETED_AMT, DEPOSIT_RESTORE_COMPLETED_AMT, COMPLETED_AT, REFUND_HOLD_REASON_CD, REFUND_HOLD_STARTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT";
+        String set = "UPDATE PAY_REFUND_REQUEST SET " + cols.replace(",", " = ?,") + " = ? WHERE REFUND_REQUEST_ID = ?";
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT REFUND_REQUEST_ID, " + cols + " FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID IN (1, 2, 3)");
+        assertThat(before).hasSize(3);
+        java.time.LocalDate today = home.today();
+        try {
+            jdbc.update(set, "REQUESTED", 0, 0, 0, null, null, null, NOW, today.minusDays(9), today.minusDays(5), 1);
+            jdbc.update(set, "ON_HOLD", 0, 0, 0, null, "DUE_BASE_UNCONFIRMED", NOW, null, null, null, 2);
+            jdbc.update(set, "PROCESSING", 0, 0, 0, null, null, null, null, today, today.plusDays(3), 3);
+            Outcome r = call(root, "open_refunds");
+            assertThat(r.denial()).as("줄이 있어도 조회된다").isNull();
+            assertThat(r.summary()).containsEntry("overdueDays", 5L).containsEntry("oldestDueDt", today.minusDays(5).toString());
+            assertThat(r.rows()).extracting(m -> m.get("oldestDueDt"), m -> m.get("overdueDays")).contains(org.assertj.core.groups.Tuple.tuple(today.minusDays(5).toString(), 5L),
+                    org.assertj.core.groups.Tuple.tuple(null, null), org.assertj.core.groups.Tuple.tuple(today.plusDays(3).toString(), null));
+            assertThat(sum(r, "total")).isEqualTo(n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'"));
+            jdbc.update(set, "REQUESTED", 0, 0, 0, null, null, null, NOW, null, null, 1);
+            assertThat(call(root, "open_refunds").summary()).as("지난 것이 없으면 비운다").containsEntry("overdueDays", null);
+        } finally {
+            for (Map<String, Object> b : before) {
+                List<Object> v = new java.util.ArrayList<>(java.util.Arrays.stream(cols.split(", ")).map(b::get).toList());
+                v.add(b.get("REFUND_REQUEST_ID"));
+                jdbc.update(set, v.toArray());
+            }
+        }
+    }
+
     private Map<String, AiTool> without(Long member) {
         return AiToolGate.index(new OperationsTools(home, supply, queries, payments, stocks, codes, new com.shop.ai.tool.PrivateMembers(member == null ? "GUEST" : member.toString())).all());
     }
@@ -361,11 +391,6 @@ class AiToolDbTest {
         assertThat(call(ich, "warehouse_stock").rows()).singleElement().satisfies(r -> assertThat(((Number) r.get("normalQty")).longValue()).isEqualTo(n("SELECT SUM(NORMAL_QTY) FROM INV_STOCK WHERE WAREHOUSE_ID = 1")));
 
         assertThat(sum(call(root, "open_refunds"), "total")).isEqualTo(n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'"));
-        String oldest = "SELECT DATEDIFF('%s', MIN(REFUND_DUE_DT)) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'".formatted(home.today());
-        if (n("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_STATUS_CD <> 'COMPLETED'") > 0) {
-            long days = n(oldest);
-            assertThat(call(root, "open_refunds").summary().get("overdueDays")).isEqualTo(days > 0 ? days : null);
-        }
         assertThat(sum(call(root, "inquiry_status"), "total")).isEqualTo(n("SELECT COUNT(*) FROM CLM_INQUIRY"));
 
         String open = "SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'COURIER_RETURNING')";
