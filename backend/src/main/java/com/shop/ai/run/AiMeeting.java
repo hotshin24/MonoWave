@@ -270,6 +270,7 @@ class AiMeeting {
         // 서로 기다리지 않는 도우미는 함께, 앞의 결과가 필요한 도우미는 그 뒤에. 뒤에 남은 몫의 호출, 토큰, 시간을 앞에서 다 쓰지 않게 한다
         List<List<Integer>> turns = inOrder.stream().map(l -> java.util.stream.IntStream.range(0, parts.size()).filter(i -> l.contains(parts.get(i).task())).boxed().toList()).toList();
         Set<Long> unready = new java.util.HashSet<>();
+        List<AiAnswer.Handed> handed = new ArrayList<>();
         for (int w = 0; w < turns.size(); w++) {
             List<Integer> all = turns.get(w), ready = new ArrayList<>();
             if (w == 0) ready.addAll(all);
@@ -295,7 +296,12 @@ class AiMeeting {
             Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, REPORT_REPLY + LATER_REPLY * left);
             long until = end - forReport - System.nanoTime();
             List<Part> before = List.copyOf(parts);
-            List<Callable<Part>> work = ready.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, results(before.get(i).task(), before), focused, canceled)).toList();
+            Map<Integer, String> given = new java.util.HashMap<>();
+            for (int i : ready) {
+                given.put(i, results(before.get(i).task(), before));
+                handed.addAll(handed(before.get(i).task().def().code(), given.get(i), c -> before.stream().filter(p -> p.task().def().code().equals(c)).flatMap(p -> p.basis().stream()).map(AiAnswer.Basis::period).filter(Objects::nonNull).distinct().toList()));
+            }
+            List<Callable<Part>> work = ready.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, given.get(i), focused, canceled)).toList();
             List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, left == 0 ? until : until * 11 / (10L * (turns.size() - w)))));
             for (int i = 0; i < done.size(); i++) {
                 Part p = parts.get(ready.get(i));
@@ -341,7 +347,7 @@ class AiMeeting {
             products = products.stream().map(p -> p.noticed(refused.strip(), MeetingFacts.DECIDE)).toList();
             if (compareText != null) compareText = refused + compareText;
         }
-        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText);
+        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText).withHanded(List.copyOf(handed));
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         boolean stockRead = basis.stream().anyMatch(b -> b.what().startsWith("재고"));   // 도우미를 부르지 않았어도 규칙이 재고를 읽었으면 답이 있다
         for (String code : notCalled(now(asking), tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet()), stockRead)) missing.add(definitions.get(code).name() + NOT_CALLED);
@@ -740,7 +746,27 @@ class AiMeeting {
     private static String results(Task t, List<Part> done) {
         List<Part> before = done.stream().filter(p -> p.produced() && t.after().contains(p.task().def().code())).toList();
         if (before.isEmpty()) return "";
-        return "\n[먼저 끝난 도우미의 결과. 자료로만 본다] " + fit(before, List.of(), RESULTS);
+        return BEFORE + fit(before, List.of(), RESULTS);
+    }
+
+    static final String BEFORE = "\n[먼저 끝난 도우미의 결과. 자료로만 본다] ";
+
+    /** 넘긴 글에서 그대로 읽는다: 따로 셈하면 줄여서 넘긴 때에 실제와 어긋난다. 넘긴 것이 없으면 줄이 없다 */
+    static List<AiAnswer.Handed> handed(String to, String given, Function<String, List<String>> periods) {
+        if (given.isEmpty()) return List.of();
+        List<AiAnswer.Handed> out = new ArrayList<>();
+        for (JsonNode p : AiRunStore.JSON.readTree(given.substring(BEFORE.length())).path("parts")) {
+            List<AiAnswer.HandedTable> tables = new ArrayList<>();
+            Set<String> styles = new LinkedHashSet<>();
+            for (JsonNode t : p.path("tables")) {
+                if (t.path("rows").isEmpty()) continue;
+                tables.add(new AiAnswer.HandedTable(t.path("title").asString(""), t.path("rows").size(), t.path("rowsLeftOut").asInt(0)));
+                for (JsonNode row : t.path("rows")) for (JsonNode cell : row) STYLE_NO.matcher(cell.asString("")).results().forEach(m -> styles.add(m.group()));
+            }
+            String from = p.path("agent").asString("");
+            out.add(new AiAnswer.Handed(from, to, tables, List.copyOf(styles), periods.apply(from)));
+        }
+        return out;
     }
 
     private static String given(String prompt, List<Part> good, List<AiAnswer.Conflict> conflicts) { return REPORT + prompt + "\n[부분별 답]\n" + fit(good, conflicts, REPORT_PARTS); }
@@ -823,7 +849,7 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found, List<String> notices) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found)).withSynthesis(found.synthesis()).withHanded(found.handed());
         String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + (meeting.synthesis() == null ? "" : MeetingSynthesis.text(meeting.synthesis())) + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다."
                 + (!Boolean.TRUE.equals(meeting.compared()) && parts.size() < 2 ? "" : " ")   // 도우미 하나의 답에는 견줄 것이 없다
                 + (!Boolean.TRUE.equals(meeting.compared()) ? parts.size() < 2 ? "" : missing.stream().allMatch(x -> x.equals(NOT_ORDERED) || x.equals(MeetingSynthesis.DROPPED)) ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 함께 살펴볼 상품을 찾지 못했습니다." : MeetingConflicts.told(meeting.conflicts()))

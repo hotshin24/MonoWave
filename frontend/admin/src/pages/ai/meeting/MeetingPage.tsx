@@ -7,7 +7,7 @@ import { MEETING_AGENTS } from "../../../config/aiCenter";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { withoutSynthesis, refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isQueued, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Handed, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -268,6 +268,7 @@ function Report({ run }: { run: AiRun }) {
         {unordered && <p className={form.notice} role="note">{unordered.startsWith(NO_ORDER[0]) ? TEXT.noSynthesis : TEXT.noOrder}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(withoutSynthesis(answer.text, found?.synthesis ?? null)))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
+        {found?.handed?.length ? <HandedList l={found.handed} name={(cd) => faceOf(cd, all.find((c) => c.agentCd === cd)?.name ?? cd).name} /> : null}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>자료를 함께 견준 결과를 읽지 못했습니다.</p>}
         <details>
         <summary>상세 보고서</summary>
@@ -322,6 +323,17 @@ function Conflicts({ m, name, unit }: { m: Meeting; name: (s: string) => string;
         ))}
       </ol>
       {m.notCompared.length > 0 && <ul className={form.small}>{m.notCompared.map((x) => <li key={x}>{x}</li>)}</ul>}
+    </section>
+  );
+}
+
+/** 앞 에이전트의 결과를 이어받아 조사한 때만. 받은 에이전트가 그 자료를 썼는지는 알 수 없어 "넘겼다"고만 한다 */
+function HandedList({ l, name }: { l: Handed[]; name: (cd: string) => string }) {
+  return (
+    <section aria-labelledby="handed-h">
+      <h3 id="handed-h">앞 에이전트가 넘긴 자료</h3>
+      <ul>{l.map((h) => <li key={h.from + h.to}><b>{name(h.from)} → {name(h.to)}</b>: {h.tables.length ? `${h.tables.map((t) => `${t.title || "조회 표"} ${t.rows}줄${t.leftOut ? ` (${t.leftOut}줄은 길어서 뺌)` : ""}`).join(", ")}, 서버가 쓴 요약` : "서버가 쓴 요약만"}
+        {h.periods.length > 0 && ` · 조회 기간 ${h.periods.join(", ")}`}{h.styleNos.length > 0 && ` · 상품 ${h.styleNos.slice(0, 5).join(", ")}${h.styleNos.length > 5 ? ` 외 ${h.styleNos.length - 5}개` : ""}`}</li>)}</ul>
     </section>
   );
 }
