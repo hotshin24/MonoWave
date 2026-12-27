@@ -58,8 +58,8 @@ public class AiVerificationService {
     private final List<Item> items;
 
     @Autowired
-    public AiVerificationService(AiCatalog catalog, AiProperties props) {
-        this(() -> read("/ai/verification.tsv"), () -> sources(read("/ai/verification_sources.tsv"), read("/ai/source_files.tsv"), CODES), () -> configs(catalog, props), props.model().mode() == Mode.ANTHROPIC);
+    public AiVerificationService(AiCatalog catalog, AiProperties props, @org.springframework.beans.factory.annotation.Value("${shop.ai.model-note:false}") boolean note) {
+        this(() -> read("/ai/verification.tsv"), () -> sources(read("/ai/verification_sources.tsv"), read("/ai/source_files.tsv"), CODES), () -> configs(catalog, props, note), props.model().mode() == Mode.ANTHROPIC);
     }
 
     /** 보여 주는 자료라 무엇이 잘못되어도 앱은 뜬다. 잘못된 것은 미검증으로 보이고 로그에 남는다. 잘못된 표를 막는 일은 단위 시험이 한다 */
@@ -92,11 +92,14 @@ public class AiVerificationService {
     }
 
     /** 서비스마다 지금 설정의 지문: 지시문, 모델, 도구, 한도, 시작 권한과 답에 영향을 주는 서버 설정. 업체는 따로 보므로 넣지 않는다 */
-    static Map<String, String> configs(AiCatalog catalog, AiProperties props) {
+    static Map<String, String> configs(AiCatalog catalog, AiProperties props) { return configs(catalog, props, false); }
+
+    /** @param note 모델의 의견을 보이는 스위치. 켜면 답이 달라지므로 앞서 확인한 것은 다시 확인해야 한다 */
+    static Map<String, String> configs(AiCatalog catalog, AiProperties props, boolean note) {
         Map<String, AiDefinition> all = new LinkedHashMap<>(catalog.definitions("FAKE"));
         all.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer("FAKE"));
         Map<String, String> out = new LinkedHashMap<>();
-        all.forEach((code, d) -> out.put(code, hash(HexFormat.of().formatHex(d.contentHash()) + switch (code) {
+        all.forEach((code, d) -> out.put(code, hash(HexFormat.of().formatHex(d.contentHash()) + (note ? "\nmodelNote=true" : "") + switch (code) {
             case "PRODUCT_FINDER" -> "\nfinderServerText=" + props.finderServerText();
             case "VOICE_SHOPPING" -> "\nvoiceServerText=" + props.voiceServerText();
             case "IMAGE_PRODUCT_FINDER" -> "\nphotoExternalEnabled=" + props.photoExternalEnabled();

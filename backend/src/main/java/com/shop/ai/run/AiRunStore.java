@@ -220,11 +220,15 @@ class AiRunStore {
         c.cacheWriteTokenCnt = u.cacheWrite();
     }
 
+    /** 답은 서버의 문장과 카드이고, 스위치가 켜졌을 때만 모델의 의견을 따로 싣는 고객 도우미 */
+    private static final java.util.Set<String> NOTED = java.util.Set.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING");
+
     /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다  */
     private AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
         AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
         if (a != null && !note) a = a.withNote(null);
+        else if (NOTED.contains(def.code())) a = com.shop.ai.answer.AiNotes.add(a, result.answer(), result.evidence().values());
         return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
     }
 
