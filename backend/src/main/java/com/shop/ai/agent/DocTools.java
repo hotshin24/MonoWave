@@ -49,7 +49,7 @@ public class DocTools {
     /** @param menu 이 화면의 메뉴 코드 */
     public DocTools(Path file, String menu) {
         this.menu = menu;
-        Map<String, List<Integer>> build = new HashMap<>();
+        Map<String, Ints> build = new HashMap<>();
         try (var lines = Files.lines(file, StandardCharsets.UTF_8)) {
             lines.forEach(l -> {
                 JsonNode n = JSON.readTree(l);
@@ -57,14 +57,25 @@ public class DocTools {
                 Doc d = new Doc(n.path("id").asString(), n.path("title").asString(), n.path("text").asString(), n.path("source").asString(), n.path("line").isNull() ? null : n.path("line").asString());
                 docs.add(d);
                 byId.putIfAbsent(key(d.id()), i);
-                for (String g : grams(d.text())) build.computeIfAbsent(g, x -> new ArrayList<>()).add(i);
-                for (String g : grams(d.title())) build.computeIfAbsent(g, x -> new ArrayList<>()).add(-1 - i);
+                for (String g : grams(d.text())) build.computeIfAbsent(g, x -> new Ints()).add(i);
+                for (String g : grams(d.title())) build.computeIfAbsent(g, x -> new Ints()).add(-1 - i);
             });
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         if (docs.isEmpty()) throw new IllegalStateException("설계 문서 색인이 비어 있음");
-        build.forEach((k, v) -> index.put(k, v.stream().mapToInt(Integer::intValue).toArray()));
+        build.forEach((k, v) -> index.put(k, java.util.Arrays.copyOf(v.at, v.n)));
+    }
+
+    /** 문서 7,800개의 조각이 수백만이라 Integer 목록으로 모으면 서버를 켤 때 메모리를 많이 쓴다 */
+    private static final class Ints {
+        private int[] at = new int[4];
+        private int n;
+
+        void add(int v) {
+            if (n == at.length) at = java.util.Arrays.copyOf(at, n * 2);
+            at[n++] = v;
+        }
     }
 
     public List<AiTool> all() { return List.of(search(), read()); }
@@ -78,13 +89,15 @@ public class DocTools {
     }
 
     private AiTool read() {
-        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다", List.of(Param.text("id", "search_docs가 준 번호", true, 1, 60)),
-                menu, Scope.NONE, true, Set.of("id", "title", "text", "source", "line", "changedBy", "cut"), 1, c -> {
+        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다. 길면 나눠 준다: parts가 2 이상이면 고른 까닭과 반영이 뒤에 있을 수 있어 part로 다음 것을 읽는다", List.of(Param.text("id", "search_docs가 준 번호", true, 1, 60), Param.number("part", "몇째 부분. 없으면 1", false, 1, 9)),
+                menu, Scope.NONE, true, Set.of("id", "title", "text", "source", "line", "changedBy", "part", "parts"), 1, c -> {
             Integer i = byId.get(key(c.text("id")));
             if (i == null) return Rows.of(List.of());
             Doc d = docs.get(i);
-            return Rows.of(List.of(row("id", d.id(), "title", d.title(), "text", cut(d.text(), MAX_TEXT), "source", d.source(), "line", d.line(),
-                    "changedBy", changedBy(d), "cut", d.text().length() > MAX_TEXT)));
+            int parts = Math.max(1, (d.text().length() + MAX_TEXT - 1) / MAX_TEXT), part = c.number("part", 1);
+            if (part > parts) return Rows.of(List.of());
+            return Rows.of(List.of(row("id", d.id(), "title", d.title(), "text", d.text().substring((part - 1) * MAX_TEXT, Math.min(d.text().length(), part * MAX_TEXT)), "source", d.source(), "line", d.line(),
+                    "changedBy", changedBy(d), "part", part, "parts", parts)));
         });
     }
 

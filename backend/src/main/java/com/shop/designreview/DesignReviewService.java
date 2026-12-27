@@ -35,7 +35,7 @@ import java.util.function.Predicate;
 @ConditionalOnProperty(name = "shop.design-review.enabled", havingValue = "true")
 public class DesignReviewService {
 
-    private static final List<String> DOMAINS = List.of("MBR", "PRD", "ORD", "PAY", "INV", "DLV", "CLM", "PRM", "SCM", "SYS");
+    static final List<String> DOMAINS = List.of("MBR", "PRD", "ORD", "PAY", "INV", "DLV", "CLM", "PRM", "SCM", "SYS");
     private static final int RECENT = 10, RUNS = 50, MAX_PAGE = 100;
 
     private final DesignReviewProperties props;

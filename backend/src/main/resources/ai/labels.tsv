@@ -257,3 +257,28 @@ leftAmt	아직 돌려주지 않은 금액	원
 readStyleCnt	읽은 상품	개
 allStyleCnt	조건에 맞는 상품	개
 sentenceCnt	문장	건
+shape	모양	
+nullable	빈 값 허용	
+refersTo	가리키는 표	
+table	표	
+label	표의 뜻	
+columnCnt	칸 수	개
+column	칸	
+result	결과	
+designStatus	설계 상태	
+foundBy	찾은 쪽	
+note	덧붙임	
+evidence	근거	
+path	파일	
+line	줄 번호	
+lines	줄 번호들	
+matchCnt	맞음	건
+mismatchCnt	다름	건
+knownCnt	알고 둔 차이	건
+notCheckedCnt	견주지 못함	건
+errorCnt	검사 실패	건
+exact	정확히 이은 자리	
+fileCnt	파일 수	개
+text	내용	
+changedBy	뒤에 바꾼 번호	
+parts	나눈 수	
