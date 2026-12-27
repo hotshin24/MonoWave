@@ -336,6 +336,23 @@ class ProductFinderSentDbTest {
     }
 
     @Test
+    @DisplayName("맞는 상품이 없으면: 서버가 대신 찾아도, 모델이 찾아도 상품을 보이지 않고 조건을 그대로 둔 채 없다고 하며, 예산을 얼마로 올리면 있는지 단추로 알린다")
+    void nothingMatches() {
+        for (boolean model : List.of(false, true)) {
+            Map<String, Object> run = model ? ask(SalesChannel.PC, null, "만원 넘지 않는 니트 보여줘", vendor.tools("find_products", Map.of("categories", "TOP/KNIT", "maxPrice", 10_000)), vendor.text(EMPTY))
+                    : ask(SalesChannel.PC, null, "만원 넘지 않는 니트 보여줘", vendor.text(EMPTY));
+            JsonNode a = JSON.valueToTree(run.get("answer"));
+            assertThat(a.path("products")).as(a.toString()).isEmpty();
+            assertThat(a.at("/search/totalCount").asInt(-1)).isZero();
+            assertThat(a.at("/search/relaxed")).isEmpty();
+            assertThat(a.at("/search/conditions").toString()).contains("TOP/KNIT", "10000");
+            assertThat(a.path("text").asString()).contains("없").doesNotContain("어떤 상품을 찾으세요");
+            long cheapest = jdbc.queryForObject("SELECT MIN(s.CURRENT_SALE_PRICE_AMT) FROM PRD_STYLE s JOIN PRD_CATEGORY c USING (CATEGORY_ID) WHERE c.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND s.PC_EXPOSURE_YN='Y' AND s.SALE_STATUS_CD='ON_SALE'", java.math.BigDecimal.class).longValue();
+            assertThat(a.at("/choices/options").valueStream().filter(o -> o.path("kind").asString("").equals("MAX_PRICE")).map(o -> o.path("value").asString())).as(a.path("choices").toString()).containsExactly(String.valueOf(cheapest));
+        }
+    }
+
+    @Test
     @DisplayName("찾는 말이 아니면 서버가 대신 찾지 않는다: 인사, 주문과 배송, 이미 보인 상품 이야기")
     void doesNotSearchForOtherWords() {
         for (String q : List.of("안녕하세요", "제가 주문한 검은색 니트 언제 와요?", "Is it wool?", "두 번째 니트 소재가 울이에요?")) {
