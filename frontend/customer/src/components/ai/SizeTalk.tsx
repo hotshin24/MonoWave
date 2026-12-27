@@ -8,6 +8,7 @@ import { useAiConversation, type AiApi, type AiError, type AiRun, type TurnStore
 import { memberCall } from "@/lib/order";
 import { readSize, type SizeResult } from "@/lib/sizeCheck";
 import { TurnState } from "./AiConversation";
+import { koreanLang } from "./AnswerParts";
 import { SizeTable } from "./SizeTable";
 import styles from "./Size.module.css";
 
@@ -77,7 +78,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
       </form>
       {mine ? (
         <div role="status" className={`${form.notice} ${styles.result}`}>
-          <p>{mine.message}</p>
+          <p lang={koreanLang(mine.message)}>{mine.message}</p>
           {mine.results.map((r, i) => (r.ask ? <p key={i}>We aren&apos;t sure if you measured clothes or your body. Choose it above to compare.</p> : <SizeTable key={i} result={r} />))}
           {mine.canMeasure && (!mine.results.length || mine.results.some((r) => r.ask)) && (
             <button type="button" className={styles.link} onClick={onMeasure}>
@@ -89,7 +90,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
         t && (
           <div className={styles.result}>
             <p className={styles.small}>You asked: {t.question}</p>
-            {topic[t.key] && <p className={styles.small}>{topic[t.key]}</p>}
+            {topic[t.key] && <p className={styles.small} lang={koreanLang(topic[t.key])}>{topic[t.key]}</p>}
             <TurnState key={t.key} turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
           </div>
         )

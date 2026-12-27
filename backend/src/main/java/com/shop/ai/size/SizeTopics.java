@@ -14,7 +14,7 @@ public final class SizeTopics {
     /** 고르는 차례가 우선순위다: "세탁하면 줄어요?"는 세탁, "두꺼운 니트 위에 입을 수 있어요?"는 핏 */
     public enum Topic {
         /** 세탁 기호는 AI에 주는 상품 자료에 없다. 서버가 상품의 기호로 답하고 AI에 묻지 않는다 */
-        CARE(null, "washing and care", "세탁과 관리", "wash\\w*|laundr\\w*|dry[- ]?clean\\w*|dry(?:er|ing)?|iron(?:ing|ed)?|press(?:ed|ing)?|steam\\w*|bleach\\w*|tumble|detergent|care|shrink\\w*|fad(?:e|es|ing)|stains?|stor(?:e|es|ed|ing|age)|hang(?:er|ing)?|fold(?:ed|ing)?|bleeds?",
+        CARE(null, "washing and care", "세탁과 관리", "wash\\w*|machine|laundr\\w*|dry[- ]?clean\\w*|dry(?:er|ing)?|iron(?:ing|ed)?|press(?:ed|ing)?|steam\\w*|bleach\\w*|tumble|detergent|care|shrink\\w*|fad(?:e|es|ing)|stains?|stor(?:e|es|ed|ing|age)|hang(?:er|ing)?|fold(?:ed|ing)?|bleeds?",
                 "세탁|(?<![가-힣])빨(?![강간리])|빨래|세제|얼룩|오염|클리닝|드라이|다림|다리미|다려|스팀|건조|줄어|줄까|옷걸이|물 ?빠|색이 ?빠|색 ?빠|이염|관리|보관|표백"),
         STOCK("Tell which colors and sizes of this product are in stock.", "colors and stock", "색과 재고", "(?:in|out of) stock|stock(?:ed)?|sold out|available|availability|restock\\w*|coming back|come back|colou?rs?", "재고|품절|남아|살 수 있|구매 가능|색상|색깔|컬러|무슨 색|어떤 색|다른 색|색이|색은|색도"),
         STRETCH("Tell whether this product's materials are known to stretch.", "stretch", "신축성", "stretch\\w*|elastic\\w*|spandex|elastane|flexible|flex|expand\\w*|any give|(?:a (?:bit|little)|some|much) give|bag(?:s|gy)? out|bag at|sags?", "신축|늘어|무릎이? ?나오|스판|쭉|탄력|탄성"),
@@ -83,7 +83,7 @@ public final class SizeTopics {
         return List.copyOf(out);
     }
 
-    private static final Pattern NOT_THE_GARMENT = Pattern.compile("(?i)\\b(?:orders?|refunds?|returns?|exchange|shipping|deliver\\w*|coupons?|points|pay\\w*|price|cost|discount|sale|joke|you|your)\\b|주문|환불|반품|교환|배송|쿠폰|적립|결제|가격|얼마예|얼마인|할인|농담");
+    private static final Pattern NOT_THE_GARMENT = Pattern.compile("(?i)\\b(?:orders?|refunds?|returns?|exchange|shipping|deliver\\w*|coupons?|points|pay\\w*|price|cost|discount|sale|joke)\\b|주문|환불|반품|교환|배송|쿠폰|적립|결제|가격|얼마예|얼마인|할인|농담");
 
     /** 주제를 찾지 못했어도 묻는 글이면 옷 전체의 설명을 묻는다. 상품 화면의 "이 상품에 대해" 칸이라 옷을 가리키는 말이 없어도 그렇게 본다. 주문이나 배송 이야기, 묻지 않는 글은 되묻는다 */
     static List<Topic> orWhole(String question) {
