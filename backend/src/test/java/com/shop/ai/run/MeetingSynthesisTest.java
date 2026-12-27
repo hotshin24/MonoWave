@@ -54,12 +54,21 @@ class MeetingSynthesisTest {
     }
 
     @Test
-    @DisplayName("원가 자료가 없어 알 수 없다는 말은 남는다. 원가를 읽었으면 이익을 말할 수 있다")
+    @DisplayName("이익: 알 수 없다고 한 말만 남는다. 원가가 없다는 말에 단정을 붙이거나, 가정의 원가를 읽었어도 남지 않는다")
     void profit() {
-        assertThat(check(f("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", S), "").synthesis()).isNotNull();
-        Outcome cost = read("profit_stat", Map.of("grossProfit", 1_000L), List.of());
-        assertThat(MeetingSynthesis.kept("매출총이익을 함께 조회했습니다.", "", Map.of("r1", cost), RULES)).as("원가를 읽음").isNotNull();
-        assertThat(MeetingSynthesis.kept("매출총이익을 함께 조회했습니다.", "", Map.of("r1", READ.getFirst()), RULES)).isNull();
+        for (String t : List.of("원가 자료가 없어 수익성이 좋아졌는지는 알 수 없습니다.", "이익은 원가 자료가 없어 판단하기 어렵습니다.")) assertThat(check(f(t, S), "").synthesis()).as(t).isNotNull();
+        Map<String, Outcome> assumed = Map.of("r1", read("simulate_discount", Map.of("unitCost", 1_000L, "margin", 500L), List.of()));
+        for (String t : List.of("원가 자료가 없지만 흑자입니다.", "원가 자료는 없고 이익이 늘었습니다.", "적자는 없습니다.", "이익이 늘었는지 알 수 없지만, 수익성은 좋아졌습니다.", "마진을 함께 조회했습니다.")) {
+            assertThat(check(f(t, S), "").synthesis()).as(t).isNull();
+            assertThat(MeetingSynthesis.kept(t, "", assumed, RULES)).as(t).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("답하지 못한 도우미가 함께 적힌 줄은 통째로 버린다")
+    void mixedAgents() {
+        assertThat(check(f("매출과 가격 요청을 함께 조회했습니다.", S, "PRICE_REVIEW"), "").synthesis()).isNull();
+        assertThat(check(f("매출과 재고를 함께 조회했습니다.", S, O), "").synthesis()).isNotNull();
     }
 
     @Test

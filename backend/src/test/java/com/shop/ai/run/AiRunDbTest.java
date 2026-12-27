@@ -1422,6 +1422,21 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("회의실: 먼저 끝나야 하는 도우미가 답하지 못하면 뒤의 도우미는 모델을 부르지 않고 까닭을 밝힌다. 그것을 다시 기다리던 도우미도 같다. 상관없는 도우미는 그대로 답한다")
+    void meetingPrerequisite() {
+        java.util.function.BiFunction<String, String, String> part = (a, after) -> "{\"agent\":\"" + a + "\",\"question\":\"확인\",\"after\":[" + (after == null ? "" : "\"" + after + "\"") + "]}";
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, "{\"parts\":[" + String.join(",", part.apply(PRICE, OPS), part.apply(OPS, SALES), part.apply(SALES, null), part.apply(DAILY, null)) + "]}").thenText(MEETING, order(DAILY));
+        model.thenText(SALES, said("자료 없이 한 말"));
+        reads(DAILY, "검증 정리");
+        int before = model.requests().size();
+        Map<String, Object> r = meetAfterBlank("key-prereq", 60);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+        assertThat(model.requests().stream().skip(before + 1).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(PRICE, OPS);
+        assertThat(children()).startsWith("1:" + PRICE + ":CANCELED 2:" + OPS + ":CANCELED 3:" + SALES).endsWith("4:" + DAILY + ":SUCCEEDED");
+        assertThat(r.get("missingParts").toString()).contains("가격 결재 도우미" + AiMeeting.UNREADY, "운영 도우미" + AiMeeting.UNREADY);
+    }
+
+    @Test
     @DisplayName("회의실: 후보 다섯을 모두 골라도 자식 행은 넷을 넘지 않고, 볼 수 없는 도우미 때문에 볼 수 있는 도우미가 빠지지 않는다")
     void meetingFive() {
         AiSubject md = login(3);

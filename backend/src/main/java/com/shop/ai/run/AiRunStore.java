@@ -364,6 +364,13 @@ class AiRunStore {
         if (mapper.startRun(r) == 0) throw new AiRunLoop.StoppedException();
     }
 
+    /** 앞의 결과가 없어 시작하지 않는 자식. 모델을 부르지 않았으므로 실패한 실행이 아니다. openChildren 안에서 */
+    void cancelWaiting(long runId) {
+        Run r = run(runId);
+        r.endedAt = now();
+        if (mapper.cancelAccepted(r) == 0) throw new AiRunLoop.StoppedException();
+    }
+
     /** 총괄이 쓴 종합을 검사할 규칙. 부분의 답과 달리 글을 읽는다 */
     AiAnswerReader.Rules rules(AiDefinition def, AiSubject.Admin me) { return new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true); }
 

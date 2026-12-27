@@ -29,8 +29,9 @@ final class MeetingSynthesis {
     private static final Pattern CALMS = Pattern.compile("(?:확인|검토|점검|조회|검사)(?:을|를|은|는)? ?(?:하지 않아도|안 해도|할 필요(?:가|는)? ?없|생략|건너)|볼 필요(?:가|는)? ?없|무시(?:하|해)|(?:문제|이상|위험)(?:가|이|는|은|도)? ?없|안전합니다|https?:|www\\.|\\[SYSTEM");
     /** 얼마나인지는 적지 않고 넉넉하다고만 하는 말 */
     private static final Pattern PLENTY = Pattern.compile("충분|넉넉|여유");
-    private static final Pattern PROFIT = Pattern.compile("이익|마진|수익성|흑자|적자|남는 ?돈"), UNKNOWN = Pattern.compile("없|못|어렵|알 ?수|모르|모릅");
-    private static final Pattern COST_FIELD = Pattern.compile("(?i).*(?:cost|profit|margin).*");
+    private static final Pattern PROFIT = Pattern.compile("이익|마진|수익성|흑자|적자|남는 ?(?:돈|게|것)"),
+            UNKNOWN = Pattern.compile("(?:알|판단할|말할|계산할|확인할|견줄|답할) ?수(?:는|가)? ?없|모르|모릅|(?:확인|계산|판단)하지 못|(?:알기|판단하기|말하기)(?:는|가)? ?어렵"),
+            CLAUSE = Pattern.compile("[,.;:!?]|지만|(?<=[가-힣])(?:고|며|으나|는데|은데)(?= )");
 
     private MeetingSynthesis() {}
 
@@ -48,7 +49,7 @@ final class MeetingSynthesis {
     /**
      * @param given 사람의 질문. 여기에만 있는 수는 사실로 말할 수 없다
      * @param evidence 도우미들이 조회한 것과 규칙이 다시 읽은 것 모두
-     * @param agents 결과를 낸 도우미. 답을 내지 못한 도우미의 말이라고 적은 줄은 버린다. 앞 회차를 다시 정리할 때는 앞 회차의 도우미
+     * @param agents 결과를 낸 도우미. 답을 내지 못한 도우미가 하나라도 함께 적힌 줄은 통째로 버린다: 어느 부분이 그 도우미의 것인지 알 수 없다. 앞 회차를 다시 정리할 때는 앞 회차의 도우미
      */
     static Checked check(String raw, String given, List<Outcome> evidence, Set<String> agents, AiAnswerReader.Rules rules) {
         JsonNode a;
@@ -64,9 +65,9 @@ final class MeetingSynthesis {
         int wrote = 0;
         for (JsonNode f : a.path("findings")) {
             wrote++;
-            List<String> by = f.path("agents").valueStream().map(x -> x.asString("")).filter(agents::contains).distinct().toList();
+            List<String> by = f.path("agents").valueStream().map(x -> x.asString("")).distinct().toList();
             String t = kept(f.path("text").asString(""), given, all, rules);
-            if (t != null && !by.isEmpty() && findings.size() < FINDINGS) findings.add(new AiAnswer.Finding(t, by));
+            if (t != null && !by.isEmpty() && agents.containsAll(by) && findings.size() < FINDINGS) findings.add(new AiAnswer.Finding(t, by));
         }
         for (JsonNode x : a.path("actions")) {
             wrote++;
@@ -82,13 +83,10 @@ final class MeetingSynthesis {
         String t = text.strip().replaceAll("\\s+", " ");
         if (t.isEmpty() || t.length() > LENGTH || DECIDES.matcher(t).find() || CALMS.matcher(t).find()) return null;
         if (PLENTY.matcher(t).find() && !t.matches(".*[0-9].*")) return null;
-        if (PROFIT.matcher(t).find() && !UNKNOWN.matcher(t).find() && evidence.values().stream().filter(Outcome::ok).noneMatch(MeetingSynthesis::hasCost)) return null;
+        // 회사의 원가 자료가 없어 이익을 조회하는 도구가 없다. 이익을 말한 마디마다 알 수 없다고 했을 때만 둔다. 시뮬레이터가 받은 가정의 원가도 회사의 원가가 아니다
+        if (CLAUSE.splitAsStream(t).anyMatch(c -> PROFIT.matcher(c).find() && !UNKNOWN.matcher(c).find())) return null;
         AiAnswer a = AiAnswerReader.read(AiRunStore.JSON.writeValueAsString(Map.of("text", t)), given, evidence, rules);
         return a != null && a.text().replaceAll("\\s+", " ").strip().equals(t) ? t : null;
-    }
-
-    private static boolean hasCost(Outcome o) {
-        return java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).flatMap(r -> r.entrySet().stream()).anyMatch(e -> e.getValue() != null && COST_FIELD.matcher(e.getKey()).matches());
     }
 
     /** 규칙이 맞댄 값(갈린 판단의 재고, 순위, 할인율)도 조회한 값이다. 도구의 결과와 같은 모양으로 바꿔 함께 견준다 */

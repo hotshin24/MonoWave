@@ -44,13 +44,16 @@ class AiMeetingTextTest {
     private static List<List<String>> waves(AiMeeting.Task... t) { return AiMeeting.waves(List.of(t)).stream().map(w -> w.stream().map(x -> x.def().code()).toList()).toList(); }
 
     @Test
-    @DisplayName("서로 기다리지 않는 일은 함께, 앞의 결과가 필요한 일은 뒤에. 부르지 않은 도우미나 자기를 기다리거나 서로 기다리면 멈추지 않는다")
+    @DisplayName("차례: 기다리는 것은 모두 앞 묶음에 있고, 고른 차례가 달라도 같다. 서로 기다리거나 부르지 않은 도우미를 기다리는 것과 그 뒤의 것은 부르지 않는다")
     void waves() {
         assertThat(waves(task("A"), task("B"))).containsExactly(List.of("A", "B"));
         assertThat(waves(task("A"), task("B", "A"), task("C"))).containsExactly(List.of("A", "C"), List.of("B"));
-        assertThat(waves(task("A", "X"), task("B", "B"))).containsExactly(List.of("A", "B"));
-        assertThat(waves(task("A", "B"), task("B", "A"))).containsExactly(List.of("B"), List.of("A"));
-        assertThat(waves(task("A"), task("B", "A"), task("C", "B"))).as("두 차례까지").hasSize(2);
+        AiMeeting.Task a = task("A", "B"), b = task("B", "C"), c = task("C"), d = task("D", "A", "C");
+        for (List<AiMeeting.Task> l : List.of(List.of(a, b, c, d), List.of(b, a, c, d), List.of(d, c, b, a))) assertThat(waves(l.toArray(AiMeeting.Task[]::new))).containsExactly(List.of("C"), List.of("B"), List.of("A"), List.of("D"));
+        assertThat(waves(task("A", "A"))).as("자기를 기다림은 뜻이 없다").containsExactly(List.of("A"));
+        assertThat(waves(task("A", "X"), task("B", "A"), task("C"))).as("부르지 않은 도우미를 기다림").containsExactly(List.of("C"));
+        assertThat(waves(task("A", "B"), task("B", "A"), task("C"))).as("서로 기다림").containsExactly(List.of("C"));
+        assertThat(waves(task("A", "B"), task("B", "A"))).isEmpty();
     }
 
     @Test

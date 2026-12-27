@@ -228,7 +228,7 @@ class AiMeeting {
         List<String> missing = new ArrayList<>();
         List<Part> parts = new ArrayList<>();
         List<Task> chosen = tasks;
-        Set<String> later = waves(tasks).stream().skip(1).flatMap(List::stream).map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet());
+        List<List<Task>> inOrder = new ArrayList<>();   // 시작할 수 있는 도우미의 차례
         Boolean alive = store.openChildren(() -> {
             if (!store.alive(me)) return false;
             int sn = 0;
@@ -241,12 +241,16 @@ class AiMeeting {
                         : v == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null);
             }
             // 자식 행은 시작하지 못한 것까지 most를 넘지 않는다. 넘으면 까닭은 답에만 적는다
-            long rows = most - Math.min(most, chosen.stream().filter(t -> skipped.get(t) == null).count());
+            List<Task> able = chosen.stream().filter(t -> skipped.get(t) == null).toList();
+            inOrder.addAll(waves(able.subList(0, Math.min(most, able.size()))));
+            Set<Task> go = inOrder.stream().flatMap(List::stream).collect(java.util.stream.Collectors.toSet());
+            long rows = most - go.size();
             for (Task t : chosen) {
                 Skip skip = skipped.get(t);
                 // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
-                if (skip == null && parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
-                else if (skip == null) parts.add(new Part(t, later.contains(t.def().code()) ? store.insertWaiting(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code()), null), null, null, false));
+                if (skip == null && able.indexOf(t) >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
+                else if (skip == null && !go.contains(t)) missing.add(t.def().name() + UNREADY);
+                else if (skip == null) parts.add(new Part(t, !inOrder.getFirst().contains(t) ? store.insertWaiting(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code())) : store.insertChild(runId, ++sn, version.get(t), ASSIGNED.get(t.def().code()), null), null, null, false));
                 else {
                     missing.add(t.def().name() + skip.told);
                     if (rows-- > 0) store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
@@ -256,26 +260,44 @@ class AiMeeting {
         });
         if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
         parts.forEach(p -> children.add(p.runId()));
-        if (parts.isEmpty()) return new Outcome(End.FAILED, Failure.INTERNAL, null);   // 까닭은 부분마다 자식 행에 있다
+        if (parts.isEmpty()) return new Outcome(End.FAILED, missing.stream().allMatch(m -> m.endsWith(UNREADY)) ? Failure.BAD_REPLY : Failure.INTERNAL, null);   // 까닭은 부분마다 자식 행에 있다
 
         // 서로 기다리지 않는 도우미는 함께, 앞의 결과가 필요한 도우미는 그 뒤에. 뒤에 남은 몫의 호출, 토큰, 시간을 앞에서 다 쓰지 않게 한다
-        List<List<Integer>> turns = Stream.of(false, true).map(l -> java.util.stream.IntStream.range(0, parts.size()).filter(i -> later.contains(parts.get(i).task().def().code()) == l).boxed().toList()).filter(l -> !l.isEmpty()).toList();
+        List<List<Integer>> turns = inOrder.stream().map(l -> java.util.stream.IntStream.range(0, parts.size()).filter(i -> l.contains(parts.get(i).task())).boxed().toList()).toList();
+        Set<Long> unready = new java.util.HashSet<>();
         for (int w = 0; w < turns.size(); w++) {
-            List<Integer> turn = turns.get(w);
-            List<Long> waiting = turn.stream().map(i -> parts.get(i)).filter(p -> later.contains(p.task().def().code())).map(Part::runId).toList();
-            if (!waiting.isEmpty()) store.openChildren(() -> { waiting.forEach(store::startWaiting); return true; });
-            int left = w + 1 < turns.size() ? turns.get(w + 1).size() : 0;
+            List<Integer> all = turns.get(w), ready = new ArrayList<>();
+            if (w == 0) ready.addAll(all);
+            else {
+                // 앞의 결과가 있어야 하는 일은 그 결과가 모두 나왔을 때만 시작한다. 없으면 빈 결과로 묻지 않고 까닭을 남긴다
+                for (int i : all) {
+                    Part p = parts.get(i);
+                    Failure why = parts.stream().filter(q -> needs(p.task()).contains(q.task().def().code()) && !q.produced()).map(q -> q.failure() == null ? Failure.BAD_REPLY : q.failure()).findFirst().orElse(null);
+                    if (why == null) ready.add(i);
+                    else {
+                        unready.add(p.runId());
+                        parts.set(i, new Part(p.task(), p.runId(), null, why, false));
+                    }
+                }
+                store.openChildren(() -> {
+                    ready.forEach(i -> store.startWaiting(parts.get(i).runId()));
+                    all.stream().filter(i -> !ready.contains(i)).forEach(i -> store.cancelWaiting(parts.get(i).runId()));
+                    return true;
+                });
+                if (ready.isEmpty()) continue;
+            }
+            int left = turns.stream().skip(w + 1).mapToInt(List::size).sum();
             Keep keep = new Keep(1 + 2 * left, REPORT_INPUT + 8_000L * left, reply + LATER_REPLY * left);
             long until = end - forReport - System.nanoTime();
             List<Part> before = List.copyOf(parts);
-            List<Callable<Part>> work = turn.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, results(before.get(i).task(), before), focused, canceled)).toList();
-            List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, left == 0 ? until : until * 55 / 100)));
+            List<Callable<Part>> work = ready.stream().map(i -> (Callable<Part>) () -> answer(before.get(i), allowance.share(CHILD_CALLS, keep), me, prompt, results(before.get(i).task(), before), focused, canceled)).toList();
+            List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, left == 0 ? until : until * 11 / (10L * (turns.size() - w)))));
             for (int i = 0; i < done.size(); i++) {
-                Part p = parts.get(turn.get(i));
-                if (done.get(i).ok()) parts.set(turn.get(i), done.get(i).value());
+                Part p = parts.get(ready.get(i));
+                if (done.get(i).ok()) parts.set(ready.get(i), done.get(i).value());
                 else {
                     store.endChild(p.runId(), End.FAILED, Failure.TIMEOUT, null);
-                    parts.set(turn.get(i), new Part(p.task(), p.runId(), null, Failure.TIMEOUT, false));
+                    parts.set(ready.get(i), new Part(p.task(), p.runId(), null, Failure.TIMEOUT, false));
                 }
             }
             if (canceled.getAsBoolean()) break;
@@ -283,7 +305,7 @@ class AiMeeting {
         if (canceled.getAsBoolean()) return new Outcome(End.CANCELED, null, null);
         if (parts.stream().anyMatch(p -> p.failure() == Failure.SUBJECT_REVOKED)) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
         for (Part p : parts) if (p.produced() && p.failure() != null) missing.add(p.task().def().name() + "의 설명 (조회한 값만 보임)");
-        for (Part p : parts) if (!p.produced()) missing.add(p.task().def().name() + (p.answer() != null ? " (조회한 자료 없음)" + (p.answer().execution() == null || p.answer().execution().missed().isEmpty() ? "" : ": " + String.join(", ", p.answer().execution().missed())) : p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
+        for (Part p : parts) if (!p.produced()) missing.add(p.task().def().name() + (unready.contains(p.runId()) ? UNREADY : p.answer() != null ? " (조회한 자료 없음)" + (p.answer().execution() == null || p.answer().execution().missed().isEmpty() ? "" : ": " + String.join(", ", p.answer().execution().missed())) : p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
         List<Part> good = parts.stream().filter(Part::produced).toList();
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
@@ -663,13 +685,26 @@ class AiMeeting {
         return out;
     }
 
-    /** 앞의 결과를 받아야 하는 도우미를 뒤 차례로. 두 차례까지다: 서로 기다리거나 부르지 않은 도우미를 기다린다고 적은 것은 처음에 함께 돈다 */
+    static final String UNREADY = " (먼저 끝나야 하는 도우미의 결과가 없어 조회하지 않음)";
+
+    /** 자기를 기다린다고 적은 것은 뜻이 없어 뺀다 */
+    private static Set<String> needs(Task t) { return t.after().stream().filter(a -> !a.equals(t.def().code())).collect(java.util.stream.Collectors.toSet()); }
+
+    /**
+     * 앞의 결과가 필요한 차례대로 나눈 묶음. 한 묶음은 서로 기다리지 않고, 기다리는 것은 모두 앞 묶음에 있다. 고른 차례와는 상관없다.
+     * 서로 기다리거나 시작하지 않는 도우미를 기다리는 것과 그 뒤에 이어지는 것은 어느 묶음에도 없다: 부르지 않고 까닭을 적는다
+     */
     static List<List<Task>> waves(List<Task> tasks) {
-        Set<String> codes = tasks.stream().map(t -> t.def().code()).collect(java.util.stream.Collectors.toSet());
-        Set<String> later = new LinkedHashSet<>();
-        for (Task t : tasks) if (t.after().stream().anyMatch(a -> codes.contains(a) && !a.equals(t.def().code()) && !later.contains(a))) later.add(t.def().code());
-        List<Task> first = tasks.stream().filter(t -> !later.contains(t.def().code())).toList(), second = tasks.stream().filter(t -> later.contains(t.def().code())).toList();
-        return second.isEmpty() ? List.of(first) : List.of(first, second);
+        List<List<Task>> out = new ArrayList<>();
+        Set<String> placed = new LinkedHashSet<>();
+        List<Task> rest = new ArrayList<>(tasks);
+        while (true) {
+            List<Task> next = rest.stream().filter(t -> placed.containsAll(needs(t))).toList();
+            if (next.isEmpty()) return out;
+            out.add(next);
+            rest.removeAll(next);
+            next.forEach(t -> placed.add(t.def().code()));
+        }
     }
 
     private static final int RESULTS = 6_000, REPORT_PARTS = 16_000;
