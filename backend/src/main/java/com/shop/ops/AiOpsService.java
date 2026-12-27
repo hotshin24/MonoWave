@@ -51,7 +51,7 @@ public class AiOpsService {
             LocalDateTime now = readTime();
             return Map.of("active", clean(mapper.findActiveRuns(now, ACTIVE_MAX)), "ended", clean(mapper.findEndedRuns(now.minusDays(1), now, ENDED_MAX)));
         });
-        Reading<Map<String, Object>> today = reader.read("ai.today", TODAY_KEEP, this::today);
+        Reading<Map<String, Object>> today = reader.readSnapshot("ai.today", TODAY_KEEP, this::today);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("respondedAt", LocalDateTime.now(clock));   // engine은 이 순간의 메모리 값, runs와 today는 각자의 readAt에 DB에서 읽은 값
         m.put("enabled", !engine.definitions().isEmpty());
@@ -82,20 +82,21 @@ public class AiOpsService {
     private Map<String, Object> today() {
         LocalDateTime now = readTime();
         LocalDateTime since = now.toLocalDate().atStartOfDay();
+        LocalDateTime until = now.plus(1, ChronoUnit.MICROS);
         List<Map<String, Object>> budgets = new ArrayList<>();
         BigDecimal settled = BigDecimal.ZERO, reserved = BigDecimal.ZERO;
-        for (Map<String, Object> b : mapper.sumSpent(since, now)) {
+        for (Map<String, Object> b : mapper.sumSpent(since, until)) {
             settled = settled.add((BigDecimal) b.get("settledUsd"));
             reserved = reserved.add((BigDecimal) b.get("reservedUsd"));
             budgets.add(b);
         }
         BigDecimal limit = new BigDecimal(policies.text(PolicyKey.AI_DAILY_COST_LIMIT));
         Map<String, Object> m = new LinkedHashMap<>();
-        List<Map<String, Object>> statuses = mapper.countRunsByStatus(since, now);
+        List<Map<String, Object>> statuses = mapper.countRunsByStatus(since, until);
         statuses.forEach(x -> flag(x, "test"));
         m.put("statuses", statuses);
-        m.put("notJoined", mapper.countNotJoined(since, now));
-        m.put("calls", mapper.sumCalls(since, now));
+        m.put("notJoined", mapper.countNotJoined(since, until));
+        m.put("calls", mapper.sumCalls(since, until));
         m.put("budgets", budgets);
         m.put("limitUsd", limit);
         m.put("settledUsd", settled);

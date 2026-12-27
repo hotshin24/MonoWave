@@ -35,25 +35,39 @@ public class OpsReader {
     private final Map<String, Kept> kept = new ConcurrentHashMap<>();
     private final Semaphore one = new Semaphore(1, true);
     private final TransactionTemplate tx;
+    private final TransactionTemplate snapshot;
     private final Clock clock;
 
     public OpsReader(PlatformTransactionManager tm, Clock clock) {
         this.tx = new TransactionTemplate(tm);
         this.tx.setReadOnly(true);
         this.tx.setTimeout(3);
+        this.snapshot = new TransactionTemplate(tm);
+        this.snapshot.setReadOnly(true);
+        this.snapshot.setTimeout(3);
+        this.snapshot.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.clock = clock;
     }
 
     /** key는 정해진 몇 가지뿐이어야 한다(실행 번호처럼 끝없이 느는 값은 {@link #once}) */
-    @SuppressWarnings("unchecked")
     public <T> Reading<T> read(String key, Duration keep, Supplier<T> query) {
+        return read(key, keep, query, tx);
+    }
+
+    /** 비용의 사용액/예약액처럼 여러 SELECT가 같은 상태를 보아야 하는 조회에만 쓴다. */
+    public <T> Reading<T> readSnapshot(String key, Duration keep, Supplier<T> query) {
+        return read(key, keep, query, snapshot);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> Reading<T> read(String key, Duration keep, Supplier<T> query, TransactionTemplate transaction) {
         Kept k = kept.get(key);
         if (fresh(k, keep)) return new Reading<>((T) k.value(), k.readAt(), false);
         if (acquire()) {
             try {
                 k = kept.get(key);   // 기다리는 동안 다른 요청이 읽었으면 그것을 쓴다
                 if (fresh(k, keep)) return new Reading<>((T) k.value(), k.readAt(), false);
-                Kept n = new Kept(tx.execute(s -> query.get()), LocalDateTime.now(clock), System.nanoTime());
+                Kept n = new Kept(transaction.execute(s -> query.get()), LocalDateTime.now(clock), System.nanoTime());
                 kept.put(key, n);
                 return new Reading<>((T) n.value(), n.readAt(), false);
             } catch (DataAccessException | TransactionException e) {

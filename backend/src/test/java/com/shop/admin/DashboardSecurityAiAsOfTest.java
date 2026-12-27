@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-/** 보안·AI 집계는 확정된 집계 뜻을 유지하고 [시작, 조회시각)만 센다. DB·모델 없이. */
+/** 보안은 [시작,조회시각), AI 비용은 현재 틱까지 포함한다. DB·모델 없이. */
 class DashboardSecurityAiAsOfTest {
     static final LocalDateTime NOW=LocalDateTime.of(2026,12,27,9,43,0,123456000);
     static final LocalDate DAY=NOW.toLocalDate();
@@ -71,7 +71,7 @@ class DashboardSecurityAiAsOfTest {
         for(var call:mockingDetails(mapper).getInvocations()) {
             if(call.getArguments().length<2 || !(call.getArguments()[0] instanceof LocalDateTime)) continue;
             queries.add(call.getMethod().getName());
-            assertThat(call.getArgument(1,LocalDateTime.class)).as(call.getMethod().getName()).isEqualTo(NOW);
+            assertThat(call.getArgument(1,LocalDateTime.class)).as(call.getMethod().getName()).isEqualTo(NOW.plusNanos(1000));
         }
         assertThat(queries).contains("sumByBudget","sumReserved","countRuns","sumTokens","sumByModel","sumByAgent",
             "countByAgent","countFailures","countDaily","sumDaily","sumDailyReserved","findRunList","countRunList");
@@ -101,12 +101,18 @@ class DashboardSecurityAiAsOfTest {
         when(reader.read(anyString(),any(),any())).thenAnswer(c->{
             Supplier<?> query=c.getArgument(2);return new OpsReader.Reading<>(query.get(),NOW,false);
         });
+        when(reader.readSnapshot(anyString(),any(),any())).thenAnswer(c->{
+            Supplier<?> query=c.getArgument(2);return new OpsReader.Reading<>(query.get(),NOW,false);
+        });
         var policy=mock(PolicyValues.class);when(policy.text(any())).thenReturn("1");
         new AiOpsService(mapper,reader,mock(AiEngine.class,RETURNS_DEEP_STUBS),policy,CLOCK).now();
+        assertThat(mockingDetails(mapper).getInvocations().stream().map(c->c.getMethod().getName()).toList())
+            .contains("sumSpent","sumCalls","countRunsByStatus","countNotJoined");
         for(var call:mockingDetails(mapper).getInvocations()) {
             String name=call.getMethod().getName();
             if(name.equals("findActiveRuns")) assertThat(call.getArgument(0,LocalDateTime.class)).isEqualTo(NOW);
-            else assertThat(call.getArguments()).as(name).contains(NOW);
+            else assertThat(call.getArguments()).as(name).contains(
+                Set.of("sumSpent","countRunsByStatus","countNotJoined","sumCalls").contains(name)?NOW.plusNanos(1000):NOW);
         }
     }
     @Test void opsSqlBoundsRunsAndEndedCompletionStrictly() throws Exception {

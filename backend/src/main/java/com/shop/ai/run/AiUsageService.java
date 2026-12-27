@@ -50,7 +50,7 @@ public class AiUsageService {
 
     private record Period(LocalDateTime from, LocalDateTime until, LocalDate through) {}
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> usage(LocalDate from, LocalDate to) {
         LocalDateTime now = now();
         Period p = period(from, to, now);
@@ -193,8 +193,9 @@ public class AiUsageService {
         LocalDate end = to == null ? asOf.toLocalDate() : to, start = from == null ? end.minusDays(6) : from;
         if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) >= MAX_DAYS) throw invalid("기간은 시작일부터 종료일까지 " + MAX_DAYS + "일 안에서 고릅니다.");
         LocalDateTime until = end.plusDays(1).atStartOfDay();
-        // 표시할 날짜는 따로 유지한다. 오늘은 부분 집계여도 날짜 칸에서 빠지면 안 된다.
-        return new Period(start.atStartOfDay(), until.isBefore(asOf) ? until : asOf, end);
+        // DATETIME(6)의 현재 틱도 포함한다. 매퍼의 < until과 과거일의 다음0시 미만은 유지한다.
+        LocalDateTime inclusiveNow = asOf.plus(1, ChronoUnit.MICROS);
+        return new Period(start.atStartOfDay(), until.isBefore(inclusiveNow) ? until : inclusiveNow, end);
     }
 
     private static BigDecimal usd(Map<String, Object> m, String key) { return m.get(key) instanceof BigDecimal d ? d : new BigDecimal(m.getOrDefault(key, 0).toString()); }
