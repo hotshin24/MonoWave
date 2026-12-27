@@ -9,7 +9,8 @@ const MARK = "57.3";   // 눈에 띄는 치수: 묻는 요청의 본문 말고�
 const parts = [{ code: "CHEST_WIDTH", name: "Chest" }];
 const compared = { part: "CHEST_WIDTH", measuredOn: "GARMENT", ask: null, rows: [{ size: "M", piece: null, garmentCm: 57, roomCm: null, differenceCm: -0.3, inStock: true }] };
 type Reply = { status?: number; body: unknown };
-const run = (n: number): Reply => ({ status: 202, body: { kind: "AI", run: { runNo: `Q${n}`, conversationNo: "C1", status: "ACCEPTED" } } });
+const TOPIC = "Your words weren't sent to AI. We asked it only about: fit.";
+const run = (n: number): Reply => ({ status: 202, body: { kind: "AI", message: TOPIC, facts: ["Laid flat: Chest width 52 cm (XS) to 64 cm (XL)."], run: { runNo: `Q${n}`, conversationNo: "C1", status: "ACCEPTED" } } });
 
 async function open(page: Page, reply: (body: { question: string; conversationNo?: string }, n: number) => Reply) {
   const asked: { body: { question: string; conversationNo?: string }; key: string; url: string }[] = [], others: string[] = [];
@@ -42,7 +43,7 @@ for (const [name, agent] of [["꺼짐", { agentCd: "SIZE_HELPER", typed: false }
     const d = page.getByRole("dialog", { name: "AI Studio" });
     await expect(d.getByText(/^Written by AI/)).toBeVisible();
     await expect(d.getByLabel("Or ask in your own words")).toHaveCount(0);
-    await expect(d.getByText(/any question with a measurement/)).toHaveCount(0);
+    await expect(d.getByText(/Only our server reads/)).toHaveCount(0);
   });
 
 test("AI에게 간 물음: 답을 보이고, 이어 물으면 같은 대화로, 글은 브라우저에 남지 않는다", async ({ page }) => {
@@ -52,6 +53,8 @@ test("AI에게 간 물음: 답을 보이고, 이어 물으면 같은 대화로, 
   expect(asked).toHaveLength(0);
   await ask("Is the collar soft?");
   await expect(d.getByText("You asked: Is the collar soft?")).toBeVisible();
+  await expect(d.getByRole("region", { name: "From the product details" })).toContainText("Chest width 52 cm (XS) to 64 cm (XL)");
+  await expect(d.getByText(TOPIC)).toBeVisible();   // AI에 무엇을 물었는지 알린다
   await expect(d.getByText("It has a relaxed fit.")).toBeVisible();
   await expect(box).toHaveValue("");
   await ask("And the lining?");

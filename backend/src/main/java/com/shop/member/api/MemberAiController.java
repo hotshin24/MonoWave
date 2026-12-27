@@ -93,6 +93,7 @@ public class MemberAiController {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("kind", a.kind());
         if (a.message() != null) out.put("message", a.message());
+        if (!a.facts().isEmpty()) out.put("facts", a.facts());
         if (a.run() != null) out.put("run", a.run().run());
         else {
             out.put("results", a.results());
