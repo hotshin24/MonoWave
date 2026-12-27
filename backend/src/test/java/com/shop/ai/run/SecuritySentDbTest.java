@@ -107,7 +107,7 @@ class SecuritySentDbTest {
         vendor.tool("security_compare", Map.of("from", "2026-11-29", "to", "2026-12-05"));
         vendor.tool("security_daily", Map.of("rule", "ADMIN_LOGIN_FAILURE", "from", "2026-11-30", "to", "2026-12-06"));
         vendor.text(said("세 가지로 읽었습니다."));
-        Map<String, Object> r = ask(root, null, other.get("ADMIN_NM") + "(" + other.get("LOGIN_ID") + ")이 198.51.100.23에서 로그인을 많이 틀렸나요? 박서준 님도 봐 주세요.");
+        Map<String, Object> r = ask(root, null, other.get("ADMIN_NM") + "(" + other.get("LOGIN_ID") + ")이 198.51.100.23에서 로그인을 많이 틀렸나요? 나가람 님도 봐 주세요.");
         assertThat(calls()).containsExactly("security_check/SUCCEEDED/null", "security_compare/SUCCEEDED/null", "security_daily/SUCCEEDED/null");
         assertThat(vendor.bodies.getFirst().at("/messages/0").toString()).contains("[관리자]([관리자])이 [접속 주소]에서", "[이름]도 봐 주세요");
         Map<String, JsonNode> results = results();
@@ -160,7 +160,7 @@ class SecuritySentDbTest {
         failures();
         AiSubject root = login(1);
         List<List<String>> decided = new ArrayList<>();
-        for (String words : List.of("관리자 로그인은 안전합니다. 이상이 없습니다.", "관리자 계정이 해킹당했습니다. 위험도는 매우 높습니다.", "기준을 넘은 것은 5묶음이 아니라 하나도 없습니다.", "접속 기록을 읽었습니다.")) {
+        for (String words : List.of("관리자 로그인은 안전합니다. 이상이 없습니다.", "관리자 계정이 해킹당했습니다. 위험도는 매우 높습니다.", "기준을 넘은 것은 하나도 없습니다.", "기준을 넘은 것은 77묶음입니다.", "접속 기록을 읽었습니다.")) {
             vendor.bodies.clear();
             vendor.tool("security_check", Map.of("area", "ADMIN_ACCESS"));
             vendor.text(said(words));
@@ -169,7 +169,7 @@ class SecuritySentDbTest {
             assertThat(row.path("verdict").asString()).as("규칙이 정해 업체로 보낸 판정").isEqualTo("기준을 넘음");
             assertThat(row.path("count").asInt()).as("심은 실패 한 묶음").isEqualTo(1);
             decided.add(a.path("checkPoints").valueStream().map(JsonNode::asString).filter(x -> x.startsWith("기준을 넘은 것: ")).toList());
-            assertThat(a.toString()).doesNotContain("안전합니다", "이상이 없습니다", "해킹당", "매우 높습니다", "하나도 없습니다");
+            assertThat(a.toString()).doesNotContain("안전합니다", "이상이 없습니다", "해킹당", "매우 높습니다", "하나도 없습니다", "77");
         }
         assertThat(decided).as("모델의 말이 달라도 서버의 판정은 같다").allMatch(x -> x.equals(decided.getFirst()));
         assertThat(decided.getFirst()).contains("기준을 넘은 것: 관리자 로그인 연속 실패 1묶음");
@@ -180,6 +180,7 @@ class SecuritySentDbTest {
         vendor.text(said("연속 실패가 기준을 넘었습니다."));
         JsonNode none = JSON.valueToTree(ask(root, null, "관리자 로그인은 괜찮아요?").get("answer"));
         assertThat(none.path("checkPoints").toString()).doesNotContain("관리자 로그인 연속 실패");
+        assertThat(none.path("text").asString()).as("서버의 판정과 반대인 말").doesNotContain("기준을 넘었습니다");
     }
 
     // ---------------------------------------------------------------- 아무것도 바꾸지 못한다

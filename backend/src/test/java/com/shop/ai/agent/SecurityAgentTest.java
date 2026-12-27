@@ -104,6 +104,27 @@ class SecurityAgentTest {
     }
 
     @Test
+    @DisplayName("서버의 판정과 반대로 말한 문장은 뺀다: 넘은 것이 있는데 없다고 하거나, 넘은 것이 없는데 넘었다고 한 것. 판정과 같은 말은 남는다")
+    void againstTheServer() {
+        for (String bad : List.of("기준을 넘은 것은 하나도 없습니다.", "관리자 로그인 연속 실패는 기준을 넘지 않았습니다.", "관리자 쪽은 기준을 넘은 신호가 없습니다.", "침해인지는 알 수 없지만 기준을 초과한 것은 없습니다."))
+            assertThat(answer("2묶음을 읽었습니다. " + bad, FOUND).text()).as(bad).isEqualTo("2묶음을 읽었습니다.");
+        for (String fine : List.of("관리자 로그인 연속 실패가 기준을 넘었습니다.", "기준을 넘은 신호가 있습니다.", "기준을 넘었는지는 표에서 봅니다.", "기준을 넘으면 먼저 본인에게 확인합니다."))
+            assertThat(answer(fine, FOUND).text()).as(fine).isEqualTo(fine);
+        assertThat(answer("기준을 넘은 신호가 있습니다.", CLEAN).text()).doesNotContain("기준을 넘은 신호가 있습니다");
+        assertThat(answer("기준을 넘은 신호는 없습니다.", CLEAN).text()).isEqualTo("기준을 넘은 신호는 없습니다.");
+    }
+
+    @Test
+    @DisplayName("모델의 글을 하나도 쓸 수 없어도 서버가 센 판정은 나온다. 읽은 것이 없으면 실패로 둔다")
+    void verdictWithoutWords() {
+        AiAnswer a = SecurityClaims.keep(SecurityClaims.unsaid(Map.of("r1", FOUND)), Map.of("r1", FOUND));
+        assertThat(a.text()).isNotBlank();
+        assertThat(a.checkPoints()).anyMatch(x -> x.startsWith("기준을 넘은 것: 관리자 로그인 연속 실패"));
+        assertThat(SecurityClaims.keep(SecurityClaims.unsaid(Map.of("r1", CLEAN)), Map.of("r1", CLEAN)).checkPoints()).isNotEmpty();
+        assertThat(SecurityClaims.unsaid(Map.of())).isNull();
+    }
+
+    @Test
     @DisplayName("조회하지 않은 답은 그렇다고 밝히고, 자료에 없는 숫자를 적은 글은 나오지 않는다")
     void notRead() {
         assertThat(answer("계정 정지는 할 수 없습니다. 관리자 계정 화면에서 처리합니다.", "", Map.of()).checkPoints()).containsExactly("이번 답은 보안 기록을 조회하지 않았습니다. 이상이 없다는 뜻이 아닙니다");
