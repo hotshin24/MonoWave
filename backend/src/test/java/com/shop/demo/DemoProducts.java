@@ -187,7 +187,9 @@ public final class DemoProducts {
         try {
             byte[] bytes = Files.readAllBytes(root.resolve(url));
             String name = url.substring(url.lastIndexOf('/') + 1);
-            media.upload(7, styleId, in, name, "image/webp", bytes);
+            // CI의 대체 그림은 이름만 webp인 PNG다. 업로드가 알맹이와 형식을 견주므로 실제 형식으로 올린다
+            boolean png = bytes.length > 3 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+            media.upload(7, styleId, in, png ? name.replaceFirst("\\.webp$", ".png") : name, png ? "image/png" : "image/webp", bytes);
         } catch (java.io.IOException e) {
             throw new IllegalStateException("데모 사진을 읽지 못했습니다: " + root.resolve(url), e);
         }
