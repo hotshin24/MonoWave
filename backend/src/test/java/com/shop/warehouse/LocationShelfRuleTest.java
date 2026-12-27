@@ -114,7 +114,7 @@ class LocationShelfRuleTest {
         Login ich = login("wh.ich", 21), bsn = login("wh.bsn", 22);
         long l = location("Y1", "STORAGE_PICKING");
         String url = "/api/admin/locations/" + l + "/shelf-rule";
-        ok(put(url), "{\"mixedItemRuleCd\": \"FREE\"}", 401);
+        ok(put(url).cookie(ich.csrf()).header("X-CSRF-Token", ich.csrf().getValue()), "{\"mixedItemRuleCd\": \"FREE\"}", 401);   // CSRF 값은 맞고 로그인만 없음
         ok(bsn.with(put(url)), "{\"mixedItemRuleCd\": \"FREE\"}", 403);
         assertThat(ok(ich.with(put(url)), "{\"mixedItemRuleCd\": \"SAME_STYLE\", \"capacityQty\": 30}", 200).get("capacityQty")).isEqualTo(30);
         ok(ich.with(put(url)), "{\"mixedItemRuleCd\": \"FREE\"}", 409);   // 본 뒤에 바뀜
