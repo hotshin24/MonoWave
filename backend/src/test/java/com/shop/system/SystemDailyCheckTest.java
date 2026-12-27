@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -244,6 +245,51 @@ class SystemDailyCheckTest {
         jdbc.update("UPDATE SYS_BATCH_RUN SET ONCE_PER_BASE_DATE_YN = 'N' WHERE BATCH_RUN_ID > 17");   // 같은 기준 일자를 다시 돌린다
         jdbc.execute("CALL " + procedure + "('SCHEDULED', NULL, '" + base + "', NULL)");
         assertThat(jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN ORDER BY BATCH_RUN_ID DESC LIMIT 1", String.class)).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    @DisplayName("키가 규칙과 다른 반품 원장과 환불 요청이 있어도 판매 통계는 열리고 바른 줄의 셈은 그대로다. 빠진 줄은 검증이 하나씩 알린다")
+    void badStatKeys(@Autowired com.shop.stat.service.StatService stats) {
+        assertThat(checks.sample(STAT_KEY_FORMAT, 20)).as("바른 키만 있을 때").isEmpty();
+        List<String> before = sold();
+        assertThat(before).as("바른 반품이 셈에 들어 있어야 견준 것이 된다").anyMatch(r -> !r.endsWith("반품 0"));
+        long ledger = l("SELECT MAX(STOCK_LEDGER_ID) FROM INV_STOCK_LEDGER"), refund = l("SELECT MAX(REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST");
+        try {
+            // 오늘 화면은 오늘 줄을 바로 계산하므로 11-27(지난 기간)과 12-06(오늘) 두 날에 넣는다
+            for (String day : List.of("2026-11-27", "2026-12-06")) {
+                for (String key : List.of("WITHDRAW_RETURN:AB-018:8:1:12", "WITHDRAW_RETURN:8:1", "WITHDRAW_RETURN:99999999:1:12"))
+                    jdbc.update("INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY, HOLD_DELTA_QTY,"
+                            + " SHIPMENT_ID, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT STOCK_ID, STOCK_LEDGER_REASON_CD, ?, ?, 1, 0, 0, 0, SHIPMENT_ID, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, ?"
+                            + " FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = 'WITHDRAW_RETURN:8:1:12'", day.equals("2026-11-27") ? key : key + "9", day, day + " 03:00:00");
+                for (String key : List.of("WITHDRAW:AB-018:1", "MISSING_REFUND:7:x:1"))
+                    jdbc.update("INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT,"
+                            + " REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT, POINT_RESTORE_COMPLETED_AMT, DEPOSIT_RESTORE_COMPLETED_AMT, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, FIRST_PROCESS_STARTED_AT,"
+                            + " REFUND_BASE_DT, REFUND_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT ORDER_ID, ?, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, 0, 0,"
+                            + " REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT, 0, 0, ?, ?, ?, ?, ?, ?, CREATED_BY_TYPE_CD, CREATED_BY, ? FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL = 'WITHDRAW:8:1'",
+                            day.equals("2026-11-27") ? key : key + "9", day + " 03:00:00", day + " 03:00:00", day + " 03:00:00", day + " 03:00:00", day, day, day + " 03:00:00");
+            }
+            assertThat(sold()).as("바른 줄의 셈은 그대로").isEqualTo(before);
+            LocalDate today = NOW.toLocalDate();
+            assertThat(stats.productsReport(today, today, "STYLE", 10)).as("오늘이 든 상품 판매 통계").isNotNull();
+            List<String> bad = new ArrayList<>(jdbc.queryForList("SELECT CONCAT('INV_STOCK_LEDGER:', STOCK_LEDGER_ID) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", String.class, ledger));
+            bad.addAll(jdbc.queryForList("SELECT CONCAT('PAY_REFUND_REQUEST:', REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID > ?", String.class, refund));
+            assertThat(bad).hasSize(10);
+            assertThat(checks.sample(STAT_KEY_FORMAT, 20)).containsExactlyInAnyOrderElementsOf(bad);
+        } finally {
+            jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", ledger);
+            jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID > ?", refund);
+        }
+    }
+
+    private long l(String sql) { return jdbc.queryForObject(sql, Long.class); }
+
+    /** 11-20~12-06의 날짜와 상품별 판매, 취소, 반품 수량. 계산 결과가 연결의 임시 표라 한 트랜잭션에서 부르고 읽는다 */
+    private List<String> sold() {
+        return new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource())).execute(st -> {
+            jdbc.execute("CALL PRD_SALES_CALC('2026-11-20', '2026-12-06', '2026-12-07 00:00:00', 0)");
+            return jdbc.queryForList("SELECT CONCAT(SALES_DT, ' ', SKU_ID, ' 판매 ', ORDER_QTY, ' ', ORDER_AMT, ' 취소 ', CANCELED_QTY, ' ', CANCELED_AMT, ' 반품금액 ', RETURNED_AMT, ' 반품 ', RETURNED_QTY)"
+                    + " FROM tmp_prd_sales ORDER BY SALES_DT, SKU_ID", String.class);
+        });
     }
 
     @Test

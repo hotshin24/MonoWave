@@ -195,6 +195,24 @@
     </select>
 
     <!-- ⑥ 데이터 변경 대상 목록: 같은 (테이블, 컬럼)이 두 번, 또는 DB에 없는 컬럼  -->
+    <!-- PRD_SALES_CALC (V368)가 셈에서 빼는 줄. 키 규칙은 그 프로시저와 같아야 한다. 규칙에 맞지 않으면 번호가 NULL이라 주문 상품도 찾지 못한다 -->
+    <select id="findBadStatKeys" resultType="string">
+        SELECT K FROM (
+            SELECT CONCAT('INV_STOCK_LEDGER:', l.STOCK_LEDGER_ID) AS K FROM INV_STOCK_LEDGER l
+             WHERE l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND l.REVERSED_STOCK_LEDGER_ID IS NULL AND l.REPOSTED_FROM_STOCK_LEDGER_ID IS NULL
+               AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i WHERE i.ORDER_ITEM_ID = CAST(CASE WHEN l.LEDGER_KEY_VAL REGEXP '^WITHDRAW_RETURN:[0-9]{1,18}:[0-9]{1,18}:[0-9]{1,18}$'
+                                                                                               THEN SUBSTRING_INDEX(SUBSTRING_INDEX(l.LEDGER_KEY_VAL, ':', 2), ':', -1) END AS SIGNED))
+            UNION ALL
+            SELECT CONCAT('PAY_REFUND_REQUEST:', r.REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST r
+             WHERE r.REFUND_REQUEST_KEY_VAL LIKE 'WITHDRAW:%'
+               AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i WHERE i.ORDER_ITEM_ID = CAST(CASE WHEN r.REFUND_REQUEST_KEY_VAL REGEXP '^WITHDRAW:[0-9]{1,18}:[0-9]{1,18}$'
+                                                                                               THEN SUBSTRING_INDEX(SUBSTRING_INDEX(r.REFUND_REQUEST_KEY_VAL, ':', 2), ':', -1) END AS SIGNED))
+            UNION ALL
+            SELECT CONCAT('PAY_REFUND_REQUEST:', r.REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST r
+             WHERE r.REFUND_REQUEST_KEY_VAL LIKE 'MISSING\\_REFUND:%' AND r.REFUND_REQUEST_KEY_VAL NOT REGEXP '^MISSING_REFUND:[0-9]{1,18}:[0-9]{1,18}:[0-9]{1,18}$') x
+         LIMIT #{max}
+    </select>
+
     <select id="findBadChangeTargets" resultType="string">
         SELECT x.K FROM (
             SELECT CONCAT('중복 ', c.ATTR1_VAL, '.', c.ATTR2_VAL) AS K FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DATA_CHANGE_TARGET'

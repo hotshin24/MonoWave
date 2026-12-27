@@ -52,6 +52,8 @@ public class SystemDailyCheckService {
     public static final String STAT_PRODUCT = "STAT_PRODUCT";
     public static final String STAT_GRADE_SUM = "STAT_GRADE_SUM";
     public static final String STAT_PRODUCT_SUM = "STAT_PRODUCT_SUM";
+    /** 판매 통계가 읽는 반품 원장과 환불 요청의 키가 규칙에 맞지 않거나 없는 주문 상품을 가리켜 통계에서 빠짐 (V368) */
+    public static final String STAT_KEY_FORMAT = "STAT_KEY_FORMAT";
     public static final String CHANGE_TARGET_LIST = "CHANGE_TARGET_LIST";
     public static final String ROLE_READ = "ROLE_READ";
     public static final String BATCH_RUN_REF = "BATCH_RUN_REF";
@@ -59,7 +61,7 @@ public class SystemDailyCheckService {
     public static final String NOTIFICATION_FALLBACK = "NOTIFICATION_FALLBACK";
     public static final String PG_VENDOR = "PG_VENDOR";
     private static final List<String> OWN = List.of(CALENDAR_COVERAGE, DOWNLOAD_SUBJECT_CNT, STATUS_HIST_TARGET, STATUS_HIST_VALUE, CHANGE_LOG_TARGET,
-            ACTION_LOG_TARGET, ACTION_LOG_REF, LOG_ADMIN, RESERVED_KEY_REUSED, STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM, STAT_PRODUCT_SUM, CHANGE_TARGET_LIST,
+            ACTION_LOG_TARGET, ACTION_LOG_REF, LOG_ADMIN, RESERVED_KEY_REUSED, STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM, STAT_PRODUCT_SUM, STAT_KEY_FORMAT, CHANGE_TARGET_LIST,
             ROLE_READ, BATCH_RUN_REF, BATCH_SELF_RERUN, NOTIFICATION_FALLBACK, PG_VENDOR);
     /** 이 서비스의 규칙과 AI 기록의 규칙 */
     public static final List<String> RULES = java.util.stream.Stream.concat(OWN.stream(), AiDailyChecks.RULES.stream()).toList();
@@ -129,6 +131,7 @@ public class SystemDailyCheckService {
             case RESERVED_KEY_REUSED -> mapper.findReusedKeys(max);
             case STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM -> stat(rule, max);
             case STAT_PRODUCT_SUM -> productSums(max);
+            case STAT_KEY_FORMAT -> mapper.findBadStatKeys(max);
             case CHANGE_TARGET_LIST -> mapper.findBadChangeTargets(max);
             case ROLE_READ -> mapper.findRolesWithoutRead(max);
             case BATCH_RUN_REF -> mapper.findMissingBatchRuns(since, max);

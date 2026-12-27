@@ -65,6 +65,8 @@ public interface SystemDailyCheckMapper {
 
     List<String> findGradeSumDiffs(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("max") int max);
 
+    List<String> findBadStatKeys(@Param("max") int max);
+
     List<String> findBadChangeTargets(@Param("max") int max);
 
     List<String> findRolesWithoutRead(@Param("max") int max);
