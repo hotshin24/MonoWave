@@ -15,17 +15,20 @@ public interface AiUsageMapper {
 
     List<Map<String, Object>> sumByBudget(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
-    List<Map<String, Object>> countDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+    List<Map<String, Object>> countDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("practice") List<AiPracticePeriods.Period> practice);
 
-    List<Map<String, Object>> sumDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+    List<Map<String, Object>> sumDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("practice") List<AiPracticePeriods.Period> practice);
 
-    List<Map<String, Object>> sumDailyReserved(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+    List<Map<String, Object>> sumDailyReserved(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("practice") List<AiPracticePeriods.Period> practice);
+
+    /** 실제 업체로 적힌 실행의 수. 세는 단위는 countRuns와 같다 */
+    long countVendorRuns(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
     Map<String, Object> countRuns(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
     Map<String, Object> sumTokens(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
-    List<Map<String, Object>> sumByModel(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+    List<Map<String, Object>> sumByModel(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("practice") List<AiPracticePeriods.Period> practice);
 
     List<Map<String, Object>> countByAgent(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 

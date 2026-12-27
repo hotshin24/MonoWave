@@ -62,7 +62,7 @@ class DashboardSecurityAiAsOfTest {
     AiUsageService usage(AiUsageMapper mapper) {
         var policy=mock(AiMapper.class);when(policy.findPolicyValue(anyString(),anyString())).thenReturn("1");
         when(mapper.countRuns(any(),any())).thenAnswer(c->new HashMap<>(Map.of("runCnt",0L)));
-        return new AiUsageService(mapper,policy,mock(AiProperties.class),CLOCK);
+        return new AiUsageService(mapper,policy,mock(AiProperties.class),CLOCK,com.shop.ai.run.AiPracticePeriods.none());
     }
     @Test void usageBudgetsDailyAndRunListClampAtSameNow() {
         var mapper=mock(AiUsageMapper.class);var service=usage(mapper);
@@ -78,7 +78,7 @@ class DashboardSecurityAiAsOfTest {
     }
     @Test void dailyKeepsTodayAndEmptyFutureCalendarSlotsButNotFutureRuns() {
         var mapper=mock(AiUsageMapper.class);var service=usage(mapper);
-        when(mapper.countDaily(any(),any())).thenAnswer(c->{
+        when(mapper.countDaily(any(),any(),any())).thenAnswer(c->{
             LocalDateTime end=c.getArgument(1);long count=NOW.plusHours(1).isBefore(end)?2L:1L;
             return List.of(new HashMap<>(Map.of("dt",DAY.toString(),"fake",0,"agentCd","SALES_ANALYST","runCnt",count)));
         });
@@ -93,7 +93,7 @@ class DashboardSecurityAiAsOfTest {
     @Test void dailyPastDayStillEndsAtFollowingMidnight() {
         var mapper=mock(AiUsageMapper.class);var service=usage(mapper);
         var result=service.daily(DAY.minusDays(1),DAY.minusDays(1));
-        verify(mapper).countDaily(DAY.minusDays(1).atStartOfDay(),DAY.atStartOfDay());
+        verify(mapper).countDaily(DAY.minusDays(1).atStartOfDay(),DAY.atStartOfDay(),List.of());
         assertThat((List<?>)result.get("days")).hasSize(1);
     }
     @Test void opsSuppliesCutoffToEveryTodayAndEndedQuery() {
@@ -105,7 +105,7 @@ class DashboardSecurityAiAsOfTest {
             Supplier<?> query=c.getArgument(2);return new OpsReader.Reading<>(query.get(),NOW,false);
         });
         var policy=mock(PolicyValues.class);when(policy.text(any())).thenReturn("1");
-        new AiOpsService(mapper,reader,mock(AiEngine.class,RETURNS_DEEP_STUBS),policy,CLOCK,new com.shop.ai.run.AiRefusals(CLOCK)).now();
+        new AiOpsService(mapper,reader,mock(AiEngine.class,RETURNS_DEEP_STUBS),policy,CLOCK,new com.shop.ai.run.AiRefusals(CLOCK),com.shop.ai.run.AiPracticePeriods.none()).now();
         assertThat(mockingDetails(mapper).getInvocations().stream().map(c->c.getMethod().getName()).toList())
             .contains("sumSpent","sumCalls","countRunsByStatus","countNotJoined");
         for(var call:mockingDetails(mapper).getInvocations()) {

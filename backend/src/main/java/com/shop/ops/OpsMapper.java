@@ -21,12 +21,12 @@ public interface OpsMapper {
 
     List<Map<String, Object>> countNotJoined(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
 
-    List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
+    List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until, @Param("practice") List<com.shop.ai.run.AiPracticePeriods.Period> practice);
 
-    Map<String, Object> sumCalls(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until);
+    Map<String, Object> sumCalls(@Param("since") LocalDateTime since, @Param("until") LocalDateTime until, @Param("practice") List<com.shop.ai.run.AiPracticePeriods.Period> practice);
 
     /** 이 실행과 같은 대화의 실행을 물은 차례로 */
-    List<Map<String, Object>> findTurns(@Param("runNo") String runNo, @Param("max") int max);
+    List<Map<String, Object>> findTurns(@Param("runNo") String runNo, @Param("max") int max, @Param("practice") List<com.shop.ai.run.AiPracticePeriods.Period> practice);
 
     /** 실행 하나와 그 자식 */
     List<Map<String, Object>> findRunTree(@Param("runNo") String runNo);

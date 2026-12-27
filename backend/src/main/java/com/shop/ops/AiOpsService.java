@@ -38,8 +38,10 @@ public class AiOpsService {
     private final PolicyValues policies;
     private final Clock clock;
     private final com.shop.ai.run.AiRefusals refusals;
+    private final com.shop.ai.run.AiPracticePeriods practice;
 
-    public AiOpsService(OpsMapper mapper, OpsReader reader, AiEngine engine, PolicyValues policies, Clock clock, com.shop.ai.run.AiRefusals refusals) {
+    public AiOpsService(OpsMapper mapper, OpsReader reader, AiEngine engine, PolicyValues policies, Clock clock, com.shop.ai.run.AiRefusals refusals, com.shop.ai.run.AiPracticePeriods practice) {
+        this.practice = practice;
         this.mapper = mapper;
         this.reader = reader;
         this.engine = engine;
@@ -88,7 +90,7 @@ public class AiOpsService {
         LocalDateTime until = now.plus(1, ChronoUnit.MICROS);
         List<Map<String, Object>> budgets = new ArrayList<>();
         BigDecimal settled = BigDecimal.ZERO, reserved = BigDecimal.ZERO, real = BigDecimal.ZERO;
-        for (Map<String, Object> b : mapper.sumSpent(since, until)) {
+        for (Map<String, Object> b : mapper.sumSpent(since, until, practice.list())) {
             settled = settled.add((BigDecimal) b.get("settledUsd"));
             reserved = reserved.add((BigDecimal) b.get("reservedUsd"));
             real = real.add((BigDecimal) b.get("realSettledUsd"));
@@ -100,7 +102,7 @@ public class AiOpsService {
         statuses.forEach(x -> flag(x, "test"));
         m.put("statuses", statuses);
         m.put("notJoined", mapper.countNotJoined(since, until));
-        m.put("calls", mapper.sumCalls(since, until));
+        m.put("calls", mapper.sumCalls(since, until, practice.list()));
         m.put("budgets", budgets);
         m.put("limitUsd", limit);
         m.put("settledUsd", settled);
@@ -139,7 +141,7 @@ public class AiOpsService {
             tree.forEach(x -> x.put("usage", usage((List<Map<String, Object>>) x.get("calls"))));
             Map<String, Object> total = usage(calls.values().stream().flatMap(List::stream).toList());   // 부모와 자식의 호출을 한 번씩
             clean(tree);
-            List<Map<String, Object>> turns = mapper.findTurns(runNo, TURN_MAX);
+            List<Map<String, Object>> turns = mapper.findTurns(runNo, TURN_MAX, practice.list());
             turns.forEach(t -> { t.put("durationMs", between(t.get("startedAt"), t.get("endedAt"))); flag(t, "fake"); });
             return Map.of("run", tree.getFirst(), "children", tree.subList(1, tree.size()), "total", total, "turns", turns);
         });
@@ -200,10 +202,10 @@ public class AiOpsService {
     }
 
     /** DB 안의 번호를 빼고, 가짜 모델인지를 적는다 */
-    private static List<Map<String, Object>> clean(List<Map<String, Object>> runs) {
+    private List<Map<String, Object>> clean(List<Map<String, Object>> runs) {
         for (Map<String, Object> r : runs) {
             r.remove("id");
-            r.put("fake", "FAKE".equals(r.remove("vendorCd")));
+            r.put("fake", practice.fake(r.remove("vendorCd"), (LocalDateTime) r.remove("ownerAt")));
             flag(r, "overdue");
         }
         return runs;

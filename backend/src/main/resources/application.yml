@@ -122,6 +122,8 @@ shop:
       fake-script: ${SHOP_AI_FAKE_SCRIPT:}    # 가짜 모델의 대본 파일 (FAKE일 때만). 모양은 DemoAiModelClient
     application-version: ${SHOP_AI_APPLICATION_VERSION:local}
     environment-nm: ${SHOP_AI_ENVIRONMENT_NM:}
+    # 업체의 문에 가짜 업체를 붙여 연습한 시간 "시작~끝"(한국 시각, 끝은 뺌, 한 구간 1시간까지)을 쉼표로. 그때의 실행을 화면에서만 테스트 모델로 보인다. 상한과 잠금은 읽지 않는다. 틀리면 켜지지 않는다
+    practice-periods: ${SHOP_AI_PRACTICE_PERIODS:}
     test-records-dir: ${SHOP_AI_TEST_RECORDS_DIR:}
     virtual-customer-db: ${SHOP_AI_VIRTUAL_CUSTOMER_DB:}   # 가상 고객 시험을 켤 시험 DB "주소:포트". 비우면 꺼짐
     # 업체 지출 한도로 막힌 접수를 풀 때 지금 시각을 넣는다 (예: 2026-12-27T10:00:00)

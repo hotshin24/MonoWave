@@ -46,6 +46,7 @@ class AiUsageDailyTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired AiUsageMapper usageMapper;
     @Autowired AiMapper mapper;
+    @Autowired com.shop.ops.OpsMapper ops;
     @Autowired AiProperties props;
     @Autowired SqlSessionFactory sessions;
     @Autowired MockMvc mvc;
@@ -57,7 +58,7 @@ class AiUsageDailyTest {
     @BeforeEach
     void start() {
         clean();
-        usage = new AiUsageService(usageMapper, mapper, props, Clock.fixed(TODAY.atTime(15, 0).atZone(KST).toInstant(), KST));
+        usage = usage("");
         fake = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION WHERE MODEL_VENDOR_CD = 'FAKE' AND AI_AGENT_CD = 'OPERATIONS_ASSISTANT'", Long.class);
         List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SYS_AI_AGENT_VERSION' AND EXTRA = '' AND COLUMN_NAME NOT IN"
                 + " ('AGENT_VER', 'MODEL_VENDOR_CD', 'AGENT_VERSION_STATUS_CD', 'USE_STARTED_AT', 'USE_STARTED_BY_ADMIN_USER_ID', 'USE_ENDED_AT')", String.class);
@@ -65,6 +66,8 @@ class AiUsageDailyTest {
         jdbc.update("INSERT INTO SYS_AI_AGENT_VERSION (" + c + ", AGENT_VER, MODEL_VENDOR_CD, AGENT_VERSION_STATUS_CD) SELECT " + c + ", 9001, 'ANTHROPIC', 'REGISTERED' FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_VERSION_ID = ?", fake);
         real = jdbc.queryForObject("SELECT AI_AGENT_VERSION_ID FROM SYS_AI_AGENT_VERSION WHERE AGENT_VER = 9001", Long.class);
     }
+
+    private AiUsageService usage(String practice) { return new AiUsageService(usageMapper, mapper, props, Clock.fixed(TODAY.atTime(15, 0).atZone(KST).toInstant(), KST), new AiPracticePeriods(practice, usageMapper)); }
 
     @AfterEach
     void clean() {
@@ -151,6 +154,54 @@ class AiUsageDailyTest {
         assertThat(line(side(m, TODAY, "real"))).isEqualTo("1 0 0 0 0 1 1 0 | 0.01 0 0.04");
         assertThat(line(side(m, TODAY, "fake"))).isEqualTo("1 0 0 0 0 1 0 0 | 0 0 0.05");
         assertThat(m.toString()).doesNotContain("daily-");   // 실행 번호도 나오지 않는다
+    }
+
+    @Test
+    @DisplayName("연습한 시간: 시작은 넣고 끝은 뺀다. 화면에서만 테스트 모델이 되고 줄과 금액은 숨기지 않으며, 하루 예산과 접수가 보는 사용액은 그대로다")
+    void practice() {
+        LocalDateTime from = TODAY.atTime(10, 0), until = TODAY.atTime(10, 1), tick = until.minusNanos(1000);
+        call(run(from.minusNanos(1000), real, "SUCCEEDED"), 1, from, "0.01");
+        call(run(from, real, "SUCCEEDED"), 1, from, "0.002");
+        long chief = run(tick, real, "SUCCEEDED");   // 회의: 도우미는 끝난 뒤에 접수됐어도 총괄을 따른다
+        call(chief, 1, tick, "0.003");
+        call(run(until.plusSeconds(2), real, "SUCCEEDED", "ADMIN", "0", chief, 1), 1, until.plusSeconds(3), "0.004");
+        call(run(until, real, "SUCCEEDED"), 1, until, "0.02");
+        call(run(from, fake, "SUCCEEDED"), 1, from, "0.0005");
+        AiUsageService practiced = usage(from + "~" + until);
+
+        Map<String, Object> before = usage.usage(TODAY, TODAY), after = practiced.usage(TODAY, TODAY);
+        for (String same : List.of("budgets", "cost", "runs", "tokens", "agents", "failures")) assertThat(after.get(same).toString()).as(same).isEqualTo(before.get(same).toString());
+        assertThat(models(before)).containsExactly("ANTHROPIC false 5 0.039", "FAKE true 1 0.0005");
+        assertThat(models(after)).containsExactly("ANTHROPIC false 2 0.03", "ANTHROPIC true 3 0.009", "FAKE true 1 0.0005");
+
+        Map<String, Object> daily = practiced.daily(TODAY, TODAY);
+        assertThat(line(side(daily, TODAY, "real"))).isEqualTo("2 2 0 0 0 0 2 0 | 0.03 0 0");
+        assertThat(line(side(daily, TODAY, "fake"))).isEqualTo("3 3 0 0 0 0 4 0 | 0.0095 0 0");
+        assertThat((List<Map<String, Object>>) practiced.runs(TODAY, TODAY, null, null, 1, 50).get("items")).filteredOn(r -> !(boolean) r.get("fake")).extracting(r -> r.get("acceptedAt")).containsExactly(until, from.minusNanos(1000));
+
+        List<AiPracticePeriods.Period> list = new AiPracticePeriods(from + "~" + until, usageMapper).list();
+        Map<String, Object> calls = ops.sumCalls(TODAY.atStartOfDay(), TODAY.atTime(15, 0), list);
+        assertThat(calls.get("modelCallCnt").toString()).isEqualTo("6");
+        assertThat(calls.get("realModelCallCnt").toString()).isEqualTo("2");
+        assertThat(ops.sumCalls(TODAY.atStartOfDay(), TODAY.atTime(15, 0), List.of()).get("realModelCallCnt").toString()).isEqualTo("5");
+        assertThat(usageMapper.countVendorRuns(from, until)).isEqualTo(2);
+    }
+
+    private static List<String> models(Map<String, Object> usage) {
+        return ((List<Map<String, Object>>) usage.get("models")).stream().map(x -> x.get("vendorNm") + " " + x.get("fake") + " " + x.get("modelCallCnt") + " " + new BigDecimal(x.get("actualUsd").toString()).stripTrailingZeros().toPlainString()).toList();
+    }
+
+    @Test
+    @DisplayName("연습한 시간의 실행도 접수가 보는 하루 사용액에 그대로 든다: 접수는 구간을 받지 않는다")
+    void practiceStillCountsAgainstTheLimit() throws Exception {
+        assertThat(java.util.Arrays.stream(AiMapper.class.getMethods()).flatMap(x -> java.util.Arrays.stream(x.getGenericParameterTypes())).map(java.lang.reflect.Type::getTypeName)).noneMatch(x -> x.contains("AiPracticePeriods"));
+        long id = run(TODAY.atTime(10, 0), real, "SUCCEEDED");
+        jdbc.update("UPDATE SYS_AI_RUN SET ACTUAL_COST_AMT = 0.7 WHERE AI_RUN_ID = ?", id);
+        List<AiPracticePeriods.Period> list = new AiPracticePeriods(TODAY + "T10:00:00~" + TODAY + "T10:01:00", usageMapper).list();
+        Map<String, Object> spent = ops.sumSpent(TODAY.atStartOfDay(), TODAY.atTime(15, 0), list).getFirst();
+        assertThat(new BigDecimal(spent.get("realSettledUsd").toString())).isEqualByComparingTo("0");
+        assertThat(new BigDecimal(spent.get("settledUsd").toString())).isEqualByComparingTo("0.7");
+        assertThat(mapper.sumSpentSince(TODAY.atStartOfDay()).getFirst().amount).isEqualByComparingTo("0.7");
     }
 
     @Test

@@ -125,6 +125,7 @@ public class AiRunService {
     private final Clock clock;
     private final List<AiConversationState> states;
     private final AiRefusals refusals;
+    private final AiPracticePeriods practice;
     private final AiAnswerAccess access;
     private final ReentrantLock line = new ReentrantLock(true);
     /**
@@ -134,7 +135,8 @@ public class AiRunService {
     private LocalDateTime spendCheckedAt;
 
     public AiRunService(AiEngine engine, ProductQueryService products, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members, PolicyValues policies,
-                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock, ObjectProvider<AiConversationState> states, AiRefusals refusals) {
+                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock, ObjectProvider<AiConversationState> states, AiRefusals refusals, AiPracticePeriods practice) {
+        this.practice = practice;
         this.engine = engine;
         this.products = products;
         this.versions = versions;
@@ -684,7 +686,7 @@ public class AiRunService {
             Map<String, Object> a = AiRunStore.JSON.readValue(cipher.decryptToString(r.answerEnc), LinkedHashMap.class);
             m.put("missingParts", a.remove("missingParts"));
             a.remove("pending");   // 서버가 다음 말에 이어 쓰는 것
-            a.put("fake", "FAKE".equals(r.modelVendorCd));
+            a.put("fake", practice.fake(r.modelVendorCd, r.acceptedAt));
             SalesChannel channel = r.salesChannelCd == null ? SalesChannel.PC : SalesChannel.valueOf(r.salesChannelCd);
             if (!def.forAdmin()) a.put("products", cards(channel, a.get("products")));
             AiConversationState states = states(def);
@@ -698,12 +700,12 @@ public class AiRunService {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> a = AiRunStore.JSON.convertValue(AiReview.merge(found, List.of("설명 일부")), LinkedHashMap.class);
                 m.put("missingParts", a.remove("missingParts"));
-                a.put("fake", "FAKE".equals(r.modelVendorCd));
+                a.put("fake", practice.fake(r.modelVendorCd, r.acceptedAt));
                 m.put("answer", a);
             }
         }
         if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
-            List<Map<String, Object>> l = children((AiSubject.Admin) subject, r.aiRunId);
+            List<Map<String, Object>> l = children((AiSubject.Admin) subject, r.aiRunId, r.acceptedAt);
             for (Map<String, Object> c : l) if (r.startedAt != null && c.get("startedAt") instanceof LocalDateTime s) c.put("startedMs", java.time.Duration.between(r.startedAt, s).toMillis());
             m.put("children", l);
             // 총괄이 이번에 부르지 않은 도우미: 실패도 권한 없음도 아니다
@@ -733,7 +735,7 @@ public class AiRunService {
     }
 
     /** 회의실의 부분별 상태와 답. 저장하지 않고 볼 때 자식 행에서 읽는다(도는 중에도). 지금 그 부분을 볼 권한이 없으면 내용은 주지 않는다 */
-    List<Map<String, Object>> children(AiSubject.Admin me, long parentId) {
+    List<Map<String, Object>> children(AiSubject.Admin me, long parentId, LocalDateTime acceptedAt) {
         java.util.Collection<String> mine = authz.permissions(me.adminUserId());
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
@@ -760,7 +762,7 @@ public class AiRunService {
                 m.put("checkPoints", a.checkPoints());
                 m.put("sources", a.sources());
                 m.put("facts", a.meeting() == null || a.meeting().products() == null ? List.of() : a.meeting().products());
-                m.put("fake", "FAKE".equals(c.modelVendorCd));
+                m.put("fake", practice.fake(c.modelVendorCd, acceptedAt));
             }
             if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
             m.put("startedAt", c.startedAt);

@@ -1331,7 +1331,7 @@ class AiRunDbTest {
 
     /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
     private List<Map<String, Object>> parts(AiSubject who, Map<String, Object> run) {
-        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")));
+        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")), NOW);
     }
 
     @Test

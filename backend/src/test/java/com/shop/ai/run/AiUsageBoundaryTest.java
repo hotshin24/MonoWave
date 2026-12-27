@@ -25,7 +25,7 @@ class AiUsageBoundaryTest {
         when(mapper.sumReserved(any(),any())).thenAnswer(c->List.of(Map.of("code","ADMIN",
             "reservedUsd",sum(rows,c.getArgument(0),c.getArgument(1),2))));
         var zone=ZoneId.of("Asia/Seoul");
-        return new AiUsageService(mapper,policies,mock(AiProperties.class),Clock.fixed(now.atZone(zone).toInstant(),zone));
+        return new AiUsageService(mapper,policies,mock(AiProperties.class),Clock.fixed(now.atZone(zone).toInstant(),zone),AiPracticePeriods.none());
     }
     @Test void sameTickCostAndReservationCannotDisappearButNextTickIsExcluded() {
         var now=LocalDateTime.of(2026,12,6,12,0,0,123456000);

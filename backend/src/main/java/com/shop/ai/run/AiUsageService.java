@@ -40,8 +40,10 @@ public class AiUsageService {
     private final AiMapper mapper;
     private final AiProperties props;
     private final Clock clock;
+    private final AiPracticePeriods practice;
 
-    public AiUsageService(AiUsageMapper usage, AiMapper mapper, AiProperties props, Clock clock) {
+    public AiUsageService(AiUsageMapper usage, AiMapper mapper, AiProperties props, Clock clock, AiPracticePeriods practice) {
+        this.practice = practice;
         this.usage = usage;
         this.mapper = mapper;
         this.props = props;
@@ -70,7 +72,7 @@ public class AiUsageService {
         }
         for (Map<String, Object> b : usage.sumReserved(p.from(), p.until())) reserved = reserved.add(usd(b, "reservedUsd"));
         m.put("cost", Map.of("actualUsd", actual, "estimatedUsd", estimated, "reservedUsd", reserved));
-        m.put("models", usage.sumByModel(p.from(), p.until()).stream().peek(x -> x.put("fake", "FAKE".equals(x.get("vendorNm")))).toList());
+        m.put("models", usage.sumByModel(p.from(), p.until(), practice.list()).stream().peek(x -> x.put("fake", ((Number) x.get("fake")).intValue() == 1)).toList());
         Map<Object, Map<String, Object>> spent = new HashMap<>();
         usage.sumByAgent(p.from(), p.until()).forEach(x -> spent.put(x.get("agentCd"), x));
         m.put("agents", usage.countByAgent(p.from(), p.until()).stream().peek(x -> {
@@ -93,7 +95,7 @@ public class AiUsageService {
         LocalDateTime now = now();
         Period p = period(from, to, now);
         Map<String, Map<String, Object>> agents = new LinkedHashMap<>();
-        for (List<Map<String, Object>> rows : List.of(usage.countDaily(p.from(), p.until()), usage.sumDaily(p.from(), p.until()), usage.sumDailyReserved(p.from(), p.until())))
+        for (List<Map<String, Object>> rows : List.of(usage.countDaily(p.from(), p.until(), practice.list()), usage.sumDaily(p.from(), p.until(), practice.list()), usage.sumDailyReserved(p.from(), p.until(), practice.list())))
             for (Map<String, Object> r : rows) {
                 boolean fake = ((Number) r.get("fake")).intValue() == 1;
                 Map<String, Object> a = agents.computeIfAbsent(r.get("dt") + "/" + fake + "/" + r.get("agentCd"), k -> {
@@ -174,7 +176,7 @@ public class AiUsageService {
         List<Map<String, Object>> items = usage.findRunList(p.from(), p.until(), agentCd, status, size, (long) (page - 1) * size);
         for (Map<String, Object> r : items) {
             r.remove("id");
-            r.put("fake", "FAKE".equals(r.remove("vendorCd")));
+            r.put("fake", practice.fake(r.remove("vendorCd"), (LocalDateTime) r.get("acceptedAt")));
             String code = (String) r.remove("failureCd");
             Object started = r.remove("startedAt");
             r.put("failure", code == null ? null : AiRunService.failure(code, started != null, true));
