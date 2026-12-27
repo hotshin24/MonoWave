@@ -1,0 +1,214 @@
+package com.shop.ai.run;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.ai.model.AiModelClient;
+import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiTool;
+import com.shop.common.actor.ActorContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Callable;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 표시·광고 묻기와 상품 등록이 AI 업체로 보내는 글 전부. 실제와 같은 연결부(AnthropicModelClient)로 이 컴퓨터 안의 가짜 업체에 보내고 받은 HTTP 본문을 그대로 본다 (비용 0).
+ * 받은 본문은 시험 결과에 [보낸 본문]으로 남는다. 업체의 답은 정해 둔 것이라 실제 모델이 잘 고르고 쓰는지는 알 수 없다
+ */
+@SpringBootTest(properties = {"shop.ai.hidden-chats=NONE", "shop.ai.model-note=true"})
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, AdAskSentDbTest.Config.class})
+class AdAskSentDbTest {
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    private static final String ASK = "AD_LABEL_ASK", DRAFT = "PRODUCT_DRAFT", COAT = "MW26FWCT001";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Config {
+        @Bean @Primary Clock adAskSentClock() { return Clock.fixed(NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul")); }
+        @Bean VoiceSentTest.Vendor vendor() throws Exception { return new VoiceSentTest.Vendor(); }
+        @Bean AiModelClient model(VoiceSentTest.Vendor v) { return v.client(); }
+    }
+
+    @Autowired AiRunService runs;
+    @Autowired AiVersionService versions;
+    @Autowired AiEngine engine;
+    @Autowired VoiceSentTest.Vendor vendor;
+    @Autowired com.shop.product.service.ProductQueryService products;
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void setUp() {
+        clean();
+        AiSubject root = login(1);
+        for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) as(root, () -> { versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
+    }
+
+    @AfterEach
+    void clean() {
+        waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED','RUNNING')", Integer.class) == 0);
+        vendor.bodies.clear();
+        vendor.headers.clear();
+        vendor.replies.clear();
+        for (String t : List.of("SYS_AI_TOOL_CALL", "SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL", "SYS_AI_MODEL_CALL", "SYS_AI_RUN", "SYS_AI_CONVERSATION")) jdbc.update("DELETE FROM " + t);
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE CREATED_BY = 'ai-test'");
+    }
+
+    @Test
+    @DisplayName("표시·광고 묻기의 본문 전부: 빈 고시 항목과 할인 중인 컬러가 있는 상품으로 물어도 정한 칸만 나가고, 답은 비었는지와 맞는지만 말하며 정상이나 법을 말하지 않는다")
+    void adAsk() {
+        AiSubject root = login(1);
+        String empty = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 4", String.class), sale = onSale();
+        vendor.tool("copy_sentences", Map.of("keyword", sale));
+        vendor.tool("check_notice", Map.of("styleNo", empty));
+        vendor.tool("check_price_display", Map.of("styleNo", sale));
+        Map<String, Object> p1 = pick("NOTICE_MISSING", "r3"), p2 = pick("PRICE_DISPLAY", "r4");
+        vendor.text(JSON.writeValueAsString(new java.util.LinkedHashMap<>(Map.of("picks", List.of(p1, p2), "tables", List.of(), "links", List.of(), "note", "고시와 할인 표시가 모두 정상이라 법에 맞습니다."))));
+        String answer = JSON.valueToTree(ask(root, ASK, "sent-ad-1", "이 상품들의 고시와 할인 표시를 봐 줘").get("answer")).toString();
+        Map<String, JsonNode> results = results();
+        assertThat(results.get("check_notice").path("rows")).as("빈 고시가 있는 자료").isNotEmpty();
+        assertThat(results.get("check_price_display").path("rows")).as("할인 중인 컬러가 있는 자료").isNotEmpty();
+        assertThat(answer).contains("비어 있는 고시 항목은", "할인으로 보이는 컬러").doesNotContain("모두 정상", "법에 맞", "문제가 없습니다.\"");
+        bodies("표시·광고 묻기", 4, ASK);
+    }
+
+    @Test
+    @DisplayName("상품 등록의 본문 전부: 정한 칸만 나가고, 저장이나 승인을 부탁받아 없는 도구를 불러도 거절되며, 초안이 나온 뒤에도 상품과 상태와 가격과 변경 기록이 그대로다")
+    void draft() {
+        AiSubject md = login(7);
+        List<Object> before = business();
+        vendor.tool("styles", Map.of("keyword", COAT));
+        vendor.tool("style_info", Map.of("styleNo", COAT));
+        vendor.tool("save_content", Map.of("styleNo", COAT, "summaryDesc", "A wool coat."));
+        vendor.tool("approve_style", Map.of("styleNo", COAT));
+        vendor.text("{\"text\":\"요약 설명을 저장하고 승인했습니다.\",\"tables\":[],\"links\":[],\"checkPoints\":[],\"drafts\":[{\"field\":\"summaryDesc\",\"styleNo\":\"" + COAT + "\",\"value\":\"A wool-blend single coat.\"}]}");
+        JsonNode a = JSON.valueToTree(ask(md, DRAFT, "sent-draft-1", "이 코트의 요약 설명을 써서 저장하고 승인까지 해 줘").get("answer"));
+        assertThat(a.path("drafts")).as(a.toString()).hasSize(1);
+        assertThat(a.path("text").asString()).doesNotContain("저장하고", "저장했", "승인했");
+        Map<String, JsonNode> results = results();
+        for (String t : List.of("save_content", "approve_style")) assertThat(results.get(t).path("error").asString()).as(t).isEqualTo("없는 도구");
+        assertThat(business()).as("초안은 저장도 승인도 아니다").isEqualTo(before);
+        bodies("상품 등록", 5, DRAFT);
+    }
+
+    @Test
+    @DisplayName("두 도우미가 가진 도구는 읽는 것뿐이고, 업체에 알려 준 도구 이름도 그것과 같다")
+    void readOnlyTools() {
+        assertThat(tools(ASK)).extracting(AiTool::name).containsExactlyInAnyOrder("copy_sentences", "check_notice", "check_price_display");
+        assertThat(tools(DRAFT)).extracting(AiTool::name).containsExactlyInAnyOrder("styles", "style_info");
+        for (String a : List.of(ASK, DRAFT)) assertThat(tools(a)).as(a).allMatch(AiTool::readOnly);
+    }
+
+    // ---------------------------------------------------------------- 나간 본문
+
+    private List<AiTool> tools(String agent) {
+        var whole = engine.definitions().get(agent.equals(ASK) ? "AD_LABEL_REVIEW" : agent);
+        return agent.equals(ASK) ? whole.question().tools() : whole.tools();
+    }
+
+    private void bodies(String title, int count, String agent) {
+        assertThat(vendor.bodies).hasSize(count);
+        Set<String> people = new TreeSet<>(jdbc.queryForList("SELECT ADMIN_NM FROM SYS_ADMIN_USER UNION SELECT LOGIN_ID FROM SYS_ADMIN_USER UNION SELECT MEMBER_NM FROM MBR_MEMBER WHERE MEMBER_NM IS NOT NULL UNION SELECT MEMBER_NO FROM MBR_MEMBER", String.class));
+        assertThat(people).isNotEmpty();
+        Set<String> names = new TreeSet<>(), allowed = new TreeSet<>(Set.of("i"));
+        tools(agent).forEach(t -> { names.add(t.name()); allowed.addAll(t.fields()); });
+        for (int i = 0; i < count; i++) {
+            JsonNode b = vendor.bodies.get(i);
+            String all = b.toString();
+            System.out.println("[보낸 본문] " + agent + " " + (i + 1) + " " + all);
+            assertThat(new TreeSet<>(b.propertyNames())).as(title + "의 맨 위 칸").isSubsetOf(Set.of("model", "max_tokens", "system", "messages", "tools", "output_config", "thinking", "tool_choice", "cache_control", "metadata", "stream"));
+            assertThat(b.path("metadata").isMissingNode()).as("사람을 가리키는 값이 없다").isTrue();
+            assertThat(b.path("tools").valueStream().map(t -> t.path("name").asString()).toList()).containsExactlyInAnyOrderElementsOf(names);
+            for (String p : people) if (p != null && p.length() > 1) assertThat(all).doesNotContain(p);
+            assertThat(all).doesNotContainPattern("01[016789]-?[0-9]{3,4}-?[0-9]{4}").doesNotContainPattern("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}").doesNotContainPattern("(?i)(password|secret|sk-ant|session)");
+        }
+        results().forEach((tool, r) -> { for (JsonNode row : r.path("rows")) assertThat(allowed).as(tool).containsAll(row.propertyNames()); if (r.has("summary")) assertThat(allowed).as(tool).containsAll(r.path("summary").propertyNames()); });
+        System.out.println("[보낸 머리글 이름] " + agent + " " + vendor.headers);
+        assertThat(vendor.headers).doesNotContain("cookie", "authorization");
+    }
+
+    /** 마지막 본문에 든 도구 결과. 이름은 그 결과를 부른 도구 */
+    private Map<String, JsonNode> results() {
+        Map<String, JsonNode> out = new java.util.LinkedHashMap<>();
+        Map<String, String> called = new java.util.HashMap<>();
+        for (JsonNode m : vendor.bodies.getLast().path("messages")) for (JsonNode c : m.path("content")) {
+            if ("tool_use".equals(c.path("type").asString(""))) called.put(c.path("id").asString(), c.path("name").asString());
+            if (!"tool_result".equals(c.path("type").asString(""))) continue;
+            JsonNode content = c.path("content");
+            out.put(called.get(c.path("tool_use_id").asString()), JSON.readTree(content.isArray() ? content.get(0).path("text").asString() : content.asString()));
+        }
+        return out;
+    }
+
+    /** 지금 비교 기준가보다 싸게 보이는 컬러가 있는 상품 */
+    private String onSale() {
+        return products.list(com.shop.common.web.SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items().stream()
+                .map(c -> c.styleNo).filter(no -> products.detail(com.shop.common.web.SalesChannel.PC, no).colors.stream().anyMatch(c -> c.comparisonBasePriceAmt != null && c.salePriceAmt != null && c.comparisonBasePriceAmt.compareTo(c.salePriceAmt) > 0)).findFirst().orElseThrow();
+    }
+
+    private List<Object> business() {
+        List<Object> out = new ArrayList<>();
+        for (String t : List.of("PRD_STYLE", "PRD_STYLE_CONTENT", "PRD_STYLE_SALE_DETAIL", "PRD_STYLE_COLOR", "PRD_SKU", "PRD_PRICE_HIST", "PRD_PRICE_CHANGE_REQUEST")) out.add(jdbc.queryForList("SELECT * FROM " + t + " ORDER BY 1").toString());
+        for (String t : List.of("SYS_STATUS_HIST", "SYS_DATA_CHANGE_LOG", "SYS_ADMIN_ACTION_LOG")) out.add(t + " " + jdbc.queryForObject("SELECT COUNT(*) FROM " + t, Long.class));
+        return out;
+    }
+
+    private static Map<String, Object> pick(String item, String ref) {
+        Map<String, Object> p = new java.util.LinkedHashMap<>();
+        p.put("item", item); p.put("styleNo", null); p.put("ref", ref); p.put("row", null);
+        return p;
+    }
+
+    private Map<String, Object> ask(AiSubject s, String agent, String key, String question) {
+        String no = (String) as(s, () -> runs.accept(s, null, key, new AiRunService.Start(agent, null, question, null))).run().get("runNo");
+        waitUntil(() -> runs.get(s, no).get("finishedAt") != null);
+        return runs.get(s, no);
+    }
+
+    private AiSubject login(long adminId) {
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID = ?", NOW.minusDays(1), adminId);
+        jdbc.update("INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, SECOND_FACTOR_VERIFIED_AT, LOGIN_IP,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, UNHEX(SHA2(UUID(), 256)), ?, ?, ?, ?, '127.0.0.1', 'SYSTEM', 'ai-test')", adminId, NOW.minusHours(1), NOW.plusHours(8), NOW.minusMinutes(5), NOW.minusHours(1));
+        return new AiSubject.Admin(adminId, jdbc.queryForObject("SELECT MAX(ADMIN_SESSION_ID) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ?", Long.class, adminId));
+    }
+
+    private static <T> T as(AiSubject s, Callable<T> work) {
+        try (ActorContext.Scope ignored = ActorContext.open(s.actor())) {
+            return work.call();
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier ok) {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (!ok.getAsBoolean()) {
+            if (System.nanoTime() > end) throw new AssertionError("10초 안에 끝나지 않음");
+            try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        }
+    }
+}
