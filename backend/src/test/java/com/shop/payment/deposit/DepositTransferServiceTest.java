@@ -46,6 +46,25 @@ class DepositTransferServiceTest {
         assertThat(r.status).isEqualTo("COMPLETED");
         verify(bank,times(1)).send("DW2026-5",100L); verifyNoInteractions(ledger);
     }
+    @Test void repeatedApprovalWritesOneFakeBankLine() {
+        service();
+        var r = row();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(FakeDepositBankAdapter.class);
+        var logs = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        var previousLevel = logger.getLevel();
+        logs.start(); logger.addAppender(logs); logger.setLevel(ch.qos.logback.classic.Level.INFO);
+        try {
+            var s = new DepositTransferService(mapper, ledger, members, authz, new FakeDepositBankAdapter(),
+                    policy, tx, audit, clock);
+            s.approve(10, 5); s.approve(11, 5);
+            assertThat(r.status).isEqualTo("COMPLETED");
+            assertThat(logs.list).hasSize(1);
+            assertThat(logs.list.getFirst().getFormattedMessage()).isEqualTo("[가짜 은행] send 참조번호=DW2026-5, 금액=100");
+        } finally {
+            logger.detachAppender(logs); logger.setLevel(previousLevel); logs.stop();
+        }
+    }
+
     @Test void unknownResultOnlyInquiresAndNeverRestores() {
         var s=service(); var r=row();
         when(bank.send(anyString(),anyLong())).thenReturn(DepositBankAdapter.Result.UNKNOWN);
