@@ -153,7 +153,8 @@ class SizeFactsTest {
     void inTheData() {
         Map<String, Object> coat = coat();
         coat.put("materials", "95% Wool, 5% Elastane (stretch)");
-        assertThat(answer("It has some stretch.", "FABRIC", coat).text()).isEqualTo("It has some stretch.");
+        assertThat(answer("The fabric has some stretch.", "FABRIC", coat).text()).isEqualTo("The fabric has some stretch.");
+        factsOnly(answer("The fabric has some stretch.", "FABRIC", coat()), "The fabric has some stretch.");
     }
 
     @Test
