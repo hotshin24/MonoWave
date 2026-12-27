@@ -69,10 +69,10 @@ public class AdminAiController {
     /** 질문 접수: 새로 받으면 202, 같은 요청 키면 200 */
     @PostMapping("/runs")
     public ResponseEntity<Map<String, Object>> start(@AuthenticationPrincipal AdminPrincipal p, @RequestHeader(value = "Idempotency-Key", required = false) String key,
-                                                     @RequestBody AiRunService.Start body) {
+                                                     @RequestBody AiRunService.Start body, jakarta.servlet.http.HttpServletRequest req) {
         if (testing() && VIRTUAL.equals(body.agentCd()))   // 시험 한 차례를 엶: 질문이 없다
             return respond(runs.accept(subject(p), null, key == null ? UUID.randomUUID().toString() : key, new AiRunService.Start(VIRTUAL, null, "가상 고객 시험", null)));
-        return respond(runs.accept(subject(p), null, key, body));
+        return respond(runs.accept(new AiSubject.Admin(p.adminUserId(), p.adminSessionId(), req.getRemoteAddr()), null, key, body));
     }
 
     /** 상태와 답 (본인 것만) */

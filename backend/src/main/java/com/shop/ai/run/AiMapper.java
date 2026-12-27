@@ -18,6 +18,9 @@ import java.util.List;
 @Mapper
 public interface AiMapper {
 
+    /** 관리자의 로그인 아이디와 이름 모두. 퇴사한 사람도 넣는다. 모델에 가는 글에서 가리는 데만 쓴다 */
+    List<String> findAdminNames();
+
     List<Version> findVersions(@Param("agentCd") String agentCd);
 
     Version findLastVersion(@Param("agentCd") String agentCd);

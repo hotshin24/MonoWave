@@ -67,14 +67,17 @@ public class AiVerificationService {
     /** 보여 주는 자료라 무엇이 잘못되어도 앱은 뜬다. 잘못된 것은 미검증으로 보이고 로그에 남는다. 잘못된 표를 막는 일은 단위 시험이 한다 */
     AiVerificationService(Supplier<List<String[]>> table, Supplier<Map<String, String>> sources, Supplier<Map<String, String>> configs, boolean realServer) {
         List<Item> all;
+        boolean withSecurity = false;
         try {
             Map<String, String> source = sources.get(), config = configs.get();
+            withSecurity = config.containsKey(AiCatalog.SECURITY);
             all = records(table.get()).values().stream().map(r -> item(r, source.get(r.agentCd), config.get(r.agentCd), realServer)).toList();
         } catch (RuntimeException e) {
             log.error("AI 검증 기록을 읽지 못해 모두 미검증으로 보입니다", e);
             all = CODES.stream().map(c -> item(none(c, "검증 기록을 읽을 수 없음"), null, null, realServer)).toList();
         }
-        items = all;
+        // 보안 분석은 스위치가 켜진 서버에만 있다. 독립 판정이 나오기 전에는 언제나 미검증이다
+        items = withSecurity ? java.util.stream.Stream.concat(all.stream(), java.util.stream.Stream.of(item(none(AiCatalog.SECURITY, "검증 기록이 없음"), null, null, realServer))).toList() : all;
     }
 
     /** 15개 모두, 표의 차례대로. 코드와 설정은 서버가 떠 있는 동안 바뀌지 않으므로 한 번만 견준다 */

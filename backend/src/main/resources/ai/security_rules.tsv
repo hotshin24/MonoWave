@@ -1,0 +1,22 @@
+ADMIN_LOGIN_FAILURE_STREAK	관리자 로그인 연속 실패	묶음	공개용 예시 판정 설명	본인의 시도인지, 뒤에 로그인에 성공했는지	접속 기록 점검에서 그 아이디와 시각을 보고 본인에게 확인합니다	접속 기록 점검	/pii-access-logs/review	SYS_PII_ACCESS_LOG
+ADMIN_LOGIN_AFTER_STREAK	연속 실패 뒤 관리자 로그인 성공	묶음	공개용 예시 판정 설명	로그인한 사람이 본인인지, 로그인한 뒤에 무엇을 했는지	먼저 본인에게 로그인했는지 묻고, 접속 기록에서 그 뒤에 본 자료를 확인합니다	접속 기록 점검	/pii-access-logs/review	SYS_PII_ACCESS_LOG
+ADMIN_LOGIN_FAILURE	관리자 로그인 실패	건	-	-	-	접속 기록 점검	/pii-access-logs/review	SYS_PII_ACCESS_LOG
+PII_BULK_DOWNLOAD	개인정보 대량 다운로드	건	정해진 업무로 많이 내려받았거나, 업무에 필요한 것보다 많이 내려받았을 수 있습니다	내려받은 까닭이 업무에 맞는지, 파일이 지금 어디에 있는지	접속 기록에서 내려받은 사람과 사유를 보고 업무에 필요했는지 확인합니다	접속 기록	/pii-access-logs	SYS_PII_ACCESS_LOG
+PII_OFF_HOURS	업무 시간 밖 개인정보 처리	건	급한 업무나 교대 근무였거나, 정해진 때를 벗어난 접근일 수 있습니다	그 시각에 할 일이 있었는지	접속 기록 점검에서 업무 시간 밖의 목록을 보고 근무표와 맞춰 봅니다	접속 기록 점검	/pii-access-logs/review	SYS_PII_ACCESS_LOG
+PII_REVIEW_OVERDUE	접속 기록 점검 늦음	일	점검을 하지 않았거나, 점검하고 완료를 남기지 않았을 수 있습니다	점검하지 않은 기간에 살펴볼 접근이 있었는지	접속 기록 점검에서 밀린 기간을 살펴보고 점검 완료를 남깁니다	접속 기록 점검	/pii-access-logs/review	SYS_PII_ACCESS_LOG
+PII_NO_PERMISSION	권한 없는 개인정보 열람 시도	건	-	-	-	접속 기록	/pii-access-logs	SYS_PII_ACCESS_LOG
+PII_ACCESS	개인정보 처리	건	-	-	-	접속 기록	/pii-access-logs	SYS_PII_ACCESS_LOG
+PAYMENT_MEMBER_BURST	같은 회원의 결제 반복 실패	명	공개용 예시 판정 설명	카드의 주인이 결제한 것인지	결제 목록에서 실패한 결제와 사유를 보고 고객에게 확인할지 정합니다	결제 목록	/payments	PAY_PAYMENT
+PAYMENT_CARD_BURST	같은 카드의 결제 반복 실패	장	공개용 예시 판정 설명	카드의 주인이 결제한 것인지	결제 목록에서 실패한 결제와 사유를 보고 카드사에 알릴지 정합니다	결제 목록	/payments	PAY_PAYMENT
+PAYMENT_IP_BURST	같은 접속 주소의 결제 반복 실패	곳	회사나 학교처럼 여럿이 쓰는 주소이거나, 한 곳에서 결제를 되풀이했을 수 있습니다	한 사람이 한 것인지, 여러 사람인지	결제 목록에서 실패한 때와 사유를 보고 되풀이가 이어지는지 확인합니다	결제 목록	/payments	PAY_PAYMENT
+PAYMENT_ABNORMAL_APPROVAL	이상 승인	건	결제사의 답이 늦게 왔거나, 취소와 승인이 엇갈렸을 수 있습니다	고객에게 돈이 돌아갔는지	결제 예외 처리함에서 취소와 환불이 끝났는지 확인합니다	결제 예외 처리함	/payment-exceptions	PAY_PAYMENT
+PAYMENT_FAILURE	결제 실패	건	-	-	-	결제 목록	/payments	PAY_PAYMENT
+PAYMENT_UNKNOWN	결과를 모르는 결제	건	-	-	-	결제 목록	/payments	PAY_PAYMENT
+PAYMENT_EXCEPTION_OPEN	처리하지 않은 결제 예외	건	-	-	-	결제 예외 처리함	/payment-exceptions	PAY_PAYMENT
+AI_COST_LIMIT	AI 하루 비용 상한 도달	일	쓰는 사람이 늘었거나, 같은 질문이 되풀이됐을 수 있습니다	어느 질문이 비용을 늘렸는지	AI 사용량에서 그날의 도우미별 비용을 확인합니다	AI 사용량	/ai/usage	SYS_AI
+AI_TOOL_REJECTED_PERMISSION	막은 AI 도구 호출: 권한이 없는 자료를 부름	건	-	-	-	AI 사용량	/ai/usage	SYS_AI
+AI_TOOL_REJECTED_SCOPE	막은 AI 도구 호출: 담당 범위 밖의 자료를 부름	건	-	-	-	AI 사용량	/ai/usage	SYS_AI
+AI_TOOL_REJECTED_TOOL	막은 AI 도구 호출: 없는 도구를 부름	건	-	-	-	AI 사용량	/ai/usage	SYS_AI
+AI_TOOL_REJECTED_ARGUMENT	막은 AI 도구 호출: 맞지 않는 값을 보냄	건	-	-	-	AI 사용량	/ai/usage	SYS_AI
+AI_TOOL_REJECTED_SUBJECT	막은 AI 도구 호출: 이용자의 권한이 사라짐	건	-	-	-	AI 사용량	/ai/usage	SYS_AI
+AI_RUN_FAILURE	AI 실행 실패	건	-	-	-	AI 사용량	/ai/usage	SYS_AI

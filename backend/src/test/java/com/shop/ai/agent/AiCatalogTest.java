@@ -59,7 +59,8 @@ class AiCatalogTest {
                 assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 ").isEqualTo(2L * d.caps().requestOutputTokens());
             }
         });
-        com.shop.ai.tool.AiSeen.OWN.forEach((tool, menus) -> assertThat(all.values().stream().flatMap(d -> d.tools().stream()).filter(x -> x.name().equals(tool)).findFirst().orElseThrow().ownMenus()).as("볼 수 있는 것만 주는 도구의 메뉴: " + tool).isEqualTo(menus));
+        List<AiDefinition> withSecurity = Stream.concat(all.values().stream(), Stream.of(SecurityAgentTest.on().get(AiCatalog.SECURITY))).toList();   // 보안 분석은 스위치를 켜야 등록된다
+        com.shop.ai.tool.AiSeen.OWN.forEach((tool, menus) -> assertThat(withSecurity.stream().flatMap(d -> d.tools().stream()).filter(x -> x.name().equals(tool)).findFirst().orElseThrow().ownMenus()).as("볼 수 있는 것만 주는 도구의 메뉴: " + tool).isEqualTo(menus));
         assertThat(all.get("PRODUCT_FINDER").caps().fullCost()).as("한 건 상한 ").isEqualByComparingTo("0.022400");
         assertThat(all.get("SIZE_HELPER").caps().fullCost()).isEqualByComparingTo("0.022400");
         assertThat(all.values()).allSatisfy(d -> assertThat(d.timing().maxRetries()).isEqualTo(1));

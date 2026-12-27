@@ -229,6 +229,7 @@ class AiRunStore {
         AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
         if (a != null && !note) a = a.withNote(null);
         else if (NOTED.contains(def.code())) a = com.shop.ai.answer.AiNotes.add(a, result.answer(), result.evidence().values());
+        if (AiCatalog.SECURITY.equals(def.code())) a = com.shop.ai.answer.SecurityClaims.keep(a, result.evidence());
         return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
     }
 

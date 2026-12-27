@@ -57,6 +57,7 @@ public class AiServiceStatus {
         List<One> all = new ArrayList<>();
         CUSTOMER.forEach(c -> all.add(one(c, "CUSTOMER", server, false)));
         ADMIN.forEach(c -> all.add(c.equals(meeting.agentCd()) ? meeting : one(c, "ADMIN", server, meeting.running())));
+        if (engine.definitions().containsKey(com.shop.ai.agent.AiCatalog.SECURITY)) all.add(one(com.shop.ai.agent.AiCatalog.SECURITY, "ADMIN", server, meeting.running()));   // 스위치가 켜진 서버에만 있다
         TEST.forEach(c -> all.add(one(c, "TEST", server, false)));
         String mode = off ? "OFF" : engine.definitions().values().iterator().next().vendor();
         return new All(LocalDateTime.now(clock), mode, props.openToCustomers(), all);

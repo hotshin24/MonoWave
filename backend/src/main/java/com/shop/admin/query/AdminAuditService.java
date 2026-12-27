@@ -90,11 +90,11 @@ public class AdminAuditService {
 
     public record Detail(Map<String, Object> row, Subject subject) {}
 
-    /** 점검 요약 (화면 ④) */
+    /** 점검 요약 (화면 ④). loginAfterStreakCnt(연속 실패 가운데 로그인 성공으로 끝난 것)는 보안 신호만 쓰고 이 화면의 응답에는 없다 */
     public record Review(LocalDate from, LocalDate to, long piiAccessCnt, long downloadCnt, long bulkDownloadCnt, long otherReasonCnt, long loginFailureCnt,
                          long noPermissionCnt, long offHoursCnt, List<Map<String, Object>> offHours, long loginFailureStreakCnt,
                          List<Map<String, Object>> loginFailureStreaks, Map<String, Object> basis, Map<String, Object> lastReview,
-                         LocalDate nextReviewDueDt) {}
+                         LocalDate nextReviewDueDt, @com.fasterxml.jackson.annotation.JsonIgnore long loginAfterStreakCnt) {}
 
     /** 점검 완료 결과  */
     public record ReviewCompleted(long adminActionLogId, java.time.LocalDateTime completedAt, Review review, LocalDate nextReviewDueDt) {}
@@ -188,12 +188,13 @@ public class AdminAuditService {
         Map<String, Object> c = mapper.reviewCounts(f, t, props.bulkDownloadCnt());
         List<Map<String, Object>> off = new ArrayList<>();
         long offCnt = 0;
+        java.util.Set<LocalDate> open = calendar.businessDays(per.from(), per.to());   // 기록 한 줄마다 달력을 읽지 않게
         for (Map<String, Object> r : mapper.findPiiAccessForReview(f, t)) {
-            if (!offHours(toDateTime(r.get("accessedAt")))) continue;
+            if (!offHours(toDateTime(r.get("accessedAt")), open)) continue;
             offCnt++;
             if (off.size() < props.summaryListLimit()) off.add(r);
         }
-        List<Map<String, Object>> streaks = streaks(mapper.findLoginEvents(f, t));
+        List<Map<String, Object>> logins = mapper.findLoginEvents(f, t), streaks = streaks(logins);
         Map<String, Object> basis = new LinkedHashMap<>();
         basis.put("workStartTime", props.workStartTime().toString());
         basis.put("workEndTime", props.workEndTime().toString());
@@ -206,15 +207,15 @@ public class AdminAuditService {
         LocalDate due = last == null ? LocalDate.now(clock) : toDateTime(last.get("loggedAt")).toLocalDate().plusMonths(props.reviewCycleMonths());
         return new Review(per.from(), per.to(), n(c, "piiAccessCnt"), n(c, "downloadCnt"), n(c, "bulkDownloadCnt"), n(c, "otherReasonCnt"),
                 n(c, "loginFailureCnt"), n(c, "noPermissionCnt"), offCnt, off, streaks.size(),
-                streaks.size() > props.summaryListLimit() ? streaks.subList(0, props.summaryListLimit()) : streaks, basis, last, due);
+                streaks.size() > props.summaryListLimit() ? streaks.subList(0, props.summaryListLimit()) : streaks, basis, last, due, endedBySuccess(logins));
     }
 
     public Map<String, Object> lastReview() {
         return mapper.findLastReview(LocalDateTime.now(clock).minusYears(props.targetMaxYears()));
     }
 
-    boolean offHours(LocalDateTime at) {
-        if (!calendar.isBusinessDay(at.toLocalDate())) return true;   // 법정 영업일
+    private boolean offHours(LocalDateTime at, java.util.Set<LocalDate> open) {
+        if (!open.contains(at.toLocalDate())) return true;   // 법정 영업일
         LocalTime tm = at.toLocalTime();
         return tm.isBefore(props.workStartTime()) || !tm.isBefore(props.workEndTime());
     }
@@ -236,6 +237,23 @@ public class AdminAuditService {
         }
         close(id, run, out);
         out.sort((a, b) -> toDateTime(b.get("lastFailedAt")).compareTo(toDateTime(a.get("lastFailedAt"))));
+        return out;
+    }
+
+    /** 위의 구간 가운데 같은 아이디의 로그인 성공(2차 인증까지)으로 끝난 것의 수. 기간 뒤에 성공한 것은 세지 못한다 */
+    private int endedBySuccess(List<Map<String, Object>> events) {
+        String id = null;
+        int run = 0, out = 0;
+        for (Map<String, Object> e : events) {
+            String login = (String) e.get("loginId"), type = (String) e.get("accessTypeCd");
+            if (!Objects.equals(login, id)) run = 0;
+            id = login;
+            if (type.equals("LOGIN_FAILURE") || type.equals("MFA_FAILURE")) run++;
+            else if (type.equals("MFA_SUCCESS")) {
+                if (run >= props.loginFailureCnt()) out++;
+                run = 0;
+            }
+        }
         return out;
     }
 

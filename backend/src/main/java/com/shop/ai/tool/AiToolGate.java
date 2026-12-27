@@ -61,8 +61,15 @@ public class AiToolGate {
     private final AdminAuthorization authz;
     private final AiSubjectCheck subjects;
     private final Clock clock;
+    private final ReadLog readLog;
 
-    public AiToolGate(AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, Clock clock) {
+    /** 조회에 성공한 뒤 접속 기록에 남길 것을 남긴다. 남길 것이 없는 도구면 아무 일도 하지 않는다. 던지면 그 결과는 모델에 가지 않는다 */
+    public interface ReadLog { void write(AiSubject subject, Outcome read) throws Exception; }
+
+    public AiToolGate(AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, Clock clock) { this(permits, authz, subjects, clock, (s, o) -> {}); }
+
+    public AiToolGate(AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, Clock clock, ReadLog readLog) {
+        this.readLog = readLog;
         this.permits = permits;
         this.authz = authz;
         this.subjects = subjects;
@@ -78,7 +85,7 @@ public class AiToolGate {
         Map<String, Object> args = tool == null ? null : checkArgs(tool, rawArgs);
         try {
             // 주체·권한 확인과 조회를 트랜잭션 하나(연결 하나)에서 한다
-            return permits.toolQuery(tool == null || tool.readOnly(), () -> {
+            Outcome read = permits.toolQuery(tool == null || tool.readOnly(), () -> {
                 if (!subjects.alive(subject)) return Outcome.denied(name, Denial.SUBJECT);
                 if (tool == null) return Outcome.denied(name, Denial.TOOL);
                 if (args == null) return Outcome.denied(name, Denial.ARGUMENT);
@@ -124,6 +131,8 @@ public class AiToolGate {
                 if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
                 return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size(), r.state(), menus);
             });
+            if (read.ok()) readLog.write(subject, read);   // 조회의 트랜잭션이 끝난 뒤, 모델에 주기 전. 남기지 못하면 아래에서 조회 실패가 된다
+            return read;
         } catch (AiRejectedException e) {
             return Outcome.denied(name, Denial.BUSY);
         } catch (InterruptedException e) {

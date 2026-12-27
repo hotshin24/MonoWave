@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 보안 신호 (AI 보안 분석). 읽기만 한다. 새 표 없이 결제와 AI 실행 기록에서 센다 -->
+<mapper namespace="com.shop.security.SecuritySignalMapper">
+
+    <select id="countPayments" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT 'FAILED' AS code, COUNT(*) AS cnt, MAX(p.CREATED_AT) AS lastAt
+          FROM PAY_PAYMENT p WHERE p.CREATED_AT &gt;= #{from} AND p.CREATED_AT &lt; #{until} AND <include refid="com.shop.payment.mapper.PaymentMapper.countedFailure"/>
+        UNION ALL
+        SELECT 'ABNORMAL', COUNT(*), MAX(p.CREATED_AT)
+          FROM PAY_PAYMENT p WHERE p.CREATED_AT &gt;= #{from} AND p.CREATED_AT &lt; #{until} AND p.ABNORMAL_APPROVAL_YN = 'Y'
+        UNION ALL
+        SELECT 'UNKNOWN', COUNT(*), MAX(p.UNKNOWN_OCCURRED_AT)
+          FROM PAY_PAYMENT p WHERE p.CREATED_AT &gt;= #{from} AND p.CREATED_AT &lt; #{until} AND p.PAYMENT_STATUS_CD = 'UNKNOWN'
+        UNION ALL
+        SELECT 'EXCEPTION_OPEN', COUNT(*), MAX(p.CREATED_AT)
+          FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING x ON x.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.CREATED_AT &gt;= #{from} AND p.CREATED_AT &lt; #{until} AND x.MANUAL_CHECK_REQUIRED_YN = 'Y' AND x.MANUAL_CHECK_RESOLVED_AT IS NULL
+    </select>
+
+    <!-- 기간의 첫 실패도 그 앞의 실패와 이어 보도록 windowSeconds만큼 앞에서부터 읽고, 센 것은 기간 안에서만 고른다 -->
+    <sql id="since">TIMESTAMPADD(SECOND, -#{windowSeconds}, #{from})</sql>
+    <sql id="burst">COUNT(DISTINCT q.k) AS cnt, MAX(q.at) AS lastAt</sql>
+    <sql id="reached">q.at &gt;= #{from} AND q.beforeAt &gt; TIMESTAMPADD(SECOND, -#{windowSeconds}, q.at)</sql>
+
+    <select id="countMemberBursts" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT <include refid="burst"/> FROM (
+            SELECT p.MEMBER_ID AS k, p.CREATED_AT AS at, LAG(p.CREATED_AT, #{back}) OVER (PARTITION BY p.MEMBER_ID ORDER BY p.CREATED_AT, p.PAYMENT_ID) AS beforeAt
+              FROM PAY_PAYMENT p WHERE p.CREATED_AT &gt;= <include refid="since"/> AND p.CREATED_AT &lt; #{until} AND p.MEMBER_ID IS NOT NULL
+               AND <include refid="com.shop.payment.mapper.PaymentMapper.countedFailure"/>) q
+         WHERE <include refid="reached"/>
+    </select>
+
+    <select id="countCardBursts" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT <include refid="burst"/> FROM (
+            SELECT d.PG_CARD_IDENTIFIER_VAL AS k, p.CREATED_AT AS at, LAG(p.CREATED_AT, #{back}) OVER (PARTITION BY d.PG_CARD_IDENTIFIER_VAL ORDER BY p.CREATED_AT, p.PAYMENT_ID) AS beforeAt
+              FROM PAY_PAYMENT p JOIN PAY_PAYMENT_METHOD_DETAIL d ON d.PAYMENT_ID = p.PAYMENT_ID
+             WHERE p.CREATED_AT &gt;= <include refid="since"/> AND p.CREATED_AT &lt; #{until} AND d.PG_CARD_IDENTIFIER_VAL IS NOT NULL
+               AND <include refid="com.shop.payment.mapper.PaymentMapper.countedFailure"/>) q
+         WHERE <include refid="reached"/>
+    </select>
+
+    <select id="countIpBursts" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT <include refid="burst"/> FROM (
+            SELECT p.PAYMENT_REQUEST_IP AS k, p.CREATED_AT AS at, LAG(p.CREATED_AT, #{back}) OVER (PARTITION BY p.PAYMENT_REQUEST_IP ORDER BY p.CREATED_AT, p.PAYMENT_ID) AS beforeAt
+              FROM PAY_PAYMENT p WHERE p.CREATED_AT &gt;= <include refid="since"/> AND p.CREATED_AT &lt; #{until} AND p.PAYMENT_REQUEST_IP IS NOT NULL
+               AND <include refid="com.shop.payment.mapper.PaymentMapper.countedFailure"/>) q
+         WHERE <include refid="reached"/>
+    </select>
+
+    <select id="countToolRejections" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT t.REJECTION_REASON_CD AS code, COUNT(*) AS cnt, MAX(t.STARTED_AT) AS lastAt
+          FROM SYS_AI_RUN r JOIN SYS_AI_TOOL_CALL t ON t.AI_RUN_ID = r.AI_RUN_ID
+         WHERE r.ACCEPTED_AT &gt;= #{from} AND r.ACCEPTED_AT &lt; #{until} AND t.TOOL_CALL_STATUS_CD = 'REJECTED'
+         GROUP BY t.REJECTION_REASON_CD
+    </select>
+
+    <select id="countRunFailures" resultType="com.shop.security.SecuritySignalMapper$Count" timeout="5">
+        SELECT r.FAILURE_REASON_CD AS code, COUNT(*) AS cnt, MAX(r.ENDED_AT) AS lastAt
+          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{from} AND r.ACCEPTED_AT &lt; #{until} AND r.AI_RUN_STATUS_CD = 'FAILED'
+         GROUP BY r.FAILURE_REASON_CD
+    </select>
+
+    <select id="sumDailyCost" resultType="java.util.LinkedHashMap" timeout="5">
+        SELECT CAST(DATE(r.ACCEPTED_AT) AS CHAR) AS dt, SUM(m.COST_AMT) AS usd
+          FROM SYS_AI_RUN r JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID
+         WHERE r.ACCEPTED_AT &gt;= #{from} AND r.ACCEPTED_AT &lt; #{until}
+         GROUP BY dt ORDER BY dt
+    </select>
+</mapper>

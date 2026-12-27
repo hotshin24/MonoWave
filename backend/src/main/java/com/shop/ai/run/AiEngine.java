@@ -76,7 +76,7 @@ public class AiEngine implements DisposableBean {
     private volatile Runnable everyMinute = () -> {};
 
     public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
-                    AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env) {
+                    AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env, AiSecurityReadLog securityReads) {
         if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 테스트 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
         AiEngineLimits limits = AiEngineLimits.initial();
@@ -86,7 +86,12 @@ public class AiEngine implements DisposableBean {
         boolean note = env.getProperty("shop.ai.model-note", Boolean.class, false);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText(), props.voiceServerText(), note);
-        this.gate = new AiToolGate(permits, authz, subjects, clock);
+        this.gate = new AiToolGate(permits, authz, subjects, clock, (s, o) -> {
+            if (securityReads.needed(o)) permits.save(() -> {
+                securityReads.write((AiSubject.Admin) s, o);
+                return null;
+            });
+        });
         this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";

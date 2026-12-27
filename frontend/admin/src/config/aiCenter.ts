@@ -1,7 +1,7 @@
 // AI Control Center : 서비스 15개의 이름, 쓰는 곳, 여는 주소. 화면이 아는 고정된 사실만 적는다.
 // 켜짐과 검증은 여기 적지 않는다: 서버 설정과 어긋나기 때문이다. 상태를 알려 주는 조회(센터-2)가 생기면 그 값만 보인다.
-export type ServiceIconName = "chief" | "price" | "sales" | "stock" | "check" | "find" | "photo" | "size" | "style" | "voice" | "label" | "sim" | "pen" | "doc" | "people" | "coin" | "done";
-export type AiService = { agentCd: string; name: string; en?: string; icon: ServiceIconName; place: string; to?: string; go?: string };
+export type ServiceIconName = "chief" | "price" | "sales" | "stock" | "check" | "find" | "photo" | "size" | "style" | "voice" | "label" | "sim" | "pen" | "doc" | "people" | "coin" | "done" | "lock";
+export type AiService = { agentCd: string; name: string; en?: string; icon: ServiceIconName; place: string; to?: string; go?: string; /** 서버가 이 서비스를 알려 줄 때만 보인다: 켜기 전에는 등록되지 않는다 */ whenListed?: true };
 export const AI_SERVICES: { title: string; items: AiService[] }[] = [
   { title: "고객 화면", items: [
     { agentCd: "PRODUCT_FINDER", name: "상품 찾기", en: "Find products", icon: "find", place: "쇼핑몰의 검색 창" },
@@ -20,6 +20,7 @@ export const AI_SERVICES: { title: string; items: AiService[] }[] = [
     { agentCd: "BUSINESS_SIMULATOR", name: "할인 시뮬레이터 설명", icon: "sim", place: "할인 시뮬레이터", to: "/stats/simulator" },
     { agentCd: "PRODUCT_DRAFT", name: "상품 등록 초안", icon: "pen", place: "상품 상세", to: "/products/styles" },
     { agentCd: "DESIGN_DOC", name: "설계 문서", icon: "doc", place: "설계 문서 도우미" },
+    { agentCd: "SECURITY_ANALYST", name: "보안 분석", icon: "lock", place: "관리자·보안 대시보드", to: "/dashboards/security", whenListed: true },
   ] },
   { title: "시험", items: [{ agentCd: "VIRTUAL_CUSTOMER", name: "가상 고객 시험단", icon: "people", place: "품질 검증", to: "/ai/test-runs", go: "결과 보기" }] },
 ];

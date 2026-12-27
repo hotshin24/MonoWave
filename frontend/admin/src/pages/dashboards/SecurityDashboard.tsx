@@ -1,4 +1,5 @@
 import { SecurityHours } from "./SecurityHours";
+import { SecuritySignals } from "../../components/ai/SecuritySignals";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
@@ -61,6 +62,7 @@ export function SecurityDashboard() {
               </Section>
             )}
 
+            <SecuritySignals />
             {t && <SecurityHours today={today} baseAt={data.baseAt} />}
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회" note="대량 조회는 개인정보 대량 조회에 성공한 기록입니다. 업무 시간 밖 개인정보 처리는 성공한 개인정보 처리 6개 유형 중 휴일 또는 08:00~20:00 밖 기록으로, 서로 다른 지표입니다.">

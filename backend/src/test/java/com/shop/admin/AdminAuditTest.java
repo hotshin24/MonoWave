@@ -298,6 +298,28 @@ class AdminAuditTest {
         assertThat(reviews()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("보안 신호 API: 접속 기록 권한이 없으면 403, 있으면 판정과 접속 기록 1행. 최고 관리자가 아니면 AI는 확인하지 못함이고, 볼 수 없는 화면의 주소를 주지 않는다")
+    void securitySignals() throws Exception {
+        Login root = login("admin.root", ROOT);
+        mvc.perform(root.with(get("/api/admin/security/signals").param("days", "7"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unchecked").isEmpty()).andExpect(jsonPath("$.lines[?(@.code == 'ADMIN_LOGIN_FAILURE_STREAK')].path").value("/pii-access-logs/review"))
+                .andExpect(jsonPath("$.lines[0].areaNm").exists()).andExpect(jsonPath("$.lines[0].unit").exists()).andExpect(jsonPath("$.notRecorded[?(@.code == 'AI_PROMPT_INJECTION')]").exists());
+        Map<String, Object> log = lastAccess();
+        assertThat(log).containsEntry("ACCESS_TYPE_CD", "BULK_VIEW").containsEntry("ACCESS_REASON_CD", "SYSTEM_OPERATION");
+        assertThat(log.get("QUERY_CONDITION_CN").toString()).startsWith("보안 점검, 기간=2026-11-30~2026-12-06");
+        for (String days : new String[]{"0", "32"}) mvc.perform(root.with(get("/api/admin/security/signals").param("days", days))).andExpect(status().isBadRequest());
+        mvc.perform(root.with(get("/api/admin/security/signals").param("area", "NOWHERE"))).andExpect(status().isBadRequest());
+
+        mvc.perform(login("wh.ich", ICH).with(get("/api/admin/security/signals"))).andExpect(status().isForbidden());
+        assertThat(lastAccess().get("FAILURE_REASON_CD")).isEqualTo("NO_PERMISSION");
+
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, (SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'PRIVACY_OFFICER'), '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", QA);
+        mvc.perform(login("qa.park", QA).with(get("/api/admin/security/signals"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unchecked[?(@.area == 'AI')].why").value("NOT_PERMITTED")).andExpect(jsonPath("$.lines[?(@.area == 'AI')]").isEmpty());
+    }
+
     // ---------------------------------------------------------------- 도우미
 
     private void access(String at, Long admin, String loginId, String type, String subjectType, String subjectRef, String cond, Integer cnt,

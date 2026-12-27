@@ -44,4 +44,5 @@ export const AGENT_PLACE: Record<string, { does: string; where: string; to?: str
   [AGENT.AD_ASK]: { does: "상품의 글을 읽고 물은 것에 맞는 문장과 확인할 자료를 알려 줍니다. 법을 어겼는지는 판단하지 않습니다.", where: "상품 목록과 상품 상세의 아래쪽", to: "/products/styles" },
   [AGENT.MEETING]: { does: "여러 도우미가 살핀 것을 보고서 하나로 모읍니다.", where: "운영 회의실", to: "/ai/meeting" },
   [AGENT.DESIGN_DOC]: { does: "설계 문서에서 답을 찾아 출처와 함께 보여 줍니다.", where: "설계 문서 도우미", to: "/ai/docs" },
+  [AGENT.SECURITY]: { does: "서버가 판정한 보안 기록을 정리하고, 먼저 볼 것과 처리할 화면을 알려 줍니다. 계정 정지나 차단은 하지 않습니다.", where: "관리자·보안 대시보드", to: "/dashboards/security" },
 };

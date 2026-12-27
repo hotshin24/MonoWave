@@ -85,6 +85,12 @@ public class BusinessCalendar {
         return open(d, read(d, d, Kind.BUSINESS));
     }
 
+    /** 기간 안의 법정 영업일. 달력을 한 번만 읽는다: 많은 기록을 날짜마다 볼 때 쓴다 */
+    public java.util.Set<LocalDate> businessDays(LocalDate from, LocalDate to) {
+        Map<LocalDate, Boolean> days = read(from, to, Kind.BUSINESS);
+        return from.datesUntil(to.plusDays(1)).filter(d -> open(d, days)).collect(java.util.stream.Collectors.toSet());
+    }
+
     private Map<LocalDate, Boolean> read(LocalDate from, LocalDate to, Kind kind) {
         List<Map<String, Object>> rows = mapper.findBetween(from, to, kind.column);
         Map<LocalDate, Boolean> m = new HashMap<>();

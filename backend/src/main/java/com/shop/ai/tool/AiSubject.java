@@ -7,7 +7,13 @@ public sealed interface AiSubject {
 
     Actor actor();
 
-    record Admin(long adminUserId, long adminSessionId) implements AiSubject {
+    /** @param requestIp 질문을 보낸 요청의 접속 주소. 실행하는 동안 접속 기록에만 쓰고 저장하지 않는다. 접수가 아닌 자리에서는 null */
+    record Admin(long adminUserId, long adminSessionId, String requestIp) implements AiSubject {
+        public Admin(long adminUserId, long adminSessionId) { this(adminUserId, adminSessionId, null); }
+
+        /** 로그나 오류 글에 접속 주소가 섞이지 않게 뺀다 */
+        @Override public String toString() { return "Admin[" + adminUserId + ", " + adminSessionId + "]"; }
+
         @Override public Actor actor() { return Actor.admin(adminUserId); }
     }
 

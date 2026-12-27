@@ -69,7 +69,7 @@ export function usd(n: unknown): string {
 /** 이름은 운영 회의실의 에이전트 이름과 같다 (AI) */
 export const AI_AGENT: CodeList = [
   ["OPERATIONS_MEETING", "HACDS 운영 회의실"], ["PRICE_REVIEW", "가격 심사"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "재고·운영"], ["DAILY_CHECK_EXPLAINER", "시스템 검증"],
-  ["AD_LABEL_REVIEW", "표시·광고 점검"], ["AD_LABEL_ASK", "표시·광고 질문"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["PRODUCT_DRAFT", "상품 등록 초안"], ["DESIGN_DOC", "설계 문서"],
+  ["AD_LABEL_REVIEW", "표시·광고 점검"], ["AD_LABEL_ASK", "표시·광고 질문"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["PRODUCT_DRAFT", "상품 등록 초안"], ["DESIGN_DOC", "설계 문서"], ["SECURITY_ANALYST", "보안 분석"],
   ["PRODUCT_FINDER", "상품 찾기 (고객)"], ["IMAGE_PRODUCT_FINDER", "사진으로 찾기 (고객)"], ["SIZE_HELPER", "사이즈 (고객)"], ["STYLIST", "스타일리스트 (고객)"], ["VOICE_SHOPPING", "음성 쇼핑 (고객)"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
 ];
 export const AI_BUDGET: CodeList = [["TOTAL", "전체"], ["CUSTOMER", "고객"], ["ADMIN", "관리자"], ["TEST", "시험"]];

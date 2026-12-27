@@ -19,6 +19,7 @@ const PATHS: Record<ServiceIconName, ReactNode> = {
   doc: <path d="M6 2h9l4 4v16H6zM14 2v5h5M9 12h7M9 16h7" />,
   people: <><circle cx="9" cy="8" r="3.2" /><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3 3 0 010 6M18 14c2.300.6 3.500 2.600 3.500 6" /></>,
   coin: <><circle cx="12" cy="12" r="9" /><path d="M15 8.500c-.6-1-1.700-1.500-3-1.500-1.700 0-3 .9-3 2.400 0 3.400 6.200 1.600 6.200 5 0 1.600-1.400 2.600-3.200 2.600-1.500 0-2.700-.6-3.300-1.700M12 5v14" /></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 018 0v3M12 14v3" /></>,
   done: <><circle cx="12" cy="12" r="9" /><path d="M7.500 12.500l3 3 6-6.500" /></>,
 };
 export const ServiceIcon = ({ name, className }: { name: ServiceIconName; className?: string }) => (

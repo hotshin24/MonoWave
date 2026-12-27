@@ -575,7 +575,13 @@ public class AiRunService {
         return all.isEmpty() || all.length() > 300 ? "" : "[앞선 조회의 조건] " + t.toolCd + " " + all + "\n";
     }
 
+    /** 보안 분석의 질문에는 사람의 이름이나 로그인 아이디가 들기 쉽다. 저장한 질문은 그대로 두고 모델에 가는 글에서만 가린다 */
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
+        String s = written(now, c, before, turn, def, admin);
+        return def.code().equals(com.shop.ai.agent.AiCatalog.SECURITY) ? AiPersonText.hide(s, mapper.findAdminNames()) : s;
+    }
+
+    private String written(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def, boolean admin) {
         if (def.noFreeText() && !garmentOnly(def, turn.asked().text())) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here.");   // 보내기 바로 앞에서 한 번 더
         if (def.noFreeText() && before.isEmpty()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();

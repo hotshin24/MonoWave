@@ -63,7 +63,7 @@ export function ServicesPage() {
         <div><dt>확인 불가</dt><dd>서버에서 상태를 불러오지 못한 경우에만 표시하며, 중지나 미검증을 뜻하지 않음</dd></div>
       </dl>
       <p className={styles.fake} role="note">{states.data?.modelMode === "FAKE" ? "지금은 모든 서비스가 테스트 모델로 답합니다. " : states.data?.modelMode === "ANTHROPIC" ? "지금은 실제 AI로 답합니다. " : ""}테스트 모델은 외부 AI를 호출하지 않는 시험용 응답입니다.</p>
-      {AI_SERVICES.map((g) => (
+      {AI_SERVICES.map((g) => ({ ...g, items: g.items.filter((s) => !s.whenListed || list?.some((x) => x.agentCd === s.agentCd)) })).map((g) => (
         <section key={g.title} className={styles.group} aria-labelledby={`sv-${g.items[0].agentCd}`}>
           <h2 id={`sv-${g.items[0].agentCd}`}>{g.title} <small>{g.items.length}개</small></h2>
           <ul>{g.items.map((s) => card(s, g.title))}</ul>

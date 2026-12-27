@@ -3,6 +3,8 @@
 <!-- AI 실행 저장 (V28) -->
 <mapper namespace="com.shop.ai.run.AiMapper">
 
+    <select id="findAdminNames" resultType="string">SELECT LOGIN_ID FROM SYS_ADMIN_USER UNION SELECT ADMIN_NM FROM SYS_ADMIN_USER</select>
+
     <select id="findVersions" resultType="com.shop.ai.run.AiRows$Version">
         SELECT AI_AGENT_VERSION_ID, AI_AGENT_CD, AGENT_VER, AGENT_VERSION_STATUS_CD, MODEL_VENDOR_CD, MODEL_NM, CONTENT_HASH, APPLICATION_VER, RUN_COST_LIMIT_AMT,
                USE_STARTED_AT, USE_ENDED_AT, CREATED_AT

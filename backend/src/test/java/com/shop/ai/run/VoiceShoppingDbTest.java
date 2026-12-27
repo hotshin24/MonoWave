@@ -197,7 +197,7 @@ class VoiceShoppingDbTest {
         AiProperties p = (AiProperties) ReflectionTestUtils.getField(runs, "props");
         ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(),
                 p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), p.finderServerText(), p.hiddenChats(),
-                p.limitNotice(), p.photoOpen(), p.voiceServerText(), List.of(1L), List.of()));
+                p.limitNotice(), p.photoOpen(), p.voiceServerText(), List.of(1L), List.of(), p.securityOpen()));
     }
 
     private static JsonNode answer(Map<String, Object> run) { return AiRunStore.JSON.valueToTree(run.get("answer")); }

@@ -21,18 +21,19 @@ import java.time.LocalDateTime;
  * @param limitNotice     금액이나 횟수의 한도에 닿아 받지 않거나 멈췄을 때 관리자에게 보일 말. 비우면 까닭을 말하지 않는다. 한도를 정해 두고 실제 모델을 시험하는 자리에서만 적는다
  * @param voiceServerText 음성 쇼핑을 서버의 문장과 카드로만 답한다. 기본 true이며 고객 공개 설정과는 별개다
  * @param photoOpen       고객의 사진 검색을 연다. false면 가짜 모델이어도 목록과 접수에서 빠진다. 실제 업체로 사진을 보내는 것은 photoExternalEnabled가 따로 막는다
+ * @param securityOpen    보안 분석의 1:1을 연다. 글자 그대로 true일 때만이다. 숨김 목록으로는 열 수 없다: 예전 배포 설정의 목록에는 이 이름이 없다
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled,
                            @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen, @DefaultValue("true") boolean voiceServerText,
-                           @DefaultValue java.util.List<Long> noDailyLimitMembers, @DefaultValue java.util.List<String> noDailyLimitAdmins) {
+                           @DefaultValue java.util.List<Long> noDailyLimitMembers, @DefaultValue java.util.List<String> noDailyLimitAdmins, String securityOpen) {
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt,
                         String customerOpen, boolean photoExternalEnabled, boolean finderServerText, java.util.List<String> hiddenChats,
                         String limitNotice, boolean photoOpen, boolean voiceServerText) {
         this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled,
-                finderServerText, hiddenChats, limitNotice, photoOpen, voiceServerText, java.util.List.of(), java.util.List.of());
+                finderServerText, hiddenChats, limitNotice, photoOpen, voiceServerText, java.util.List.of(), java.util.List.of(), null);
     }
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled,
@@ -57,6 +58,7 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
 
     /** 모델의 글이 그대로 나와 아직 열지 않는 고객 도우미. 기본 숨김에 포함한다 */
     public static final java.util.List<String> NOT_READY = java.util.List.of("STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
+    private static final String SECURITY = com.shop.ai.agent.AiCatalog.SECURITY;
     /** 숨김 목록이 비었을 때 숨기는 것. application.yml의 기본값과 같다 */
     public static final java.util.List<String> HIDDEN = java.util.List.of("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
 
@@ -69,7 +71,8 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     AiProperties closed(java.util.Set<String> known) {
         java.util.List<String> hide = model != null && model.mode() == AiModelSettings.Mode.FAKE && hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of()
                 : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !hiddenChats.stream().allMatch(x -> known.contains(x) || x.equals("VIRTUAL_CUSTOMER")) ? HIDDEN : java.util.List.<String>of()).stream()).distinct().toList();
-        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText, noDailyLimitMembers, noDailyLimitAdmins);
+        if (known.contains(SECURITY) && !"true".equals(securityOpen)) hide = java.util.stream.Stream.concat(hide.stream(), java.util.stream.Stream.of(SECURITY)).distinct().toList();
+        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText, noDailyLimitMembers, noDailyLimitAdmins, securityOpen);
     }
 
     /** 글자 그대로 "true"일 때만 연다. 없거나, 비었거나, "yes"나 "TRUE "처럼 다르게 적으면 닫혀 있다 */

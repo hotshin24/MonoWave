@@ -10,12 +10,14 @@ import styles from "./Ai.module.css";
 const MAX_QUESTION = 1000;
 
 /** 대화 하나 (패널·업무 카드·설계 문서 쪽이 함께 씀). 도우미나 대상이 바뀌면 key로 새로 만든다 */
-export function AiConversation({ agent, context, examples, drafts, ask, fixed }: {
+export function AiConversation({ agent, context, examples, drafts, ask, fixed, say, onSaid }: {
   agent: AiAgent; context?: AiContext; examples?: string[]; drafts?: DraftTarget;
   /** 사람이 누른 단추가 정한 첫 질문. 앞 대화가 없을 때 한 번만 묻는다 */
   ask?: string;
   /** 질문을 읽지 않고 정해 둔 일만 하는 도우미면 질문 칸을 두지 않는다: 적은 말과 상관없는 답이 나오지 않게 */
   fixed?: boolean;
+  /** 같은 쪽의 단추가 정한 질문. 앞 답이 도는 중이면 끝난 뒤 묻는다. 물었으면 onSaid로 비운다 */
+  say?: string | null; onSaid?: () => void;
 }) {
   const c = useAiConversation(aiApi, agent.agentCd, `${agent.agentCd}.${context?.screenCd ?? ""}.${context?.targetNo ?? ""}`);
   const [text, setText] = useState("");
@@ -27,6 +29,12 @@ export function AiConversation({ agent, context, examples, drafts, ask, fixed }:
     // 앞 대화를 다 읽기 전에는 보내지 않고 undefined가 온다. 보냈을 때만 물은 것으로 둔다: 먼저 적으면 단추를 눌러도 아무것도 묻지 않는다
     if (c.ask(ask, context)) asked.current = true;
   });
+
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (say && !c.busy && c.ask(say, context)) onSaid?.();
+  });
+  useEffect(() => { if (say) box.current?.focus(); }, [say]);   // 누른 곳과 답이 떨어져 있어 답이 있는 곳으로 옮긴다
 
   function submit() {
     if (!text.trim() || c.busy) return;
@@ -42,7 +50,7 @@ export function AiConversation({ agent, context, examples, drafts, ask, fixed }:
   }
 
   return (
-    <section className={styles.conversation} aria-label={`${agent.agentNm} 대화`}>
+    <section ref={box} tabIndex={onSaid ? -1 : undefined} className={styles.conversation} aria-label={`${agent.agentNm} 대화`}>
       {c.turns.length === 0 && samples.length > 0 && (
         <ul className={styles.examples} aria-label="예시 질문">
           {samples.map((q) => <li key={q}><button type="button" className={page.toolSmall} onClick={() => c.ask(q, context)}>{q}</button></li>)}
@@ -59,6 +67,7 @@ export function AiConversation({ agent, context, examples, drafts, ask, fixed }:
         ))}
       </ol>
       </div>
+      {say && <p className={styles.state} role="status">앞 답이 끝나면 이어서 묻습니다: {say}</p>}
       {fixed ? c.turns.length > 0 && <div className={page.rowTools}><button type="button" className={page.toolSmall} disabled={c.busy} onClick={c.reset}>다시 점검하기</button></div> : <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
         <label className={form.field}>
           <span>질문</span>

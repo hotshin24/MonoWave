@@ -22,6 +22,7 @@ export const AGENT = {
   AD_ASK: "AD_LABEL_ASK",                 // #16의 자유 질문
   MEETING: "OPERATIONS_MEETING",          // #15. 전용 쪽 /ai/meeting에서만 쓴다
   DESIGN_DOC: "DESIGN_DOC",               // #21
+  SECURITY: "SECURITY_ANALYST",           // 보안 분석. 서버가 1:1을 열었을 때만 목록에 온다
 } as const;
 
 const EXAMPLES: Record<string, string[]> = {
@@ -29,6 +30,7 @@ const EXAMPLES: Record<string, string[]> = {
   [AGENT.DAILY_CHECK]: ["어젯밤 매일 검증에서 걸린 것을 설명해 주세요."],
   [AGENT.SALES]: ["지난주와 이번 주 순매출을 비교해 주세요."],
   [AGENT.DESIGN_DOC]: ["출고 마감 시각은 어떻게 정했나요?"],
+  [AGENT.SECURITY]: ["요즘 보안에서 신경 쓸 일이 있어요?", "지난주와 그 앞 주를 견주면 로그인 실패가 늘었나요?", "이번 달 보안 점검 보고서를 만들어 주세요."],
 };
 
 export type AiAgent = { agentCd: string; agentNm: string; examples?: string[] };
@@ -52,7 +54,8 @@ export const hasChat = (agents: AiAgent[]) => agents.some((a) => !OWN_PLACE.incl
 
 /** 보던 화면에 맞는 도우미를 먼저 고른다. 짝이 없으면 목록의 첫 도우미 */
 const AGENT_OF: [string, string][] = [["/batches", AGENT.DAILY_CHECK], ["/stock-recon-runs", AGENT.DAILY_CHECK], ["/stats/simulator", AGENT.SIMULATOR], ["/stats", AGENT.SALES], ["/dashboards/stats", AGENT.SALES], ["/products/price-changes", AGENT.PRICE],
-  ["/products/styles", AGENT.PRODUCT_DRAFT], ["/ai/docs", AGENT.DESIGN_DOC]];
+  ["/products/styles", AGENT.PRODUCT_DRAFT], ["/ai/docs", AGENT.DESIGN_DOC],
+  ["/dashboards/security", AGENT.SECURITY], ["/pii-access-logs", AGENT.SECURITY], ["/pii-breaches", AGENT.SECURITY]];
 export const agentFor = (path: string, agents: AiAgent[]) => agents.find((a) => a.agentCd === AGENT_OF.find(([p]) => path.startsWith(p))?.[1]) ?? agents[0];
 
 export const examplesOf = (a: AiAgent) => (a.examples?.length ? a.examples : (EXAMPLES[a.agentCd] ?? []));

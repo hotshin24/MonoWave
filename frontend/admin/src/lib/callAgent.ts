@@ -8,6 +8,7 @@ const NAMES: [string, string[]][] = [
   ["SALES_ANALYST", ["매출 분석", "판매 분석", "매출"]],
   ["OPERATIONS_ASSISTANT", ["재고 운영", "재고", "운영", "출고"]],
   ["DAILY_CHECK_EXPLAINER", ["시스템 검증", "매일 검증", "검증"]],
+  ["SECURITY_ANALYST", ["보안 분석", "보안 점검", "보안"]],
 ];
 const spaced = (s: string) => s.replace(/ /g, "\\s*");
 /** 문장 맨 앞의 이름 + 부르는 말. "재고 에이전트,", "재고 담당에게", "가격 심사한테", "매출 분석 에이전트가 확인해 줘" */
@@ -31,7 +32,7 @@ export type Voice = { names: string[]; tone?: { pitch: number; rate: number } };
 export const HOST_VOICE: Voice = { names: VOICE_NAMES };
 /** 맥에 들어 있는 한국어 목소리의 이름과, 그 목소리가 없을 때 진행자의 목소리를 바꿀 높낮이 */
 export const AGENT_VOICE: Record<string, [string, number]> = {
-  PRICE_REVIEW: ["Reed", 0.8], SALES_ANALYST: ["Flo", 1.3], OPERATIONS_ASSISTANT: ["Eddy", 0.9], DAILY_CHECK_EXPLAINER: ["Sandy", 1.15],
+  PRICE_REVIEW: ["Reed", 0.8], SALES_ANALYST: ["Flo", 1.3], OPERATIONS_ASSISTANT: ["Eddy", 0.9], DAILY_CHECK_EXPLAINER: ["Sandy", 1.15], SECURITY_ANALYST: ["Rocko", 0.7],
 };
 /** answered: 이번에 답한 에이전트. 하나일 때만 그 목소리이고, 둘 이상이거나 없으면 진행자 */
 export function voiceOf(answered: string[], has: string[]): Voice {

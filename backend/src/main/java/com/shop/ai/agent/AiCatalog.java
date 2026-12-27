@@ -60,9 +60,11 @@ public class AiCatalog {
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"), Map.entry("data_checks", "자료 검증 결과"),
             Map.entry("copy_sentences", "상품의 글"), Map.entry("price_requests_review", "여러 가격 변경 요청 점검"), Map.entry("order_status", "주문 상태"), Map.entry("open_shipments", "진행 중인 출고"), Map.entry("warehouse_stock", "창고별 재고"), Map.entry("selling_short", "잘 팔리는데 모자란 재고"), Map.entry("open_refunds", "끝나지 않은 환불"), Map.entry("inquiry_status", "고객 문의"),
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"), Map.entry("assumed_profit", "매출총이익 가정 계산"),
-            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"), Map.entry("style_facts", "상품의 재고와 판매량"),
+            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"), Map.entry("style_facts", "상품의 재고와 판매량"), Map.entry(SecurityTools.CHECK, "보안 신호"), Map.entry(SecurityTools.COMPARE, "보안 신호의 기간 비교"), Map.entry(SecurityTools.DAILY, "보안 신호의 날짜별 건수"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("outfit_sets", "Outfit sets"), Map.entry("choose_item", "Item to add"));
+
+    public static final String SECURITY = "SECURITY_ANALYST";
 
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표. 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
     private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases(), "AD_LABEL_REVIEW", new AdPhrases());
@@ -113,18 +115,27 @@ public class AiCatalog {
     private final SimulationTools simulation;
     private final BagTools bag;
     private final com.shop.ai.outfit.OutfitTools outfits;
+    /** 스위치가 꺼졌으면 null */
+    private final SecurityTools security;
 
-    /** 자료 검증 도구 없이 만든다 (DB 없는 시험) */
+    /** 자료 검증 도구와 보안 분석 없이 만든다 (DB 없는 시험) */
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
                      StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock) {
-        this(home, supply, queries, payments, stocks, batches, exceptions, stats, statProps, prices, styles, products, search, simulation, codes, clock, null);
+        this(home, supply, queries, payments, stocks, batches, exceptions, stats, statProps, prices, styles, products, search, simulation, codes, clock, null, null, null, "");
     }
 
+    /**
+     * @param securityOpen 보안 분석의 1:1을 연다 (shop.ai.security-open). 글자 그대로 true일 때만 켜지고, 꺼지면 등록하지 않는다:
+     * 다른 도우미와 회의실의 설정이 한 글자도 달라지지 않는다
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
-                     StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock, com.shop.ops.IntegrityService integrity) {
+                     StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock, com.shop.ops.IntegrityService integrity,
+                     com.shop.security.SecurityReports security, com.shop.admin.service.AdminAuthorization authz,
+                     @org.springframework.beans.factory.annotation.Value("${shop.ai.security-open:}") String securityOpen) {
+        this.security = "true".equals(securityOpen) ? new SecurityTools(security, authz, clock) : null;
         this.operations = new OperationsTools(home, supply, queries, payments, stocks, codes);
         this.batches = new BatchTools(batches, exceptions, guides(), codes, clock, integrity);
         this.stats = new StatTools(stats, statProps, codes, clock);
@@ -184,8 +195,20 @@ public class AiCatalog {
                 more(define("STYLIST", "Stylist", List.of("A men's weekend outfit, up to ₩800,000.", "A dress and shoes for a dinner, under ₩1,000,000."), false, "CUSTOMER", List.of(outfits.sets(), sizes.info()), List.of(), Map.of(), 64_000, 4_000, vendor), OUTFIT_FORMAT,
                         "outfitSet", MAYBE)))
             m.put(d.code(), d);
+        if (security != null) m.put(SECURITY, security(vendor));
         m.put("OPERATIONS_MEETING", meeting(m, vendor));
         return m;
+    }
+
+    /** 이름표와 단위를 따로 둔다: 함께 쓰는 표에 더하면 다른 도우미의 설정 해시가 모두 바뀌어 사용을 다시 시작해야 한다. 세는 말은 신호마다 달라 단위를 주지 않는다 */
+    private AiDefinition security(String vendor) {
+        AiDefinition d = admin(SECURITY, "보안 분석", List.of("요즘 보안에서 신경 쓸 일이 있어요?", "지난주와 그 앞 주를 견주면 로그인 실패가 늘었나요?", "이번 달 보안 점검 보고서를 만들어 주세요."), security.all(), List.of("SYS_PII_ACCESS_LOG:READ"), Map.of(), 64_000, 8_000, vendor);
+        Map<String, String> labels = new LinkedHashMap<>(LABELS);
+        labels.putAll(Map.of("code", "신호 코드", "name", "신호", "area", "영역", "verdict", "판정", "basis", "세는 기준", "lastAt", "마지막 시각",
+                "overRuleCnt", "기준을 넘은 규칙", "withinRuleCnt", "넘지 않은 규칙", "countOnlyRuleCnt", "건수만 있는 규칙", "uncheckedAreaCnt", "권한이 없거나 조회하지 못한 영역"));
+        labels.putAll(Map.of("rule", "규칙", "previousCount", "앞 기간의 수", "changeCnt", "달라진 수", "unit", "세는 말", "cause", "가능한 원인", "unknown", "이 자료로 알 수 없는 것", "action", "확인할 일", "screen", "처리할 화면", "date", "날짜"));
+        return new AiDefinition(d.code(), d.name(), d.examples(), d.forAdmin(), d.lane(), d.budgetType(), d.instruction(), d.tools(), d.startPermissions(), labels, Map.of(), d.drafts(), d.caps(), d.childLimit(),
+                d.vendor(), d.model(), d.options(), d.resultSchema(), d.timing(), d.priceVerified());
     }
 
     /** 사이즈 도우미가 받는 물음 전부. 고객을 가리키는 말이 없어 누가 눌러도 같다 (치수-한계 B) */

@@ -26,6 +26,8 @@ export type AiRun = {
   startedAt?: string; finishedAt?: string;
   /** 운영 회의실만: 하위 도우미의 상태와 답. 도는 중에도 온다. aiExtras.ts의 readChildren으로 읽는다 */
   children?: unknown;
+  /** 운영 회의실만: 이번에 부르지 않은 도우미의 코드와 이름 */
+  absent?: unknown;
 };
 /** 앞 답에 이어 묻기: 서버가 준 대화 상태와, 답의 선택 단추. 단추로 물을 때는 질문 글을 보내지 않는다(글은 서버가 저장해 둔 단추에서 읽음) */
 export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number }; /** 화면에서 고른 상품: 이 대화에 보인 것만 (음성 쇼핑) */ selected?: { runNo: string; skuId: number };

@@ -13,7 +13,8 @@ public final class AiSeen {
     /** 번호 하나를 찾는 도구. 0건이면 자료가 없다는 뜻이 아니라 그 번호를 찾지 못한 것이다. 담당 밖의 번호도 같은 답이라 있는지 알려 주지 않는다 (D20) */
     private static final Set<String> BY_NUMBER = Set.of("price_request", "style_prices", "style_facts", "style_info", "batch_run");
     /** 볼 수 있는 것만 돌려주는 도구 → 보는 메뉴. 도구의 ownMenus와 같다(AiCatalogTest가 맞댄다) */
-    public static final Map<String, Set<String>> OWN = Map.of("today_todo", Set.of("ORD_ORDER", "DLV_SHIPMENT", "PAY_PAYMENT", "INV_STOCK", "PRD_STYLE", "PRD_PRICE_CHANGE"), "style_facts", Set.of("INV_STOCK", "SYS_STAT_PRODUCT"));
+    public static final Map<String, Set<String>> OWN = Map.of("today_todo", Set.of("ORD_ORDER", "DLV_SHIPMENT", "PAY_PAYMENT", "INV_STOCK", "PRD_STYLE", "PRD_PRICE_CHANGE"), "style_facts", Set.of("INV_STOCK", "SYS_STAT_PRODUCT"),
+            "security_check", Set.of("SYS_PII_ACCESS_LOG", "PAY_PAYMENT", "SYS_AI"), "security_compare", Set.of("SYS_PII_ACCESS_LOG", "PAY_PAYMENT", "SYS_AI"), "security_daily", Set.of("SYS_PII_ACCESS_LOG", "PAY_PAYMENT", "SYS_AI"));
 
     private AiSeen() {}
 

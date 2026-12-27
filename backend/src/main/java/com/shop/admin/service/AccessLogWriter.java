@@ -58,6 +58,13 @@ public class AccessLogWriter {
         mapper.insertQueryAccessLog(r);
     }
 
+    /** 부른 쪽의 트랜잭션에 함께 커밋한다. 연결의 수를 스스로 정하는 AI 엔진이 쓴다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeQueryTogether(AccessLogRow r) {
+        r.resultCd = "SUCCESS";
+        mapper.insertQueryAccessLog(r);
+    }
+
     static final int SUBJECT_CHUNK = 1000;
 
     /** 다운로드 1번 = 접속 기록 1행 + 대상 회원마다 상세 1행, 한 트랜잭션. 파일을 주기 전에 커밋한다 */

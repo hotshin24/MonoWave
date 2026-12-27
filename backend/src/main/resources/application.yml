@@ -144,6 +144,8 @@ shop:
     # local/test/demo의 지정 계정만 하루 횟수 검사를 생략한다. 동시 실행과 비용 검사는 그대로다.
     no-daily-limit-members: ${SHOP_AI_NO_DAILY_LIMIT_MEMBERS:}
     no-daily-limit-admins: ${SHOP_AI_NO_DAILY_LIMIT_ADMINS:}
+    # 보안 분석 도우미 (관리자). 글자 그대로 true일 때만 등록하고 연다. hidden-chats로는 열 수 없다. 켠 뒤에도 최고 관리자가 사용을 시작해야 열린다
+    security-open: ${SHOP_AI_SECURITY_OPEN:}
   # 개인정보 암호화 키. 로컬은.env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:
