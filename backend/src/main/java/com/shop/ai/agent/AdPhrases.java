@@ -25,6 +25,10 @@ final class AdPhrases implements AiPhrases {
             new Item("NONE", "고른 문장 없음", "읽은 문장을 모두 살폈고 질문에 맞는 것이 없을 때. copy_sentences의 결과", true),
             new Item("NOTICE_MISSING", "빈 고시 항목", "상품 하나의 고시에 빠진 것을 물을 때. check_notice의 결과", true),
             new Item("PRICE_DISPLAY", "할인 표시", "상품 하나의 할인 표시가 앞 20일의 가격과 맞는지 물을 때. check_price_display의 결과", true),
+            new Item("ASKED_EVIDENCE", "물은 문구의 근거", "질문 안에 적은 문구가 기능, 효능, 보증, 환경을 말해 시험이나 인증 자료가 있어야 할 때", false),
+            new Item("ASKED_BASIS", "물은 문구의 비교 근거", "질문 안에 적은 문구가 최고, 유일, 최저처럼 견주거나 부풀릴 때", false),
+            new Item("ASKED_PERIOD", "물은 문구의 기간이나 조건", "질문 안에 적은 문구가 한정, 할인, 무료, 무조건처럼 기간이나 조건이 있어야 할 때", false),
+            new Item("ASKED_MATERIAL", "물은 문구의 소재", "질문 안에 적은 문구가 소재나 원산지를 말해 상품 고시와 맞춰 봐야 할 때", false),
             new Item("NOT_JUDGED", "법 위반 판단", "법을 어겼는지, 처벌을 받는지, 이대로 올려도 되는지 물을 때", false),
             new Item("NO_DATA", "답할 수 없음", "이 도구들로 알 수 없는 것을 물을 때. 사진 속 글자, 다른 회사의 광고, 매출 등", false));
 
@@ -37,11 +41,14 @@ final class AdPhrases implements AiPhrases {
             case "NONE" -> is(o, READ) ? "읽은 문장 " + n(o.rows().size()) + "개에서 AI가 고른 것은 없습니다. 문제가 없다는 뜻은 아닙니다." : null;
             case "NOTICE_MISSING" -> is(o, "check_notice") ? notice(o) : null;
             case "PRICE_DISPLAY" -> is(o, "check_price_display") ? price(o) : null;
+            case "ASKED_EVIDENCE", "ASKED_BASIS", "ASKED_PERIOD", "ASKED_MATERIAL" -> "AI가 고른 확인할 점: 물으신 문구 - " + Look.valueOf(p.item().substring(6)).sentence;
             case "NOT_JUDGED" -> "법을 어겼는지는 판단하지 않습니다. 확인할 문장과 볼 자료만 알려 드립니다.";
             case "NO_DATA" -> "이 도우미가 읽는 자료로는 답할 수 없는 부분이 있습니다. 저장된 상품의 글, 고시, 할인 표시만 읽습니다.";
             default -> null;
         };
     }
+
+    @Override public List<String> onQuestion(String question) { return AskedCopy.lines(question); }
 
     /** 고른 문장이 있든 없든 무엇을 읽었는지 말한다 */
     @Override public List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) {

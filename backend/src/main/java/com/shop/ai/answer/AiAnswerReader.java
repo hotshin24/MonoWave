@@ -79,7 +79,14 @@ public class AiAnswerReader {
      * @param finder 상품 찾기의 글을 서버의 문장으로만 쓴다
      * @param voice 음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder, boolean voiceServerText) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder, boolean voiceServerText, boolean assumes) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder, boolean voiceServerText) {
+            this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, voiceServerText, false);
+        }
+
+        /** 경영 시뮬레이터: 질문에 적힌 수는 확인할 사실이 아니라 사람이 넣은 가정이다 */
+        public Rules assuming(boolean on) { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, voiceServerText, on); }
+
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, false); }
         public Rules voiceText(boolean enabled) { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, enabled); }
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false, false); }
@@ -129,6 +136,11 @@ public class AiAnswerReader {
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
     public static AiAnswer read(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
+        // 사이즈 도우미는 보고 있는 상품만 말한다. 모델이 다른 상품을 더 읽었어도 그 값은 근거가 아니다: 이름 없이 붙으면 이 상품의 실측으로 읽힌다
+        return rules.general() ? read0(raw, given, SizeFacts.viewed(given, evidence), rules) : read0(raw, given, evidence, rules);
+    }
+
+    private static AiAnswer read0(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
         JsonNode a;
         try {
             a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
@@ -214,6 +226,7 @@ public class AiAnswerReader {
             used.clear();
             evidence.forEach((ref, o) -> { if (o == sized) used.add(ref); });
         }
+        if (rules.general()) points.removeIf(p -> SizeFacts.feels(p, info));
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
@@ -283,18 +296,21 @@ public class AiAnswerReader {
         }
         if (rules.general() && !rules.voice() && NO_SIZES.matcher(text).find() && evidence.values().stream().noneMatch(o -> o.ok() && (o.rows() + " " + o.conditions()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:no |not |without )[a-z ]{0,20}measure.*"))) text = "";
         String echoed = null;
+        boolean cut = false;
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
             List<String> kept = new ArrayList<>();
             for (String line : text.split("(?<=[.!?。])\\s+|\\n")) {
                 // 아직 아무것도 조회하지 않고 되묻는 말은 사실을 말한 것이 아니다. 조회한 뒤의 물음은 그대로 본다
                 String n = line.strip().endsWith("?") && evidence.isEmpty() ? null : ok.echoed(line);
-                if (n == null) kept.add(line);
+                if (n == null || rules.assumes() && supposed(line, evidence.values())) kept.add(line);
+                else if (rules.assumes()) cut = true;   // 가정으로 준 수를 있었던 일처럼 적은 문장만 뺀다. 가정에 "조회한 자료에 없는 수"라고 적지 않는다
                 else if (echoed == null) echoed = n;
             }
-            if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
+            if (echoed != null || cut) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
+            if (rules.assumes()) ok.assume();   // 위에서 남긴 문장의 가정을 아래의 수 검사가 다시 빼지 않게
         }
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : explains(evidence, rules) ? Completion.without(text, s -> over(s, evidence, rules)) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
-        boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
+        boolean claimed = shown.removed(), advised = rules.general() && (!ok.text(text) || SizeFacts.feels(text, info));   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
         // 버린 글의 자리는 서버가 상품 자료로 쓴다. 검사는 그대로이고, 버린 글과 함께 온 확인할 점과 되묻기도 보이지 않는다
         if (info != null && (advised || text.isEmpty() || !ok.text(text) || !Materials.supported(text, given + " " + sized.rows() + " " + sized.conditions()))) {
@@ -399,6 +415,15 @@ public class AiAnswerReader {
             NORMAL = Pattern.compile("정상|통과|문제(?:가|는)? ?없|이상(?:이|은)? ?없"), VIOLATED = Pattern.compile("위반");
 
     private static final Pattern ASSUMED = Pattern.compile("가정|원가율");
+    private static final Pattern ASKS = Pattern.compile("(?:[?]|(?:주세요|필요합니다|해야 합니다|없습니다|하겠습니다|드리겠습니다)[.]?)\\s*$");
+
+    /** 질문의 수를 가정으로 적은 문장인가. 계산하기 전에는 되묻거나 못 한다는 말만 된다: "10% 내리면 매출도 10% 줄어듭니다"는 계산하지 않은 값이다 */
+    private static boolean supposed(String line, Collection<Outcome> evidence) {
+        return evidence.stream().anyMatch(o -> o.ok() && !o.rows().isEmpty()) ? SUPPOSED.matcher(line).find() || !ACTUAL.matcher(line).find() : ASKS.matcher(line).find();
+    }
+
+    /** 가정으로 말한 문장: "10% 내리면", "20% 늘어난다고 가정하면" */
+    private static final Pattern SUPPOSED = Pattern.compile("가정|(?:[하이리]|으|나|르|다)면|다고 (?:하|보|할)|때");
 
      
     private static boolean unmarked(String text, Collection<Outcome> evidence) {
@@ -501,7 +526,10 @@ public class AiAnswerReader {
      * 글을 쓰지 않는 도우미의 답. 정해 둔 모양이 아니면 null이고 그 실행은 형식 오류로 끝난다: 글이 든 칸이 하나라도 있으면 모양이 다른 것이다.
      * 모르는 항목, 이번 실행에서 읽지 않은 자료, 그 자료에 없는 품번은 버린다. 화면의 글은 모두 {@link AiPhrases}가 쓴 것이다.
      */
-    public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
+    public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) { return readPicks(raw, null, evidence, rules, phrases); }
+
+    /** @param question 이번에 물은 글. 서버가 질문만 보고 먼저 말할 것이 있는지 본다 */
+    public static AiAnswer readPicks(String raw, String question, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
         JsonNode a;
         try {
             a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
@@ -566,6 +594,8 @@ public class AiAnswerReader {
         }
         List<Source> sources = new ArrayList<>();
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
+        List<String> first = question == null ? List.of() : phrases.onQuestion(question);
+        said.addAll(0, first);
         if (said.isEmpty()) said.add(AiPhrases.CANNOT);
         said.remove(AiPhrases.HUMAN);
         said.add(AiPhrases.HUMAN);
@@ -757,6 +787,21 @@ public class AiAnswerReader {
         for (JsonNode n : t.path("rows")) if (n.isInt() && n.asInt() >= 0 && n.asInt() < o.rows().size()) picked.add(n.asInt());
         if (picked.isEmpty() && fill) for (int i = 0; i < Math.min(TABLE_ROWS, o.rows().size()); i++) picked.add(i);
         if (picked.isEmpty()) return null;
+        if (!rules.meeting()) {
+            String said = Periods.honest(t.path("title").asString("").strip(), evidence.values());
+            Table two = PeriodTable.instead(o, cols, picked.size(), ok.text(said) && !Completion.unsupported(said, evidence.values(), rules.labels()) ? said : "", rules.labels());
+            if (two != null) {
+                ok.numbers.add(BigDecimal.valueOf(two.rows().size()));
+                return two;
+            }
+        }
+        if (o.tool().equals("sales_stat")) for (String k : List.of("segment", "date")) if (!cols.contains(k) && plain(o, k)) {   // 무엇의 줄인지 없는 표는 읽을 수 없다
+            List<String> all = new ArrayList<>(cols);
+            all.addFirst(k);
+            cols.clear();
+            cols.addAll(all);
+            break;
+        }
         List<List<String>> rows = new ArrayList<>();
         List<String> paths = new ArrayList<>();
         for (int i : picked) {
@@ -841,6 +886,10 @@ public class AiAnswerReader {
             + "|\\bif you(?:'re| are|r)\\b|\\bfor (?:a|an) [0-9.]+ ?(?:cm|kg|in|inch)|\\brecommend|고객님|추천|맞(?:습니다|아요|을 거)"),
             SIZE_NAME = Pattern.compile("\\b(?:XXS|XS|S|M|L|XL|XXL|XXXL|FREE)\\b|(?i:\\bsize \\S+|\\b(?:a|an|the) (?:small|medium|(?:extra )?large)\\b(?! \\w))"),
             ADVICE = Pattern.compile("(?i)\\b(?:choose|take|pick|order|buy|get|try|go|suggest|advise|want|need|should|would|will|works?|good|great|better|best|safe|ideal|for you|you|fits?|suits?)\\b|고르|선택|좋");
+
+    /** 모델 말고 다른 사람이 입은 모습이나 고를 것을 말하는 글: "A 175 cm person will look great", "people usually go with the middle option" */
+    private static final Pattern SOMEONE = Pattern.compile("(?i)\\b(?:persons?|people|someone|somebody|anyone|everyone|shoppers?|customers?|buyers?|wearers?|men|women|guys|ladies|those who)\\b(?!['’]s)|\\blooks? (?:great|good|nice|amazing|best|better|flattering|perfect)\\b|\\bflatter\\w*|\\b(?:middle|in-between) (?:option|size|one)\\b|\\b(?:go|going) (?:with|for)\\b|\\bopt(?:s|ed|ing)? for\\b"
+            + "|사람|분들|어울(?:려|립|리)");
 
     /** 한 문장에 사이즈 이름과 권하는 말이 함께 있는가 */
     private static boolean advises(String s) {
@@ -942,6 +991,9 @@ public class AiAnswerReader {
             return null;
         }
 
+        /** 질문의 수도 쓸 수 있다 (가정으로 물은 것) */
+        void assume() { numbers.addAll(asked); }
+
         private String quoted(String s) { return QUOTED.matcher(s).replaceAll(r -> asked.contains(number(r.group(1))) ? " " : Matcher.quoteReplacement(r.group())); }
 
         /** "7일 동안"처럼 기간의 날수. 날짜로 읽을 수 없으면 건너뛴다 */
@@ -998,7 +1050,7 @@ public class AiAnswerReader {
 
         boolean text(String s) {
             s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
-            if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
+            if (general && (PERSONAL.matcher(s).find() || SOMEONE.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000

@@ -101,6 +101,19 @@ class AnthropicModelClientTest {
     }
 
     @Test
+    @DisplayName("도구를 먼저 부르게 하는 첫 호출은 답 형식만 빠지고 나머지(도구, 지시문, effort)는 같다")
+    void toolFirst() throws Exception {
+        Map<String, Object> form = Map.of("type", "object", "properties", Map.of("text", Map.of("type", "string")));
+        Request with = request(List.of(Message.user("재고")), new Options("low", false), form, Duration.ofSeconds(5));
+        client.call(new Request(with.agent(), with.model(), with.system(), with.messages(), with.tools(), 500, with.timeout(), with.options(), form, null, true));
+        client.call(with);
+        JsonNode first = bodies.get(bodies.size() - 2), second = bodies.getLast();
+        assertThat(first.at("/output_config/format").isMissingNode()).isTrue();
+        assertThat(second.at("/output_config/format/type").asString()).isEqualTo("json_schema");
+        for (String same : List.of("/tools", "/system", "/messages", "/output_config/effort")) assertThat(first.at(same)).as(same).isEqualTo(second.at(same));
+    }
+
+    @Test
     @DisplayName("사진: 다시 그린 JPEG와 글을 한 질문으로 보낸다")
     void image() throws Exception {
         java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();

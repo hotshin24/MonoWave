@@ -169,6 +169,26 @@ class OutfitSentDbTest {
     }
 
     @Test
+    @DisplayName("추운 달에는 샌들을 먼저 피하고 그렇게 했다고 적는다. 샌들뿐이면 넣고 뺄 수 없었다고 적는다. 고객이 여름이나 샌들을 말하면 피하지 않는다. 가장 낮은 합계는 피하기 전의 것이다")
+    void coldMonths() {
+        String sandal = "UPDATE PRD_STYLE SET CATEGORY_ID = (SELECT MIN(CATEGORY_ID) FROM PRD_CATEGORY WHERE CATEGORY_PATH_KEY_VAL LIKE 'SHOES/SANDALS/%'), STYLE_NM = '표식샌들' WHERE STYLE_NO LIKE 'TP2%' AND STYLE_NO <> ?";
+        assertThat(jdbc.update(sandal, "TP2000005")).isEqualTo(4);
+        Map<String, Object> r = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
+        assertThat(styles(r)).as(r.toString()).hasSize(3).contains("TP2000005");
+        assertThat(sent()).doesNotContain("표식샌들");
+        assertThat(AiRunStore.JSON.valueToTree(r.get("answer")).path("text").asString()).contains("상의, 하의, 신발 모두 고를 때 살 수 있던 상품이에요.", "샌들, 민소매는 빼고 골랐어요");
+        log("추운 달");
+        vendor.bodies.clear();
+        Map<String, Object> summer = ask(SalesChannel.PC, null, "여름 휴가에 입을 남자 코디를 총 900만 원 이하로 골라 줘", vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
+        assertThat(sent()).contains("표식샌들");
+        assertThat(summer.toString()).doesNotContain("민소매");
+        jdbc.update(sandal, "없음");
+        Map<String, Object> only = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));
+        assertThat(styles(only)).as(only.toString()).hasSize(3);
+        assertThat(AiRunStore.JSON.valueToTree(only.get("answer")).path("text").asString()).contains("빼면 맞출 수 있는 코디가 없었어요");
+    }
+
+    @Test
     @DisplayName("답한 뒤 숨긴 상품은 이어 물을 때 품번도 이름도 다시 나가지 않는다")
     void hiddenAfterwards() {
         Map<String, Object> r = ask(SalesChannel.PC, null, GUEST, vendor.tools("outfit_sets", FIRST), vendor.text(PICK));

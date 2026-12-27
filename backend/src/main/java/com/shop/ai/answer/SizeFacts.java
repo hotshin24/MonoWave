@@ -1,6 +1,8 @@
 package com.shop.ai.answer;
 
 import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.size.SizeTopics;
+import com.shop.ai.tool.AiToolGate.Outcome;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,6 +10,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -17,10 +20,41 @@ import java.util.stream.Collectors;
  */
 final class SizeFacts {
 
-    private static final Pattern HOW = Pattern.compile("(?i)how to measure|how (?:do|should|can) i measure|laid flat"), MODEL = Pattern.compile("(?i)\\bmodel"), FABRIC = Pattern.compile("(?i)\\b(?:materials?|fabrics?)\\b");
     private static final List<String> LETTERS = List.of("XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL");
 
+    /** 보고 있는 상품의 품번. 모델에 준 글의 "[상품 …]"이나 이어 묻기의 "[지금 …, 화면 PRODUCT_DETAIL …]" 가운데 마지막 것 */
+    private static final Pattern VIEWED = Pattern.compile("(?m)^\\[(?:상품|지금 [^\\]\\n]*, 화면 PRODUCT_DETAIL) ([A-Z][A-Z0-9]{7,11})\\]");
+    /** 상품 자료에 없으면 말할 수 없는 느낌과 성질. 묶음마다 하나라도 자료에 있으면 그 묶음의 말은 근거가 있다 */
+    private static final List<Pattern> FEELS = List.of("warm\\w*|coz(?:y|ier)|cosy|insulat\\w*|thermal\\w*|따뜻\\S*|따듯\\S*|포근\\S*|보온\\S*", "stretch\\w*|elastic\\w*|flexib\\w*|신축\\S*|늘어나\\S*|탄력\\S*", "soft\\w*|smooth\\w*|silky|plush|부드러\\S*|부드럽\\S*",
+            "breathab\\w*|breathes?|airy|cool(?:ing)?|통기\\S*|통풍\\S*|시원\\S*", "light ?weight|lighter|featherlight|heav(?:y|ier|yweight)|weighty|thick\\w*|thin(?:ner)?|bulky|두꺼\\S*|두껍\\S*|두툼\\S*|얇\\S*|가벼\\S*|가볍\\S*|무거\\S*|무겁\\S*",
+            "water ?-?(?:proof|resistant|repellent)|windproof|rainproof|방수\\S*|방풍\\S*", "durab\\w*|sturdy|long-lasting|hard-?wearing|튼튼\\S*|견고\\S*", "itch\\w*|scratch\\w*|따가\\S*|까슬\\S*", "comfort\\w*|comfy|편안\\S*|편하\\S*", "wrinkle\\w*|crease\\w*|구김\\S*").stream().map(p -> Pattern.compile("(?i)(?<![a-z])(?:" + p + ")(?![a-z])")).toList();
+    private static final Pattern NOT_KNOWN = Pattern.compile("(?i)\\b(?:does(?: not|n['’]t)|do(?: not|n['’]t)) (?:say|tell|list|mention|state|describe|include)\\b|\\b(?:not|isn['’]t|aren['’]t) (?:listed|stated|mentioned|given|described)\\b|\\bno (?:information|details?)\\b|(?:없|않|모르)"),
+            IN_GENERAL = Pattern.compile("(?i)\\b(?:generally|usually|typically|often|tends? to|known (?:for|to)|in general)\\b|보통|대체로|일반적"), THIS_ONE = Pattern.compile("(?i)\\b(?:this|it|its|the (?:coat|jacket|knit|sweater|dress|garment|piece|product|item|trousers|pants|shoes|bag|fabric|material))\\b|very|deep|이 (?:옷|상품|제품|코트)");
+
     private SizeFacts() {}
+
+    /** 보고 있는 상품을 읽은 결과만. 어느 상품을 보고 있는지 모르면 하나도 쓰지 않는다 */
+    static Map<String, Outcome> viewed(String given, Map<String, Outcome> evidence) {
+        String no = VIEWED.matcher(given).results().map(m -> m.group(1)).reduce((a, b) -> b).orElse(null);
+        Map<String, Outcome> mine = new LinkedHashMap<>();
+        evidence.forEach((ref, o) -> { if (no != null && o.ok() && !o.rows().isEmpty() && no.equals(o.rows().getFirst().get("styleNo"))) mine.put(ref, o); });
+        return mine;
+    }
+
+    /**
+     * 상품 자료에 없는 느낌을 이 상품의 것이라고 말하는가. 자료에 그 말이 있거나, 자료에 없다고 밝히거나, 적힌 소재가 보통 어떤지 말하는 것은 괜찮다
+     * @param info 상품 자료, 읽지 못했으면 null
+     */
+    static boolean feels(String text, Map<String, Object> info) {
+        String known = info == null ? "" : info.toString();
+        Set<String> materials = info == null || blank(info.get("materials")) ? Set.of() : Pattern.compile("[^\\p{L}]+").splitAsStream(info.get("materials").toString().toLowerCase(java.util.Locale.ROOT)).filter(w -> w.length() > 2).collect(Collectors.toSet());
+        for (String one : text.split("(?<=[.!?。])\\s+|\\n")) {
+            if (NOT_KNOWN.matcher(one).find()) continue;
+            boolean general = IN_GENERAL.matcher(one).find() && !THIS_ONE.matcher(one).find() && materials.stream().anyMatch(one.toLowerCase(java.util.Locale.ROOT)::contains);
+            if (!general) for (Pattern p : FEELS) if (p.matcher(one).find() && !p.matcher(known).find()) return true;
+        }
+        return false;
+    }
 
     /** 실측 표: 줄은 사이즈(작은 것부터), 칸은 부위. 실측이 없으면 null */
     static Table table(Map<String, Object> info) {
@@ -37,13 +71,18 @@ final class SizeFacts {
 
     /** @param given 모델에 준 글. 마지막 줄이 이번 물음이다 */
     static String text(Map<String, Object> info, String given) {
-        String asked = given.strip().substring(given.strip().lastIndexOf('\n') + 1);
         List<String> said = new ArrayList<>();
-        if (HOW.matcher(asked).find()) said.add(how(info));
-        else if (MODEL.matcher(asked).find()) said.add(model(info));
-        else if (FABRIC.matcher(asked).find()) said.add(materials(info));
-        for (String s : List.of(fit(info), measurements(info), materials(info), model(info))) if (!said.contains(s)) said.add(s);
-        return String.join("\n", said);
+        for (SizeTopics.Topic t : SizeTopics.asked(given)) said.add(switch (t) {
+            case HOW_TO_MEASURE -> how(info);
+            case MODEL -> model(info);
+            case FABRIC, WARMTH, STRETCH -> materials(info);
+            case MEASUREMENTS -> measurements(info);
+            case STOCK -> stock(info);
+            case DETAILS -> "The product information we checked has no separate entry for lining, pockets or closures.";
+            default -> fit(info);
+        });
+        for (String s : List.of(fit(info), measurements(info), materials(info), model(info))) said.add(s);
+        return String.join("\n", new java.util.LinkedHashSet<>(said));
     }
 
     private static String fit(Map<String, Object> info) {
@@ -70,6 +109,15 @@ final class SizeFacts {
         Map<String, Map<String, BigDecimal>> parts = parts(info);
         return parts.isEmpty() ? "No garment measurements are listed for this product, so there are no parts to compare."
                 : "Lay a similar garment flat and measure the same parts as in the table: " + parts.keySet().stream().map(p -> p.toLowerCase(java.util.Locale.ROOT)).collect(Collectors.joining(", ")) + ".";
+    }
+
+    private static String stock(Map<String, Object> info) {
+        List<String> all = new ArrayList<>();
+        for (Map<?, ?> c : maps(info.get("colors"))) {
+            List<String> in = maps(c.get("sizes")).stream().filter(s -> Boolean.TRUE.equals(s.get("inStock"))).map(s -> String.valueOf(s.get("size"))).sorted(BY_SIZE).toList();
+            all.add(c.get("color") + ": " + (in.isEmpty() ? "sold out" : String.join(", ", in)));
+        }
+        return all.isEmpty() ? "No colors are listed for this product." : "In stock now. " + String.join("; ", all) + ".";
     }
 
     private static String model(Map<String, Object> info) {

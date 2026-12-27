@@ -56,6 +56,8 @@ public class AdminWarehouseSetupController {
 
     public record UsageRequest(String locationUsageCd, LocalDateTime expectUpdatedAt) {}
 
+    public record ShelfRuleRequest(String mixedItemRuleCd, Integer capacityQty, Integer pickSequenceSn, LocalDateTime expectUpdatedAt) {}
+
     public record StopRequest(String locationStopReasonCd, String locationStopReasonCn, LocalDateTime expectUpdatedAt) {}
 
     /** 고를 값 : 1차 로케이션 용도 3개, 중지 사유, 창고 역할 이름, 담당 관리자 후보. 이름은 공통코드에서 */
@@ -149,6 +151,16 @@ public class AdminWarehouseSetupController {
         scope(p, id);
         if (setup.changeUsage(id, body.locationUsageCd(), body.expectUpdatedAt()))
             log(p, req, "UPDATE", "SCM_WAREHOUSE_LOCATION", id, Map.of("작업", "로케이션 용도 변경", "용도", body.locationUsageCd()));
+        return setup.location(id);
+    }
+
+    /** 혼적 규칙, 적치 한도, 피킹 순번 (4차). 선반 재고를 켜지 않은 창고에서는 적어 두기만 한다 */
+    @PutMapping("/locations/{id}/shelf-rule")
+    @AdminPermission(menu = MENU, action = "WRITE")
+    public Map<String, Object> changeShelfRule(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody ShelfRuleRequest body) {
+        scope(p, id);
+        setup.changeShelfRule(id, body.mixedItemRuleCd(), body.capacityQty(), body.pickSequenceSn(), body.expectUpdatedAt());
+        log(p, req, "UPDATE", "SCM_WAREHOUSE_LOCATION", id, Map.of("작업", "로케이션 선반 규칙 변경", "혼적 규칙", body.mixedItemRuleCd()));
         return setup.location(id);
     }
 

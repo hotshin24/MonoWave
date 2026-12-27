@@ -43,6 +43,11 @@ public interface WarehouseMapper {
 
     int updateLocation(WarehouseLocationRow row);
 
+    int updateShelfRule(WarehouseLocationRow row);
+
+    /** 지금 놓인 품목 수, 스타일 수, 상품이 아닌 품목 수, 수량 */
+    Map<String, Object> shelfContent(@Param("warehouseLocationId") long warehouseLocationId);
+
     long countStocksAt(@Param("warehouseLocationId") long warehouseLocationId);
 
     long sumShelfQtyAt(@Param("warehouseLocationId") long warehouseLocationId);

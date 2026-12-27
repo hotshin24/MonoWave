@@ -237,12 +237,18 @@ final class OutfitWords {
         List<String> asked = s.wants().stream().filter(w -> w.must()).map(w -> (korean ? ShopKo.spoken(w.kind(), w.value(), Map.of()) : word(w.value(), w.kind())) + " " + part(w.part(), korean)).distinct().toList();
         List<String> no = s.refused().stream().map(r -> r.substring(r.indexOf('=') + 1)).map(v -> korean ? ShopKo.note(v, Map.of()) : v.toLowerCase(Locale.ROOT)).distinct().toList();
         boolean relaxed = summary.get("relaxed") instanceof List<?> l && !l.isEmpty(), gone = summary.get("soldOutParts") instanceof List<?> g && !g.isEmpty();
+        // 도구가 묶음을 준 답에만: 부위를 모두 넣었고, 묶음은 그때 살 수 있던 것으로만 만든다
+        boolean made = summary.get("sets") instanceof List<?> all && !all.isEmpty();
+        Object season = summary.get("offSeason");
+        List<String> kinds = pieces.stream().map(p -> part(p.part, korean)).toList();
+        String why = !made ? "" : korean ? " " + String.join(", ", kinds) + (kinds.size() > 1 ? " 모두 " : " ") + "고를 때 살 수 있던 상품이에요." + ("LEFT_OUT".equals(season) ? " 추운 때라 반바지, 샌들, 민소매는 빼고 골랐어요." : "NOT_POSSIBLE".equals(season) ? " 이 조건으로는 반바지, 샌들, 민소매를 빼면 맞출 수 있는 코디가 없었어요." : "")
+                : " It covers " + join(kinds) + ", all available when we chose them." + ("LEFT_OUT".equals(season) ? " We left out shorts, sandals and sleeveless tops for the cold months." : "NOT_POSSIBLE".equals(season) ? " We couldn't leave out shorts, sandals and sleeveless tops with these conditions." : "");
         if (korean) {
-            return (s.gender() == null ? "" : s.gender().equals("MALE") ? "남성 " : "여성 ") + "코디를 " + (won == null ? "" : won + (s.below() ? " 미만으로 " : " 이하로 ")) + "골랐어요: " + String.join(", ", names) + "."
+            return (s.gender() == null ? "" : s.gender().equals("MALE") ? "남성 " : "여성 ") + "코디를 " + (won == null ? "" : won + (s.below() ? " 미만으로 " : " 이하로 ")) + "골랐어요: " + String.join(", ", names) + "." + why
                     + (asked.isEmpty() ? "" : " 말씀하신 조건을 지켰어요: " + String.join(", ", asked) + ".") + (no.isEmpty() ? "" : " 원하지 않는다고 하신 것은 뺐어요: " + String.join(", ", no) + ".")
                     + (relaxed ? " 처음 생각한 색이나 소재로는 살 수 있는 상품이 없어 다른 것으로 골랐어요." : "") + (gone ? " 그대로 두려던 상품 가운데 지금 살 수 없는 것이 있어 바꿨어요." : "");
         }
-        return "Here is " + (s.gender() == null ? "an" : s.gender().equals("MALE") ? "a men's" : "a women's") + " outfit" + (won == null ? "" : (s.below() ? " under " : " up to ") + won) + ": " + join(names) + "."
+        return "Here is " + (s.gender() == null ? "an" : s.gender().equals("MALE") ? "a men's" : "a women's") + " outfit" + (won == null ? "" : (s.below() ? " under " : " up to ") + won) + ": " + join(names) + "." + why
                 + (asked.isEmpty() ? "" : " It keeps what you asked for: " + join(asked) + ".") + (no.isEmpty() ? "" : " It leaves out " + join(no) + ", as you asked.")
                 + (relaxed ? " We couldn't keep every color or material we had in mind, so we chose another." : "") + (gone ? " A piece you wanted to keep can't be bought now, so we changed it." : "");
     }

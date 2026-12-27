@@ -297,7 +297,7 @@ class OutfitDbTest {
         ask(r, "Make it cheaper", null, Map.of("cheaper", "Y"), pick(null));
         assertThat(sent()).isNotEmpty().allSatisfy(x -> {
             for (JsonNode row : x.path("rows")) assertThat(row.propertyNames()).isSubsetOf("i", "part", "styleNo", "styleNm", "price", "colors", "materials", "summary");
-            assertThat(x.path("summary").propertyNames()).isSubsetOf("sets", "cheapestTotal", "problem", "notApplied", "relaxed", "soldOutParts");
+            assertThat(x.path("summary").propertyNames()).isSubsetOf("sets", "cheapestTotal", "problem", "notApplied", "relaxed", "offSeason", "soldOutParts");
         });
         asked().forEach(q -> assertThat(q.tools()).extracting(com.shop.ai.model.AiModelClient.ToolSpec::name).containsExactlyInAnyOrder("outfit_sets", "product_info"));
         String all = asked().toString();

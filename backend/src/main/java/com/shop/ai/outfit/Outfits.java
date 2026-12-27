@@ -27,9 +27,22 @@ public class Outfits {
     private final ProductQueryService products;
     private final ProductSearch search;
 
-    public Outfits(ProductQueryService products, ProductSearch search) {
+    private final java.time.Clock clock;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public Outfits(ProductQueryService products, ProductSearch search, java.time.Clock clock) {
         this.products = products;
         this.search = search;
+        this.clock = clock;
+    }
+
+    /** 때를 보지 않는 계산만 할 때 */
+    public Outfits(ProductQueryService products, ProductSearch search) { this(products, search, null); }
+
+    /** 지금이 추운 달(11월~2월)인가 */
+    boolean cold() {
+        int m = clock == null ? 6 : java.time.LocalDate.now(clock).getMonthValue();
+        return m >= 11 || m <= 2;
     }
 
     /** 그 부위에서 지금 살 수 있는 상품 모두, 싼 것부터. 상의와 하의를 함께 파는 세트는 뺀다: 한 부위로 뽑으면 옷이 겹친다  */

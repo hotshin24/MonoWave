@@ -8,6 +8,7 @@ import { useAiConversation, type AiApi, type AiError, type AiRun, type TurnStore
 import { memberCall } from "@/lib/order";
 import { readSize, type SizeResult } from "@/lib/sizeCheck";
 import { TurnState } from "./AiConversation";
+import { koreanLang } from "./AnswerParts";
 import { SizeTable } from "./SizeTable";
 import styles from "./Size.module.css";
 
@@ -16,7 +17,7 @@ import styles from "./Size.module.css";
 const MAX = 300;   // 서버와 같음 (SizeQuestionService.MAX)
 const memoryOnly: TurnStore = { load: () => [], save: () => {} };
 
-type Reply = { kind: string; message?: string; run?: AiRun; results?: unknown[]; parts?: unknown[] };
+type Reply = { kind: string; message?: string; facts?: string[]; run?: AiRun; results?: unknown[]; parts?: unknown[] };
 /** AI를 부르지 않은 답. canMeasure: 치수 칸에서 견줄 수 있는 상품 */
 type Ours = { message: string; results: SizeResult[]; canMeasure: boolean };
 
@@ -24,6 +25,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const [text, setText] = useState("");
   const [empty, setEmpty] = useState(false);
   const [ours, setOurs] = useState<Record<string, Ours>>({});
+  const [topic, setTopic] = useState<Record<string, { message: string; facts: string[] }>>({});   // AI에 무엇을 물었는지와, 서버가 상품 자료에서 바로 고른 답
   const api = useMemo<AiApi>(
     () => ({
       ...aiApi,
@@ -39,7 +41,10 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
           if ((e as AiError).code !== MEASUREMENT_BLOCKED) throw e;
           return done({ message: "Your question looks like it includes a measurement, so we didn't send it to AI.", results: [], canMeasure: true });
         }
-        if (r.kind === "AI" && r.run) return r.run;
+        if (r.kind === "AI" && r.run) {
+          setTopic(r.message ? { [key]: { message: r.message, facts: r.facts ?? [] } } : {});
+          return r.run;
+        }
         if (!r.message || !["COMPARED", "MEASURE", "BODY"].includes(r.kind)) throw { status: 502 };
         return done({ message: r.message, results: (r.results ?? []).map(readSize), canMeasure: !!r.parts?.length });
       },
@@ -49,7 +54,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
   const c = useAiConversation(api, AGENT.size, `${AGENT.size}.talk.${styleNo}`, memoryOnly);
   const { reset } = c;
   useEffect(() => {
-    const clear = () => (setText(""), setOurs({}), reset());
+    const clear = () => (setText(""), setOurs({}), setTopic({}), reset());
     window.addEventListener("pagehide", clear);
     return () => window.removeEventListener("pagehide", clear);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset은 그릴 때마다 새로 만들어지지만 하는 일은 같다
@@ -73,7 +78,7 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
       </form>
       {mine ? (
         <div role="status" className={`${form.notice} ${styles.result}`}>
-          <p>{mine.message}</p>
+          <p lang={koreanLang(mine.message)}>{mine.message}</p>
           {mine.results.map((r, i) => (r.ask ? <p key={i}>We aren&apos;t sure if you measured clothes or your body. Choose it above to compare.</p> : <SizeTable key={i} result={r} />))}
           {mine.canMeasure && (!mine.results.length || mine.results.some((r) => r.ask)) && (
             <button type="button" className={styles.link} onClick={onMeasure}>
@@ -85,6 +90,23 @@ export function SizeTalk({ styleNo, onMeasure }: { styleNo: string; onMeasure: (
         t && (
           <div className={styles.result}>
             <p className={styles.small}>You asked: {t.question}</p>
+            {topic[t.key]?.facts.length > 0 && (
+              <section aria-label="From the product details">
+                <p className={styles.small}>From the product details, not AI</p>
+                <ul className={styles.facts}>
+                  {topic[t.key].facts.map((f) => (
+                    <li key={f} lang={koreanLang(f)}>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {topic[t.key] && (
+              <p className={styles.small} lang={koreanLang(topic[t.key].message)}>
+                {topic[t.key].message}
+              </p>
+            )}
             <TurnState key={t.key} turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
           </div>
         )

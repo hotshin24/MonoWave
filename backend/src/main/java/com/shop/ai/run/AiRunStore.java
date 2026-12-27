@@ -228,7 +228,7 @@ class AiRunStore {
 
     private AiAnswer read0(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
-        AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+        AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), given, result.evidence(), rules, p);
         if (a != null && !note) a = a.withNote(null);
         else if (NOTED.contains(def.code())) a = com.shop.ai.answer.AiNotes.add(a, result.answer(), result.evidence().values());
         boolean security = AiCatalog.SECURITY.equals(def.code());
@@ -283,7 +283,7 @@ class AiRunStore {
             AiAnswer answer = null;
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                AiAnswerReader.Rules rules = new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent).voiceText(voiceServerText);
+                AiAnswerReader.Rules rules = new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent).voiceText(voiceServerText).assuming(def.code().equals("BUSINESS_SIMULATOR"));
                 answer = read(def, given, result, finderServerText && def.code().equals("PRODUCT_FINDER") ? rules.forFinder() : rules);
                 if (answer == null) {
                     end = End.FAILED;
