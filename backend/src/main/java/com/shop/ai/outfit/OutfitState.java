@@ -135,7 +135,7 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         List<String> out = new ArrayList<>();
         if (gender != null) out.add("Gender: " + gender);
         if (!parts.isEmpty()) out.add("Parts: " + String.join(", ", parts));
-        if (maxTotal != null) out.add(below ? "Total below " + (maxTotal + 1) : "Total up to " + maxTotal);
+        if (maxTotal != null) out.add("Total " + (below ? "below " : "up to ") + com.shop.ai.search.SearchState.sent(String.valueOf(below ? maxTotal + 1 : maxTotal)));
         if (!wants.isEmpty()) out.add("Wanted: " + String.join(", ", wants.stream().map(w -> w.part + ":" + w.kind + "=" + w.value).toList()));
         if (!now.isEmpty()) out.add("Current outfit: " + String.join(", ", now.stream().map(i -> i.part + " " + i.styleNo).toList()));
         if (!refused.isEmpty()) out.add("Dislikes: " + String.join(", ", refused));

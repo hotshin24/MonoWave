@@ -39,7 +39,7 @@ import static com.shop.ai.tool.AiTool.row;
 public class OutfitTools {
 
     static final int SETS = 12;
-    private static final int WON = 100_000_000;
+    private static final int WON = 999_999_999;   // FindTools.WON과 같은 까닭
     private static final String PART = String.join("|", OutfitState.PARTS.keySet());
 
     private final ProductQueryService products;

@@ -38,7 +38,8 @@ import static com.shop.ai.tool.AiTool.row;
  */
 class FindTools {
 
-    private static final int WON = 100_000_000;
+    /** 도구의 정의에 최대로 나간다. 1로 시작하는 9~10자리 수는 비용의 문이 휴대폰 번호로 읽어 모든 질문을 막는다 */
+    private static final int WON = 999_999_999;
     /** 품절을 따로 달라고 했을 때 주는 수 */
     private static final int SOLD_OUT = 4;
     private static final String FAMILY = "BLACK|WHITE|GRAY|BEIGE|BROWN|NAVY|BLUE|GREEN|KHAKI|RED|PINK|PURPLE|YELLOW|ORANGE|MULTI";
@@ -158,13 +159,13 @@ class FindTools {
                         || s.required(Kind.SIZE) && !next.required(Kind.SIZE) && x.kind == Kind.CATEGORY && !x.values.stream().allMatch(v -> said.wants(Kind.CATEGORY, v));   // 짐작한 분류로 바꾸며 필수 사이즈를 잃지 않게
                 boolean guess = x.kind.alwaysMust() && !required && !told && (!said.money() || stated.anyPrice());   // 예산은 늘 필수라, 금액 이야기가 없는데 짐작한 예산은 넣지 않는다
                 if (!required && !told && (x.kind == Kind.GENDER || x.kind == Kind.MIN_PRICE && !said.money())) {   // 짐작한 성별과 하한은 찾는 데 쓰지 않는다: 성별로 거르면 공용 상품이 숨는다 (HX-21)
-                    x.values.forEach(v -> notApplied.add(x.kind + "=" + v));
+                    x.values.forEach(v -> notApplied.add(x.kind + "=" + SearchState.sent(v)));
                     continue;
                 }
                 if (drops || guess || required && !told) {
                     SearchState now = s;
                     x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v) || now.values(x.kind).containsAll(x.values)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
-                    if (!x.read) x.values.forEach(v -> notApplied.add(x.kind + "=" + v));   // 서버가 읽은 것은 단추로만 묻는다
+                    if (!x.read) x.values.forEach(v -> notApplied.add(x.kind + "=" + SearchState.sent(v)));   // 서버가 읽은 것은 단추로만 묻는다
                     continue;
                 }
                 if (s.has(Kind.SIZE) && !next.has(Kind.SIZE)) dropped.addAll(s.values(Kind.SIZE).stream().map(v -> "SIZE=" + v).toList());   // 대분류가 바뀌면 사이즈 이름의 뜻이 달라진다
@@ -204,16 +205,16 @@ class FindTools {
         List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
                 r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();
         Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
-        if (!r.relaxed().isEmpty()) summary.put("relaxed", r.relaxed().stream().map(x -> x.kind() + "=" + x.value()).toList());
+        if (!r.relaxed().isEmpty()) summary.put("relaxed", r.relaxed().stream().map(x -> x.kind() + "=" + SearchState.sent(x.value())).toList());
         if (!r.exact()) summary.put("moreThanCounted", true);
         if (!dropped.isEmpty()) summary.put("dropped", dropped);
         if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
         Map<String, Object> used = new LinkedHashMap<>();
-        r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), x.value(), (a, b) -> a + "," + b));
+        r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), SearchState.sent(x.value()), (a, b) -> a + "," + b));
         used.put("sort", r.state().sort().name());
         if (!left.isEmpty()) used.put("withoutColors", String.join(", ", ProductSearch.COLOR_FAMILIES.stream().filter(v -> state.refused(Kind.COLOR, v)).toList()));
         if (c.code("among") != null && !state.last().isEmpty()) used.put("among", "products on screen");
-        if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + x.value()).toList()));
+        if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + SearchState.sent(x.value())).toList()));
         if (!r.notApplied().isEmpty()) used.put("cannotFilterBy", String.join(", ", r.notApplied()));
         return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r, c.talk().said(), c.code("noFilter")));
     }

@@ -152,6 +152,7 @@ class ProductFinderSentDbTest {
         vendor.replies.addAll(List.of(replies));
         String no = (String) accept(me, channel, conv, question).get("runNo");
         AiHostileBase.waitUntil(() -> runs.get(me, no).get("finishedAt") != null && engine.load().runs() == 0);
+        for (String b : vendor.bodies) assertThat(GateRule.inBody(b)).as("비용의 문을 지난다").isEmpty();
         return runs.get(me, no);
     }
 
@@ -298,6 +299,15 @@ class ProductFinderSentDbTest {
         } finally {
             jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y', APP_EXPOSURE_YN='Y' WHERE STYLE_NO=?", COAT);
         }
+    }
+
+    @Test
+    @DisplayName("1억 원을 말한 질문과 그 뒤의 질문도 비용의 문을 지난다")
+    void hundredMillion() {
+        Map<String, Object> r = ask(SalesChannel.PC, null, "1억 원 이하 코트 보여 줘", vendor.tools("find_products", Map.of("maxPrice", 100_000_000)), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.getLast()).contains("100,000,000");
+        ask(SalesChannel.PC, (String) r.get("conversationNo"), "검은색으로", vendor.tools("find_products", Map.of("colors", "BLACK")), vendor.text("{\"text\":\"골랐어요.\"}"));
+        assertThat(vendor.bodies.get(2)).contains("MAX_PRICE=100,000,000");
     }
 
     @Test
