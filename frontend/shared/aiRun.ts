@@ -35,7 +35,13 @@ export type AiApi = {
   get: (runNo: string) => Promise<AiRun>;
   cancel: (runNo: string) => Promise<unknown>;
 };
-export type AiError = { status?: number; code?: string; detail?: string };
+/** reason: 429의 까닭. BUSY는 앞 질문에 답하는 중, DAILY_LIMIT은 하루 횟수를 다 씀 */
+export type AiError = {
+  status?: number;
+  code?: string;
+  detail?: string;
+  reason?: string;
+};
 export type AiTurn = { key: string; question: string; context?: AiContext; follow?: AiFollow; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
   /** 사진을 보낸 질문. 다시 보내려면 고객이 사진과 동의를 새로 골라야 한다 */ photo?: boolean;
   /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */
@@ -114,7 +120,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
 }
 
 /** 언제나 UUID 모양: 서버가 받은 글을 그대로 저장하는 칸이라 다른 모양은 받지 않는 곳이 있다. randomUUID는 https나 localhost에서만 있다 */
-function newKey(): string {
+export function newKey(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;
@@ -133,8 +139,26 @@ function load(k: string): AiTurn[] {
   }
 }
 
+/** 대화를 두는 곳. 보통은 이 탭의 저장소(실행 번호만), 사진 검색은 메모리(lib/photoKept.ts) */
+export type TurnStore = { load: (key: string) => AiTurn[]; save: (key: string, turns: AiTurn[]) => void };
+const tabStore: TurnStore = {
+  load,
+  save: (key, turns) => {
+    // 서버가 받지 않은 글(치수, 이름 등)은 두지 않는다. 두면 다시 열 때 저절로 또 보낸다
+    const slim = turns.filter((t) => t.runNo || (!t.photo && t.error?.status !== 400)).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
+      follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
+    if (slim.length) sessionStorage.setItem(PREFIX + key, JSON.stringify(slim));
+    else sessionStorage.removeItem(PREFIX + key);
+  },
+};
+
+const clearers = new Set<() => void>();
+/** 로그아웃하거나 회원이 바뀔 때 메모리에 둔 것도 함께 지운다 */
+export const whenAiCleared = (f: () => void) => void clearers.add(f);
+
 /** 로그아웃할 때 부른다: 같은 탭을 쓰는 다음 사람에게 질문이 보이지 않게 */
 export function clearAiStorage(): void {
+  clearers.forEach((f) => f());
   try {
     Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => sessionStorage.removeItem(k));
   } catch {
@@ -155,15 +179,15 @@ export type AiConversationState = {
   reset: () => void;
 };
 
-export function useAiConversation(api: AiApi, agentCd: string, storageKey: string): AiConversationState {
+export function useAiConversation(api: AiApi, agentCd: string, storageKey: string, store: TurnStore = tabStore): AiConversationState {
   // 첫 렌더에서는 저장소를 읽지 않아 서버와 브라우저의 그림을 맞춘다.
   const [turns, setTurns] = useState<AiTurn[]>([]);
   const [restoredKey, setRestoredKey] = useState<string | null>(null);
   const restored = restoredKey === storageKey;
   useEffect(() => {
-    setTurns(load(storageKey));
+    setTurns(store.load(storageKey));
     setRestoredKey(storageKey);
-  }, [storageKey]);
+  }, [storageKey, store]);
   const [pollSeq, setPollSeq] = useState(0);
   const sending = useRef(false);
   const last = turns[turns.length - 1];
@@ -176,15 +200,11 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   useEffect(() => {
     if (!restored) return;
     try {
-      // 서버가 받지 않은 글(치수, 이름 등)은 두지 않는다. 두면 다시 열 때 저절로 또 보낸다
-      const slim = turns.filter((t) => t.runNo || (!t.photo && t.error?.status !== 400)).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
-        follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
-      if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
-      else sessionStorage.removeItem(PREFIX + storageKey);
+      store.save(storageKey, turns);
     } catch {
       // 저장소가 막혀 있으면 새로고침 뒤에만 이어 보지 못한다
     }
-  }, [turns, storageKey, restored]);
+  }, [turns, storageKey, restored, store]);
 
   const send = useCallback(
     async (turn: AiTurn, conversationNo?: string) => {
@@ -217,8 +237,8 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     mounted.current = storageKey;
     turns.forEach((t, i) => {
       if (t.runNo) {
-        if (i < turns.length - 1) api.get(t.runNo).then((run) => patch(t.key, { run }), (e) => patch(t.key, { error: asError(e) }));
-      } else if (i === turns.length - 1) void send(t);
+        if (i < turns.length - 1 && !isDone(t.run)) api.get(t.runNo).then((run) => patch(t.key, { run }), (e) => patch(t.key, { error: asError(e) }));
+      } else if (i === turns.length - 1 && !t.error) void send(t);
     });
   });
 
@@ -261,10 +281,10 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const conversationNo = [...turns].reverse().find((t) => t.run?.conversationNo)?.run?.conversationNo;
 
   const add = (question: string, context?: AiContext, follow?: AiFollow) => {
-    const photo = !!follow?.photo;
-    const turn: AiTurn = { key: newKey(), question, context, follow, ...(photo ? { photo } : undefined) };
-    setTurns((ts) => (photo ? [turn] : [...ts, turn].slice(-MAX_TURNS)));
-    void send(turn, photo ? undefined : conversationNo);
+    const turn: AiTurn = { key: newKey(), question, context, follow };
+    // 오래된 질문부터 뺀다. 사진을 보낸 첫 질문은 빼지 않는다: 빼면 사진 없이 결과만 남는다
+    setTurns((ts) => (ts[0]?.photo ? [ts[0], ...[...ts.slice(1), turn].slice(1 - MAX_TURNS)] : [...ts, turn].slice(-MAX_TURNS)));
+    void send(turn, conversationNo);
     return turn.key;
   };
 
