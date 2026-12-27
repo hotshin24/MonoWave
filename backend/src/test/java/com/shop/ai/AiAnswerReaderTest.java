@@ -260,6 +260,18 @@ class AiAnswerReaderTest {
     }
 
     @Test
+    @DisplayName("0건으로 센 상태는 0건이라고 답할 수 있다. 다른 수로 바꾸면 빠진다 (시험대 운영-3)")
+    void zeroIsAnAnswer() {
+        Outcome o = new Outcome("order_status", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 28, 0, 40), List.of(Map.of("status", "완료", "count", 1202), Map.of("status", "결제 만료", "count", 4), Map.of("status", "결제 대기", "count", 0L)),
+                Map.of("total", 1206), Map.of("period", "전체"), 3, false);
+        Rules rules = new Rules(List.of("ORD_ORDER:READ"), Map.of("count", "건수"), Map.of(), Map.of("order_status", "주문 상태"), true);
+        java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "지금 결제를 기다리는 주문은 몇 건이야?", Map.of("r1", o), rules).text();
+        assertThat(said.apply("지금 결제 대기인 주문은 0건입니다.")).contains("결제 대기인 주문은 0건입니다");
+        assertThat(said.apply("지금 결제를 기다리는 주문은 없습니다.")).contains("없습니다");
+        assertThat(said.apply("지금 결제 대기인 주문은 7건입니다.")).doesNotContain("7건");
+    }
+
+    @Test
     @DisplayName("이름표에 단위를 적은 칸은 검사의 갈래와 어긋나지 않는다: 어긋나면 맞는 문장이 빠진다")
     void kindsMatchUnits() throws Exception {
         List<String> wrong = new java.util.ArrayList<>();
