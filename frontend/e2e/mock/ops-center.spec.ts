@@ -91,6 +91,24 @@ test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, �
   await expect(page.getByText("가상 고객 시험 4명은")).toBeVisible();
 });
 
+test("AI: 실제 모델과 테스트 모델의 금액과 토큰을 나누고, 접수하지 않은 질문과 접수 중지를 보인다", async ({ page }) => {
+  await adminSession(page, PERMS, [], 200, true);
+  await page.route("**/api/admin/ai/services", (r) => json(r, { readAt: T("20:00:10"), modelMode: "ANTHROPIC", services: [{ agentCd: "OPERATIONS_MEETING", use: "ADMIN", running: false, reasons: ["SPEND_LIMIT"], worksInMeeting: null, fake: false, agentVer: 1 }] }));
+  const t = ai.today.value;
+  await page.route("**/api/admin/ops/ai", (r) => json(r, { ...ai, today: { ...ai.today, value: { ...t, settledUsd: 0.05, realSettledUsd: 0.0123, calls: { ...t.calls, realModelCallCnt: 7, realInputTokens: 12345, realOutputTokens: 678 } } },
+    refusals: { since: T("19:00:00"), total: 3, counts: [{ why: "DAILY_COST", cnt: 2 }, { why: "PRIVATE_TEXT", cnt: 1 }], latest: [{ at: T("20:00:05"), agentCd: "OPERATIONS_MEETING", customer: false, why: "DAILY_COST" }, { at: T("20:00:01"), customer: true, why: "PRIVATE_TEXT" }] } }));
+  await page.goto(`${ADMIN}/ops-center/ai`);
+  await expect(page.getByRole("alert").filter({ hasText: "지출 한도에 도달해 신규 질문을 받지 않습니다" })).toBeVisible();
+  const cost = page.getByRole("region", { name: "오늘의 비용" });
+  await expect(cost.locator("dl > div").filter({ hasText: "실제 모델 사용 금액" })).toContainText("$0.0123");
+  await expect(cost.locator("dl > div").filter({ hasText: "테스트 모델 계산 금액" })).toContainText("$0.0377");
+  await expect(page.getByRole("region", { name: "오늘의 사용량" })).toContainText("이 가운데 실제 모델: 호출 7회, 입력 12,345, 출력 678 토큰");
+  const no = page.getByRole("region", { name: "접수하지 않은 질문" }).first();
+  await expect(no).toContainText("3건 · 하루 금액 한도 2, 개인정보로 보이는 글 1");
+  await expect(no.locator("tbody tr").first()).toContainText(/20:00:05.*HACDS 운영 회의실.*관리자.*하루 금액 한도/);
+  await expect(no.locator("tbody tr").nth(1)).toContainText(/알 수 없음.*고객/);
+});
+
 test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛 값과 함께 알린다", async ({ page }) => {
   let down = false, gets = 0;
   await adminSession(page, PERMS, [], 200, true);

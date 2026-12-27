@@ -22,16 +22,20 @@ export const notJoined = (failureCd: string | null) => NOT_JOINED.find(([c]) => 
 export type OpsToday = {
   statuses: { test: boolean; status: string; failureCd: string | null; cnt: number }[];
   notJoined: { failureCd: string; cnt: number }[];
-  calls: { modelCallCnt: number; retryCnt: number; failedCallCnt: number; inputTokens: number; outputTokens: number; maxPermitWaitMs: number | null };
-  limitUsd: number; settledUsd: number; reservedUsd: number; remainingUsd: number;
+  calls: { modelCallCnt: number; retryCnt: number; failedCallCnt: number; inputTokens: number; outputTokens: number; maxPermitWaitMs: number | null; /** 실제 모델 몫. 예전 서버의 답에는 없다 */ realModelCallCnt?: number; realInputTokens?: number; realOutputTokens?: number };
+  limitUsd: number; settledUsd: number; /** settledUsd 가운데 실제 모델 몫 */ realSettledUsd?: number; reservedUsd: number; remainingUsd: number;
 };
 // DB의 값이 비면 서버의 답에 그 칸이 아예 없을 수 있다(null이 아니라 undefined). 그래서 이 화면들은 == null로 견준다
 export type OpsAi = {
   respondedAt: string; enabled: boolean;
   engine: { running: number; runningMax: number; modelCalls: number; modelCallsMax: number; dbAccesses: number; dbAccessesMax: number };
   runs: Reading<{ active: OpsRun[]; ended: OpsRun[] }>; today: Reading<OpsToday>;
+  /** 접수하지 않은 질문. 이 서버의 메모리 값이라 since부터만 센다. 예전 서버의 답에는 없다 */
+  refusals?: { since: string; total: number; counts: { why: string; cnt: number }[]; latest: { at: string; agentCd?: string | null; customer: boolean; why: string }[] };
 };
-export type ModelCall = { kind: "MODEL"; sn: number; turn: number; attempt: number; stopCd: string | null; vendorResult: string | null; waitMs: number; inputTokens: number; outputTokens: number; usageVerified: boolean; costUsd: number };
+export const REFUSAL: CodeList = [["DAILY_COST", "하루 금액 한도"], ["DAILY_COUNT", "하루 횟수 한도"], ["SPEND_LIMIT", "지출 한도로 접수 중지"], ["BUSY", "앞 질문 처리 중"], ["CROWDED", "동시 이용 초과"], ["PRIVATE_TEXT", "개인정보로 보이는 글"],
+  ["INPUT", "질문 형식 오류"], ["CLOSED", "중지된 서비스"], ["NOT_ALLOWED", "권한 또는 로그인"], ["OTHER", "그 밖"]];
+export type ModelCall = { kind: "MODEL"; sn: number; turn: number; attempt: number; stopCd: string | null; vendorResult: string | null; waitMs: number; /** 입력 가운데 캐시 몫 */ cacheTokens?: number; inputTokens: number; outputTokens: number; usageVerified: boolean; costUsd: number };
 export type ToolCall = { kind: "TOOL"; sn: number; askedBySn: number | null; toolCd: string; menuCd: string | null; rejectionCd: string | null; resultCnt: number | null; truncated: boolean };
 export type Call = { status: string; failureCd: string | null; startedAt: string; endedAt: string | null; durationMs: number | null } & (ModelCall | ToolCall);
 export type Used = { modelCallCnt: number; toolCallCnt: number; inputTokens: number; outputTokens: number; costUsd: number };

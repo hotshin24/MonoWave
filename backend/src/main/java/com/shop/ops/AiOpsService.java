@@ -37,13 +37,15 @@ public class AiOpsService {
     private final AiEngine engine;
     private final PolicyValues policies;
     private final Clock clock;
+    private final com.shop.ai.run.AiRefusals refusals;
 
-    public AiOpsService(OpsMapper mapper, OpsReader reader, AiEngine engine, PolicyValues policies, Clock clock) {
+    public AiOpsService(OpsMapper mapper, OpsReader reader, AiEngine engine, PolicyValues policies, Clock clock, com.shop.ai.run.AiRefusals refusals) {
         this.mapper = mapper;
         this.reader = reader;
         this.engine = engine;
         this.policies = policies;
         this.clock = clock;
+        this.refusals = refusals;
     }
 
     public Map<String, Object> now() {
@@ -58,6 +60,7 @@ public class AiOpsService {
         m.put("engine", engineLoad());
         m.put("runs", runs);
         m.put("today", today);
+        m.put("refusals", refusals.read());   // 이 서버의 메모리 값
         return m;
     }
 
@@ -84,10 +87,11 @@ public class AiOpsService {
         LocalDateTime since = now.toLocalDate().atStartOfDay();
         LocalDateTime until = now.plus(1, ChronoUnit.MICROS);
         List<Map<String, Object>> budgets = new ArrayList<>();
-        BigDecimal settled = BigDecimal.ZERO, reserved = BigDecimal.ZERO;
+        BigDecimal settled = BigDecimal.ZERO, reserved = BigDecimal.ZERO, real = BigDecimal.ZERO;
         for (Map<String, Object> b : mapper.sumSpent(since, until)) {
             settled = settled.add((BigDecimal) b.get("settledUsd"));
             reserved = reserved.add((BigDecimal) b.get("reservedUsd"));
+            real = real.add((BigDecimal) b.get("realSettledUsd"));
             budgets.add(b);
         }
         BigDecimal limit = new BigDecimal(policies.text(PolicyKey.AI_DAILY_COST_LIMIT));
@@ -100,6 +104,7 @@ public class AiOpsService {
         m.put("budgets", budgets);
         m.put("limitUsd", limit);
         m.put("settledUsd", settled);
+        m.put("realSettledUsd", real);   // 그 가운데 실제 모델 몫. 나머지는 테스트 모델의 계산 금액이라 나가지 않은 돈이다
         m.put("reservedUsd", reserved);
         m.put("remainingUsd", limit.subtract(settled).subtract(reserved));
         return m;

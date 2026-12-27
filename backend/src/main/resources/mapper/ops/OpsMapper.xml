@@ -39,15 +39,19 @@
     <!-- 접수가 하루 한도를 볼 때와 같은 셈: 끝난 것은 실제, 도는 것은 예약 (AiMapper.sumSpentSince) -->
     <select id="sumSpent" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT r.AI_BUDGET_TYPE_CD AS budgetCd, COALESCE(SUM(CASE WHEN r.ENDED_AT IS NOT NULL THEN r.ACTUAL_COST_AMT END), 0) AS settledUsd,
+               COALESCE(SUM(CASE WHEN r.ENDED_AT IS NOT NULL AND v.MODEL_VENDOR_CD != 'FAKE' THEN r.ACTUAL_COST_AMT END), 0) AS realSettledUsd,
                COALESCE(SUM(CASE WHEN r.ENDED_AT IS NULL THEN r.EXPECTED_COST_AMT END), 0) AS reservedUsd
-          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ACCEPTED_AT &lt; #{until} GROUP BY r.AI_BUDGET_TYPE_CD
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ACCEPTED_AT &lt; #{until} GROUP BY r.AI_BUDGET_TYPE_CD
     </select>
 
     <select id="sumCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT COUNT(m.AI_MODEL_CALL_ID) AS modelCallCnt, COUNT(m.RETRY_OF_AI_MODEL_CALL_ID) AS retryCnt, COUNT(CASE WHEN m.MODEL_CALL_STATUS_CD = 'FAILED' THEN 1 END) AS failedCallCnt,
                COALESCE(SUM(m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT), 0) AS inputTokens, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS outputTokens,
+               COUNT(CASE WHEN v.MODEL_VENDOR_CD != 'FAKE' THEN 1 END) AS realModelCallCnt,
+               COALESCE(SUM(CASE WHEN v.MODEL_VENDOR_CD != 'FAKE' THEN m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT END), 0) AS realInputTokens,
+               COALESCE(SUM(CASE WHEN v.MODEL_VENDOR_CD != 'FAKE' THEN m.OUTPUT_TOKEN_CNT END), 0) AS realOutputTokens,
                MAX(m.PERMIT_WAIT_MILLISECOND_CNT) AS maxPermitWaitMs
-          FROM SYS_AI_RUN r JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ACCEPTED_AT &lt; #{until}
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ACCEPTED_AT &lt; #{until}
     </select>
 
     <!-- 자기와 자식을 OR로 묶지 않고 나눠 찾는다. 물어본 실행이 늘 첫 줄 -->
@@ -70,7 +74,7 @@
     <select id="findModelCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT m.AI_RUN_ID AS runId, 'MODEL' AS kind, m.CALL_SN AS sn, m.MODEL_TURN_SN AS turn, m.ATTEMPT_SN AS attempt, m.MODEL_CALL_STATUS_CD AS status, m.STOP_REASON_CD AS stopCd, m.FAILURE_REASON_CD AS failureCd,
                m.VENDOR_RESULT_CODE_RAW_VAL AS vendorResult, m.PERMIT_WAIT_MILLISECOND_CNT AS waitMs, m.REQUESTED_AT AS startedAt, m.RESPONDED_AT AS endedAt,
-               m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT AS inputTokens, m.OUTPUT_TOKEN_CNT AS outputTokens, m.USAGE_VERIFIED_YN = 'Y' AS usageVerified, m.COST_AMT AS costUsd
+               m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT AS inputTokens, m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT AS cacheTokens, m.OUTPUT_TOKEN_CNT AS outputTokens, m.USAGE_VERIFIED_YN = 'Y' AS usageVerified, m.COST_AMT AS costUsd
           FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID IN <foreach collection="runIds" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY m.AI_RUN_ID, m.CALL_SN
     </select>
 

@@ -11,9 +11,9 @@ import { ColorKpi } from "../../components/ui/ColorKpi";
 import { Panel, PanelEmpty, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
 import { label } from "../../config/codes";
-import { AI_AGENT, AI_FAILURE, usd } from "../../lib/aiAdmin";
+import { AI_AGENT, AI_FAILURE, fetchServices, usd } from "../../lib/aiAdmin";
 import { num, shortDateTime } from "../../lib/format";
-import { clock, fetchOpsAi, fetchOpsRun, gap, ms, notJoined, type OpsRun, type OpsToday } from "../../lib/opsCenter";
+import { clock, fetchOpsAi, fetchOpsRun, gap, ms, notJoined, REFUSAL, type OpsAi, type OpsRun, type OpsToday } from "../../lib/opsCenter";
 import { CostGauge, StatusDonut } from "../ai/center/Charts";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -27,6 +27,8 @@ const of = (max: number) => (n: number) => `${num(n)} / ${num(max)}`;
 export function AiOpsPage() {
   const [paused, setPaused] = useState(false);
   const q = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, refetchInterval: every(SECONDS, paused) });
+  const services = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: paused ? false : 10_000 });
+  const locked = services.data?.services.some((s) => s.reasons.includes("SPEND_LIMIT"));
   const d = q.data, runs = d?.runs.value, today = d?.today.value;
   return (
     <OpsFrame q={q} ai>
@@ -35,6 +37,7 @@ export function AiOpsPage() {
           <RefreshLine seconds={SECONDS} asked={clock(d.respondedAt)} measured={`실행 목록 ${clock(d.runs.readAt)} 기준 · 오늘 합계 ${clock(d.today.readAt)} 기준`} stale={d.runs.stale || d.today.stale} error={!!q.error}
             note="오늘 합계는 최대 10초 간격으로 갱신" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">AI 모델이 비활성화되어 신규 실행을 받지 않습니다.</p>}
+          {locked && <p className={form.alert} role="alert">지출 한도에 도달해 신규 질문을 받지 않습니다. 한도를 확인한 뒤 담당자가 다시 열어야 합니다.</p>}
           <ColorKpi label="현재 처리 현황 (이 서버)" items={[
             { key: "run", color: "blue", name: "처리 중인 실행", value: d.engine.running, format: of(d.engine.runningMax), sub: "현재 / 동시 처리 한도", icon: <ServiceIcon name="sales" /> },
             { key: "wait", color: "purple", name: "대기 중인 실행", value: runs ? runs.active.filter((r) => r.status === "ACCEPTED").length : undefined, unit: "건", sub: runs ? "처리 순서 대기" : "불러오지 못함", icon: <ServiceIcon name="doc" /> },
@@ -51,6 +54,7 @@ export function AiOpsPage() {
             <Panel title="오늘의 사용량">{today ? <Used t={today} /> : <Unread />}</Panel>
             <Panel title="오늘의 실패 원인" to="/ai/runs?status=FAILED" link="실패한 실행">{today ? <Why t={today} /> : <Unread />}</Panel>
           </div>
+          {d.refusals && <Panel title="접수하지 않은 질문" sub={`이 서버에서 ${clock(d.refusals.since)}부터`}><Refused r={d.refusals} /></Panel>}
           <Panel title="최근 종료된 실행" sub="최근 24시간, 최대 20건" to="/ai/runs" link="실행 이력">{runs ? <Ended runs={runs.ended} /> : <Unread />}</Panel>
         </div>
       )}
@@ -124,26 +128,43 @@ function Cost({ t }: { t: OpsToday }) {
     <>
       <CostGauge used={t.settledUsd} reserved={t.reservedUsd} limit={t.limitUsd} />
       <dl className={center.costs} aria-label="오늘의 비용">
-        <div><dt>사용 금액 (실제와 추정)</dt><dd>{usd(t.settledUsd)}</dd></div><div><dt><i className={center.hold} />예약 비용</dt><dd>{usd(t.reservedUsd)}</dd></div><div><dt>하루 한도</dt><dd>{usd(t.limitUsd)}</dd></div><div><dt>잔여 한도</dt><dd>{usd(t.remainingUsd)}</dd></div>
+        {t.realSettledUsd == null ? <div><dt>사용 금액 (실제와 추정)</dt><dd>{usd(t.settledUsd)}</dd></div> : <><div><dt>실제 모델 사용 금액</dt><dd>{usd(t.realSettledUsd)}</dd></div><div><dt>테스트 모델 계산 금액</dt><dd>{usd(Math.max(0, t.settledUsd - t.realSettledUsd))}</dd></div></>}<div><dt><i className={center.hold} />예약 비용</dt><dd>{usd(t.reservedUsd)}</dd></div><div><dt>하루 한도</dt><dd>{usd(t.limitUsd)}</dd></div><div><dt>잔여 한도</dt><dd>{usd(t.remainingUsd)}</dd></div>
       </dl>
-      <PanelNote>테스트 모델의 계산 금액이 포함됩니다. 실제 모델과의 구분은 모델·비용에서 확인하세요.</PanelNote>
+      <PanelNote>{t.realSettledUsd == null ? "테스트 모델의 계산 금액이 포함됩니다. 실제 모델과의 구분은 모델·비용에서 확인하세요." : "테스트 모델의 금액은 청구되지 않지만 하루 한도에는 함께 셉니다. 실제 모델의 금액은 업체가 알려 준 토큰 수로 계산하며, 응답을 받지 못한 호출은 최대 금액으로 셉니다."}</PanelNote>
     </>
   );
 }
 
 function Used({ t }: { t: OpsToday }) {
-  return <div className={styles.pairs}><KpiGrid colored label="오늘의 사용량" items={[
+  return <><div className={styles.pairs}><KpiGrid colored label="오늘의 사용량" items={[
     { key: "calls", label: "모델 호출", value: t.calls.modelCallCnt, unit: "회", sub: `재시도 ${num(t.calls.retryCnt)} · 실패 ${num(t.calls.failedCallCnt)}` },
     { key: "in", label: "입력 토큰", value: t.calls.inputTokens },
     { key: "out", label: "출력 토큰", value: t.calls.outputTokens },
     { key: "wait", label: "최대 호출 대기 시간", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
-  ]} /></div>;
+  ]} /></div>{t.calls.realModelCallCnt != null && <PanelNote>이 가운데 실제 모델: 호출 {num(t.calls.realModelCallCnt)}회, 입력 {num(t.calls.realInputTokens ?? 0)}, 출력 {num(t.calls.realOutputTokens ?? 0)} 토큰. 테스트 모델의 토큰 수는 정해 둔 값입니다.</PanelNote>}</>;
 }
 
 function Why({ t }: { t: OpsToday }) {
   const why = t.statuses.filter((x) => !x.test && x.failureCd && x.status !== "SUCCEEDED").reduce((m, x) => m.set(x.failureCd!, (m.get(x.failureCd!) ?? 0) + x.cnt), new Map<string, number>());
   if (why.size === 0) return <PanelEmpty>오늘 실패한 실행이 없습니다.</PanelEmpty>;
   return <RankTable label="오늘의 실패 원인" valueLabel="건수" format={num} empty="" rows={[...why].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ key: k, name: label(AI_FAILURE, k), value: v }))} />;
+}
+
+/** 한도나 개인정보 때문에 접수하지 않은 질문. 실행이 만들어지지 않아 위의 표와 이력에는 없다. 질문의 글은 서버가 갖고 있지 않다 */
+function Refused({ r }: { r: NonNullable<OpsAi["refusals"]> }) {
+  if (r.total === 0) return <PanelEmpty>접수하지 않은 질문이 없습니다.</PanelEmpty>;
+  return (
+    <>
+      <p>{num(r.total)}건 · {r.counts.map((c) => `${label(REFUSAL, c.why)} ${num(c.cnt)}`).join(", ")}</p>
+      <ScrollTable label="접수하지 않은 질문">
+        <table className={table.table}>
+          <thead><tr><th scope="col">시각</th><th scope="col">서비스</th><th scope="col">이용자</th><th scope="col">까닭</th></tr></thead>
+          <tbody>{r.latest.map((x, i) => <tr key={`${x.at}-${i}`}><td className={table.nowrap}>{clock(x.at)}</td><td>{x.agentCd ? label(AI_AGENT, x.agentCd) : "알 수 없음"}</td><td>{x.customer ? "고객" : "관리자"}</td><td>{label(REFUSAL, x.why)}</td></tr>)}</tbody>
+        </table>
+      </ScrollTable>
+      <PanelNote>모델을 부르지 않아 비용이 없습니다. 질문의 글은 남기지 않으며, 서버를 다시 켜면 지워집니다. 최근 20건까지 보입니다.</PanelNote>
+    </>
+  );
 }
 
 function Ended({ runs }: { runs: OpsRun[] }) {

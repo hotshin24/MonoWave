@@ -124,6 +124,7 @@ public class AiRunService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final List<AiConversationState> states;
+    private final AiRefusals refusals;
     private final AiAnswerAccess access;
     private final ReentrantLock line = new ReentrantLock(true);
     /**
@@ -133,7 +134,7 @@ public class AiRunService {
     private LocalDateTime spendCheckedAt;
 
     public AiRunService(AiEngine engine, ProductQueryService products, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members, PolicyValues policies,
-                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock, ObjectProvider<AiConversationState> states) {
+                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock, ObjectProvider<AiConversationState> states, AiRefusals refusals) {
         this.engine = engine;
         this.products = products;
         this.versions = versions;
@@ -150,6 +151,7 @@ public class AiRunService {
         this.clock = clock;
         this.access = new AiAnswerAccess(mapper, authz, engine.definitions());
         this.states = states.orderedStream().toList();
+        this.refusals = refusals;
     }
 
     /** 서버의 설정이 새 요청을 막는 까닭. 접수, 도우미 목록, 운영 상태 조회(ai/services)가 함께 읽는다 */
@@ -192,6 +194,20 @@ public class AiRunService {
     }
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {
+        return counted(subject, req.agentCd(), () -> accept0(subject, channel, key, req));
+    }
+
+    /** 받지 않은 질문은 행이 남지 않으므로 까닭만 센다 (관제 화면) */
+    private Accepted counted(AiSubject subject, String agentCd, java.util.function.Supplier<Accepted> work) {
+        try {
+            return work.get();
+        } catch (BusinessException e) {
+            refusals.add(agentCd != null && engine.definitions().containsKey(agentCd) ? agentCd : null, subject instanceof AiSubject.Member, e);
+            throw e;
+        }
+    }
+
+    private Accepted accept0(AiSubject subject, SalesChannel channel, String key, Start req) {
         AiDefinition d = req.agentCd() == null ? null : engine.definitions().get(req.agentCd());
         if (d != null && d.noFreeText()) throw invalid("This assistant doesn't take typed questions.");   // 저장하고 예약하기 전에
         return accepted(subject, channel, key, req);
@@ -202,6 +218,10 @@ public class AiRunService {
      * 거절할 때 받은 글을 되적지 않는다
      */
     public Accepted ask(AiSubject subject, SalesChannel channel, String key, String agentCd, String styleNo, String topic) {
+        return counted(subject, agentCd, () -> ask0(subject, channel, key, agentCd, styleNo, topic));
+    }
+
+    private Accepted ask0(AiSubject subject, SalesChannel channel, String key, String agentCd, String styleNo, String topic) {
         AiDefinition d = engine.definitions().get(agentCd);
         if (d == null) throw unavailable();
         String question = d.topics().get(topic);
@@ -225,10 +245,10 @@ public class AiRunService {
         if (!stops(props, def).isEmpty()) throw unavailable();   // 사진을 읽기 전에 막는다
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         // 저장하고 보내기 전에
-        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
-        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw invalid("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
+        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw privateText("For your safety, please don't share card, phone or account numbers here.");
+        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw privateText("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
         // 모양으로 알아볼 수 있는 이메일, 인증정보, 주소
-        if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw invalid(subject instanceof AiSubject.Member
+        if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw privateText(subject instanceof AiSubject.Member
                 ? "For your safety, please don't share emails, passwords, codes or addresses here."
                 : "이메일, 비밀번호나 인증번호, 주소는 AI에 보낼 수 없습니다. 이메일로는 관리자 회원 목록에서 찾고, AI에게는 주문번호나 회원번호로 물어 주세요.");
         // 몸 치수와 이름: 가려서 보내지 않고 글 전체를 거절한다. 저장하기 전이라 남지 않는다 (치수-글 A)
@@ -307,7 +327,7 @@ public class AiRunService {
         if (versionId == null) throw unavailable();
         if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");
-            throw noticed(subject) ? limited(props.limitNotice()) : unavailable();
+            throw noticed(subject) ? new AiRefusals.Refused(ErrorCode.AI_LIMITED, props.limitNotice(), AiRefusals.Why.SPEND_LIMIT) : new AiRefusals.Refused(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE, AiRefusals.Why.SPEND_LIMIT);
         }
         spendCheckedAt = now;
         requireRoom(subject, memberId, adminId, today);
@@ -486,7 +506,7 @@ public class AiRunService {
         BigDecimal after = spent.add(cost), alert = limit.multiply(new BigDecimal("0.75"));
         if (after.compareTo(limit) > 0) {
             log.warn("AI 하루 금액 한도로 거절: {} 쓴 돈 {} / {}", name, spent, limit);
-            throw limited(notice);
+            throw new AiRefusals.Refused(ErrorCode.AI_LIMITED, notice, AiRefusals.Why.DAILY_COST);
         }
         if (spent.compareTo(alert) < 0 && after.compareTo(alert) >= 0) log.warn("AI 하루 금액이 80%에 닿음: {} {} / {}", name, after, limit);
     }
@@ -730,5 +750,9 @@ public class AiRunService {
 
     private boolean noticed(AiSubject s) { return s instanceof AiSubject.Admin && !text(props.limitNotice()).isBlank(); }
 
-    private static BusinessException unavailable() { return new BusinessException(ErrorCode.AI_UNAVAILABLE, "지금은 AI 도우미를 쓸 수 없습니다."); }
+    private static BusinessException unavailable() { return new BusinessException(ErrorCode.AI_UNAVAILABLE, UNAVAILABLE); }
+
+    private static final String UNAVAILABLE = "지금은 AI 도우미를 쓸 수 없습니다.";
+
+    private static BusinessException privateText(String m) { return new AiRefusals.Refused(ErrorCode.AI_INPUT_INVALID, m, AiRefusals.Why.PRIVATE_TEXT); }
 }

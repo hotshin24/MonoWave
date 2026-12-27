@@ -129,7 +129,7 @@ function Calls({ r, from }: { r: RunNode; from: string }) {
               <td className={table.num}>{ms(gap(from, c.startedAt))}</td>
               <td className={table.num}>{c.kind === "MODEL" ? ms(c.waitMs) : "-"}</td>
               <td className={table.num}>{c.durationMs == null ? "진행 중" : ms(c.kind === "MODEL" ? Math.max(0, c.durationMs - c.waitMs) : c.durationMs)}</td>
-              <td className={table.num}>{c.kind === "MODEL" ? `${num(c.inputTokens)} / ${num(c.outputTokens)}` : "-"}</td>
+              <td className={table.num}>{c.kind === "MODEL" ? <>{`${num(c.inputTokens)} / ${num(c.outputTokens)}`}{!!c.cacheTokens && <div className={page.muted}>입력 중 캐시 {num(c.cacheTokens)}</div>}</> : "-"}</td>
               <td className={table.num}>{c.kind === "MODEL" ? <>{usd(c.costUsd)}{!c.usageVerified && <div className={page.muted}>추정</div>}</> : "-"}</td>
               <td>{result(c)}</td>
             </tr>

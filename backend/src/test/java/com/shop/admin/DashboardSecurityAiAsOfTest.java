@@ -105,7 +105,7 @@ class DashboardSecurityAiAsOfTest {
             Supplier<?> query=c.getArgument(2);return new OpsReader.Reading<>(query.get(),NOW,false);
         });
         var policy=mock(PolicyValues.class);when(policy.text(any())).thenReturn("1");
-        new AiOpsService(mapper,reader,mock(AiEngine.class,RETURNS_DEEP_STUBS),policy,CLOCK).now();
+        new AiOpsService(mapper,reader,mock(AiEngine.class,RETURNS_DEEP_STUBS),policy,CLOCK,new com.shop.ai.run.AiRefusals(CLOCK)).now();
         assertThat(mockingDetails(mapper).getInvocations().stream().map(c->c.getMethod().getName()).toList())
             .contains("sumSpent","sumCalls","countRunsByStatus","countNotJoined");
         for(var call:mockingDetails(mapper).getInvocations()) {
