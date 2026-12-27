@@ -90,3 +90,7 @@
   margin: 0 0 var(--sp15);
   font-size: var(--fs14);
 }
+
+.choices {
+  margin-top: var(--sp15);
+}

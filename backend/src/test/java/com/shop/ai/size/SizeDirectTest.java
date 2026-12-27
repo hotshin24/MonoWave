@@ -69,6 +69,7 @@ class SizeDirectTest {
     @DisplayName("소매 길이를 물으면 총장은 말하지 않는다")
     void sleevesOnly() {
         assertThat(say("How long are the sleeves?")).isEqualTo("Laid flat: Sleeve length 60 cm (XS) to 66 cm (XL).");
+        assertThat(SizeDirect.lines("M 가슴 단면이랑 총장 알려줘", COAT, PAGE, true)).as("단면은 면이 아니다").noneMatch(x -> x.startsWith("소재"));
         assertThat(say("How long is it?")).isEqualTo("Laid flat: Total length 76 cm (XS) to 84 cm (XL).");
     }
 

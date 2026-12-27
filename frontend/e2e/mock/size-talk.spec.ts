@@ -96,6 +96,18 @@ for (const kind of ["MEASURE", "BODY"])
     await expect(d.getByRole("radio", { name: "Clothes I own, laid flat" })).toBeFocused();
   });
 
+test("무엇을 물었는지 모르면 고를 것을 보이고, 고르면 그 물음을 보낸다", async ({ page }) => {
+  const { d, asked, ask } = await open(page, () => ({ body: { kind: "BODY", message: "Here is what we can tell you.", results: [], parts, choices: ["What is it made of?", "모델 키와 사이즈가 어떻게 돼요?"] } }));
+  await ask("tell me a joke");
+  const group = d.getByRole("group", { name: "Questions we can answer" });
+  await expect(group.getByRole("button")).toHaveCount(2);
+  await expect(group.getByRole("button", { name: "모델 키와 사이즈가 어떻게 돼요?" })).toHaveAttribute("lang", "ko");
+  expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.map((x) => x.id)).toEqual([]);
+  expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+  await group.getByRole("button", { name: "What is it made of?" }).click();
+  await expect.poll(() => asked.map((a) => a.body.question)).toEqual(["tell me a joke", "What is it made of?"]);
+});
+
 test("꺼져 있으면 알리고, 모르는 답은 AI의 답처럼 보이지 않으며, 쪽을 떠나면 비운다", async ({ page }) => {
   const { d, box, ask } = await open(page, (_, n) => (n === 1 ? { status: 503, body: { code: "AI_UNAVAILABLE" } } : { body: { kind: "NEW" } }));
   await ask("Is it warm?");

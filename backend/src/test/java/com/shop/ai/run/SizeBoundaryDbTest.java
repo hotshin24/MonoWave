@@ -262,7 +262,10 @@ class SizeBoundaryDbTest {
             assertThat(care.path("kind").asString()).isEqualTo("MEASURE");
             assertThat(care.path("message").asString()).containsAnyOf("not from AI", "AI에 묻지 않았어요");
         }
-        assertThat(typed(token, "typed-" + n++, "Tell me a joke", null, 200).path("message").asString()).contains("we didn't ask AI");
+        JsonNode lost = typed(token, "typed-" + n++, "Tell me a joke", null, 200);
+        assertThat(lost.path("message").asString()).contains("we didn't ask AI");
+        assertThat(lost.path("choices").toString()).as("모르면 고를 것을 준다").contains("What are the measurements?", "How tall is the model?");
+        for (String q : List.of("모델 키가 저보다 큰데 총장 알려줘", "어깨가 넓은데 안감이 뭐야", "키 백육십인데 총장 알려줘")) assertThat(typed(token, "typed-" + n++, q, null, 200).path("kind").asString()).as("옷의 말이 섞여도 몸을 말하면 묻지 않는다: " + q).isIn("MEASURE", "BODY");
         assertThat(model.requests()).hasSize(asked);
         assertThat(rows()).isEqualTo(stored);
         // 문지기가 느슨하던 때 받아 둔 글은 이어 물어도 다시 나가지 않는다
@@ -272,6 +275,11 @@ class SizeBoundaryDbTest {
         assertThat(finished(token, third.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
         assertThat(model.requests().getLast().toString()).contains(com.shop.ai.size.SizeTopics.Topic.WARMTH.sentence(), com.shop.ai.size.SizeTopics.Topic.MEASUREMENTS.sentence()).doesNotContain("복부", "두툼", "winter?", "sleeves?");
         // 같은 대화를 이어도 치수가 든 글은 나가지 않는다
+        answer("Wool.");
+        JsonNode plain = typed(token, "typed-" + n++, "M 사이즈 가슴 단면이랑 모델 키가 몇 cm야", no, 202);
+        assertThat(finished(token, plain.at("/run/runNo").asString())).isEqualTo("SUCCEEDED");
+        assertThat(plain.path("facts").toString()).contains("가슴 단면 58 cm (M)");
+        assertThat(model.requests().getLast().toString()).contains(com.shop.ai.size.SizeTopics.Topic.MODEL.sentence()).doesNotContain("모델 키", "몇 cm", "단면");
         String before = rows();
         assertThat(typed(token, "typed-" + n++, "chest 97.3 cm", no, 200).path("kind").asString()).isEqualTo("COMPARED");
         assertThat(rows()).isEqualTo(before);
