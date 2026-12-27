@@ -44,6 +44,9 @@ final class MeetingList {
     static List<String> carried(String now, JsonNode previous, Asked asked) {
         if (previous == null || STYLE.matcher(now).find()) return null;   // 품번을 적었으면 그 상품을 묻는 것이다
         if (NOT_THOSE.matcher(now).find() || !MANY.matcher(now).find() && !(asked.any() && ONE.matcher(now).find())) return null;
+        // "100장 넘게 팔린 상품 보여 줘. 그중 …"의 그중은 앞 회의가 아니라 바로 앞의 말이다
+        Matcher m = POINTS.matcher(now);
+        if (m.find() && SAID_FIRST.matcher(now.substring(0, m.start())).find()) return null;
         Set<String> l = new LinkedHashSet<>();
         previous.path("lineup").path("lines").forEach(x -> l.add(x.path("styleNo").asString("")));
         l.remove("");
@@ -87,6 +90,8 @@ final class MeetingList {
     private static final Pattern BY_OPTION = Pattern.compile("사이즈|옵션"), NONE_LEFT = Pattern.compile("품절(?:된|인|난)|재고(?:가|는)? ?(?:하나도 |전혀 )?(?:없는|0인)"), FEW = Pattern.compile("재고(?:가|는)? ?(?:얼마 )?(?:적은|부족한|모자란|안 남은)(?! ?(?:순|것부터|거부터))|(?:얼마|거의) 안 남은"), PLENTY = Pattern.compile("재고(?:가|는)? ?(?:충분한|넉넉한|여유 ?있는|많은)(?! ?(?:순|것부터|거부터))"),
             LEAST = Pattern.compile("재고(?:가|는)? ?(?:가장|제일) (적|많)은(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|재고(?:가|는)? ?(적|많)은 ?(?:순|것부터|순서)(?:으로|대로)?"), MOST_SOLD = Pattern.compile("(?:가장|제일) (많이|적게) 팔린(?: ?(?:순|것부터|순서)(?:으로|대로)?)?|(많이|적게) 팔린 ?(?:순|것부터|순서)(?:으로|대로)?"),
             FIRST = Pattern.compile("(?<![0-9가-힣])([0-9]{1,2}|한|두|세|네|다섯) ?(?:개|가지)만"), TIME = Pattern.compile("(?:이번|지난|저번|다음) ?(?:주|달|해)(?:에|의)?|오늘|어제|그제|최근|올해|작년|주말|평일|동안|하루|[0-9]+ ?(?:년|월|일|주|시간)");
+    private static final Pattern SAID_FIRST = Pattern.compile("상품|제품|품목|재고|남은|품절|팔[린리렸]|판매|할인|[0-9]");
+
     /** 조건을 바꾸지 않는 말. 여기에 없는 말이 하나라도 남으면 거르지 않는다 */
     private static final Pattern PLAIN = Pattern.compile("(?:것|거|건|게|걸|상품|제품|품목)(?:들)?(?:만|은|는|을|를|이|가|도|들만)?|만|인|이고|그리고|하고|(?:보여|추려|골라|알려|뽑아|찾아)(?:주세요|줘요?|줄래요?|주실래요)?|줘요?|주세요|줄래요?|있어요?|있나요?|있는|있을까요?|뭐야|뭐예요|뭐가|뭔가요|무엇인가요|어떤|어느|좀|다시|그럼|그러면|한번|지금|현재|가운데|중|중에|중에서|팔린|남은|재고|재고가|재고도|재고를|사이즈가|사이즈도|옵션이|옵션도");
     /** 조건으로 보이는 말. 이것이 있는데 읽지 못했을 때만 읽지 못했다고 적는다 */
@@ -124,7 +129,7 @@ final class MeetingList {
             few = "적게".equals(m.group(1) == null ? m.group(2) : m.group(1));
             q = cut(q, m);
         }
-        for (Map.Entry<Pattern, Condition> w : List.of(Map.entry(NONE_LEFT, new Condition(What.LOWEST, "이하", 0)), Map.entry(FEW, new Condition(What.LOWEST, "이하", low)), Map.entry(PLENTY, new Condition(What.LOWEST, "초과", low)))) {
+        for (Map.Entry<Pattern, Condition> w : List.of(Map.entry(NONE_LEFT, new Condition(stock, "이하", 0)), Map.entry(FEW, new Condition(What.LOWEST, "이하", low)), Map.entry(PLENTY, new Condition(What.LOWEST, "초과", low)))) {
             m = w.getKey().matcher(q);
             if (m.find()) { l.add(w.getValue()); q = cut(q, m); }
         }
@@ -137,7 +142,9 @@ final class MeetingList {
         boolean plain = java.util.Arrays.stream(POINTS.matcher(q).replaceAll(" ").split("[ ,.?!~]+")).filter(w -> !w.isEmpty()).allMatch(w -> PLAIN.matcher(w).matches());
         // "3장 이상인 사이즈가 있는"은 가장 적은 옵션이 아니라 가장 많은 옵션의 일이라 이 목록의 값으로는 고를 수 없다. 한 값에 조건을 둘 걸었어도 거르지 않는다
         boolean many = stock == What.LOWEST && l.stream().anyMatch(c -> c.what() == What.LOWEST && c.n() > 0 && (c.op().equals("이상") || c.op().equals("초과")));
-        if (!plain || many || stock == What.LOWEST && order == What.STOCK || l.stream().map(Condition::what).distinct().count() < l.size() || Integer.valueOf(0).equals(first)) return new Asked(List.of(), null, false, null, about);
+        // 거른 뒤 셋인지 셋을 뽑은 뒤 거르는지, 사이즈의 판매인지 상품의 판매인지에 따라 답이 다르다
+        boolean twoWays = first != null && !l.isEmpty() || stock == What.LOWEST && l.stream().anyMatch(c -> c.what() == What.SOLD);
+        if (!plain || many || twoWays || stock == What.LOWEST && order == What.STOCK || l.stream().map(Condition::what).distinct().count() < l.size() || Integer.valueOf(0).equals(first)) return new Asked(List.of(), null, false, null, about);
         return new Asked(List.copyOf(l), order, few, first, false);
     }
 
