@@ -1368,7 +1368,7 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("매출 분석 (시간 초과)"));
         assertThat(children()).isEqualTo("1:" + SALES + ":FAILED:TIMEOUT 2:" + DAILY + ":SUCCEEDED");
         assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains(engine.definitions().get(DAILY).name() + COLLECTED, "확인하지 못한 부분: 매출 분석 (시간 초과). 문제가 없다는 뜻이 아닙니다.");
-        assertThat(parts(root, r).getLast().get("text").toString()).contains("배치 실행 이력").doesNotContain("검증 정리");
+        assertThat(parts(root, r).getLast().get("text").toString()).contains("배치 작업의 실행은").doesNotContain("검증 정리");
         assertThat(parts(root, r).getFirst()).containsEntry("status", "FAILED").containsEntry("failure", "시간 안에 답을 만들지 못했습니다. 다시 질문해 주세요.").containsEntry("text", null);
 
         model.clear();
@@ -1474,7 +1474,7 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
         assertThat(children()).isEqualTo("1:" + DAILY + ":PARTIALLY_SUCCEEDED 2:" + PRICE + ":PARTIALLY_SUCCEEDED");
         assertThat(r.get("missingParts").toString()).contains("매일 검증 해설의 설명 (조회한 값만 보임)");
-        assertThat(texts(root, r)).contains("배치 실행 이력", "가격 변경 요청이");
+        assertThat(texts(root, r)).contains("배치 작업의 실행은", "가격 변경 요청이");
         assertThat((List<?>) parts(root, r).getFirst().get("tables")).isNotEmpty();
     }
 
@@ -1551,7 +1551,7 @@ class AiRunDbTest {
             reads(DAILY, "검증 정리");
             Map<String, Object> r = meetAfterBlank(root, "key-mc-" + bad.length(), 60, () -> false);
             assertThat(r).as(bad).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of(AiMeeting.NOT_ORDERED));
-            assertThat(texts(root, r)).contains("매출", "배치 실행 이력").doesNotContain("정리");
+            assertThat(texts(root, r)).contains("매출", "배치 작업의 실행은").doesNotContain("정리");
             assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("가격 결재가 없는 회의에도").endsWith(HUMAN);
             assertThat(r.get("answer").toString()).contains(COLLECTED).doesNotContain("진행하셔도").doesNotContain("승인하세요");
         }

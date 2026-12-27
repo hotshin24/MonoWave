@@ -87,8 +87,8 @@ public final class MeetingWords {
             case "data_checks" -> checks(o);
             case "batch_runs" -> batches(o);
             case "stock_exceptions" -> exceptions(o);
-            case "recon_runs" -> o.rows().isEmpty() ? period(o) + " 재고 대사를 돌린 기록이 없습니다."
-                    : period(o) + " 재고 대사는 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "번 돌았고, " + (o.totalCnt() > o.rows().size() ? "그 가운데 최근 " + Ko.n(o.rows().size()) + "번에서 " : "") + "찾은 차이는 " + Ko.n(o.rows().stream().mapToLong(r -> Ko.num(r.get("differenceCnt"))).sum()) + "건입니다.";
+            case "recon_runs" -> o.rows().isEmpty() ? ranged(o) + " 재고 대사를 돌린 기록이 없습니다."
+                    : ranged(o) + " 재고 대사는 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "번 돌았고, " + (o.totalCnt() > o.rows().size() ? "그 가운데 최근 " + Ko.n(o.rows().size()) + "번에서 " : "") + "찾은 차이는 " + Ko.n(o.rows().stream().mapToLong(r -> Ko.num(r.get("differenceCnt"))).sum()) + "건입니다.";
             default -> Ko.object(name(o)) + " " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건 조회했습니다.";
         };
     }
@@ -108,12 +108,18 @@ public final class MeetingWords {
         return s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}.*") ? " (" + Integer.parseInt(s.substring(5, 7)) + "월 " + Integer.parseInt(s.substring(8, 10)) + "일 결과)" : "";
     }
 
+    /** 이력을 본 날짜. 집계의 기간이 아니라 며칠치를 보았는지라 Periods와 따로 읽는다 */
+    private static String ranged(Outcome o) {
+        String f = Objects.toString(o.conditions().get("from"), ""), t = Objects.toString(o.conditions().get("to"), "");
+        return f.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") && t.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") ? Ko.period(LocalDate.parse(f), LocalDate.parse(t), day(o)) : "조회한 기간에";
+    }
+
     /** 배치 작업: 무엇으로 좁혀 보았는지와 가장 최근 것 하나 */
     private static String batches(Outcome o) {
         String status = Objects.toString(o.conditions().get("status"), "전체"), what = ("전체".equals(Objects.toString(o.conditions().get("checksOnly"), "전체")) ? "배치 작업" : "매일 검증과 재고 대사") + ("전체".equals(status) ? "" : " 가운데 '" + status + "'인 것");
-        if (o.rows().isEmpty()) return period(o) + " " + what + "의 실행 기록이 없습니다.";
+        if (o.rows().isEmpty()) return ranged(o) + " " + what + "의 실행 기록이 없습니다.";
         Map<String, Object> last = o.rows().getFirst();
-        return period(o) + " " + what + "의 실행은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건입니다. 가장 최근은 '" + last.get("jobNm") + "'(" + last.get("status") + ")입니다.";
+        return ranged(o) + " " + what + "의 실행은 " + Ko.n(Math.max(o.totalCnt(), o.rows().size())) + "건입니다. 가장 최근은 '" + last.get("jobNm") + "'(" + last.get("status") + ")입니다.";
     }
 
     private static String exceptions(Outcome o) {
