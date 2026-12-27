@@ -322,6 +322,7 @@ public class AiRunLoop {
                     keep[big] /= 2;
                     results = resultsOf(reply, outcomes, keep, firstToolSeq, agent, alias);
                 }
+                for (int i = 0; i < keep.length; i++) if (outcomes.get(i).ok() && keep[i] < outcomes.get(i).rows().size()) log.info("AI에 보내는 줄을 줄임 {} {} {} -> {}", agent.code(), outcomes.get(i).tool(), outcomes.get(i).rows().size(), keep[i]);
                 boolean revoked = false;
                 for (int i = 0; i < outcomes.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
@@ -451,6 +452,7 @@ public class AiRunLoop {
             m.put("units", units);
             m.put("totalCnt", o.totalCnt());
             m.put("truncated", o.truncated() || keep < o.rows().size());
+            if (keep < o.rows().size()) m.put("rowsNote", "Only the first " + keep + " of " + o.rows().size() + " rows are here. The other rows exist. Do not say most, least, all or none about rows you cannot see.");
             if (!o.summary().isEmpty()) m.put("summary", readable(o.summary(), labels));
             List<Map<String, Object>> rows = new ArrayList<>();
             for (Map<String, Object> r : o.rows().subList(0, keep)) {

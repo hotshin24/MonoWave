@@ -236,7 +236,19 @@ class AiRunLoopTest {
         assertThat(r.end()).isEqualTo(End.SUCCEEDED);
         assertThat(r.evidence().get("r2").rows()).hasSize(40);
         String sent = model.everyRequest().getLast().messages().getLast().toString();
-        assertThat(sent).contains("\"truncated\":true", "\"totalCnt\":40", "S0-").doesNotContain("S39-");
+        assertThat(sent).contains("\"truncated\":true", "\"totalCnt\":40", "of 40 rows", "S0-").doesNotContain("S39-");
+    }
+
+    @Test
+    @DisplayName("몫을 나눈 갈래의 남은 입력은 실제로 부를 수 있는 크기와 같다: 뒤에 남길 몫을 요청 하나의 상한에서 빼 줄을 미리 줄이지 않는다 ")
+    void roomOfAShareIsWhatItCanReserve() {
+        for (long kept : new long[]{0, 18_000, 36_000, 54_000, 90_000}) {
+            AiRunAllowance whole = new AiRunAllowance(new Caps(20, 20, 120_000, 40_000, 60_000, 500, BigDecimal.ONE, PRICES));
+            AiRunAllowance share = whole.share(3, new AiRunAllowance.Keep(3, kept, 2_000));
+            assertThat(share.inputRoom()).as("남길 몫 " + kept).isEqualTo(Math.min(60_000, 120_000 - kept));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> share.reserveModel(share.inputRoom() + 1)).isInstanceOf(AiRunAllowance.ExhaustedException.class);
+            share.reserveModel(share.inputRoom());   // 말한 만큼은 부를 수 있다
+        }
     }
 
     @Test

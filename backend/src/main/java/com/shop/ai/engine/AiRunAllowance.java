@@ -191,7 +191,7 @@ public class AiRunAllowance {
             @Override public BigDecimal spent() { return whole.spent(); }
             @Override public String tag() { return whole.tag(); }
             @Override public void reserveTools(int count) { whole.reserveTools(count); }
-            @Override public long inputRoom() { return whole.inputRoom() - keep.input(); }
+            @Override public long inputRoom() { return whole.inputRoom(keep.input()); }
 
             @Override public synchronized Hold reserveModel(long inputUpper, java.util.function.BooleanSupplier canceled) {
                 if (left <= 0) throw new ExhaustedException(Failure.CALL_LIMIT);
@@ -241,7 +241,10 @@ public class AiRunAllowance {
 
     /** 이만큼 쓴 상태에서 부를 수 있는가. 못 부르면 까닭, 부를 수 있으면 답의 길이와 최대 비용 */
     /** 다음 요청 하나가 쓸 수 있는 입력. 답을 기다리는 다른 호출의 몫은 곧 돌아오므로 빼지 않는다. 보낼 자료를 줄일지 정하는 데만 쓰고, 부르기 전의 검사는 plan이 따로 한다 */
-    public synchronized long inputRoom() { return Math.min(caps.requestInputTokens(), Math.min(caps.inputTokens() + lostInput, Math.max(caps.inputTokens(), RUN_INPUT_MAX)) - (input - flying.input())); }
+    public long inputRoom() { return inputRoom(0); }
+
+    /** @param keep 다른 갈래에 남길 몫. plan과 같이 실행 전체의 상한에서 빼고, 요청 하나의 상한에서는 빼지 않는다 */
+    private synchronized long inputRoom(long keep) { return Math.min(caps.requestInputTokens(), Math.min(caps.inputTokens() + lostInput, Math.max(caps.inputTokens(), RUN_INPUT_MAX)) - keep - (input - flying.input())); }
 
     private record Plan(Failure failure, long out, BigDecimal cost) {}
 
