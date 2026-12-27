@@ -81,17 +81,24 @@ public class SupplyDeadlineService {
         this.tx = new TransactionTemplate(tm);
     }
 
-    public Result list(String reason, int page, int size) {
+    /** @param result 뺀 뒤의 건수와 목록 @param withheldOrderCnt 뺀 주문의 수 (사유 조건과 상관없이 전체) */
+    public record Screened(Result result, int withheldOrderCnt) {}
+
+    public Result list(String reason, int page, int size) { return listExcept(reason, page, size, m -> false).result(); }
+
+    /** 정한 회원의 주문을 빼고 센다 (밖의 AI에 주는 조회) @param hidden 주문의 회원 ID를 받는다. 비회원 주문이면 null */
+    public Screened listExcept(String reason, int page, int size, java.util.function.Predicate<Long> hidden) {
         if (reason != null && !REASONS.containsKey(reason)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "차단 사유는 " + REASONS.keySet() + " 중 하나입니다.");
         if (page < 1 || size < 1 || size > PAGE_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "쪽 번호는 1 이상, 쪽 크기는 1~" + PAGE_MAX + "입니다.");
         LocalDate today = LocalDate.now(clock);
-        List<SupplyDeadlineItem> all = find(today);
+        List<SupplyDeadlineItem> found = find(today), all = found.stream().filter(i -> !hidden.test(i.memberId)).toList();
+        int withheld = (int) found.stream().filter(i -> hidden.test(i.memberId)).map(i -> i.orderId).distinct().count();
         Counts c = count(all, today);
         List<SupplyDeadlineItem> rows = reason == null ? all : all.stream().filter(i -> reason.equals(i.blockReasonCd)).toList();
         List<Item> items = rows.stream().skip((long) (page - 1) * size).limit(size).map(i -> new Item(i.orderItemId, i.orderNo, i.orderItemNo, i.styleNm, i.colorDisplayNm,
                 i.sizeNm, i.supplyActionDueDt, timing(i, today), i.orderQty, i.canceledQty, i.shippedQty, i.remainingQty(), i.blockReasonCd, i.holdReasonCd,
                 i.shipmentRequestId, i.shipmentRequestStatusCd)).toList();
-        return new Result(today, c.overdue, c.today, c.upcoming, c.reasons, page, size, rows.size(), items);
+        return new Screened(new Result(today, c.overdue, c.today, c.upcoming, c.reasons, page, size, rows.size(), items), withheld);
     }
 
     @Scheduled(cron = "${shop.batch.schedule.ord-supply-deadline-monitor:0 0 9 * * *}")

@@ -215,14 +215,43 @@ public class AdminPaymentQueryService {
     public Map<String, Object> exceptions(boolean includeResolved) {
         List<Map<String, Object>> payments = new ArrayList<>(mapper.findPaymentExceptions(includeResolved, EXCEPTION_LIMIT));
         payments.sort(Comparator.<Map<String, Object>>comparingInt(m -> m.get("MANUAL_CHECK_RESOLVED_AT") == null ? 0 : 1)
-                .thenComparingInt(m -> {
-                    int i = PAYMENT_REASON_ORDER.indexOf(String.valueOf(m.get("MANUAL_CHECK_REASON_CD")));
-                    return i < 0 ? PAYMENT_REASON_ORDER.size() : i;
-                }));
+                .thenComparingInt(AdminPaymentQueryService::reasonOrder));
         Map<String, Object> body = new LinkedHashMap<>();
+        List<Map<String, Object>> cancels = mapper.findCancelExceptions(includeResolved, EXCEPTION_LIMIT);
+        payments.forEach(p -> p.remove("MEMBER_ID"));   // 화면이 받던 칸은 그대로다
+        cancels.forEach(p -> p.remove("MEMBER_ID"));
         body.put("payments", payments);
-        body.put("cancels", mapper.findCancelExceptions(includeResolved, EXCEPTION_LIMIT));
+        body.put("cancels", cancels);
         return body;
+    }
+
+    /** 미처리 예외에서 정한 회원의 주문을 뺀 것 (밖의 AI에 주는 조회) @param withheldOrders 뺀 주문번호. 결제와 환불에 같은 주문이 있을 수 있어 번호로 준다 @param full 종류마다 정한 수까지 읽어 더 있을 수 있다 */
+    public record Screened(List<Map<String, Object>> payments, List<Map<String, Object>> cancels, Set<String> withheldPaymentOrders, Set<String> withheldCancelOrders, boolean paymentsFull, boolean cancelsFull) {}
+
+    /** @param hidden 주문의 회원 ID를 받는다. 비회원 주문이면 null */
+    public Screened openExceptionsExcept(java.util.function.Predicate<Long> hidden) {
+        List<Map<String, Object>> p = new ArrayList<>(mapper.findPaymentExceptions(false, EXCEPTION_LIMIT)), c = new ArrayList<>(mapper.findCancelExceptions(false, EXCEPTION_LIMIT));
+        boolean pf = p.size() >= EXCEPTION_LIMIT, cf = c.size() >= EXCEPTION_LIMIT;
+        Set<String> po = take(p, hidden), co = take(c, hidden);
+        p.sort(Comparator.comparingInt(AdminPaymentQueryService::reasonOrder));
+        return new Screened(p, c, po, co, pf, cf);
+    }
+
+    /** 뺄 줄을 목록에서 지우고 그 주문번호를 돌려준다 */
+    private static Set<String> take(List<Map<String, Object>> rows, java.util.function.Predicate<Long> hidden) {
+        Set<String> out = new java.util.TreeSet<>();
+        rows.removeIf(r -> {
+            Object m = r.remove("MEMBER_ID");
+            if (!hidden.test(m == null ? null : num(m))) return false;
+            out.add(String.valueOf(r.get("ORDER_NO")));
+            return true;
+        });
+        return out;
+    }
+
+    private static int reasonOrder(Map<String, Object> m) {
+        int i = PAYMENT_REASON_ORDER.indexOf(String.valueOf(m.get("MANUAL_CHECK_REASON_CD")));
+        return i < 0 ? PAYMENT_REASON_ORDER.size() : i;
     }
 
     // ---------------------------------------------------------------- 도우미
