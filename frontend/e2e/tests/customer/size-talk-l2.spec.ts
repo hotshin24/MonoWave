@@ -68,6 +68,7 @@ if (process.env.AI_L2?.includes("SIZE_HELPER") && process.env.SHOP_AI_SIZE_TYPED
     expect(runs()).toBe(before + 2);
     expect(log()).not.toMatch(/enough for winter|long are the sleeves|tell me a joke/);
     expect(sql("SELECT COUNT(DISTINCT AI_CONVERSATION_ID) FROM (SELECT AI_CONVERSATION_ID FROM SYS_AI_RUN ORDER BY AI_RUN_ID DESC LIMIT 2) x")[0][0]).toBe("1");
+    await d.getByRole("region", { name: "From the product details" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`size_talk_${page.viewportSize()!.width}.png`) });
   });
 }

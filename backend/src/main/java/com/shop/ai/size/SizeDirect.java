@@ -40,7 +40,7 @@ public final class SizeDirect {
         facet("lin(?:ed|ing)|unlined|insides?", "안감|안쪽|속감", "", "MATERIALS", "lin(?:ed|ing)|unlined", "Lining", "안감");
         facet("hood\\w*", "후드|모자", "", null, "hood\\w*", "Hood", "후드");
         facet("collars?|lapels?|necklines?|neck", "카라|칼라|깃|넥라인|목선|목 ?부분|목이", "", null, "collars?|lapels?|necklines?|neck|v.neck|crew.neck|turtleneck|roll.neck", "Collar and neckline", "깃과 넥라인");
-        facet("belts?|belted|tie", "벨트|허리끈|끈", "", null, "belts?|belted|ties?|wrap|sash", "Belt", "벨트");
+        facet("belts?|belted|tie", "벨트|허리 ?(?:끈|띠)|끈", "", null, "belts?|belted|sash|waist ties?", "Belt", "벨트");
         facet("vent(?:s|ed)?|slits?", "트임", "", null, "vents?|vented|slits?", "Vent", "트임");
         facet("cuffs?", "소매 ?끝|소맷|커프스|손목", "SLEEVE_LENGTH", null, "cuffs?", "Cuffs", "소매 끝");
         facet("logos?|patterns?|print(?:s|ed)?|stripes?|checks?|embroider\\w*", "로고|무늬|패턴|프린트|체크|줄무늬|자수", "", null, "logos?|patterns?|print(?:s|ed)?|strip(?:e|es|ed)|check(?:s|ed)?|plaid|embroider\\w*", "Pattern and logo", "무늬와 로고");
@@ -48,7 +48,7 @@ public final class SizeDirect {
         facet("sleeves?|arms?|wrists?", "소매|팔|손등|손목", "SLEEVE_LENGTH", null, "sleeves?|sleeveless", "Sleeves", "소매");
         facet("shoulders?|armholes?", "어깨|겨드랑이", "SHOULDER_WIDTH", null, "shoulders?", "Shoulders", "어깨");
         facet("chest|bust|armpit|across the (?:front|back)", "가슴|품이|품 ", "CHEST_WIDTH", null, null, "Chest", "가슴");
-        facet("waist\\w*", "허리", "WAIST_WIDTH", null, "waist\\w*", "Waist", "허리");
+        facet("waist\\w*", "허리(?! ?(?:끈|벨트|띠))", "WAIST_WIDTH", null, "waist\\w*", "Waist", "허리");
         facet("hips?|seat", "엉덩이|힙", "HIP_WIDTH", null, null, "Hips", "엉덩이");
         facet("thighs?|legs?|knees?", "허벅지|다리|무릎", "THIGH_WIDTH,TOTAL_LENGTH", null, "legs?|knees?", "Legs", "다리");
         facet("rise", "밑위", "RISE", null, "rise|waisted", "Rise", "밑위");

@@ -58,6 +58,14 @@ class SizeDirectTest {
     }
 
     @Test
+    @DisplayName("벨트를 물으면 벨트만 말한다: 여미는 모양이나 허리로 대신하지 않는다 ")
+    void belt() {
+        assertThat(say("Is there a belt?")).isEqualTo("Belt: not mentioned in the product details.");
+        assertThat(say("허리끈이 있나요?")).isEqualTo("벨트에 대한 설명은 상품 자료에 없어요.");
+        assertThat(say("허리가 조절되나요?")).isEqualTo("허리에 대한 설명은 상품 자료에 없어요.");
+    }
+
+    @Test
     @DisplayName("많아도 네 줄이고, 모르는 말에는 아무것도 하지 않는다")
     void few() {
         assertThat(SizeDirect.lines("buttons pockets lining hood collar belt sleeves shoulders?", COAT, PAGE, false)).hasSizeLessThanOrEqualTo(4);
