@@ -26,8 +26,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   TRUTH.push(TRUTH[0].replace("OUTER/JACKET", SHOULDER));
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
-  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-knit.jpg"],
-    // 가방 사진은 상표가 있는 그림이라 저장소에 넣지 않는다. 테스트 모델은 사진을 보지 않으므로 자리만 채운다
+  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-placeholder.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-placeholder.jpg"],
+    // 상품 사진은 저장소에 넣지 않는다. 테스트 모델은 사진을 보지 않으므로 자리만 채운다
     ["검은 숄더백", { categories: SHOULDER, colors: "BLACK" }, "stage-placeholder.jpg"], ["검은 숄더백 가격", { categories: SHOULDER, colors: "BLACK", priceBelow: 1400000 }, "stage-placeholder.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
       const more = ["", "But under ₩600,000.", "", "But under ₩1,400,000."][i], bag = i > 1;
