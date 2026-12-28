@@ -36,23 +36,6 @@ export function OrdersDashboard() {
           list.filter(([k]) => k in src).map(([key, label, to]) => ({ key, label, count: n(src[key]), to }));
         return (
           <>
-            <KpiGrid showTable={false} colored label="오늘 주문 요약" items={[
-              { key: "count", label: "오늘 주문", value: n(t.orderCnt), unit: "건", sub: `${today} · 진행 중` },
-              { key: "order", label: "오늘 주문 금액", value: n(t.orderAmt), format: won, sub: `${num(n(t.orderCnt))}건 · 이번 달 ${won(n(m.orderAmt))} / ${num(n(m.orderCnt))}건`, to: `/orders?from=${monthFrom}&to=${today}` },
-              { key: "paid", label: "오늘 실결제", value: n(t.paidAmt), format: won, sub: `${num(n(t.paidCnt))}건 · 이번 달 ${won(n(m.paidAmt))} / ${num(n(m.paidCnt))}건`, to: `/orders?paidFrom=${monthFrom}&paidTo=${today}&excludeTest=true` },
-              ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won, sub: `이번 달 ${won(n(m.refundAmt))} / ${num(n(m.refundRequestCompletedCnt))}건`, to: `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}` }] : []),
-            ]} />
-            <Section id="ord-flow" title="주문 단계 흐름" note="최근 92일 · 지금 각 단계에 머문 주문 수 (단계 간 전환율 아님)">
-              <StageBars compact label="결제 대기 → 출고 준비 → 배송 중 → 배송 완료 → 구매 확정" stages={[
-                ["PAYMENT_PENDING", "결제 대기"], ["PAID", "결제 완료"], ["SHIPMENT_REQUESTED", "출고 준비"],
-                ["PARTIALLY_SHIPPED", "부분 출고"], ["SHIPPED", "배송 중"], ["DELIVERED", "배송 완료"], ["COMPLETED", "구매 확정"],
-              ].flatMap(([key, name]) => {
-                const flow = rows(sec<Row>(data, "stageFlow")?.orderCounts).find(r => r.statusCd === key);
-                return flow ? [{ key, name, count: n(flow.orderCnt) }] : [];
-              })} />
-              {!sec<Row>(data, "stageFlow") && <p>단계별 주문 자료가 제공되지 않았습니다.</p>}
-              <p className={d.cellSub}>취소·반품·결제 만료는 진행 단계에서 제외합니다. 오늘 처리한 건수와는 기준이 다릅니다.</p>
-            </Section>
             <div className={d.stack}>
             <Section id="ord-trend" title="최근 14일 결제·환불" note="주문 금액과 건수는 표로 보기에서 확인">
               <div className={d.stack}>
@@ -83,6 +66,23 @@ export function OrdersDashboard() {
             </Section>
 
             </div>
+            <KpiGrid showTable={false} colored label="오늘 주문 요약" items={[
+              { key: "count", label: "오늘 주문", value: n(t.orderCnt), unit: "건", sub: `${today} · 진행 중` },
+              { key: "order", label: "오늘 주문 금액", value: n(t.orderAmt), format: won, sub: `${num(n(t.orderCnt))}건 · 이번 달 ${won(n(m.orderAmt))} / ${num(n(m.orderCnt))}건`, to: `/orders?from=${monthFrom}&to=${today}` },
+              { key: "paid", label: "오늘 실결제", value: n(t.paidAmt), format: won, sub: `${num(n(t.paidCnt))}건 · 이번 달 ${won(n(m.paidAmt))} / ${num(n(m.paidCnt))}건`, to: `/orders?paidFrom=${monthFrom}&paidTo=${today}&excludeTest=true` },
+              ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won, sub: `이번 달 ${won(n(m.refundAmt))} / ${num(n(m.refundRequestCompletedCnt))}건`, to: `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}` }] : []),
+            ]} />
+            <Section id="ord-flow" title="주문 단계 흐름" note="최근 92일 · 지금 각 단계에 머문 주문 수 (단계 간 전환율 아님)">
+              <StageBars compact label="결제 대기 → 출고 준비 → 배송 중 → 배송 완료 → 구매 확정" stages={[
+                ["PAYMENT_PENDING", "결제 대기"], ["PAID", "결제 완료"], ["SHIPMENT_REQUESTED", "출고 준비"],
+                ["PARTIALLY_SHIPPED", "부분 출고"], ["SHIPPED", "배송 중"], ["DELIVERED", "배송 완료"], ["COMPLETED", "구매 확정"],
+              ].flatMap(([key, name]) => {
+                const flow = rows(sec<Row>(data, "stageFlow")?.orderCounts).find(r => r.statusCd === key);
+                return flow ? [{ key, name, count: n(flow.orderCnt) }] : [];
+              })} />
+              {!sec<Row>(data, "stageFlow") && <p>단계별 주문 자료가 제공되지 않았습니다.</p>}
+              <p className={d.cellSub}>취소·반품·결제 만료는 진행 단계에서 제외합니다. 오늘 처리한 건수와는 기준이 다릅니다.</p>
+            </Section>
             <div className={`${d.insights} ${d.narrowFirst}`}>
               <Section id="ord-supply" title="공급 기한 구성" note="법정 공급 기한 · 결제 완료 + 3영업일" link={<Link to="/orders/supply-deadlines">기한 목록 ›</Link>}>
                 {supply.data ? <TodoGrid label="공급 기한 · 급한 순" cells={[

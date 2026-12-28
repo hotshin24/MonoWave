@@ -33,13 +33,6 @@ export function NotificationsDashboard() {
         const fails = rows(data.sections.failures);
         return (
           <>
-            <KpiGrid showTable={false} colored label="오늘 메시지 요약" items={[
-              ...([['sent', '접수·도달'], ['failed', '실패'], ['waiting', '대기']] as const).map(([key, label]) => ({ key, label, unit: '건', value: complete.length === channelRows.length && complete.length > 0 ? complete.reduce((sum, c) => sum + n(ch[c][key]), 0) : null })),
-              { key: 'fallback', label: '대체 발송', value: typeof t.fallback === 'number' ? t.fallback : null, unit: '건' },
-            ]} />
-            <Section id="ntf-channels" title="오늘 채널별 발송 상태" note="오늘 (진행 중) · 파랑은 접수·도달, 노랑은 실패, 초록은 대기 상태이며 채널 색과 다릅니다">
-              <StackBars label="채널별 메시지 상태" unit="건" empty="채널별 상태 자료가 없습니다." bars={complete.map(c => ({ key:c, name:label(NOTIFICATION_CHANNEL,c), parts:[{name:"접수·도달",value:n(ch[c].sent)}, {name:"실패",value:n(ch[c].failed)}, {name:"대기",value:n(ch[c].waiting)}] }))} />
-            </Section>
             <Section id="ntf-trend" title="최근 14일 발송" note="어제까지 채널 누적막대 · 오늘은 위에 별도 표시">
               <div className={d.stack}>
                 <LineChart height={300} title="최근 14일 채널별 발송·실패" labels={closed.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
@@ -60,6 +53,13 @@ export function NotificationsDashboard() {
                   </table>
                 </div></details>
               </div>
+            </Section>
+            <KpiGrid showTable={false} colored label="오늘 메시지 요약" items={[
+              ...([['sent', '접수·도달'], ['failed', '실패'], ['waiting', '대기']] as const).map(([key, label]) => ({ key, label, unit: '건', value: complete.length === channelRows.length && complete.length > 0 ? complete.reduce((sum, c) => sum + n(ch[c][key]), 0) : null })),
+              { key: 'fallback', label: '대체 발송', value: typeof t.fallback === 'number' ? t.fallback : null, unit: '건' },
+            ]} />
+            <Section id="ntf-channels" title="오늘 채널별 발송 상태" note="오늘 (진행 중) · 파랑은 접수·도달, 노랑은 실패, 초록은 대기 상태이며 채널 색과 다릅니다">
+              <StackBars label="채널별 메시지 상태" unit="건" empty="채널별 상태 자료가 없습니다." bars={complete.map(c => ({ key:c, name:label(NOTIFICATION_CHANNEL,c), parts:[{name:"접수·도달",value:n(ch[c].sent)}, {name:"실패",value:n(ch[c].failed)}, {name:"대기",value:n(ch[c].waiting)}] }))} />
             </Section>
             <div className={d.insights}>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">

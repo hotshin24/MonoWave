@@ -599,7 +599,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
           )}
           {q && q.expectedPointAmt! > 0 && <p className={styles.small}>You will earn {formatPrice(q.expectedPointAmt!)} in points after purchase confirmation.</p>}
           {changed && <p className={form.notice} role="status">Total updated: {formatPrice(changed.from)} → {formatPrice(changed.to)}. Please review and agree again.</p>}
-          <div className={styles.payDock}>
+          <div className={styles.payDock} data-pay-dock>
             <p className={styles.dockTotal}>Total <strong>{ready ? formatPrice(q.paymentAmt!) : "Updating…"}</strong></p>
             {payBlockedReason && <p id="checkout-pay-reason" className={styles.dockHint} role="status">{payBlockedReason}</p>}
                 <button type="button" className={`${styles.btnDark} ${styles.full}`} aria-describedby={payBlockedReason ? "checkout-pay-reason" : undefined} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>

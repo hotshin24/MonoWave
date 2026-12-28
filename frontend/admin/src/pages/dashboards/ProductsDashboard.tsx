@@ -42,17 +42,6 @@ export function ProductsDashboard() {
         ] as [string, string, string | undefined][]).filter(([k]) => k in todo).map(([key, lb, to]) => ({ key, label: lb, count: n(todo[key]), to }));
         return (
           <>
-            <Section id="prd-status" title="상품 현황" note="담당 브랜드 범위" link={<Link to="/products/styles">상품 목록 ›</Link>}>
-              <div className={d.productStatus}><KpiGrid showTable={false} colored label="상품 현황" items={[
-                { key: "all", label: "전체 등록", value: n(st.ALL), unit: "개", to: "/products/styles" },
-                { key: "on", label: "판매 중", value: n(st.ON_SALE), unit: "개", to: go("saleStatus=ON_SALE") },
-                { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
-                { key: "susp", label: "판매 중지", value: n(st.SUSPENDED), unit: "개", to: go("saleStatus=SUSPENDED") },
-                { key: "disc", label: "단종", value: n(st.DISCONTINUED), unit: "개", to: go("saleStatus=DISCONTINUED") },
-                { key: "sold", label: "품절 SKU", value: n(st.SOLD_OUT_SKU), unit: "개", sub: `판매 중 SKU ${num(n(st.ON_SALE_SKU))}개 중`,
-                  to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
-              ]} /></div>
-            </Section>
             <div className={`${d.insights} ${d.filledInsights}`}>
               <CategoryMap today={data.baseAt.slice(0,10)} baseAt={data.baseAt} allowed={can(me, "SYS_STAT_PRODUCT")} />
               <Section id="prd-ratio" title="품절 비율" note="판매 중 SKU · 두 창고 주문 가능 합계 0">
@@ -64,6 +53,17 @@ export function ProductsDashboard() {
                 <p className={d.cellSub}>상품 수와 SKU 수는 다릅니다. 품절은 판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0인 경우입니다.</p>
               </Section>
             </div>
+            <Section id="prd-status" title="상품 현황" note="담당 브랜드 범위" link={<Link to="/products/styles">상품 목록 ›</Link>}>
+              <div className={d.productStatus}><KpiGrid showTable={false} colored label="상품 현황" items={[
+                { key: "all", label: "전체 등록", value: n(st.ALL), unit: "개", to: "/products/styles" },
+                { key: "on", label: "판매 중", value: n(st.ON_SALE), unit: "개", to: go("saleStatus=ON_SALE") },
+                { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
+                { key: "susp", label: "판매 중지", value: n(st.SUSPENDED), unit: "개", to: go("saleStatus=SUSPENDED") },
+                { key: "disc", label: "단종", value: n(st.DISCONTINUED), unit: "개", to: go("saleStatus=DISCONTINUED") },
+                { key: "sold", label: "품절 SKU", value: n(st.SOLD_OUT_SKU), unit: "개", sub: `판매 중 SKU ${num(n(st.ON_SALE_SKU))}개 중`,
+                  to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
+              ]} /></div>
+            </Section>
             <Section id="prd-todo" title="처리할 일" note="지금 남은 건">
               <TodoGrid label="상품 처리할 일 · 반려와 검수 우선" cells={[...cells].sort((a, b) => ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(a.key) - ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(b.key))} />
             </Section>

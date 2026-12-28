@@ -588,7 +588,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
             </button>
           )}
           {c.turns.length > 0 && !c.busy && (
-            <button type="button" className={form.textLink} onClick={startOver}>
+            <button type="button" className={styles.over} onClick={startOver}>
               Start over
             </button>
           )}

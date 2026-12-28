@@ -44,6 +44,16 @@ export function SystemOpsPage() {
           {old && <p className={form.alert} role="alert">{n ? `서버가 값을 재지 못하고 있습니다. 아래는 ${clock(n.at)}에 잰 옛 값입니다.` : "서버가 아직 값을 재지 않았습니다. 켠 직후라면 5초 뒤에 나옵니다."}</p>}
           {n && (
             <>
+              <section className={`${page.block} ${styles.primary}`} aria-labelledby="sys-resources">
+                <h2 id="sys-resources">최근 15분 자원 사용률</h2>
+                {!!h.error && <p role="alert">자원 이력 갱신 실패 · 마지막 수신 자료입니다.</p>}
+                <LineChart height={300} title="서버 CPU · Heap · DB 연결 사용률" labels={(h.data?.points ?? []).map((p) => clock(p.at))} format={(v) => `${one(v)}%`} series={[
+                  { name: '서버 CPU', values: (h.data?.points ?? []).map((p) => p.processCpuPct) },
+                  { name: 'Heap', values: (h.data?.points ?? []).map((p) => p.heapUsedMb !== null && d.heapMaxMb !== null && d.heapMaxMb > 0 ? p.heapUsedMb / d.heapMaxMb * 100 : null) },
+                  { name: 'DB 연결', values: (h.data?.points ?? []).map((p) => p.dbActive !== null && d.db.max !== null && d.db.max > 0 ? p.dbActive / d.db.max * 100 : null) },
+                ]} />
+                <p className={form.small}>서버가 수집한 이력 · Heap과 DB는 현재 상한 기준 · 재시작하면 이력이 초기화됩니다.</p>
+              </section>
               <section className={page.block} aria-labelledby="sys-now">
                 <h2 id="sys-now">지금</h2>
 
@@ -55,16 +65,6 @@ export function SystemOpsPage() {
                   { key: "db", label: "쓰는 DB 연결", value: n.dbActive, unit: "개", empty: CANT, sub: d.db.max === null ? undefined : `최대 ${num(d.db.max)}개${n.ai ? `, AI가 ${num(n.ai.dbAccesses)}개` : ""}` },
                   { key: "wait", label: "연결을 기다리는 요청", value: n.dbWaiting, unit: "개", empty: CANT }, { key: "to", label: "연결을 못 얻은 횟수", value: d.db.timeouts, unit: "번", empty: CANT, sub: "서버를 켠 뒤" },
                 ].filter((item) => ["sys", "heap", "db", "wait"].includes(item.key))} /></div>
-              </section>
-              <section className={`${page.block} ${styles.primary}`} aria-labelledby="sys-resources">
-                <h2 id="sys-resources">최근 15분 자원 사용률</h2>
-                {!!h.error && <p role="alert">자원 이력 갱신 실패 · 마지막 수신 자료입니다.</p>}
-                <LineChart height={300} title="서버 CPU · Heap · DB 연결 사용률" labels={(h.data?.points ?? []).map((p) => clock(p.at))} format={(v) => `${one(v)}%`} series={[
-                  { name: '서버 CPU', values: (h.data?.points ?? []).map((p) => p.processCpuPct) },
-                  { name: 'Heap', values: (h.data?.points ?? []).map((p) => p.heapUsedMb !== null && d.heapMaxMb !== null && d.heapMaxMb > 0 ? p.heapUsedMb / d.heapMaxMb * 100 : null) },
-                  { name: 'DB 연결', values: (h.data?.points ?? []).map((p) => p.dbActive !== null && d.db.max !== null && d.db.max > 0 ? p.dbActive / d.db.max * 100 : null) },
-                ]} />
-                <p className={form.small}>서버가 수집한 이력 · Heap과 DB는 현재 상한 기준 · 재시작하면 이력이 초기화됩니다.</p>
               </section>
               <section className={page.block} aria-labelledby="sys-area">
                 <h2 id="sys-area">업무와 AI 나눠 보기</h2>

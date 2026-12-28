@@ -179,6 +179,13 @@
   line-height: normal;
 }
 
+ 
+.over {
+  composes: btn dark from "../ui/Button.module.css";
+  height: var(--sp40);
+  line-height: normal;
+}
+
 /* 접었을 때 */
 .corner {
   position: fixed;

@@ -5,11 +5,13 @@ import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import { AGENT, TEST_MODEL_TEXT, useTestModel } from "@/lib/ai";
 import { installVoice, voiceSupport, type VoiceSupport } from "@/lib/voice";
-import { openDock } from "@/lib/voiceStore";
+import { openDock, useDock } from "@/lib/voiceStore";
+import { clearConversation } from "@/lib/aiRun";
 import styles from "./Ai.module.css";
 
 /** AI Studio 서랍의 "Shop by voice" 탭: 이 브라우저에서 되는지 알리고 음성 쇼핑 화면을 연다. 여기서는 마이크를 켜지 않는다 */
 export function VoiceStart() {
+  const dock = useDock();
   const { closeAi } = useShell();
   const testModel = useTestModel(AGENT.voice);
   const [support, setSupport] = useState<VoiceSupport | null>(null);
@@ -23,8 +25,10 @@ export function VoiceStart() {
     };
   }, []);
 
+   
   function start(how: "voice" | "type") {
     closeAi();
+    if (!dock) clearConversation(AGENT.voice);
     openDock(how);
   }
   async function download() {

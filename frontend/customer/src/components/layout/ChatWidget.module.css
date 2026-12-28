@@ -1,0 +1,160 @@
+/* 오른쪽 아래 대화 단추. --chat-lift는 같은 자리에 다른 것(음성 쇼핑 마이크, 결제 막대)이 있을 때 비켜 올라가는 높이 */
+.chat {
+  --chat-lift: 0px;
+  position: fixed;
+  right: var(--container-pad);
+  bottom: calc(var(--sp20) + var(--chat-lift) + env(safe-area-inset-bottom, 0px));
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp15);
+  pointer-events: none;
+}
+
+.chat > * {
+  pointer-events: auto;
+}
+
+:global(body):has([data-voice-dock="corner"]) .chat {
+  --chat-lift: var(--sp70);
+}
+
+:global(body):has([data-voice-dock="small"]) .chat {
+  --chat-lift: var(--voice-dock-h, var(--sp70));
+}
+
+@media (max-width: 1023px) {
+  :global(body):has([data-pay-dock]) .chat {
+    --chat-lift: calc(var(--sp90) + var(--voice-dock-h, 0px));
+  }
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: var(--sp60);
+  height: var(--sp60);
+  padding: 0;
+  color: var(--c-paper);
+  background: var(--c-text);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 6px 20px var(--c-overlay);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--c-text-strong);
+}
+
+.button svg {
+  width: var(--sp30);
+  height: var(--sp30);
+}
+
+.button:focus-visible,
+.panel :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 2 * var(--container-pad)));
+  height: min(500px, calc(100dvh - 130px - var(--chat-lift)));
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-text);
+  box-shadow: 0 14px 40px var(--c-overlay);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--sp15) var(--sp20);
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
+.head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs20);
+  font-weight: 400;
+}
+
+.head p {
+  margin: 0;
+  font-size: var(--fs12);
+}
+
+.close {
+  width: var(--sp35);
+  height: var(--sp35);
+  padding: 0;
+  font-size: var(--fs24);
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp10);
+  min-height: 0;
+  padding: var(--sp20);
+  overflow-y: auto;
+  background: var(--c-bg);
+}
+
+.log p {
+  max-width: 82%;
+  margin: 0;
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs14);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--c-paper);
+  border: 1px solid var(--c-surface);
+}
+
+.log .mine {
+  align-self: flex-end;
+  color: var(--c-paper);
+  background: var(--c-text);
+  border-color: var(--c-text);
+}
+
+.ask {
+  display: flex;
+  border-top: 1px solid var(--c-text);
+}
+
+.ask label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  padding: 0 var(--sp15);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 0;
+  border-radius: 0;
+}
+
+.send {
+  composes: btn dark from "../ui/Button.module.css";
+}

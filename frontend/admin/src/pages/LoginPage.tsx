@@ -3,7 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall, isApiError } from "../lib/api";
-import { fetchMe, ME_KEY, type Me } from "../lib/session";
+import { can, fetchMe, ME_KEY, type Me } from "../lib/session";
+import { AI_MENU } from "../lib/aiAdmin";
 import { safeNext, SIGNED_IN } from "../lib/queryClient";
 import { Field } from "../components/ui/Field";
 import form from "../components/ui/Form.module.css";
@@ -12,6 +13,9 @@ import styles from "./LoginPage.module.css";
 // 관리자 로그인 (설계 관리자_계정_화면.pdf).
 // 단계: 로그인 → 2차 인증(로그인마다) → 비밀번호 변경(첫 로그인·90일 만료) → 원래 주소(next).
 // 쪽을 새로 열면 /me로 지금 단계를 알아낸다: 401 = 로그인, 403 ADMIN_MFA_REQUIRED = 2차 인증, stage PASSWORD_CHANGE = 비밀번호 변경.
+ 
+const landing = (next: string, me: Me) => (next === "/" && can(me, AI_MENU) ? "/ai" : next);
+
 type Step = "checking" | "login" | "mfa" | "password";
 
 const RESEND_SECONDS = 60;   // 같은 수신처 60초 간격
@@ -65,7 +69,7 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: (me: Me) => v
     if (onAuthenticated) { onAuthenticated(me); return; }
     qc.removeQueries();
     qc.setQueryData(ME_KEY, me);
-    navigate(next, { replace: true });
+    navigate(landing(next, me), { replace: true });
   }
 
   // 지금 세션의 단계 (쪽을 새로 열었을 때)

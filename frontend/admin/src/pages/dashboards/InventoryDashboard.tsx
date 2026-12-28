@@ -68,6 +68,7 @@ function Body({ data }: { data: Dashboard }) {
   ];
   return (
     <>
+      {sections.trend !== undefined && <Trend first={data} />}
       <div className={s.kpis}><ColorKpi showTable={false} label="재고와 출고의 지금" items={kpis} /></div>
       <p className={s.basis}>{data.baseAt.replace("T", " ").slice(0, 16)}에 센 지금의 수입니다. 내가 맡은 창고만 셉니다.</p>
       <div className={s.grid}>
@@ -85,7 +86,6 @@ function Body({ data }: { data: Dashboard }) {
         {stocks && <Share share={sec<Row>(data, "stockShare")} />}
         {stocks && <Shortage list={sections.shortage} total={sections.shortageCnt} low={sum("low")} />}
       </div>
-      {sections.trend !== undefined && <Trend first={data} />}
       <Panel title="처리할 일" sub="위에 없는 것만. 누르면 그 목록으로 갑니다">
         <div className={s.todo}><TodoGrid label="재고·물류 처리할 일" cells={cells} /></div>
       </Panel>

@@ -38,13 +38,13 @@ export function AiOpsPage() {
             note="오늘 합계는 최대 10초 간격으로 갱신" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">AI 모델이 비활성화되어 신규 실행을 받지 않습니다.</p>}
           {locked && <p className={form.alert} role="alert">지출 한도에 도달해 신규 질문을 받지 않습니다. 한도를 확인한 뒤 담당자가 다시 열어야 합니다.</p>}
+          {runs && <Meeting runs={[...runs.active, ...runs.ended]} />}
           <ColorKpi label="현재 처리 현황 (이 서버)" items={[
             { key: "run", color: "blue", name: "처리 중인 실행", value: d.engine.running, format: of(d.engine.runningMax), sub: "현재 / 동시 처리 한도", icon: <ServiceIcon name="sales" /> },
             { key: "wait", color: "purple", name: "대기 중인 실행", value: runs ? runs.active.filter((r) => r.status === "ACCEPTED").length : undefined, unit: "건", sub: runs ? "처리 순서 대기" : "불러오지 못함", icon: <ServiceIcon name="doc" /> },
             { key: "model", color: "green", name: "모델 동시 호출", value: d.engine.modelCalls, format: of(d.engine.modelCallsMax), sub: "현재 / 한도", icon: <ServiceIcon name="chief" /> },
             { key: "db", color: "amber", name: "DB 동시 조회", value: d.engine.dbAccesses, format: of(d.engine.dbAccessesMax), sub: "현재 / 한도", icon: <ServiceIcon name="stock" /> },
           ]} />
-          {runs && <Meeting runs={[...runs.active, ...runs.ended]} />}
           <Panel title="현재 진행 중인 실행" sub="대기 포함">{runs ? <Active runs={runs.active} now={d.runs.readAt ?? d.respondedAt} /> : <Unread />}</Panel>
           <div className={center.grid2}>
             <Panel title="오늘의 실행 결과" sub="집계 중">{today ? <Results t={today} /> : <Unread />}</Panel>

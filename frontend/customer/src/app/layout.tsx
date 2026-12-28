@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AuthPopup } from "@/components/auth/AuthPopup";
 import { AttributionCapture } from "@/components/layout/AttributionCapture";
 import { AiDrawer } from "@/components/ai/AiDrawer";
+import { ChatWidget } from "@/components/layout/ChatWidget";
 import { VoiceDock } from "@/components/ai/VoiceDock";
 import { BagDrawer } from "@/components/layout/BagDrawer";
 import { MemberBoundary } from "@/components/layout/MemberBoundary";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <MemberBoundary>{children}</MemberBoundary>
           </main>
           <SiteFooter />
+          <ChatWidget />
         </ShellProvider>
       </body>
     </html>

@@ -278,8 +278,8 @@ export function HomeTab({ me, statCards }: { me: Me; statCards: React.ReactNode 
   const todo = useQuery({ queryKey: ["homeTodo"], queryFn: fetchTodo, staleTime: 60_000 });
   return (
     <div className={h.fit}>
-      {statCards}
       <FlowPanel me={me} />
+      {statCards}
       <div className={h.grid}>
         <div className={h.main}>
           <TodoPanel />

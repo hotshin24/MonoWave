@@ -52,6 +52,10 @@ export function AnalyticsDashboard() {
               link={can(me, "SYS_STAT_SALES") ? <Link to={`/stats/sales?from=${p.from}&to=${p.to}`}>매출 통계 ›</Link> : undefined}>
               <p className={d.cellSub}>과거 매출은 일별 집계 값입니다. 원장 대조가 끝나지 않아 결산 확정값으로 사용하지 마세요.</p>
               <div className={d.stack}>
+                <div className={d.stack}>
+                  <DailyTrend title="일별 순매출" rows={trend} today={data.baseAt.slice(0, 10)} fields={[{ key: "netSalesAmt", name: "순매출" }]} format={won} tick={shortWon} />
+                  <DataNote from={trend[0] && String(trend[0].dt)} to={trend.length > 0 ? String(trend[trend.length - 1].dt) : null} />
+                </div>
                 <KpiGrid showTable={false} colored label="매출 요약" items={[
                   { key: "amt", label: "총 매출 (순매출)", value: n(s.totalAmt), format: won, delta: n(s.totalAmt) - n(s.prevTotalAmt), deltaFormat: won,
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
@@ -61,10 +65,6 @@ export function AnalyticsDashboard() {
                     deltaLabel: "앞 기간 대비", sub: `결제 완료 주문 ${num(n(s.paidOrderCnt))}건` },
                 ]} />
 
-                <div className={d.stack}>
-                  <DailyTrend title="일별 순매출" rows={trend} today={data.baseAt.slice(0, 10)} fields={[{ key: "netSalesAmt", name: "순매출" }]} format={won} tick={shortWon} />
-                  <DataNote from={trend[0] && String(trend[0].dt)} to={trend.length > 0 ? String(trend[trend.length - 1].dt) : null} />
-                </div>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>날짜</th><th className={table.num}>순매출</th><th className={table.num}>결제 완료 주문</th><th className={table.num}>구매당 매출</th></tr></thead>

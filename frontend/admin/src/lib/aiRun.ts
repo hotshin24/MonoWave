@@ -170,6 +170,15 @@ export function clearAiStorage(): void {
   }
 }
 
+/** 한 대화만 지운다. 새로 여는 창이 앞의 질문에서 시작하지 않게 */
+export function clearConversation(storageKey: string): void {
+  try {
+    sessionStorage.removeItem(PREFIX + storageKey);
+  } catch {
+    // 저장소를 못 쓰는 브라우저
+  }
+}
+
 const asError = (e: unknown): AiError => (typeof e === "object" && e !== null && "status" in e ? (e as AiError) : {});
 
 export type AiConversationState = {

@@ -87,6 +87,14 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
   return (
     <>
+      <div className={s.wide}>
+        <Panel title="순매출 추이" sub={`${before}의 같은 요일과 견줌`} to={`/stats/sales?from=${p.from}&to=${p.to}`} link="매출 통계" q={sales}>
+          {now && prev && ([...now, ...prev].every((x) => !x.row) ? <PanelEmpty>두 기간 모두 집계된 매출이 없습니다.</PanelEmpty> : (
+            <><Trend p={p} now={now} prev={prev} before={before} /><DataNote from={p.prevFrom} to={p.to} /></>
+          ))}
+        </Panel>
+        <Panel title="판매 채널 구성" sub="같은 기간 순매출 · 비율" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
+      </div>
       <StatSourceNotice coverage={sales.data?.coverage} />
       <p className={form.notice} role="note">과거 매출은 일별 집계 기준이며 결제·환불 원장과의 대조가 진행 중입니다. 차이가 해소되기 전에는 결산 확정값으로 사용하지 마세요.</p>
       <section className={s.top} aria-label={`${weeks}주 요약`}>
@@ -104,14 +112,6 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
         {gone > 0 && <p className={form.notice} role="note">이 기간에 집계가 없는 날이 {gone}일 있습니다. 그 날은 합계에 들지 않았고 매출이 0원이라는 뜻이 아닙니다.</p>}
       </section>
 
-      <div className={s.wide}>
-        <Panel title="순매출 추이" sub={`${before}의 같은 요일과 견줌`} to={`/stats/sales?from=${p.from}&to=${p.to}`} link="매출 통계" q={sales}>
-          {now && prev && ([...now, ...prev].every((x) => !x.row) ? <PanelEmpty>두 기간 모두 집계된 매출이 없습니다.</PanelEmpty> : (
-            <><Trend p={p} now={now} prev={prev} before={before} /><DataNote from={p.prevFrom} to={p.to} /></>
-          ))}
-        </Panel>
-        <Panel title="판매 채널 구성" sub="같은 기간 순매출 · 비율" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
-      </div>
 
       <div className={s.wide}>
         <Panel title="순매출이 되기까지" sub={`${dayNm(p.from)} ~ ${dayNm(p.to)}`} q={sales}>{t && <Steps t={t} />}</Panel>
