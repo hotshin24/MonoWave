@@ -28,6 +28,49 @@ jobs:
       matrix:
         app: [customer, admin]
         browser: [chromium, firefox, webkit]
+    env:
+      # 기능 스위치와 자료 준비는 accept.yml과 같은 값으로 맞춘다. 꺼 두면 그 기능의 시험이 떨어지거나 건너뛴다.
+      # 상품 알림 발송(SHOP_MEMBER_PRODUCT_ALERT_SEND_ENABLED)만 뺐다: 발송 스위치라 따로 정한다.
+      E2E_PREPARE_ACCEPT_FIXTURES: 'true'
+      NEXT_PUBLIC_AI_ASSISTANT: 'on'
+      NEXT_PUBLIC_AI_SIZE: 'off'
+      NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo'
+      NEXT_PUBLIC_AI_VOICE: 'off'
+      NEXT_PUBLIC_COUPONS: 'on'
+      NEXT_PUBLIC_DISPLAY_MENU: 'on'
+      NEXT_PUBLIC_EXHIBITIONS: 'on'
+      NEXT_PUBLIC_GUEST_INQUIRY: 'on'
+      NEXT_PUBLIC_HOME_DISPLAY: 'on'
+      NEXT_PUBLIC_INQUIRY: 'on'
+      NEXT_PUBLIC_MEMBER_CART: 'on'
+      NEXT_PUBLIC_NOTICES: 'on'
+      NEXT_PUBLIC_PAIRINGS: 'on'
+      NEXT_PUBLIC_PAYMENT_DISCOUNT: 'on'
+      NEXT_PUBLIC_POINTS: 'on'
+      NEXT_PUBLIC_PRICE_DROP: 'on'
+      NEXT_PUBLIC_PRIVACY_REQUESTS: 'on'
+      NEXT_PUBLIC_PRODUCT_ALERTS: 'on'
+      NEXT_PUBLIC_RECENT: 'on'
+      NEXT_PUBLIC_REVIEWS: 'on'
+      NEXT_PUBLIC_SEARCH: 'on'
+      NEXT_PUBLIC_STORIES: 'on'
+      NEXT_PUBLIC_TASTE: 'on'
+      NEXT_PUBLIC_TASTE_TERMS: ''
+      NEXT_PUBLIC_TRACKING: 'on'
+      NEXT_PUBLIC_WISHLIST: 'on'
+      SHOP_PICKUP_CREATE_ENABLED: 'true'
+      SHOP_POINT_USE_ENABLED: 'true'
+      SHOP_POINT_EARN_ENABLED: 'true'
+      SHOP_EMPLOYEE_DISCOUNT_ENABLED: 'true'
+      SHOP_PAYMENT_METHOD_DISCOUNT_ENABLED: 'true'
+      SHOP_SEARCH_PREVIEW_ENABLED: 'true'
+      SHOP_INVENTORY_CLOSING_ENABLED: 'true'
+      # 조건부 A: 시험 환경 전용 데모 동의 버전
+      SPRING_APPLICATION_JSON: '{"shop":{"member":{"terms-versions":{"EMPLOYEE_RESALE_RESTRICTION":"2026-12-01"}}}}'
+      SHOP_CLAIM_REASON_CHANGE_NOTICE_ENABLED: 'true'
+      VITE_DESIGN_REVIEW: 'on'
+      # 증빙 PDF를 그림으로 바꾸는 격리 컨테이너 (infra/pdf-render). 없으면 서버가 PDF를 받지 않는다
+      SHOP_INQUIRY_PDF_RENDERER_URL: 'http://172.31.225.10:8080'
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +102,9 @@ jobs:
       - name: 브라우저 설치
         working-directory: frontend/e2e
         run: npx playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
+
+      - name: 증빙 PDF 변환 서버
+        run: docker compose -f infra/pdf-render/compose.yaml up -d --build --wait
 
       - name: 화면 테스트
         env:
