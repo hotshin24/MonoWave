@@ -3,10 +3,11 @@ import { MD_STATE } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
 
 // 관제센터 : 실제 백엔드와 DB로 화면이 열리는지, 최고 관리자가 아니면 막히는지. 숫자의 옳고 그름은 백엔드 OpsHttpTest, 화면 모양은 mock/ops-center.spec.ts가 본다.
-const SCREENS: [string, string, RegExp][] = [
-  ["시스템", "/ops-center/system", /^최근 15분/],
-  ["무결성", "/ops-center/integrity", /^도메인/],
-  ["저장 공간", "/ops-center/storage", /^지금 볼 것/],
+const SCREENS: [string, string, RegExp[]][] = [
+  // 자원 사용률 그래프가 제목 바로 아래에 따로 있다(12-26 대표 그래프 우선 배치). 그 구역과 아래의 흐름 구역을 모두 본다
+  ["시스템", "/ops-center/system", [/^최근 15분 자원 사용률$/, /^최근 15분$/]],
+  ["무결성", "/ops-center/integrity", [/^도메인/]],
+  ["저장 공간", "/ops-center/storage", [/^지금 볼 것/]],
 ];
 /** 미리 잰 기록이라 잰 때가 줄마다 다르고, 읽도록 켜지 않은 서버에서는 안내만 보인다 */
 const TESTS = "/ops-center/tests";
@@ -16,11 +17,11 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
   page.on("response", (r) => { if (r.url().includes("/api/admin/ops/") && !r.ok()) failed.push(`${r.status()} ${r.url()}`); });
   await page.goto("/");
   await page.getByRole("navigation", { name: "관리자 메뉴" }).getByRole("link", { name: "관제센터", exact: true }).click();
-  for (const [tab, path, section] of SCREENS) {
+  for (const [tab, path, sections] of SCREENS) {
     const integrity = tab === "무결성" ? page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/ops/integrity" && r.request().method() === "GET") : null;
     await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: tab, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
+    for (const section of sections) await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
     await expect(page.getByText(/(때|응답) \d{2}:\d{2}:\d{2}/).first()).toBeVisible();
     await expect(page.getByText("지금 읽을 수 없습니다")).toHaveCount(0);
     if (integrity) {

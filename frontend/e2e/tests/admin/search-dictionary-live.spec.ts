@@ -20,6 +20,9 @@ test("검색 사전: 추천 낱말 찾기 → 종료 → 서버 상태 확인", 
 
  
 test("검색 사전: 화면에서 동의어 등록 → 서버 값 확인", async ({ page, admin, shop }) => {
+  // 서버는 동의어를 30초마다 다시 읽고(SearchDictionary), 고객 검색은 접속 주소마다 1분에 까지다. 등록과 종료를 각각 기다리므로 시험의 한도를 늘리고 5초에 한 번만 묻는다
+  test.setTimeout(180_000);
+  const reflected = { timeout: 60_000, intervals: [5_000] };
   const keyword = `동의${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
    
   const target = "니트";
@@ -47,7 +50,7 @@ test("검색 사전: 화면에서 동의어 등록 → 서버 값 확인", async
     const saved = await admin.call<{ keyword: string; targets: string[] }>("GET", `/api/admin/search-dictionary/${id}`);
     expect(saved.keyword).toBe(keyword);
     expect(saved.targets).toEqual([target]);
-    await expect.poll(async () => (await search(keyword)).items.map(x => x.styleNo), { timeout: 60_000 }).toContain(control.items[0].styleNo);
+    await expect.poll(async () => (await search(keyword)).items.map(x => x.styleNo), reflected).toContain(control.items[0].styleNo);
     await page.reload();
     await expect(page.getByRole("region", { name: "상세" })).toContainText(keyword);
     await expect(page.getByRole("region", { name: "상세" })).toContainText(target);
@@ -56,6 +59,6 @@ test("검색 사전: 화면에서 동의어 등록 → 서버 값 확인", async
     const current = await admin.call<{ rowVersion: number }>("GET", `/api/admin/search-dictionary/${id}`);
     await admin.call("POST", `/api/admin/search-dictionary/${id}/end`, { rowVersion: current.rowVersion, reason: "동의어 화면 시험 종료" });
     expect((await admin.call<{ status: string }>("GET", `/api/admin/search-dictionary/${id}`)).status).toBe("ENDED");
-    await expect.poll(async () => (await search(keyword)).items.length, { timeout: 60_000 }).toBe(0);
+    await expect.poll(async () => (await search(keyword)).items.length, reflected).toBe(0);
   }
 });
