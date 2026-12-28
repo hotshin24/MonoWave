@@ -43,9 +43,13 @@ import choices from "@/components/ui/ChoiceCards.module.css";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { CardMismatch } from "@/components/payment/CardMismatch";
 import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
+import { reportHeight } from "@/lib/reportHeight";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
+
+/** 좁은 화면의 결제 막대는 안내 줄이 붙으면 높아진다. 대화 단추가 그만큼 비킨다 (ChatWidget.module.css) */
+const payDockHeight = reportHeight("--pay-dock-h");
 
 // 화면 배치만 변경. 주문·금액·할인·주소록 계약은 기존 서버 API를 유지한다.
 
@@ -599,7 +603,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
           )}
           {q && q.expectedPointAmt! > 0 && <p className={styles.small}>You will earn {formatPrice(q.expectedPointAmt!)} in points after purchase confirmation.</p>}
           {changed && <p className={form.notice} role="status">Total updated: {formatPrice(changed.from)} → {formatPrice(changed.to)}. Please review and agree again.</p>}
-          <div className={styles.payDock} data-pay-dock>
+          <div ref={payDockHeight} className={styles.payDock} data-pay-dock>
             <p className={styles.dockTotal}>Total <strong>{ready ? formatPrice(q.paymentAmt!) : "Updating…"}</strong></p>
             {payBlockedReason && <p id="checkout-pay-reason" className={styles.dockHint} role="status">{payBlockedReason}</p>}
                 <button type="button" className={`${styles.btnDark} ${styles.full}`} aria-describedby={payBlockedReason ? "checkout-pay-reason" : undefined} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
