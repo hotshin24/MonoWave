@@ -285,6 +285,9 @@ class MixedFaultDeliveryFeeTest {
             assertThat(auditSum("PAY_REFUND_REQUEST", "POINT_RESTORE_AMT + POINT_RESTORE_COMPLETED_AMT + DEPOSIT_RESTORE_AMT + DEPOSIT_RESTORE_COMPLETED_AMT", "ORDER_ID", o.id()))
                     .as("사용하지 않은 적립금·예치금은 복원도 0원").isZero();
             settled(o, cumulative);
+            // 배치가 이 주문을 고르는가. 매출이 되기 전의 결품만 고를 것이 없다
+            if (boxes.containsKey(o.id()))
+                assertThat(revenue.pendingOrders(NOW.minusDays(5), java.time.YearMonth.of(2026, 12), o.id() - 1, 10)).as(scenario + " 회차 " + (n + 1) + " 처리 대상").contains(o.id());
             revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> {
                 throw new AssertionError(scenario + " 환불 후 매출 알림: " + note);
             });

@@ -3,7 +3,6 @@ package com.shop.payment.service;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
 import com.shop.common.persistence.Audited;
-import com.shop.order.service.ReturnRefundBreakdown;
 import com.shop.payment.domain.RefundRequestRow;
 import com.shop.payment.mapper.PostSaleRefundDetailMapper;
 import org.slf4j.Logger;
@@ -21,11 +20,9 @@ import java.time.LocalDateTime;
 public class PostSaleRefundDetails {
     private static final Logger log = LoggerFactory.getLogger(PostSaleRefundDetails.class);
     private final PostSaleRefundDetailMapper mapper;
-    private final ReturnRefundBreakdown breakdown;
 
-    public PostSaleRefundDetails(PostSaleRefundDetailMapper mapper, ReturnRefundBreakdown breakdown) {
+    public PostSaleRefundDetails(PostSaleRefundDetailMapper mapper) {
         this.mapper = mapper;
-        this.breakdown = breakdown;
     }
 
     public static class Basis {
@@ -124,10 +121,9 @@ public class PostSaleRefundDetails {
     private void save(Detail d, long freebie, RefundRequestRow refund) {
         if (mapper.exists(d.key)) return; // 지난 환불의 누락분을 다시 계산해 채우지 않는다.
         Basis b = mapper.findBasis(d.orderItemId);
-        boolean returnedWaived = d.originalFee > 0 && breakdown.ofOrder(b.orderId).stream()
-                .anyMatch(l -> l.waivedDeliveryFeeReturnedAmt() > 0);
-        if (freebie > 0 || returnedWaived) {
-            log.warn("판매 후 환불 상세 보류: 처리 키 {}, 사은품 차감 {}, 면제 배송비 반환 {}", d.key, freebie, returnedWaived);
+        // originalFee에는 처음 낸 배송비와, 앞 변심 반품에서 뺐다가 돌려주는 무료배송비를 함께 적는다. 무엇을 되돌렸는지는 매출 원장의 원래 줄이 가른다
+        if (freebie > 0) {
+            log.warn("판매 후 환불 상세 보류: 처리 키 {}, 사은품 차감 {}", d.key, freebie);
             return;
         }
         if ((d.payment > 0 || d.points > 0) != (refund != null)
