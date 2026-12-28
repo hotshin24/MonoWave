@@ -15,12 +15,14 @@ const mocks: Record<string, string> = {
   "next/image": `import React from 'react'; export default ({fill,unoptimized,priority,...p})=>React.createElement('img',p);`,
   "@/components/layout/session": `export const useSession=()=>({status:'signedIn'}),withToken=x=>x,memberOf=()=>null,accessToken=()=>null;`,
   "@/components/layout/ShellProvider": `export const useShell=()=>({openAi(){},setBagOpen(){}});`,
-  "@/lib/ai": `export const MEASUREMENT_BLOCKED="blocked",NAME_BLOCKED="blocked"; export const VOICE_ENABLED=true,SIZE_ENABLED=false,AGENT={voice:'VOICE_SHOPPING',style:'STYLIST'},aiApi={}; export const useAgents=()=>[];`,
+  "@/lib/ai": `export const MEASUREMENT_BLOCKED="blocked",NAME_BLOCKED="blocked"; export const VOICE_ENABLED=true,SIZE_ENABLED=false,AGENT={voice:'VOICE_SHOPPING',style:'STYLIST'},aiApi={},TEST_MODEL_TEXT=""; export const useAgents=()=>[],useTestModel=()=>false;`,
   "@/components/layout/bag": `
-    export const BAG_MAX_QTY=99;
+    export const BAG_MAX_QTY=99,BAG_MAX_LINES=50;
     export const readBag=()=>window.__bag;
     export const qtyInBag=id=>window.__bag.find(x=>x.skuId===id)?.qty??0;
     export const readMemberBag=readBag;
+    export const bagIsEmpty=()=>window.__bag.length===0;
+    export const clearBag=()=>{window.__bag=[];};
     export const usesMemberBag=()=>false;
     export const useBagState=()=>({status:'ready',items:window.__bag});
     export async function addToBag(id,qty){if(window.__problem)return window.__problem;window.__bag=[{skuId:id,qty}];return '';}
@@ -28,7 +30,7 @@ const mocks: Record<string, string> = {
     export async function removeFromBag(){if(window.__problem)return window.__problem;window.__bag=[];return '';}
   `,
   "@/lib/voice": `
-    export const micAllowed=()=>true,stopSpeaking=()=>{},hasLongNumber=()=>false,isStopWord=()=>false,readCommand=()=>null;
+    export const micAllowed=()=>true,stopSpeaking=()=>{},hasLongNumber=()=>false,localVoices=()=>[],isStopWord=()=>false,readCommand=()=>null;
     export const speak=(text)=>{window.__spoken.push(text);return false;};
     export const listen=()=>()=>{},micName=async()=>'';
   `,
