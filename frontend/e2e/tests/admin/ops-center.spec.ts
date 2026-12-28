@@ -36,9 +36,18 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
       await expect(page.getByRole("note").filter({ hasText: "정해 둔 규칙" })).toContainText(`위반 ${sum("defectCnt").toLocaleString("ko-KR")}`);
     }
   }
+  const tests = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/ops/test-results" && r.request().method() === "GET");
   await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: "장애 시험", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${TESTS}$`));
-  await expect(page.getByText("지금 서버의 상태가 아닙니다.")).toBeVisible();
+  // 기록을 읽는 서버면 미리 잰 기록임을, 읽지 않는 서버면 꺼져 있고 통과했다는 뜻이 아님을 알린다. 끈 서버에서 판정이 보이면 안 된다
+  const { enabled } = await (await tests).json() as { enabled: boolean };
+  if (enabled) await expect(page.getByText("지금 서버의 상태가 아닙니다.")).toBeVisible();
+  else {
+    const off = page.getByRole("region", { name: "시험 기록 비활성 상태" });
+    await expect(off).toContainText("시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.");
+    await expect(off).toContainText("현재 상태는 위 링크에서 확인하세요.");
+    await expect(page.getByRole("list", { name: "장애 시험 판정 수" })).toHaveCount(0);
+  }
   expect(failed).toEqual([]);
 });
 
