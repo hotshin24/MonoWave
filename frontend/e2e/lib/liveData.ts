@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { ADMIN_STATE, BACKEND } from "./env";
 import { Admin, type StockRow } from "./admin";
 import { H } from "./member";
+import { liveOrigin } from "./liveGuard.mjs";
 
 /**
  * 화면 시험이 쓸 인증 설정과 데모 자료. 관리자 화면이 쓰는 API로만 만들고 DB에 바로 쓰지 않는다.
@@ -43,7 +44,7 @@ export async function prepareLiveData() {
   });
 }
 
-export const liveDataReady = () => process.env.E2E_LIVE_DATA_READY === "true";
+export const liveDataReady = () => liveOrigin() !== null;
 
 /** 임직원으로 인정하는 회사 이메일 주소를 공통코드 화면의 API로 더한다. 가짜 업체 기록에는 받는 곳의 끝 네 자리만 남아, 함께 도는 시험이 서로의 번호를 읽지 않게 끝을 다르게 둔다 */
 async function domains(root: Admin) {
