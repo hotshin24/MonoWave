@@ -477,13 +477,15 @@ class MixedFaultDeliveryFeeTest {
         assertThat(rows.get(0).get("CLAIM_ITEM_ID")).isNull();
     }
 
+    /** 승인 전에는 적지 않는 것을 보던 시험이다. (2026-12-28)로 "돌려준 처음 배송비" 칸에 적는 것이 정해졌다. 한 벌 351,820원 + 3,000원 = 354,820원 */
     @Test
-    @DisplayName("뒤늦은 판매자 귀책으로 돌려준 면제 배송비는 승인 전까지 상세에 숨겨 적지 않는다")
-    void postSaleUnapprovedWaivedReturn() {
+    @DisplayName("뒤늦은 판매자 귀책으로 돌려준 면제 배송비 3,000원은 그 반품의 상세에 돌려준 배송비로 따로 적고, 상품 환불액이나 끝수에 섞지 않는다")
+    void postSaleWaivedReturn() {
         Order o = order(false, 1, 1);
         play(o, false, List.of(new Step(CHANGE, 0), new Step(DEFECT, 1)));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", Integer.class, o.items().get(0).id())).isOne();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", Integer.class, o.items().get(1).id())).isZero();
+        String amounts = "SELECT CONCAT_WS('/', ITEM_REFUND_AMT, WAIVED_DELIVERY_FEE_DEDUCTION_AMT, ORIGINAL_DELIVERY_FEE_REFUND_AMT, PAYMENT_REFUND_AMT, ROUNDING_DIFF_AMT) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?";
+        assertThat(jdbc.queryForList(amounts, String.class, o.items().get(0).id())).containsExactly("351820/3000/0/348820/0");
+        assertThat(jdbc.queryForList(amounts, String.class, o.items().get(1).id())).containsExactly("351820/0/3000/354820/0");
         settled(o, o.paid());
     }
 
