@@ -1,6 +1,6 @@
 import { test, expect } from "../../lib/fixtures";
 import { H, newMember } from "../../lib/member";
-import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
+import { ready, submitLogin, verifyIdentity, signOut } from "../../lib/ui";
 
 // 고객 로그인·가입, 09 계정 찾기 (: 쪽과 처리 모두)
 
@@ -39,7 +39,7 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await page.waitForURL(u => !u.pathname.startsWith("/join"));
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible();
-  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
   await page.goto("/login");
   await ready(page);
@@ -61,8 +61,8 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   await expect(page.getByText("The email address or password is incorrect.", { exact: false })).toBeVisible();
   const loggedIn = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
   await submitLogin(page, m.email, m.password);
-  const signOut = page.getByRole("button", { name: "Sign out" }).first();
-  await expect(signOut).toBeAttached();
+  const signOutButton = page.getByRole("button", { name: "Sign out" }).first();
+  await expect(signOutButton).toBeAttached();
    
   const response = await loggedIn;
   expect(response.ok()).toBe(true);
@@ -76,7 +76,7 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
     await page.goto("/account");
     await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
-  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
   const refresh = await page.request.post("/api/members/token/refresh", { headers: H });
   expect(refresh.status()).toBe(401);
