@@ -81,8 +81,9 @@ test("비회원 문의 접수 → 새 번호로 재조회", async ({ page }) => 
   const { inquiryNo } = await saved.json() as { inquiryNo: string };
   await expect(page.getByRole("heading", { name: "We've received your question", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Check your inquiry", exact: true }).click();
-  await page.getByLabel("Inquiry number (required)").fill(inquiryNo);
-  await page.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
+  // 쪽을 옮겨도 앞 화면(접수)이 숨은 채 남아 같은 이름의 칸이 있다. 보이는 칸만 고른다
+  await page.getByRole("textbox", { name: "Inquiry number (required)", exact: true }).fill(inquiryNo);
+  await page.getByRole("textbox", { name: "Mobile number (required)", exact: true }).fill(mobile);
    
   if (!Number.isFinite(firstCode.resendInSec) || firstCode.resendInSec < 0 || firstCode.resendInSec > 120) throw new Error("환경: 재발송 간격이 시험 예산 밖");
   await page.waitForTimeout(Math.max(0, firstCode.resendInSec * 1000 + 1000 - (Date.now() - firstAt)));
@@ -91,7 +92,7 @@ test("비회원 문의 접수 → 새 번호로 재조회", async ({ page }) => 
   const second = await reopened;
   expect(second.status()).toBe(202);
   const secondCode = await second.json() as { codeId: string };
-  await page.getByLabel("6-digit code", { exact: true }).fill(otp(secondCode.codeId, "VIEW"));
+  await page.getByRole("textbox", { name: "6-digit code", exact: true }).fill(otp(secondCode.codeId, "VIEW"));
   await page.getByRole("button", { name: "Show my inquiry", exact: true }).click();
   await expect(page.getByRole("list", { name: "Messages" })).toContainText(body);
   const current = await page.request.get("/api/inquiries/guest/current", { headers: H });
