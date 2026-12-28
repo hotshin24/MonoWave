@@ -118,6 +118,22 @@ class RevenueWaivedRefundTest {
     }
 
     @Test
+    @DisplayName("결제 금액과 적립금의 몫을 따로 버린 부분 결품: 합쳐 나눈 값보다 1원 적게 환불해도 원장에는 뺀 3,000원 그대로 되돌리고, 끝나면 나머지까지 맞음")
+    void partlyShortWithPoints() {
+        RevenueReturnsTest t = afterChange(3);
+        var other = t.items.get(1);
+        other.unitPriceAmt = 10000;
+        other.discountAmt = 999;
+        other.pointAmt = 500;   // 결제 28,501원 ÷ 3 = 9,500.33, 적립금 500원 ÷ 3 = 166.67. 따로 버리면 9,666원, 합쳐 나누면 9,667원
+        t.shortage(200, other, 1, 9500 + 166 + 3000, DAY.plusDays(2));
+        t.run();
+        assertThat(t.rows(3)).containsExactly("FEE_REFUND:102:200 0 -3000");
+        t.shortage(201, other, 2, 29001 - 9666, DAY.plusDays(3));
+        assertThat(t.run()).isZero();
+        assertThat(t.net()).isEqualTo(351820);
+    }
+
+    @Test
     @DisplayName("변심보다 앞선 결품 환불이 아니라 뺀 뒤의 환불에 적는다")
     void laterRefundGetsTheFee() {
         RevenueReturnsTest t = afterChange(1);
