@@ -68,7 +68,8 @@ export async function prepareAcceptFixtures() {
     } finally { await verifier.close(); }
     process.env.E2E_F007_LIMITED_SKUS = JSON.stringify(limited);
     process.env.E2E_SESSION_COVERAGE_DEMOS = JSON.stringify({
-      "admin-chromium": { first: accounts[0], second: accounts[1], orderNo,
+      // e2e.yml은 기계마다 브라우저가 하나라 그 브라우저의 이름으로 준다. accept.yml은 Chromium뿐
+      [`admin-${process.env.BROWSER || "chromium"}`]: { first: accounts[0], second: accounts[1], orderNo,
         covered: { from: "2000-01-01", to: "2000-01-01" },
         missing: { from: "2000-01-01", to: "2000-01-02" } },
     });

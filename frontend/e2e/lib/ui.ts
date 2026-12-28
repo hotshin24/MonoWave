@@ -36,12 +36,23 @@ export async function openMenuIfMobile(page: Page) {
   if (await menu.isVisible()) await menu.click();
 }
 
-/** 내 계정 왼쪽 메뉴 (1024px 미만은 "Your Account" 단추 안) */
+/** 내 계정 왼쪽 메뉴 (1024px 미만은 "Your Account" 단추 안). 로그인을 확인한 뒤에야 그려지므로 단추나 메뉴가 뜰 때까지 기다린다 */
 export async function accountMenu(page: Page) {
   const side = page.getByRole("complementary");
   const toggle = side.getByRole("button", { name: "Your Account" });
-  if (await toggle.isVisible()) await toggle.click();
+  const last = side.getByRole("button", { name: "Sign out" });
+  await expect(toggle.or(last).first()).toBeVisible();
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  await expect(last).toBeVisible();
   return side;
+}
+
+/** 내 계정 메뉴에서 로그아웃. 앱이 사이트를 새로 열며 메인으로 가므로 그 이동이 끝난 뒤에 돌려준다. 먼저 다른 쪽을 열면 두 이동이 겹친다 */
+export async function signOut(page: Page) {
+  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL((u) => u.pathname === "/");
+  await ready(page);
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 }
 
 /**

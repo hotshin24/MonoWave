@@ -1,7 +1,7 @@
 import { test, expect } from "../../lib/fixtures";
 import { Admin } from "../../lib/admin";
 import { H, buyableSku, newMember, placeOrder } from "../../lib/member";
-import { accountMenu, ready, submitLogin } from "../../lib/ui";
+import { accountMenu, ready, signOut, submitLogin } from "../../lib/ui";
 
 // 고객 내 계정 · 11 수신 동의 (: 쪽과 처리 모두)
 
@@ -25,7 +25,7 @@ test("내 정보: 회원 정보 · 닉네임 저장 · 비밀번호 바꾸기", 
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Nickname" })).toHaveValue(nick);
   await page.goto("/account");
-  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.goto("/login");
   await ready(page);
   await submitLogin(page, m.email, m.password);

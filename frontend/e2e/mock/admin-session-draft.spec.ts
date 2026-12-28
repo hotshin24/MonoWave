@@ -107,7 +107,11 @@ test("로그아웃하면 로그인 쪽에 조회 사유가 남지 않는다",asy
     localStorage.setItem("adminAccessReasonOwner","1");
     sessionStorage.setItem("adminAccessReason",JSON.stringify({code:"OTHER",desc:"현재 계정 사유",adminUserId:1}));
   });
-  await page.route("**/api/admin/auth/logout",r=>r.fulfill({status:204}));
+  // 서버처럼 로그아웃 뒤에는 /me가 401. 계속 로그인된 것으로 답하면 로그인 쪽이 곧바로 홈으로 돌려보낸다
+  await page.route("**/api/admin/auth/logout",async r=>{
+    await page.route("**/api/admin/me",m=>json(m,{code:"UNAUTHORIZED"},401));
+    await r.fulfill({status:204});
+  });
   await page.goto(ADMIN);
   await expect(page.getByRole("button",{name:"로그아웃"})).toBeVisible();
   expect(await page.evaluate(()=>sessionStorage.getItem("adminAccessReason")),"지우기 전에는 있다").toContain("현재 계정 사유");
