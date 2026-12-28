@@ -13,6 +13,19 @@ test("창고 담당 범위: 이천의 기한 지난 출고 하나가 이천과 �
   test.setTimeout(150_000);
   const ich = await Admin.as("wh.ich"), bsn = await Admin.as("wh.bsn");
   const list = (a: Admin, q: string) => a.call<List>("GET", `/api/admin/shipments?${q}&size=100`, undefined, a.reason);
+  /** 끝 쪽까지 넘겨 모은 기한 지난 출고. 쪽마다 겹치거나 빠지지 않아야 목록의 수와 같다 */
+  const overdueAll = async (a: Admin) => {
+    const ids = new Set<number>();
+    let total = 0;
+    for (let page = 1; ; page++) {
+      const r = await list(a, `overdue=true&page=${page}`);
+      total = r.totalCnt;
+      for (const x of r.items) ids.add(x.SHIPMENT_REQUEST_ID);
+      if (!r.items.length || page * 100 >= total) break;
+    }
+    expect(ids.size, "쪽을 끝까지 넘긴 출고의 수").toBe(total);
+    return ids;
+  };
   const overdue = async (a: Admin) => (await a.call<{ sections: { todo: { OVERDUE: number } } }>("GET", "/api/admin/dashboards/inventory")).sections.todo.OVERDUE;
   try {
     for (const [a, id] of [[ich, 1], [bsn, 2]] as const) {
@@ -28,11 +41,11 @@ test("창고 담당 범위: 이천의 기한 지난 출고 하나가 이천과 �
       const sees = name !== "부산";
       let count = -1;
       await expect(async () => {   // 함께 도는 시험이 출고를 내보내는 사이면 다시 읽는다
-        const before = await list(a, "overdue=true");
-        expect(await overdue(a), `${name}: 대시보드와 목록`).toBe(before.totalCnt);
-        expect((await list(a, "overdue=true")).totalCnt).toBe(before.totalCnt);
-        expect(before.items.some((r) => r.SHIPMENT_REQUEST_ID === target.SHIPMENT_REQUEST_ID), `${name}: 그 출고`).toBe(sees);
-        count = before.totalCnt;
+        const before = await overdueAll(a);
+        expect(await overdue(a), `${name}: 대시보드와 목록`).toBe(before.size);
+        expect((await overdueAll(a)).size).toBe(before.size);
+        expect(before.has(target.SHIPMENT_REQUEST_ID), `${name}: 그 출고`).toBe(sees);
+        count = before.size;
       }).toPass({ timeout: 20_000 });
       if (sees) expect(count, name).toBeGreaterThan(0); else expect(count, name).toBe(0);
       const byNo = await list(a, `orderNo=${target.ORDER_NO}`);
