@@ -66,9 +66,10 @@ export const ADDRESS = {
 };
 
 /** 주문 만들기(결제 전). pay면 데모 PG로 카드 결제 승인까지 */
-export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number | number[], pay = true, qty = 1): Promise<string> {
+export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number | number[], pay = true, qty = 1, maxTotalAmt = Infinity): Promise<string> {
   const items = [skuId].flat().map((id) => ({ skuId: id, qty }));
   const q = await ok(await rq.post("/api/members/orders/quote", { headers: auth(m), data: { orderEntryPath: "CART", items } }), "미리 보기");
+  if (q.productTotalAmt > maxTotalAmt) throw new Error(`상품 값이 ${q.productTotalAmt}원이라 고르지 않음 (${maxTotalAmt}원까지)`);
   const o = await ok(await rq.post("/api/members/orders", {
     headers: { ...auth(m), "Idempotency-Key": randomUUID() },
     // 상세 주소를 주문마다 다르게: 같은 배송지 7일 합계로 재판매 의심 자동 보류가 걸리지 않게
