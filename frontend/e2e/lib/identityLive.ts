@@ -1,7 +1,7 @@
 import { open, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { liveOrigin } from "./liveGuard.mjs";
+import { liveOrigin } from "./liveGuard.cjs";
 export function required(name: string): string {
   const value = process.env[name]; if (!value) throw Error(`환경: ${name} 필요`); return value;
 }

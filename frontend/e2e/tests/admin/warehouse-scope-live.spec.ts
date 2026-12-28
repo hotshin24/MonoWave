@@ -71,7 +71,7 @@ test("창고 담당 범위: 이천의 기한 지난 출고 하나가 이천과 �
         await page.goto(`/shipments/${target.SHIPMENT_REQUEST_ID}`);
         if (sees) await expect(page.locator("main")).toContainText(target.ORDER_NO);
         else {
-          await expect(page.getByText(/담당 (창고|범위)/).first()).toBeVisible();
+          await expect(page.getByRole("alert").filter({ hasText: "이 작업을 할 권한이 없습니다" })).toBeVisible();   // 이 화면은 담당 창고가 아닌 것도 같은 글로 알린다
           await expect(page.locator("body")).not.toContainText(target.ORDER_NO);
         }
       } finally { await context.close(); }

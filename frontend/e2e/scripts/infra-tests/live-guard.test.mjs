@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { liveOrigin } from '../../lib/liveGuard.mjs';
+import { liveOrigin } from '../../lib/liveGuard.cjs';
 import { request } from '../live-data/transport.mjs';
 import { adminQuery } from '../../lib/identityLive.ts';
 

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { liveOrigin } from "./liveGuard.mjs";
+import { liveOrigin } from "./liveGuard.cjs";
 import { prepTransport, need, required } from "./identityLive";
 export type Role = "admin" | "wh.bsn";
 type Reply = { status: number; body: unknown };

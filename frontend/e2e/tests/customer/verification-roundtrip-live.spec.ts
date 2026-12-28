@@ -65,7 +65,7 @@ test("비회원 문의 접수 → 새 번호로 재조회", async ({ page }) => 
   await page.getByLabel("Title (required)").fill("비회원 문의 저장 확인");
   await page.getByLabel("Your question (required)").fill(body);
   await page.getByLabel("Your name (required)").fill("시험 사용자");
-  await page.getByLabel("Mobile number (required)").fill(mobile);
+  await page.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
   await page.getByRole("checkbox", { name: /I agree to the collection/ }).check();
   const issued = page.waitForResponse(r => new URL(r.url()).pathname === "/api/inquiries/guest/codes" && r.request().method() === "POST");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -82,7 +82,7 @@ test("비회원 문의 접수 → 새 번호로 재조회", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "We've received your question", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Check your inquiry", exact: true }).click();
   await page.getByLabel("Inquiry number (required)").fill(inquiryNo);
-  await page.getByLabel("Mobile number (required)").fill(mobile);
+  await page.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
    
   if (!Number.isFinite(firstCode.resendInSec) || firstCode.resendInSec < 0 || firstCode.resendInSec > 120) throw new Error("환경: 재발송 간격이 시험 예산 밖");
   await page.waitForTimeout(Math.max(0, firstCode.resendInSec * 1000 + 1000 - (Date.now() - firstAt)));

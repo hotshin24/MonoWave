@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { ADMIN_STATE, BACKEND } from "./env";
 import { Admin, type StockRow } from "./admin";
 import { H } from "./member";
-import { liveOrigin } from "./liveGuard.mjs";
+import { liveOrigin } from "./liveGuard.cjs";
 
 /**
  * 화면 시험이 쓸 인증 설정과 데모 자료. 관리자 화면이 쓰는 API로만 만들고 DB에 바로 쓰지 않는다.
