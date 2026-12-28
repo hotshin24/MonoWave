@@ -36,6 +36,7 @@ async function open(page: Page) {
 
 /** 칸에 쓰는 중에, 막대가 되올라오면 덮일 자리(화면 맨 아래)로 누를 것을 옮기고 그 가운데를 돌려준다 */
 async function whileTyping(page: Page, typeIn: Locator, target: Locator) {
+  const H = page.viewportSize()!.height;
   await typeIn.focus();
   await expect(bar(page)).toHaveCSS("position", "static");
   await target.evaluate((el, h) => scrollBy({ top: el.getBoundingClientRect().bottom - (h - 25), behavior: "instant" }), H);
@@ -48,6 +49,7 @@ const press = { mouse: (page: Page, at: { x: number; y: number }) => page.mouse.
 
 /** 막대가 화면 아래로 돌아와 있고 결제 단추와 대화 단추가 서로 가리지 않는다 */
 async function back(page: Page) {
+  const H = page.viewportSize()!.height;
   await expect(bar(page)).toHaveCSS("position", "fixed");
   await expect(bar(page)).not.toHaveAttribute("data-held", /.*/);
   await expect.poll(async () => {
@@ -67,12 +69,15 @@ for (const [how, act] of Object.entries(press)) {
     await back(page);
   });
   test(`${how}: 전화번호를 적고 Find address를 한 번 누르면 창이 열린다`, async ({ page }) => {
+    await page.setViewportSize({ width: W, height: 640 });   // 쪽의 위쪽에 있어 낮은 화면에서만 막대 자리까지 온다
     await page.route(/kakaocdn|daumcdn/, (r) => r.abort());
     await open(page);
     await act(page, await whileTyping(page, field(page, "Phone number*"), page.getByRole("button", { name: "Find address", exact: true })));
     await expect(page.locator("dialog[open]")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await field(page, "Phone number*").blur();
+    await back(page);
   });
   test(`${how}: 배송 요청을 적고 동의를 한 번 누르면 골라진다`, async ({ page }) => {
     await open(page);
