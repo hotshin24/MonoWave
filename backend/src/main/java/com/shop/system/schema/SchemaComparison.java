@@ -19,6 +19,8 @@ public record SchemaComparison(int examined, int matched, List<Finding> findings
         List<Finding> out = new ArrayList<>();
         // 기준보다 새 마이그레이션이 들어간 DB면, 다른 것이 결함인지 새 변경인지 이 기준으로는 알 수 없다
         List<String> newer = actual.keySet().stream().filter(k -> k.startsWith(SchemaStructure.FLYWAY) && !expected.containsKey(k)).toList();
+        // 다른 줄마다 붙으므로 이름을 모두 적지 않는다: 기준이 오래되면 줄마다 수백 개가 되어 답이 31MB까지 커졌다
+        String newerNote = "기준보다 새 마이그레이션이 들어간 DB라 견줄 수 없음: " + (newer.size() <= 3 ? String.join(", ", newer) : String.join(", ", newer.subList(0, 3)) + " 밖에 " + (newer.size() - 3) + "개");
         Map<String, Integer> seen = new TreeMap<>();
         actual.keySet().forEach(k -> seen.merge(kind(k), 1, Integer::sum));
         int matched = 0;
@@ -29,7 +31,7 @@ public record SchemaComparison(int examined, int matched, List<Finding> findings
             if (e != null && e.equals(a)) { matched++; continue; }
             String name = k.substring(k.indexOf(' ') + 1), table = kind(k).equals("FLYWAY") || MAY_BE_HIDDEN.contains(kind(k)) ? "" : name.split("\\.")[0], column = name.contains(".") ? name.substring(name.indexOf('.') + 1) : table.isEmpty() ? name : "";
             boolean hidden = a != null && a.contains(SchemaStructure.HIDDEN) || a == null && MAY_BE_HIDDEN.contains(kind(k)) && !seen.containsKey(kind(k));
-            String note = hidden ? "이 DB 계정으로는 보이지 않아 견주지 못함" : !newer.isEmpty() ? "기준보다 새 마이그레이션이 들어간 DB라 견줄 수 없음: " + String.join(", ", newer) : e == null ? "실제 DB에만 있음" : a == null ? "실제 DB에 없음" : "내용이 다름";
+            String note = hidden ? "이 DB 계정으로는 보이지 않아 견주지 못함" : !newer.isEmpty() ? newerNote : e == null ? "실제 DB에만 있음" : a == null ? "실제 DB에 없음" : "내용이 다름";
             out.add(new Finding(hidden || !newer.isEmpty() ? "NOT_CHECKED" : "MISMATCH", kind(k), table, column, e, a, note));
         }
         return new SchemaComparison(keys.size(), matched, List.copyOf(out));
