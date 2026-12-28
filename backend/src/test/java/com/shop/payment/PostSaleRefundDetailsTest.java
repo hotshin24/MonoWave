@@ -2,7 +2,6 @@ package com.shop.payment;
 
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
-import com.shop.order.service.ReturnRefundBreakdown;
 import com.shop.payment.domain.RefundRequestRow;
 import com.shop.payment.mapper.PostSaleRefundDetailMapper;
 import com.shop.payment.service.PostSaleRefundDetails;
@@ -14,7 +13,6 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -22,8 +20,7 @@ import static org.mockito.Mockito.*;
 
 class PostSaleRefundDetailsTest {
     private final PostSaleRefundDetailMapper mapper = mock(PostSaleRefundDetailMapper.class);
-    private final ReturnRefundBreakdown breakdown = mock(ReturnRefundBreakdown.class);
-    private final PostSaleRefundDetails service = new PostSaleRefundDetails(mapper, breakdown);
+    private final PostSaleRefundDetails service = new PostSaleRefundDetails(mapper);
     private final LocalDateTime now = LocalDateTime.of(2026, 12, 26, 21, 0);
 
     private static RefundRequestRow refund(WithdrawalQuote q) {
@@ -37,7 +34,6 @@ class PostSaleRefundDetailsTest {
         when(mapper.findBasis(2)).thenReturn(b);
         ClaimBasis c = new ClaimBasis(); c.reasonCd = "SIMPLE_CHANGE_OF_MIND"; c.adminId = 21L;
         when(mapper.findClaim(3, 2)).thenReturn(c);
-        when(breakdown.ofOrder(1)).thenReturn(List.of());
         return b;
     }
 
@@ -94,5 +90,21 @@ class PostSaleRefundDetailsTest {
             return null;
         });
         verify(mapper, never()).insert(any());
+    }
+
+    @Test
+    void waivedFeeReturnedByDefectIsWritten() {   // : 앞 변심에서 뺀 3,000원을 불량 반품이 돌려줌. 같은 처리를 다시 해도 한 줄
+        Basis b = basis(); b.endedQty = 2;
+        WithdrawalQuote q = new WithdrawalQuote(10000, 0, 3000, 13000, 30000, 7000, 0, PointShare.NONE, 0, 1);
+        ActorContext.callAs(Actor.admin(21), () -> {
+            service.arrival(2, 2, 3, q, refund(q), now.toLocalDate(), now);
+            when(mapper.exists("WITHDRAW:2:2")).thenReturn(true);
+            service.arrival(2, 2, 3, q, refund(q), now.toLocalDate(), now);
+            return null;
+        });
+        ArgumentCaptor<Detail> row = ArgumentCaptor.forClass(Detail.class); verify(mapper).insert(row.capture());
+        assertThat(row.getValue().originalFee).isEqualTo(3000);
+        assertThat(row.getValue().waived).isZero();
+        assertThat(row.getValue().payment).isEqualTo(13000);
     }
 }

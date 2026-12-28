@@ -350,10 +350,12 @@ public class RevenueService {
         fee(b, key, "DELIVERY_FEE", "WAIVED_REBILL", amt, e, null, e.detail);
     }
 
-    /** 돌려준 처음 배송비. 되돌릴 배송비 줄에서 기본, 도서산간 순으로 뺀다 */
-    private void refundFee(Book b, Event e, long amt) {
+    /** 돌려준 배송비. 뺐다가 돌려준 무료배송비의 줄을 먼저, 그다음 처음 낸 기본, 도서산간 줄에서 뺀다  */
+    private void refundFee(Book b, Event e, long amt) { refundFee(b, e, amt, b.refundableFees()); }
+
+    private void refundFee(Book b, Event e, long amt, List<Line> fees) {
         long left = amt;
-        for (Line f : b.refundableFees()) {
+        for (Line f : fees) {
             long take = Math.min(left, b.feeLeft(f));
             if (take > 0) fee(b, "FEE_REFUND:" + f.revenueLedgerId + ":" + e.detail.refundRequestId, "DELIVERY_FEE", f.feeTypeCd, -take, e, f, e.detail);
             left -= Math.max(take, 0);
@@ -364,35 +366,77 @@ public class RevenueService {
     }
 
     /**
-     * 결품이나 구매 확정 전 미수령으로 주문이 끝나며 돌려준 처음 배송비. 그 환불은 판매 후 환불 상세에 적지 않으므로 환불 요청에서 찾는다.
-     * 상품이 모두 끝나면 상품 값의 환불 합계는 끝수까지 낸 상품 값과 같다. 그보다 많은 만큼이 배송비이고, 마지막 환불에만 더해진다.
+     * 결품이나 구매 확정 전 미수령의 환불에 더해 돌려준 배송비. 그 환불은 판매 후 환불 상세에 적지 않으므로 환불 요청에서 찾는다.
+     * <ul>
+     *   <li>처음 낸 배송비 : 상품이 모두 끝나면 상품 값의 환불 합계는 끝수까지 낸 상품 값과 같다. 그보다 많은 만큼이 배송비이고, 마지막 환불에만 더해진다.</li>
+     *   <li>변심 반품에서 뺐다가 돌려준 무료배송비 : 뺀 뒤 처음 확정된 판매자 귀책 환불에 더해진다. 상품이 아직 남아도 그때 나갔으므로 끝난 수량의 상품 값과 견준다.</li>
+     * </ul>
+     * 뺀 금액이나 낸 배송비로 설명되지 않으면 짐작하지 않고 멈춘다.
      */
     private void shortageFees(Book b, LocalDateTime start) {
-        if (b.refundableFees().stream().allMatch(f -> b.feeLeft(f) <= 0)) return;   // 넣은 배송비가 없거나 이미 다 되돌렸다
+        List<Line> fees = b.refundableFees();
+        Line rebill = b.waivedRebill();
+        ReturnDetail cut = b.waivedCut();
+        if (rebill == null && cut != null) {   // 뺀 배송비가 아직 매출에 들어가지 않았으면(환불 전) 들어간 뒤에 센다. 장부를 열기 전에 뺐으면 되돌릴 줄이 없다
+            if (b.closedBefore.contains(cut.processKeyVal) && mapper.findShortageRefunds(b.order.orderId).stream().anyMatch(r -> after(r, cut)))
+                b.notice.accept("장부를 열기 전에 뺀 배송비를 돌려줬을 수 있음, 넣지 않음: 주문 " + b.order.orderNo);
+            return;
+        }
+        if (rebill == null && fees.stream().allMatch(f -> b.feeLeft(f) <= 0)) return;   // 넣은 배송비가 없거나 이미 다 되돌렸다
+        long waived = rebill == null ? 0 : b.rebilled(rebill);
+        boolean inDetail = waived > 0 && b.chains.values().stream().anyMatch(c -> c.getLast().deliveryFeeRefundAmt > 0);   // 상세가 있는 환불에서 돌려줬다
+        List<Line> original = fees.stream().filter(f -> f != rebill).toList();
         Map<Long, List<ShortageRefund>> byItem = mapper.findShortageRefunds(b.order.orderId).stream().collect(Collectors.groupingBy(r -> r.orderItemId));
         for (Item it : b.items.values()) {
             List<ShortageRefund> refunds = byItem.getOrDefault(it.orderItemId, List.of());
-            if (refunds.isEmpty() || it.canceledQty + it.returnedQty != it.orderQty) continue;
+            boolean ended = it.canceledQty + it.returnedQty == it.orderQty;
+            if (refunds.isEmpty() || !ended && waived == 0) continue;
             ShortageRefund last = refunds.getLast();
-            LocalDateTime at = rules.returnOnRefund() ? last.completedAt : last.requestedAt;
-            if (at == null || last.requestedAt.isBefore(start)) continue;
+            if (last.requestedAt.isBefore(start)) continue;
             if (b.oldClaimReturned.getOrDefault(it.orderItemId, 0) > 0) {   // 상세가 없는 옛 반품의 금액은 여기서 알 수 없다
                 b.notice.accept("장부를 열기 전 반품이 섞여 돌려준 배송비를 셀 수 없음, 넣지 않음: 주문 " + b.order.orderNo + " 환불 요청 " + last.refundRequestId);
                 continue;
             }
-            long product = it.unitPriceAmt * it.orderQty - it.discountAmt;
-            long returned = b.chains.values().stream().map(List::getFirst).filter(d -> d.orderItemId == it.orderItemId).mapToLong(d -> d.grossSalesAmt - d.discountAmt).sum();
-            long amt = refunds.stream().mapToLong(r -> r.refundAmt).sum() + returned - product;
+            long product = it.unitPriceAmt * it.orderQty - it.discountAmt, refunded = refunds.stream().mapToLong(r -> r.refundAmt).sum(), amt;
+            List<ReturnDetail> details = b.chains.values().stream().map(List::getFirst).filter(d -> d.orderItemId == it.orderItemId).toList();
+            if (ended) amt = refunded + details.stream().mapToLong(d -> d.grossSalesAmt - d.discountAmt).sum() - product;
+            else {
+                // 구매 확정 뒤 미수령은 취소 수량에 들어 있지만 상세에 따로 있다
+                int qty = it.canceledQty - details.stream().filter(d -> d.claimItemId == null).mapToInt(d -> d.qty).sum();
+                amt = refunded - Math.floorDiv(product * qty, (long) it.orderQty);
+                long rounding = 2L * refunds.size() + 2;   // 환불마다 결제 금액과 적립금의 몫을 한 번씩 버린다
+                if (Math.abs(amt) <= rounding) continue;
+                if (waived > 2 * rounding && Math.abs(amt - waived) <= rounding) amt = waived;
+                else throw new UnclearException("상품 값과 뺀 배송비로 설명되지 않는 환불: 주문 상품 " + it.orderItemId + " " + amt + "/" + waived);
+            }
             if (amt == 0) continue;
+            // 뺀 배송비가 있으면 그것부터 돌려준 것이다. 단순 변심이 섞인 주문은 처음 낸 배송비를 돌려주지 않는다
+            long back = waived > 0 && !inDetail && amt >= waived ? waived : 0, rest = amt - back;
             long paid = b.order.baseDeliveryFeeAmt + b.order.remoteAreaDeliveryFeeAmt - b.order.deliveryFeeDiscountAmt;
-            if (amt < 0 || amt > paid) throw new UnclearException("상품 값과 낸 배송비로 설명되지 않는 환불: 주문 상품 " + it.orderItemId + " " + amt + "/" + paid);
-            ReturnDetail d = new ReturnDetail();
-            d.refundRequestId = last.refundRequestId;
-            Event e = new Event();
-            e.occurredAt = at;
-            e.detail = d;
-            refundFee(b, e, amt);
+            if (rest < 0 || rest > paid || rest > 0 && waived > 0 && rest != paid) throw new UnclearException("상품 값과 낸 배송비로 설명되지 않는 환불: 주문 상품 " + it.orderItemId + " " + amt + "/" + (paid + waived));
+            if (back > 0) {
+                ShortageRefund first = refunds.stream().filter(r -> after(r, cut)).findFirst()
+                        .orElseThrow(() -> new UnclearException("배송비를 뺀 뒤의 환불이 없는데 돌려준 것으로 나옴: 주문 상품 " + it.orderItemId));
+                shortageFee(b, first, back, List.of(rebill));
+            }
+            if (rest > 0) shortageFee(b, last, rest, original);
         }
+    }
+
+    /** 배송비를 뺀 반품보다 뒤에 만든 환불. 둘 다 주문을 잠그고 만들어 번호가 처리한 차례와 같다. 뺀 반품의 환불이 0원이라 요청이 없으면 때로 본다 */
+    private static boolean after(ShortageRefund r, ReturnDetail cut) {
+        return cut.refundRequestId != null ? r.refundRequestId > cut.refundRequestId : !r.requestedAt.isBefore(cut.recordedAt);
+    }
+
+    private void shortageFee(Book b, ShortageRefund r, long amt, List<Line> fees) {
+        LocalDateTime at = rules.returnOnRefund() ? r.completedAt : r.requestedAt;
+        if (at == null || fees.stream().anyMatch(f -> b.has("FEE_REFUND:" + f.revenueLedgerId + ":" + r.refundRequestId))) return;   // 환불 전이거나 이미 넣었다
+        ReturnDetail d = new ReturnDetail();
+        d.refundRequestId = r.refundRequestId;
+        Event e = new Event();
+        e.occurredAt = at;
+        e.detail = d;
+        refundFee(b, e, amt, fees);
     }
 
     /** 상세의 금액을 뺀다. 부가세는 고객에게 남은 매출의 부가세가 줄어든 만큼이라 다 반품하면 합이 0이다 @param left 남은 매출. 장부를 열기 전 판매면 null */
@@ -529,8 +573,18 @@ public class RevenueService {
         /** 환불은 무료배송 조건이 깨져 다시 받은 배송비도 원래 행을 가리켜 되돌린다. */
         List<Line> refundableFees() {
             return lines.stream().filter(l -> "DELIVERY_FEE".equals(l.revenueEventCd) && l.originalRevenueLedgerId == null)
-                    .filter(l -> lines.stream().noneMatch(r -> r.ledgerKeyVal.startsWith("REVERSE_FEE:" + l.revenueLedgerId + ":"))).toList();
+                    .filter(l -> lines.stream().noneMatch(r -> r.ledgerKeyVal.startsWith("REVERSE_FEE:" + l.revenueLedgerId + ":")))
+                    .sorted(Comparator.comparing(l -> !"WAIVED_REBILL".equals(l.feeTypeCd))).toList();
         }
+
+        /** 변심 반품에서 뺀 무료배송비의 매출 줄. 주문에 하나다 */
+        Line waivedRebill() { return refundableFees().stream().filter(l -> "WAIVED_REBILL".equals(l.feeTypeCd)).findFirst().orElse(null); }
+
+        /** 그 줄에 정정까지 더한 금액. 돌려준 것은 빼지 않는다 */
+        long rebilled(Line w) { return w.netRevenueAmt + lines.stream().filter(l -> "CORRECTION".equals(l.revenueEventCd) && w.revenueLedgerId.equals(l.originalRevenueLedgerId)).mapToLong(l -> l.netRevenueAmt).sum(); }
+
+        /** 무료배송비를 뺀 반품의 처음 상세 */
+        ReturnDetail waivedCut() { return chains.values().stream().filter(c -> c.getLast().waivedDeliveryFeeAmt > 0).map(List::getFirst).findFirst().orElse(null); }
 
         boolean feeLive() { return !liveFees().isEmpty(); }
 
