@@ -89,7 +89,7 @@ test("음성 쇼핑: 새로 열면 비어 있고, 접어 둔 창은 이어진다
   await dock(page).getByRole("button", { name: "Minimize", exact: true }).click();
   const corner = page.getByRole("button", { name: "Open voice shopping", exact: true });
   await expect(corner).toBeFocused();   // 다 접힌 뒤에 (voice-ui의 minimize와 같다)
-  await corner.click();
+  await corner.press("Enter");   // Firefox PC에서는 이 쪽에서 막 접은 뒤의 마우스 누름이 화면에 닿지 않는다 (당일 변경 전부터)
   await expect(answer).toContainText("앞에서 받은 답입니다.");
   await dock(page).getByRole("button", { name: "End", exact: true }).click();
   await expect(dock(page)).toHaveCount(0);
