@@ -51,6 +51,12 @@ test("주소록: 추가(첫 주소는 기본) → 기본 바꾸기 → 수정 �
   await page.goto("/checkout");
   const saved = page.getByRole("combobox", { name: "Saved addresses" });
   await expect(saved).toContainText("Home (Default)");
+  // 저장된 주소는 요약으로 보이고(12-26 주문서), Edit를 눌러야 입력 칸이 나온다. 요약과 칸이 모두 그 주소여야 한다
+  const delivery = page.getByRole("region", { name: "Delivery address" });
+  await expect(delivery).toContainText("01012345678");
+  await expect(delivery).toContainText("801호");
+  await expect(delivery).not.toContainText("12층");
+  await delivery.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Apt, suite or floor*")).toHaveValue("801호");
   await saved.click();
   await expect(page.getByRole("option", { name: /^Office/ })).toHaveCount(0);

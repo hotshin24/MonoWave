@@ -19,9 +19,12 @@ test("광고 수신: 켜기 → 재조회 → 철회 → 재조회해 개인 선
 test("취향: 관심 색 저장·재조회, 개인화 동의와 철회 또는 꺼짐 확인", async ({ page }) => {
   const member = await newMember(page.request);
   const headers = { ...H, Authorization: `Bearer ${member.token}` };
-  const r = await page.goto("/account/taste");
+  await page.goto("/account/taste");
   if (process.env.NEXT_PUBLIC_TASTE !== "on") {
-    expect(r?.status()).toBe(404);
+    // 꺼진 화면은 "없음" 쪽이다. 내 계정 틀을 먼저 보내므로 응답 코드는 200이라 화면으로 본다
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Black", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "My Style", exact: true })).toHaveCount(0);
     await expect(page.getByRole("switch", { name: "Personalize my shopping" })).toHaveCount(0);
     return;
   }
