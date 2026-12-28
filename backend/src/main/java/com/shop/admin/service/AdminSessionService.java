@@ -17,7 +17,7 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * 요청마다 세션 확인 : 종료되지 않았는지, 마지막 활동 + 비활동 한도와 절대 만료가 지나지 않았는지, 계정이 사용·대기인지.
- * 만료를 발견하면 그때 종료 사유를 채운다. 마지막 활동은 1분에 한 번만 고친다.
+ * 만료를 발견하면 그때 종료 사유를 채운다. 마지막 활동은 1분에 한 번만 고치고, 화면이 스스로 다시 읽은 요청으로는 고치지 않는다.
  */
 @Service
 public class AdminSessionService {
@@ -32,9 +32,13 @@ public class AdminSessionService {
         this.clock = clock;
     }
 
-    /** 유효한 세션이면 주체, 아니면 null */
+    /**
+     * 유효한 세션이면 주체, 아니면 null.
+     * autoRefresh: 사람이 한 일이 아니라 켜 둔 화면이 스스로 다시 읽은 요청. 만료 판정과 계정·단계 확인은 똑같이 하고 마지막 활동만 고치지 않는다.
+     * 요청이 스스로 밝히는 값이지만 로그인 시간을 줄일 수만 있고 늘릴 수 없다.
+     */
     @Transactional
-    public AdminPrincipal authenticate(String token) {
+    public AdminPrincipal authenticate(String token, boolean autoRefresh) {
         if (token == null || token.isBlank()) return null;
         AdminSessionRow s = mapper.findSessionByHash(Hasher.sha256(token));
         if (s == null || s.endedAt != null) return null;
@@ -50,7 +54,7 @@ public class AdminSessionService {
             mapper.endSession(e);
             return null;
         }
-        if (!s.lastActivityAt.plusMinutes(1).isAfter(now)) {
+        if (!autoRefresh && !s.lastActivityAt.plusMinutes(1).isAfter(now)) {
             try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(s.adminUserId))) {
                 AdminSessionRow t = new AdminSessionRow();
                 t.adminSessionId = s.adminSessionId;

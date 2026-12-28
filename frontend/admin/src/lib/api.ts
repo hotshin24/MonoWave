@@ -3,6 +3,7 @@ import { forgetAccessReasonOwner } from "./accessReason";
 // 세션은 HttpOnly 쿠키 SHOP_ADMIN_SESSION(경로 /api/admin), 쓰기 요청은 쿠키 SHOP_ADMIN_CSRF 값을 머리글 X-CSRF-Token으로 (이중 제출).
 // 오류는 ApiError로 던진다. 세션 만료(401)는 lib/queryClient가 로그인 쪽으로 보낸다.
 
+import { activityHeaders } from "./activity";
 import { once } from "./once";
 
 /** body: 서버 오류 본문 전체 (예: 가격 겹침 409의 overlaps, 관리자) */
@@ -29,6 +30,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     ...init,
     credentials: "same-origin",
     headers: {
+      ...(method === "GET" ? activityHeaders() : {}),   // 화면이 스스로 다시 읽은 것이면 표시: 비활동 만료를 미루지 않게
       ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),   // 파일 올리기(FormData)는 브라우저가 경계를 붙임 (관리자)
       ...(token ? { "X-CSRF-Token": token } : {}),
       ...init.headers,

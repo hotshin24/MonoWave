@@ -788,6 +788,37 @@ class AdminAuthTest {
         assertThat(accessLog(21)).last().isEqualTo("LOGOUT:SUCCESS:-");
     }
 
+    @Test
+    @DisplayName("화면이 스스로 다시 읽은 요청(X-Auto-Refresh)은 비활동 만료를 미루지 않고, 표시 없는 요청이 오면 미룬다. 만료 판정은 표시와 관계없다")
+    void autoRefreshDoesNotExtendSession() throws Exception {
+        Login a = fullLogin("wh.ich", 21);
+        LocalDateTime start = lastActivity(a);
+        for (int i = 0; i < 19; i++) {   // 1분마다 스스로 읽는다: 29분까지는 읽히지만 마지막 활동은 그대로
+            clock.plusSeconds(60);
+            mvc.perform(get("/api/admin/me").cookie(a.session()).header("X-Auto-Refresh", "1")).andExpect(status().isOk());
+        }
+        assertThat(lastActivity(a)).isEqualTo(start);
+        clock.plusSeconds(60);           // 30분
+        mvc.perform(get("/api/admin/me").cookie(a.session()).header("X-Auto-Refresh", "1")).andExpect(status().isUnauthorized());
+        assertThat(endReason(a)).isEqualTo("IDLE_EXPIRED");
+        mvc.perform(get("/api/admin/me").cookie(a.session())).andExpect(status().isUnauthorized());   // 끝난 세션은 표시를 떼어도 살아나지 않는다
+
+        Login b = fullLogin("wh.ich", 21);
+        clock.plusSeconds(10 * 60);
+        mvc.perform(get("/api/admin/me").cookie(b.session()).header("X-Auto-Refresh", "1")).andExpect(status().isOk());
+        mvc.perform(get("/api/admin/me").cookie(b.session())).andExpect(status().isOk());             // 사람이 연 화면: 여기서부터 다시 30분
+        assertThat(lastActivity(b)).isEqualTo(LocalDateTime.now(clock));
+        clock.plusSeconds(19 * 60);
+        mvc.perform(get("/api/admin/me").cookie(b.session()).header("X-Auto-Refresh", "1")).andExpect(status().isOk());
+        clock.plusSeconds(60);
+        mvc.perform(get("/api/admin/me").cookie(b.session())).andExpect(status().isUnauthorized());   // 표시 없는 요청도 이미 지난 만료는 되살리지 않는다
+        assertThat(endReason(b)).isEqualTo("IDLE_EXPIRED");
+    }
+
+    private LocalDateTime lastActivity(Login l) {
+        return jdbc.queryForObject("SELECT LAST_ACTIVITY_AT FROM SYS_ADMIN_SESSION WHERE SESSION_TOKEN_HASH = UNHEX(SHA2(?, 256))", LocalDateTime.class, l.session().getValue());
+    }
+
     private String endReason(Login l) {
         return jdbc.queryForObject("SELECT SESSION_END_REASON_CD FROM SYS_ADMIN_SESSION WHERE SESSION_TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class, l.session().getValue());
     }

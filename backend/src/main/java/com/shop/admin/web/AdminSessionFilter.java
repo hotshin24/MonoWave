@@ -23,6 +23,8 @@ import java.util.List;
 public class AdminSessionFilter extends OncePerRequestFilter {
 
     public static final String COOKIE = "SHOP_ADMIN_SESSION";
+    /** 관리자 앱이 스스로 다시 읽는 조회에 붙이는 머리글 (frontend/admin/src/lib/activity.ts) */
+    public static final String AUTO_REFRESH = "X-Auto-Refresh";
     private final AdminSessionService sessions;
 
     public AdminSessionFilter(AdminSessionService sessions) {
@@ -31,7 +33,7 @@ public class AdminSessionFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
-        AdminPrincipal p = sessions.authenticate(token(req));
+        AdminPrincipal p = sessions.authenticate(token(req), req.getHeader(AUTO_REFRESH) != null);
         if (p == null) {
             chain.doFilter(req, res);
             return;
