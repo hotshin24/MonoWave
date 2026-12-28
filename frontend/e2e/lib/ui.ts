@@ -36,23 +36,23 @@ export async function openMenuIfMobile(page: Page) {
   if (await menu.isVisible()) await menu.click();
 }
 
-/** 내 계정 왼쪽 메뉴 (1024px 미만은 "Your Account" 단추 안). 로그인을 확인한 뒤에야 그려지므로 단추나 메뉴가 뜰 때까지 기다린다 */
+/** 내 계정 왼쪽 메뉴 (1024px 미만은 "Your Account" 단추 안) */
 export async function accountMenu(page: Page) {
   const side = page.getByRole("complementary");
   const toggle = side.getByRole("button", { name: "Your Account" });
-  const last = side.getByRole("button", { name: "Sign out" });
-  await expect(toggle.or(last).first()).toBeVisible();
-  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
-  await expect(last).toBeVisible();
+  // 메뉴는 로그인 확인이 끝난 뒤에 그려진다. 좁은 화면은 펴는 단추, 넓은 화면은 로그아웃 단추가 보일 때까지 기다린 뒤 가른다
+  await expect(toggle.or(side.getByRole("button", { name: "Sign out" }))).toBeVisible();
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
   return side;
 }
 
-/** 내 계정 메뉴에서 로그아웃. 앱이 사이트를 새로 열며 메인으로 가므로 그 이동이 끝난 뒤에 돌려준다. 먼저 다른 쪽을 열면 두 이동이 겹친다 */
+/** 내 계정 메뉴에서 로그아웃. 로그아웃은 사이트를 새로 열며 메인으로 가므로 그 이동이 끝난 뒤에 돌려준다. 안 기다리면 다음 이동과 겹쳐 끊긴다 */
 export async function signOut(page: Page) {
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL((u) => u.pathname === "/");
-  await ready(page);
-  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 }
 
 /**

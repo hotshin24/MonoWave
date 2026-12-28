@@ -1,7 +1,7 @@
 import { test, expect } from "../../lib/fixtures";
 import { Admin } from "../../lib/admin";
 import { H, buyableSku, newMember, placeOrder } from "../../lib/member";
-import { accountMenu, ready, signOut, submitLogin } from "../../lib/ui";
+import { accountMenu, ready, submitLogin, signOut } from "../../lib/ui";
 
 // 고객 내 계정 · 11 수신 동의 (: 쪽과 처리 모두)
 
