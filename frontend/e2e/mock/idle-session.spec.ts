@@ -38,6 +38,11 @@ test("대시보드: 쪽을 연 것과 [새로 고침]은 표시하지 않고, 45
   await page.clock.runFor(46_000);
   await expect.poll(() => reads.length).toBe(6);
   expect(reads.slice(4)).toEqual([false, true]);
+  // 코드가 누른 것은 사람이 한 일이 아니다
+  await page.evaluate(() => { document.body.click(); document.body.dispatchEvent(new InputEvent("input", { bubbles: true })); });
+  await page.clock.runFor(46_000);
+  await expect.poll(() => reads.length).toBeGreaterThan(6);
+  expect(reads.slice(6).every(Boolean)).toBe(true);
 });
 
 for (const [name, path, api, menus] of [
@@ -54,4 +59,25 @@ for (const [name, path, api, menus] of [
   await page.clock.runFor(70_000);
   await expect.poll(() => reads.length).toBeGreaterThan(0);
   expect(reads.every(Boolean)).toBe(true);
+});
+
+test("화면 낭독기나 음성 입력처럼 누름과 자판 없이 글자만 들어와도 사람이 한 일로 센다", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "글자를 바로 넣는 명령(Input.insertText)은 Chromium에만 있다");
+  await page.clock.install();
+  await adminSession(page, ["SYS_NOTIFICATION:READ"], [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }]);
+  await page.route("**/api/admin/dashboards/notifications**", (r) => json(r, board));
+  await page.goto(`${ADMIN}/dashboards/notifications`);
+  await expect(page.getByText("기준 2026-12-28 10:00")).toBeVisible();
+  await page.getByRole("button", { name: "AI 도우미" }).click();
+  await page.getByRole("textbox", { name: "질문" }).focus();
+  const reads = await watch(page, "/api/admin/dashboards/notifications");
+  await page.clock.runFor(46_000);
+  await page.clock.runFor(46_000);
+  await expect.poll(() => reads.length).toBeGreaterThan(1);
+  expect(reads.at(-1)).toBe(true);
+  const n = reads.length;
+  await page.keyboard.insertText("받아쓴 글");
+  await page.clock.runFor(46_000);
+  await expect.poll(() => reads.length).toBeGreaterThan(n);
+  expect(reads[n]).toBe(false);
 });

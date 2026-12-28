@@ -4,7 +4,8 @@
 export const AUTO_REFRESH = "X-Auto-Refresh";
 
 let acted = true;   // 쪽을 연 것도 사람이 한 일
-for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+// click과 input: 화면 낭독기와 음성 입력은 누름이나 자판 없이 이 둘만 올 수 있다. 코드가 부른 click은 isTrusted가 아니라 세지 않는다
+for (const type of ["pointerdown", "keydown", "wheel", "touchstart", "click", "input"]) {
   window.addEventListener(type, (e) => {
     if (e.isTrusted && !(e as KeyboardEvent).repeat) acted = true;   // 눌린 채 놓인 자판의 되풀이는 세지 않는다
   }, { capture: true, passive: true });

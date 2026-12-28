@@ -98,7 +98,7 @@ test("좁은 화면 AI 도우미의 직접 요청 401도 최상위 재로그인�
   await expect(login).toBeVisible();
 });
 
-test("로그아웃을 시작하면 조회 사유를 즉시 지운다",async({page})=>{
+test("로그아웃하면 로그인 쪽에 조회 사유가 남지 않는다",async({page})=>{
   await adminSession(page,[],[]);
   // seedAccessReason은 쪽을 새로 읽을 때마다 사유를 다시 넣어, 로그아웃이 여는 로그인 쪽에서도 사유가 생긴다. 여기서는 처음 한 번만 넣는다
   await page.addInitScript(()=>{
