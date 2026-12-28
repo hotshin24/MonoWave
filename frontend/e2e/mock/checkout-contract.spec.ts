@@ -6,8 +6,11 @@ import { CUSTOMER, json, memberSession } from "./lib";
 async function open(page: Page, pending = false) {
   await memberSession(page);
   let orders = 0;
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
+  // 견적의 답을 붙잡아 두는 문. hold로 닫고 release로 연다
+  let release = () => {};
+  let gate = Promise.resolve();
+  const hold = () => { gate = new Promise<void>((resolve) => { release = resolve; }); };
+  if (pending) hold();
   await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: 1 }])));
   await page.route("**/api/members/me", (r) => json(r, { memberNo: "M1", name: "Test", nickname: "Test" }));
   await page.route("**/api/members/payments/pg-config", (r) => json(r, { pg: "FAKE" }));
@@ -16,13 +19,14 @@ async function open(page: Page, pending = false) {
   await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [addr] }));
   await page.route("**/api/members/me/addresses/1", (r) => json(r, addr));
   await page.route("**/api/members/orders/quote", async (r) => {
-    if (pending) await gate;
-    await json(r, { lines: [{ skuId: 11, qty: 1, unitPriceAmt: 100000, productAmt: 100000 }], productTotalAmt: 100000, gradeDiscountAmt: 0, promotionDiscountAmt: 0, couponDiscountAmt: 0, baseDeliveryFeeAmt: 3000, deliveryFeeDiscountAmt: 0, deliveryFeeAmt: 3000, paymentAmt: 103000, expectedPointAmt: 0, availableCoupons: [], unusedCoupons: {}, appliedTermsVer: "2026-12-01" });
+    const qty: number = r.request().postDataJSON().items[0].qty;
+    await gate;
+    await json(r, { lines: [{ skuId: 11, qty, unitPriceAmt: 100000, productAmt: 100000 * qty }], productTotalAmt: 100000 * qty, gradeDiscountAmt: 0, promotionDiscountAmt: 0, couponDiscountAmt: 0, baseDeliveryFeeAmt: 3000, deliveryFeeDiscountAmt: 0, deliveryFeeAmt: 3000, paymentAmt: 100000 * qty + 3000, expectedPointAmt: 0, availableCoupons: [], unusedCoupons: {}, appliedTermsVer: "2026-12-01" });
   });
   await page.route("**/api/members/orders", (r) => { orders++; return json(r, { code: "NOT_EXPECTED" }, 409); });
   await page.route(/https:\/\/([^/]*\.)?tosspayments\.com\//, (r) => r.abort());
   await page.goto(`${CUSTOMER}/checkout`);
-  return { release, orders: () => orders };
+  return { hold, release: () => release(), orders: () => orders };
 }
 const pay = (page: Page) => page.getByRole("button", { name: /^(Pay now|Updating|Placing)/ });
 for (const width of [1440, 390]) {
@@ -76,7 +80,24 @@ test("견적 응답 전에는 주문하지 않고 응답 후 서버 금액을 �
   try {
     await expect(pay(page)).toBeDisabled();
     expect(state.orders()).toBe(0);
+    state.release();
+    await expect(pay(page)).toContainText("₩103,000");
+    // 배송지 확인 전에는 견적과 상관없이 막히므로, 확인을 끝내 결제할 수 있게 된 뒤 견적만 다시 기다리게 한다
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(pay(page)).toBeEnabled();
+    state.hold();
+    const asked = page.waitForRequest((r) => r.url().endsWith("/orders/quote") && r.postDataJSON().items[0].qty === 2);
+    await page.evaluate(() => {   // 다른 탭에서 수량을 바꾼 것처럼
+      localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 2, addedAt: 1 }]));
+      window.dispatchEvent(new StorageEvent("storage", { key: "monowave.bag" }));
+    });
+    await asked;
+    await expect(pay(page)).toBeDisabled();
+    await expect(page.getByText("Waiting for the updated total…", { exact: true })).toBeVisible();
+    await expect(pay(page)).not.toContainText("₩103,000");
+    expect(state.orders()).toBe(0);
   } finally { state.release(); }
-  await expect(pay(page)).toContainText("₩103,000");
+  await expect(pay(page)).toContainText("₩203,000");
+  await expect(pay(page)).toBeEnabled();
   expect(state.orders()).toBe(0);
 });
