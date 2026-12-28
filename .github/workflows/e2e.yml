@@ -32,6 +32,7 @@ jobs:
       # 기능 스위치와 자료 준비는 accept.yml과 같은 값으로 맞춘다. 꺼 두면 그 기능의 시험이 떨어지거나 건너뛴다.
       # 상품 알림 발송(SHOP_MEMBER_PRODUCT_ALERT_SEND_ENABLED)만 뺐다: 발송 스위치라 따로 정한다.
       E2E_PREPARE_ACCEPT_FIXTURES: 'true'
+      E2E_PREPARE_LIVE_DATA: 'true'   # 인증번호, 회사 메일, 담당 범위 등 나머지 시험 자료. CI가 방금 만든 시험 DB에서만 돈다
       NEXT_PUBLIC_AI_ASSISTANT: 'on'
       NEXT_PUBLIC_AI_SIZE: 'off'
       NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo'
