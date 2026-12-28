@@ -63,6 +63,33 @@ test("두 창이 함께 로그인을 알아도 브라우저의 상품은 한 번
   expect(await local(page)).toBe(0);
 });
 
+test("두 창이 옮기기를 정말 같은 순간에 보내도 서버와 두 화면이 모두 3개", async ({ page, context }) => {
+  await page.goto("/bag");
+  await expect(page.getByText("Your bag is empty.").first()).toBeAttached();
+  const { skuId } = await buyableSku(page.request);
+  await seed(page, [{ skuId, qty: 2 }]);
+  const m = await newMember(page.request);
+  await add(page.request, m, skuId, 1);
+  const other = await context.newPage();
+  // 두 창의 옮기기 요청이 모두 나올 때까지 붙잡았다가 함께 보낸다. 먼저 끝난 창이 브라우저의 줄을 지우면 둘째 창은 보내지 않아 겹치지 않는다
+  const keys: (string | undefined)[] = [];
+  let go!: () => void;
+  const both = new Promise<void>((resolve) => { go = resolve; });
+  await context.route("**/api/members/me/cart/import", async (r) => {
+    keys.push(r.request().headers()["idempotency-key"]);
+    if (keys.length === 2) go();
+    await both;
+    await r.continue();
+  });
+  await Promise.all([page.goto("/bag"), other.goto("/bag")]);
+  await expect.poll(() => keys.length).toBe(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  for (const w of [page, other]) await expect(bag(w)).toHaveText("Bag (3)");
+  expect((await cart(page.request, m)).map((i) => i.qty)).toEqual([3]);
+  expect(await local(page)).toBe(0);
+});
+
 test("다른 기기에서 바꾼 것이 보이고, 두 기기에서 함께 고쳐도 서버와 화면이 같다", async ({ page, browser }) => {
   const m = await newMember(page.request);
   const [a, b] = await twoSkus(page.request);
