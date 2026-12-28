@@ -44,6 +44,7 @@ import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { CardMismatch } from "@/components/payment/CardMismatch";
 import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
 import { holdWhilePressed } from "@/lib/holdWhilePressed";
+import { isRepeat, pressOf, type Press } from "@/lib/repeatedPress";
 import { reportHeight } from "@/lib/reportHeight";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
@@ -114,6 +115,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
   const [again, setAgain] = useState(0);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [addressExpanded, setAddressExpanded] = useState(false);
+  const continued = useRef<Press | null>(null); // Continue를 누른 자리와 때: 이어 누른 둘째가 그 자리로 돌아온 Pay now에 닿지 않게
   const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>(EMPTY);
   const [touched, setTouched] = useState(false);
@@ -447,7 +449,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
                     {areaError}
                   </p>
                 )}
-                <button type="submit" className={`${styles.btnLine} ${styles.full}`} disabled={checking}>
+                <button type="submit" className={`${styles.btnLine} ${styles.full}`} disabled={checking} onClick={(e) => { continued.current = pressOf(e); }}>
                   {checking ? "Checking…" : "Continue"}
                 </button>
               </form>
@@ -612,7 +614,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
           <div ref={payDock} className={styles.payDock} data-pay-dock>
             <p className={styles.dockTotal}>Total <strong>{ready ? formatPrice(q.paymentAmt!) : "Updating…"}</strong></p>
             {payBlockedReason && <p id="checkout-pay-reason" className={styles.dockHint} role="status">{payBlockedReason}</p>}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} aria-describedby={payBlockedReason ? "checkout-pay-reason" : undefined} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} aria-describedby={payBlockedReason ? "checkout-pay-reason" : undefined} onClick={(e) => { if (!isRepeat(continued.current, e)) { if (cameByVoice() && agreeOrder && agreeTerms) setReview(true); else void payNow(); } }} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
                   {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
           </div>

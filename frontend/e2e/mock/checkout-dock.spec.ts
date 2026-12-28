@@ -108,6 +108,30 @@ for (const [how, act] of Object.entries(press)) {
   });
 }
 
+// 컴퓨터의 두 번 누름은 detail 2, 휴대폰은 1로 올 수 있다. 둘째 누름은 Pay now가 그 자리로 돌아와 눌릴 수 있게 된 바로 그때 보낸다
+for (const detail of [2, 1]) test(`동의를 고른 채 Continue를 빠르게 두 번 눌러도 주문하지 않고, Pay now는 한 번에 된다 (detail ${detail})`, async ({ page }) => {
+  await open(page);
+  let orders = 0;
+  await page.route("**/api/members/orders", (r) => (orders++, json(r, { code: "TEST_STOP" }, 409)));
+  for (const name of [/I have checked the items/, /I agree to the Terms/]) await page.getByRole("checkbox", { name }).check();
+  const at = await whileTyping(page, field(page, "Apt, suite or floor*"), page.getByRole("button", { name: "Continue", exact: true }));
+  await page.evaluate(({ x, y, detail }) => {
+    const second = () => {
+      const pay = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>("[data-pay-dock] button");
+      if (!pay || pay.disabled) return void requestAnimationFrame(second);
+      pay.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, detail }));
+      document.body.dataset.second = pay.textContent!;
+    };
+    addEventListener("click", () => requestAnimationFrame(second), { capture: true, once: true });
+  }, { ...at, detail });
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator("body")).toHaveAttribute("data-second", /^Pay now/);
+  await page.waitForTimeout(800);
+  expect(orders).toBe(0);
+  await page.mouse.click(at.x, at.y);   // 같은 자리라도 따로 누른 것은 된다
+  await expect.poll(() => orders).toBe(1);
+});
+
 test("누른 채 있는 동안만 막대가 머물고, 단추 밖에서 떼어도 돌아온다", async ({ page }) => {
   const { zips } = await open(page);
   const at = await whileTyping(page, field(page, "Apt, suite or floor*"), page.getByRole("button", { name: "Continue", exact: true }));
