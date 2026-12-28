@@ -8,7 +8,7 @@ test.afterEach(() => { clean?.(); clean = null; });
  
 test("통합 대시보드: 실제 응답 숫자, 기간 변경과 모바일 표", async ({ page, admin }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  // AI를 켜지 않은 시험 DB에는 실행이 없다. 그때만 시험 기록을 두고 끝나면 지운다. 자료가 있는 서버에서는 있는 것을 본다
+  // AI를 켜지 않은 시험 DB에는 실행이 없다. 그때만 시험 기록(AI를 부른 기록이 아님)을 두고 끝나면 지운다. 자료가 있는 서버에서는 있는 것을 본다
   const day = (ago: number) => new Date(Date.now() + 9 * 3600_000 - ago * 86_400_000).toISOString().slice(0, 10);
   const had = (await admin.call<{ runs: { totalCnt: number } }>("GET", `/api/admin/ai/usage?from=${day(6)}&to=${day(0)}`)).runs.totalCnt;
   clean = had ? null : seedAiRuns();
