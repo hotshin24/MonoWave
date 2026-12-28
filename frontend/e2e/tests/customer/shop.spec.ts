@@ -138,7 +138,9 @@ test("체크아웃: 제주 주소는 Continue에서 서버가 거절하고 주�
   const res = await quoted;
   expect([res.status(), (await res.json()).code]).toEqual([409, "DELIVERY_AREA_NOT_SUPPORTED"]);
   await expect(page.getByRole("alert").filter({ hasText: "We can't deliver to this address yet" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Pay now/ })).toHaveCount(0);
+  // 결제 단추는 늘 보이고(12-26 주문서), 배송지를 확인하기 전에는 눌리지 않으며 까닭을 말한다
+  await expect(page.getByRole("button", { name: /^Pay now/ })).toBeDisabled();
+  await expect(page.getByText("Check your delivery address with Continue before paying.")).toBeVisible();
   const orders = await page.request.get("/api/members/orders", { headers: { "X-Sales-Channel": "PC", Authorization: `Bearer ${m.token}` } });
   expect(await orders.json()).toEqual([]);
 
@@ -146,7 +148,7 @@ test("체크아웃: 제주 주소는 Continue에서 서버가 거절하고 주�
   await fakePostcode(page);
   await page.reload();
   await fillAddress(page);
-  await expect(page.getByRole("button", { name: /Pay now/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pay now/ })).toBeEnabled();
 });
 
 test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목록의 Pay now로 다시 결제", async ({ page }) => {
