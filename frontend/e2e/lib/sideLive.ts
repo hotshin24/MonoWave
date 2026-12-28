@@ -9,11 +9,12 @@ export function sideOrigin(name: string, port: string): string {
   return u.origin;
 }
 export async function sideRequest(role: Role, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
-  need(process.env.BACKEND_URL === "http://127.0.0.1:8402" && process.env.C36_TARGET_DB === "shop_try", "환경: 8402/shop_try 전용");
+  const fresh = process.env.E2E_LIVE_DATA_READY === "true";   // CI가 방금 만든 시험 서버 (liveData.ts)
+  need(fresh || process.env.BACKEND_URL === "http://127.0.0.1:8402" && process.env.C36_TARGET_DB === "shop_try", "환경: 8402/shop_try 전용");
   need(path.startsWith("/api/admin/") && !path.includes(".."), "환경: 관리자 API 경로만 허용");
   try {
     const t = await prepTransport() as SideTransport;
-    return await t.request(role, method, `http://127.0.0.1:8402${path}`, body, headers);
+    return await t.request(role, method, `${fresh ? process.env.BACKEND_URL : "http://127.0.0.1:8402"}${path}`, body, headers);
   } catch { throw Error("환경/API: 옆자리 전송 실패 (본문 비기록)"); }
 }
 export async function sideQuery<T>(role: Role, path: string): Promise<T> {

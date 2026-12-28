@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { liveDataReady } from "../../lib/liveData";
 import { need, required } from "../../lib/identityLive";
 import { bindSideAdmin, sideQuery, type Role } from "../../lib/sideLive";
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.beforeEach(async ({}, info) => need(info.config.configFile?.endsWith("scripts/c36-042/playwright.config.ts"), "환경: C36-042 전용 설정 필요"));
+test.beforeEach(async ({}, info) => need(liveDataReady() || info.config.configFile?.endsWith("scripts/c36-042/playwright.config.ts"), "환경: C36-042 전용 설정 필요"));
 type Row = { SHIPMENT_REQUEST_ID: number; WAREHOUSE_ID: number };
 type List = { totalCnt: number; items: Row[] };
 async function allRows(role: Role) {

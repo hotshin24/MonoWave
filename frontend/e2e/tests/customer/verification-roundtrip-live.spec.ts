@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { test, expect } from "../../lib/fixtures";
 import { H, newMember } from "../../lib/member";
+import { liveIdentity } from "../../lib/liveData";
+
+test.beforeEach(async ({ page }, info) => { await page.setExtraHTTPHeaders(liveIdentity(info)); });
 
  
 test("회사 메일 인증 → 새로 읽어 자격 확인", async ({ page }) => {

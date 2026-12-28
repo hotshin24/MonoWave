@@ -45,7 +45,7 @@ export function prepTransport(): Promise<Transport> {
 }
 export async function adminQuery<T>(method: string, path: string, body?: unknown): Promise<T> {
   try {
-    const result = await (await prepTransport()).request("admin", method, `http://127.0.0.1:8402${path}`, body,
+    const result = await (await prepTransport()).request("admin", method, `${process.env.E2E_LIVE_DATA_READY === "true" ? process.env.BACKEND_URL : "http://127.0.0.1:8402"}${path}`, body,
       { "X-Access-Reason": "CUSTOMER_INQUIRY" });
     need(result.status >= 200 && result.status < 300, "API: 관리자 요청 실패"); return result.body as T;
   } catch { throw Error("환경/API: 관리자 전송기 요청 실패 (본문 비기록)"); }
