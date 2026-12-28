@@ -230,7 +230,9 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await page.getByLabel("불량 사진 올리기 (JPG, PNG)").setInputFiles(PNG);
   await expect(page.getByRole("link", { name: /불량 사진 1/ })).toBeVisible();
   const photo = await page.request.get(new URL((await page.getByRole("link", { name: /불량 사진 1/ }).getAttribute("href"))!, ADMIN).href);
-  expect([photo.status(), photo.headers()["content-type"]]).toEqual([200, expect.stringContaining("image/png")]);
+  // 올린 PNG를 그대로 두지 않고 새로 그려 JPEG로 저장한다(SourcingFiles.putPhoto, 12-26 420a8e005). 형식, 실제 내용, 추측 금지를 함께 본다
+  expect([photo.status(), photo.headers()["content-type"], photo.headers()["x-content-type-options"]]).toEqual([200, expect.stringContaining("image/jpeg"), "nosniff"]);
+  expect([...(await photo.body()).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
   await btn(page, "검수 완료").click();
   await dialog(page, "검수 완료").getByRole("button", { name: "검수 완료" }).click();
   await expect(page.getByText(/정상 수량이 재고에 들어갔습니다/)).toBeVisible();
