@@ -3,10 +3,11 @@ import { MD_STATE } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
 
 // 관제센터 : 실제 백엔드와 DB로 화면이 열리는지, 최고 관리자가 아니면 막히는지. 숫자의 옳고 그름은 백엔드 OpsHttpTest, 화면 모양은 mock/ops-center.spec.ts가 본다.
-const SCREENS: [string, string, RegExp][] = [
-  ["시스템", "/ops-center/system", /^최근 15분/],
-  ["무결성", "/ops-center/integrity", /^도메인/],
-  ["저장 공간", "/ops-center/storage", /^지금 볼 것/],
+const SCREENS: [string, string, RegExp[]][] = [
+  // 자원 사용률 그래프가 제목 바로 아래에 따로 있다(12-26 대표 그래프 우선 배치). 그 구역과 아래의 흐름 구역을 모두 본다
+  ["시스템", "/ops-center/system", [/^최근 15분 자원 사용률$/, /^최근 15분$/]],
+  ["무결성", "/ops-center/integrity", [/^도메인/]],
+  ["저장 공간", "/ops-center/storage", [/^지금 볼 것/]],
 ];
 /** 미리 잰 기록이라 잰 때가 줄마다 다르고, 읽도록 켜지 않은 서버에서는 안내만 보인다 */
 const TESTS = "/ops-center/tests";
@@ -16,11 +17,11 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
   page.on("response", (r) => { if (r.url().includes("/api/admin/ops/") && !r.ok()) failed.push(`${r.status()} ${r.url()}`); });
   await page.goto("/");
   await page.getByRole("navigation", { name: "관리자 메뉴" }).getByRole("link", { name: "관제센터", exact: true }).click();
-  for (const [tab, path, section] of SCREENS) {
+  for (const [tab, path, sections] of SCREENS) {
     const integrity = tab === "무결성" ? page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/ops/integrity" && r.request().method() === "GET") : null;
     await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: tab, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
+    for (const section of sections) await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
     await expect(page.getByText(/(때|응답) \d{2}:\d{2}:\d{2}/).first()).toBeVisible();
     await expect(page.getByText("지금 읽을 수 없습니다")).toHaveCount(0);
     if (integrity) {
@@ -35,9 +36,18 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
       await expect(page.getByRole("note").filter({ hasText: "정해 둔 규칙" })).toContainText(`위반 ${sum("defectCnt").toLocaleString("ko-KR")}`);
     }
   }
+  const tests = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/ops/test-results" && r.request().method() === "GET");
   await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: "장애 시험", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${TESTS}$`));
-  await expect(page.getByText("지금 서버의 상태가 아닙니다.")).toBeVisible();
+  // 기록을 읽는 서버면 미리 잰 기록임을, 읽지 않는 서버면 꺼져 있고 통과했다는 뜻이 아님을 알린다. 끈 서버에서 판정이 보이면 안 된다
+  const { enabled } = await (await tests).json() as { enabled: boolean };
+  if (enabled) await expect(page.getByText("지금 서버의 상태가 아닙니다.")).toBeVisible();
+  else {
+    const off = page.getByRole("region", { name: "시험 기록 비활성 상태" });
+    await expect(off).toContainText("시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.");
+    await expect(off).toContainText("현재 상태는 위 링크에서 확인하세요.");
+    await expect(page.getByRole("list", { name: "장애 시험 판정 수" })).toHaveCount(0);
+  }
   expect(failed).toEqual([]);
 });
 

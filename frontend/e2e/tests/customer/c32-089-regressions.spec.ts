@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -68,9 +68,11 @@ test.beforeAll(async () => {
         if (id === "\0turn-state") return "export const TurnState=()=>null;";
         if (id.slice(1) in mocks) return mocks[id.slice(1)];
         if (id.endsWith(".css")) {
-          const css = readFileSync(id, "utf8").replace(/composes:[^;]+;/g, "");
-          const names = [...css.matchAll(/\.([a-zA-Z_][\w-]*)/g)].map(m => m[1]);
-          return { moduleType: "js", code: `const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s);export default ${JSON.stringify(Object.fromEntries(names.map(n => [n, n])))};` };
+          // 제품 빌드처럼 이름을 파일마다 나눈다. 나누지 않으면 상품 상세의.check 장식이 음성 창의 체크 상자를 덮는다
+          const file = basename(id).replace(/\W/g, "_"), names = new Set<string>();
+          const css = readFileSync(id, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/composes:[^;]+;/g, "")
+            .replace(/\.([a-zA-Z_][\w-]*)(?=[^{};]*\{)/g, (_, n: string) => (names.add(n), `.${file}_${n}`));
+          return { moduleType: "js", code: `const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s);export default ${JSON.stringify(Object.fromEntries([...names].map(n => [n, `${file}_${n}`])))};` };
         }
         if (id === "\0screen-fixture") return `
           import React from 'react';import {createRoot} from 'react-dom/client';
@@ -112,7 +114,7 @@ for (const [name, notice, legacy, expected] of [
 ] as const) test(`C32-088 소재: ${name}`, async ({page}) => {
   const unexpected = await mount(page);
   await page.evaluate(([a,b]) => (window as any).mountMaterial(a,b), [notice,legacy]);
-  await page.getByText("Details", {exact:true}).click();
+  await page.locator("summary").filter({hasText:/^Details$/}).click();   // 상품 이야기에도 같은 제목이 있다
   const composition = page.locator('dt').filter({hasText:/^Composition$/});
   if (expected === null) await expect(composition).toHaveCount(0);
   else {

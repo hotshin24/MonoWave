@@ -46,8 +46,9 @@
   .title { font-size: var(--fs29); }
   .payDock { position: fixed; bottom: var(--voice-dock-h, 0px); left: 0; right: 0; z-index: 20; padding: var(--sp15) var(--container-pad) calc(var(--sp15) + env(safe-area-inset-bottom, 0px)); background: var(--c-bg); border-top: 1px solid var(--c-line); }
   .payDock .small { margin: 0 0 var(--sp10); }
-  /* Editing with a soft keyboard: return the action to document flow. */
-  .page:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus, [role="combobox"]:focus) .payDock { position: static; padding: var(--sp15) 0; border: 0; }
+  /* Editing with a soft keyboard, or an open list: return the action to document flow. It stays there until a press that started then has ended (lib/holdWhilePressed.ts). */
+  .payDock[data-held],
+  .page:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus, [role="combobox"]:focus, [role="combobox"][aria-expanded="true"]) .payDock { position: static; padding: var(--sp15) 0; border: 0; }
 }
 
 .closed {
