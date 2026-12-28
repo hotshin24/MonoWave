@@ -1,9 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { H, newMember } from "../../lib/member";
+import { liveDataReady, liveIdentity } from "../../lib/liveData";
 import { adminQuery, freshNotification, need, required, unsubscribeLink } from "../../lib/identityLive";
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.beforeEach(async ({}, info) => {
-  need(info.config.configFile?.endsWith("scripts/c36-039/playwright.config.ts"), "환경: C36-039 전용 설정 필요");
+let from: Record<string, string> = {};
+test.beforeEach(async ({ page }, info) => {
+  from = liveIdentity(info);
+  await page.setExtraHTTPHeaders(from);
+  need(liveDataReady() || info.config.configFile?.endsWith("scripts/c36-039/playwright.config.ts"), "환경: C36-039 전용 설정 필요");
 });
 async function screenCode(page: Page, read: () => Promise<string>) {
   try { await page.getByLabel("6-digit code", { exact: true }).fill(await read()); }
@@ -82,7 +86,7 @@ test("비회원: 문자 인증 → 접수 → 답변 → 새 창에서 재인증
     const detail = await adminQuery<{ rowVersion: number }>("GET", `/api/admin/inquiries/${row.inquiryId}`), answer = "C36-039 답변: 문의를 정상 접수했습니다.";
     await adminQuery("POST", `/api/admin/inquiries/${row.inquiryId}/answer`, { body: answer, askBack: false, correctedMessageId: null, rowVersion: detail.rowVersion });
     stage = "새 창 조회 문자 인증";
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({ baseURL, extraHTTPHeaders: from });
     try {
       const check = await context.newPage(); await check.goto("/inquiry/check");
       await check.getByLabel("Inquiry number (required)", { exact: true }).fill(inquiryNo); await check.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
@@ -134,7 +138,7 @@ test(`F084 개인정보 ${kind}: 화면 접수 → 처리 중 → 새 창 재인
     const changed = await adminQuery<{ status: string }>("POST", `/api/admin/inquiries/${row.inquiryId}/assign`, { adminUserId: null, rowVersion: detail.rowVersion });
     need(changed.status === "IN_PROGRESS", "API: 처리 중 변경 실패");
     stage = "새 창 조회 문자 인증";
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({ baseURL, extraHTTPHeaders: from });
     try {
       const check = await context.newPage(); await check.goto("/inquiry/check");
       await check.getByLabel("Inquiry number (required)", { exact: true }).fill(inquiryNo); await check.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
