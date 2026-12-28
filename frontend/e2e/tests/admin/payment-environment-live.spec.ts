@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
+import { liveDataReady } from "../../lib/liveData";
 import { need } from "../../lib/identityLive";
 import { bindSideAdmin, sideQuery } from "../../lib/sideLive";
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.beforeEach(async ({}, info) => need(info.config.configFile?.endsWith("scripts/c36-042/playwright.config.ts"), "환경: C36-042 전용 설정 필요"));
+test.beforeEach(async ({}, info) => need(liveDataReady() || info.config.configFile?.endsWith("scripts/c36-042/playwright.config.ts"), "환경: C36-042 전용 설정 필요"));
 type Environment = { pg: string; providers: unknown[]; keys: { secretKeyConfigured: boolean; clientKeyConfigured: boolean; webhookSecurityKeyConfigured: boolean }; webhook: { limitPerMinute: number; rejectedLastHour: number | null; rejectedSinceStartup: number } };
 function publicOnly(v: Environment) {
   const same = (v: object, names: string[]) => Object.keys(v).sort().join() === names.sort().join();
@@ -31,8 +32,8 @@ test("결제 환경: API와 화면 대조 → 모르는 PG 알림 400, 한도를
     // 화면의 "거절한 수"는 1분 한도를 넘어 서버가 받지 않은 수다(WebhookRateLimitFilter). 한도 안의 모르는 PG 알림은 400(수신함에 남지 않음), 넘으면 429.
     let blocked = 0, invalid = 0;
     for (let i = 0; i < before.webhook.limitPerMinute + 400 && blocked < 3; i++) {
-      const r = await request.post("http://127.0.0.1:8402/api/pg/webhooks/UNKNOWN_PG", {
-        headers: { "tosspayments-webhook-signature": "invalid-c36-042", "tosspayments-webhook-transmission-time": new Date().toISOString() },
+      const r = await request.post(`${liveDataReady() ? process.env.BACKEND_URL : "http://127.0.0.1:8402"}/api/pg/webhooks/UNKNOWN_PG`, {
+        headers: { ...(liveDataReady() ? { "X-Forwarded-For": "203.0.113.70" } : {}), "tosspayments-webhook-signature": "invalid-c36-042", "tosspayments-webhook-transmission-time": new Date().toISOString() },
         data: { eventType: "PAYMENT_STATUS_CHANGED", data: {} },
       });
       if (r.status() === 429) blocked++;

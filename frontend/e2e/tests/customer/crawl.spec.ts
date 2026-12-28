@@ -46,7 +46,7 @@ test("구조화 데이터의 가격·품절이 화면의 사이즈 단추와 같
           await b.click();
           await expect(buy.getByRole("button", { name: "Add to Bag", exact: true })).toHaveCount(0);
            
-          await expect(buy.getByRole("button", { name: /^Notify me when it's back, / })).toBeVisible();
+          await expect(buy.getByRole("button", { name: /^Notify me when it's back ?, .+, .+/ })).toBeVisible();
         }
         continue;
       }

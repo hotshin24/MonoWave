@@ -245,6 +245,8 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await open(page);
   await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toBeVisible();
   await expect(answers).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(answers).toHaveCount(0);   // 늦게 되살아나지도 않는다
   await expect(page).toHaveURL(`${CUSTOMER}/`);
 
   // 도는 중에 "그만": 취소를 보내고, 늦게 온 답의 담기는 하지 않는다
@@ -266,6 +268,8 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await open(page);
   await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toBeVisible();
   await expect(answers).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(answers).toHaveCount(0);   // 늦게 되살아나지도 않는다
   await page.waitForTimeout(300);
   await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
 

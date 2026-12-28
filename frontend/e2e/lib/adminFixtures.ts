@@ -30,8 +30,9 @@ export const test = base.extend<{ shop: Shop; admin: Admin; withReason: boolean 
     const skus = await orderSkuCandidates(admin);
     const order = async (pay = true, qty = 1) => {
       let last: unknown;
-      for (const id of skus.splice(0, 5)) {
-        try { return await placeOrder(customer, member, id, pay, qty); } catch (e) { last = e; }   // 고객 화면에 안 보이는 상품이면 다음 후보
+      // 고객 화면에 안 보이는 상품이면 다음 후보. 한 상자는 300만 원까지이고 같은 때에 열린 사은품 행사의 사은품도 함께 담기므로 상품 값은 250만 원까지만 고른다
+      for (const id of skus.splice(0, 10)) {
+        try { return await placeOrder(customer, member, id, pay, qty, 2_500_000); } catch (e) { last = e; }
       }
       throw last ?? new Error("살 수 있는 SKU 없음");
     };

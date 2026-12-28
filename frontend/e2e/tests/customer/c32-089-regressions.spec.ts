@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -15,12 +15,14 @@ const mocks: Record<string, string> = {
   "next/image": `import React from 'react'; export default ({fill,unoptimized,priority,...p})=>React.createElement('img',p);`,
   "@/components/layout/session": `export const useSession=()=>({status:'signedIn'}),withToken=x=>x,memberOf=()=>null,accessToken=()=>null;`,
   "@/components/layout/ShellProvider": `export const useShell=()=>({openAi(){},setBagOpen(){}});`,
-  "@/lib/ai": `export const MEASUREMENT_BLOCKED="blocked",NAME_BLOCKED="blocked"; export const VOICE_ENABLED=true,SIZE_ENABLED=false,AGENT={voice:'VOICE_SHOPPING',style:'STYLIST'},aiApi={}; export const useAgents=()=>[];`,
+  "@/lib/ai": `export const MEASUREMENT_BLOCKED="blocked",NAME_BLOCKED="blocked"; export const VOICE_ENABLED=true,SIZE_ENABLED=false,AGENT={voice:'VOICE_SHOPPING',style:'STYLIST'},aiApi={},TEST_MODEL_TEXT=""; export const useAgents=()=>[],useTestModel=()=>false;`,
   "@/components/layout/bag": `
-    export const BAG_MAX_QTY=99;
+    export const BAG_MAX_QTY=99,BAG_MAX_LINES=50;
     export const readBag=()=>window.__bag;
     export const qtyInBag=id=>window.__bag.find(x=>x.skuId===id)?.qty??0;
     export const readMemberBag=readBag;
+    export const bagIsEmpty=()=>window.__bag.length===0;
+    export const clearBag=()=>{window.__bag=[];};
     export const usesMemberBag=()=>false;
     export const useBagState=()=>({status:'ready',items:window.__bag});
     export async function addToBag(id,qty){if(window.__problem)return window.__problem;window.__bag=[{skuId:id,qty}];return '';}
@@ -28,7 +30,7 @@ const mocks: Record<string, string> = {
     export async function removeFromBag(){if(window.__problem)return window.__problem;window.__bag=[];return '';}
   `,
   "@/lib/voice": `
-    export const micAllowed=()=>true,stopSpeaking=()=>{},hasLongNumber=()=>false,isStopWord=()=>false,readCommand=()=>null;
+    export const micAllowed=()=>true,stopSpeaking=()=>{},hasLongNumber=()=>false,localVoices=()=>[],isStopWord=()=>false,readCommand=()=>null;
     export const speak=(text)=>{window.__spoken.push(text);return false;};
     export const listen=()=>()=>{},micName=async()=>'';
   `,
@@ -66,9 +68,11 @@ test.beforeAll(async () => {
         if (id === "\0turn-state") return "export const TurnState=()=>null;";
         if (id.slice(1) in mocks) return mocks[id.slice(1)];
         if (id.endsWith(".css")) {
-          const css = readFileSync(id, "utf8").replace(/composes:[^;]+;/g, "");
-          const names = [...css.matchAll(/\.([a-zA-Z_][\w-]*)/g)].map(m => m[1]);
-          return { moduleType: "js", code: `const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s);export default ${JSON.stringify(Object.fromEntries(names.map(n => [n, n])))};` };
+          // 제품 빌드처럼 이름을 파일마다 나눈다. 나누지 않으면 상품 상세의.check 장식이 음성 창의 체크 상자를 덮는다
+          const file = basename(id).replace(/\W/g, "_"), names = new Set<string>();
+          const css = readFileSync(id, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/composes:[^;]+;/g, "")
+            .replace(/\.([a-zA-Z_][\w-]*)(?=[^{};]*\{)/g, (_, n: string) => (names.add(n), `.${file}_${n}`));
+          return { moduleType: "js", code: `const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s);export default ${JSON.stringify(Object.fromEntries([...names].map(n => [n, `${file}_${n}`])))};` };
         }
         if (id === "\0screen-fixture") return `
           import React from 'react';import {createRoot} from 'react-dom/client';
@@ -110,7 +114,7 @@ for (const [name, notice, legacy, expected] of [
 ] as const) test(`C32-088 소재: ${name}`, async ({page}) => {
   const unexpected = await mount(page);
   await page.evaluate(([a,b]) => (window as any).mountMaterial(a,b), [notice,legacy]);
-  await page.getByText("Details", {exact:true}).click();
+  await page.locator("summary").filter({hasText:/^Details$/}).click();   // 상품 이야기에도 같은 제목이 있다
   const composition = page.locator('dt').filter({hasText:/^Composition$/});
   if (expected === null) await expect(composition).toHaveCount(0);
   else {

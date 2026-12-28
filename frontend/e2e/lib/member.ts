@@ -39,14 +39,18 @@ export async function login(rq: APIRequestContext, email: string, password: stri
 
 const auth = (m: Member) => ({ ...H, Authorization: `Bearer ${m.token}` });
 
-/** 이천 출고 센터 재고가 넉넉한 구매 가능 SKU (상품 목록 → 상세) */
+/**
+ * 이천 출고 센터 재고가 넉넉한 구매 가능 SKU (상품 목록 → 상세).
+ * 한 번에 살 수 있는 수가 적은 상품(한도 시험용 자료는 2개)은 고르지 않는다. 수량을 더하는 시험에서 서버가 한도까지만 담는다
+ */
 export async function buyableSku(rq: APIRequestContext, skip = 0): Promise<{ skuId: number; styleNo: string; name: string; sizeCd: string }> {
   const list = await ok(await rq.get("/api/products?size=40", { headers: H }), "상품 목록");
   const found: { skuId: number; styleNo: string; name: string; sizeCd: string }[] = [];
   for (const card of list.items) {
     const d = await ok(await rq.get(`/api/products/${card.styleNo}`, { headers: H }), "상품 상세");
     for (const c of (d.colors ?? []).slice(0, 1)) for (const k of c.skus ?? [])   // 상세가 처음 여는 컬러만 (화면에서 바로 고를 수 있게)
-      if (k.purchasable && !k.soldOut && (k.remainingQty == null || k.remainingQty > 3)) found.push({ skuId: k.skuId, styleNo: card.styleNo, name: d.styleNm, sizeCd: k.sizeCd});
+      if (k.purchasable && !k.soldOut && (k.remainingQty == null || k.remainingQty > 3)
+        && Math.min(k.perOrderLimitQty ?? 99, d.perOrderLimitQty ?? 99) >= 10) found.push({ skuId: k.skuId, styleNo: card.styleNo, name: d.styleNm, sizeCd: k.sizeCd});
     if (found.length > skip + 5) break;
   }
   if (found.length <= skip) throw new Error("구매 가능 SKU 없음");
@@ -62,9 +66,10 @@ export const ADDRESS = {
 };
 
 /** 주문 만들기(결제 전). pay면 데모 PG로 카드 결제 승인까지 */
-export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number | number[], pay = true, qty = 1): Promise<string> {
+export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number | number[], pay = true, qty = 1, maxTotalAmt = Infinity): Promise<string> {
   const items = [skuId].flat().map((id) => ({ skuId: id, qty }));
   const q = await ok(await rq.post("/api/members/orders/quote", { headers: auth(m), data: { orderEntryPath: "CART", items } }), "미리 보기");
+  if (q.productTotalAmt > maxTotalAmt) throw new Error(`상품 값이 ${q.productTotalAmt}원이라 고르지 않음 (${maxTotalAmt}원까지)`);
   const o = await ok(await rq.post("/api/members/orders", {
     headers: { ...auth(m), "Idempotency-Key": randomUUID() },
     // 상세 주소를 주문마다 다르게: 같은 배송지 7일 합계로 재판매 의심 자동 보류가 걸리지 않게

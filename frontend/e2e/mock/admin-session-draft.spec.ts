@@ -98,7 +98,7 @@ test("좁은 화면 AI 도우미의 직접 요청 401도 최상위 재로그인�
   await expect(login).toBeVisible();
 });
 
-test("로그아웃을 시작하면 조회 사유를 즉시 지운다",async({page})=>{
+test("로그아웃하면 로그인 쪽에 조회 사유가 남지 않는다",async({page})=>{
   await adminSession(page,[],[]);
   // seedAccessReason은 쪽을 새로 읽을 때마다 사유를 다시 넣어, 로그아웃이 여는 로그인 쪽에서도 사유가 생긴다. 여기서는 처음 한 번만 넣는다
   await page.addInitScript(()=>{
@@ -107,7 +107,11 @@ test("로그아웃을 시작하면 조회 사유를 즉시 지운다",async({pag
     localStorage.setItem("adminAccessReasonOwner","1");
     sessionStorage.setItem("adminAccessReason",JSON.stringify({code:"OTHER",desc:"현재 계정 사유",adminUserId:1}));
   });
-  await page.route("**/api/admin/auth/logout",r=>r.fulfill({status:204}));
+  // 서버처럼 로그아웃 뒤에는 /me가 401. 계속 로그인된 것으로 답하면 로그인 쪽이 곧바로 홈으로 돌려보낸다
+  await page.route("**/api/admin/auth/logout",async r=>{
+    await page.route("**/api/admin/me",m=>json(m,{code:"UNAUTHORIZED"},401));
+    await r.fulfill({status:204});
+  });
   await page.goto(ADMIN);
   await expect(page.getByRole("button",{name:"로그아웃"})).toBeVisible();
   expect(await page.evaluate(()=>sessionStorage.getItem("adminAccessReason")),"지우기 전에는 있다").toContain("현재 계정 사유");

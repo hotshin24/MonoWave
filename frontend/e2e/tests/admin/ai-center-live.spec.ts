@@ -1,9 +1,17 @@
 import { expect, test } from "../../lib/adminFixtures";
+import { seedAiRuns } from "../../lib/aiRuns";
 import { ADMIN } from "../../lib/env";
 
+let clean: (() => void) | null = null;
+test.afterEach(() => { clean?.(); clean = null; });
+
  
-test("통합 대시보드: 실제 응답 숫자, 기간 변경과 모바일 표", async ({ page }) => {
+test("통합 대시보드: 실제 응답 숫자, 기간 변경과 모바일 표", async ({ page, admin }) => {
   await page.setViewportSize({ width: 390, height: 900 });
+  // AI를 켜지 않은 시험 DB에는 실행이 없다. 그때만 시험 기록(AI를 부른 기록이 아님)을 두고 끝나면 지운다. 자료가 있는 서버에서는 있는 것을 본다
+  const day = (ago: number) => new Date(Date.now() + 9 * 3600_000 - ago * 86_400_000).toISOString().slice(0, 10);
+  const had = (await admin.call<{ runs: { totalCnt: number } }>("GET", `/api/admin/ai/usage?from=${day(6)}&to=${day(0)}`)).runs.totalCnt;
+  clean = had ? null : seedAiRuns();
   const usage = page.waitForResponse(r => {
     const u = new URL(r.url());
     return u.pathname === "/api/admin/ai/usage" && u.searchParams.get("from") !== u.searchParams.get("to") && r.request().method() === "GET";
@@ -14,10 +22,20 @@ test("통합 대시보드: 실제 응답 숫자, 기간 변경과 모바일 표"
   const data = await response.json();
   const fields = [["전체 실행", "totalCnt"], ["성공", "succeededCnt"], ["부분 성공", "partialCnt"], ["실패", "failedCnt"], ["취소", "canceledCnt"], ["진행 중", "activeCnt"]] as const;
   const cards = page.getByRole("list", { name: "최근 7일 실행 현황" });
+  const count = (n: number) => `${n.toLocaleString("ko-KR")}건`, card = (name: string) => cards.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+  // 위 줄은 넷만 크게 보인다(12-26 대표 그래프 우선 배치). 부분 성공과 취소의 수는 전체 칸의 설명과 아래 "실행 결과"에서 본다
+  const small = ["partialCnt", "canceledCnt"];
   for (const [name, key] of fields) {
-    const card = cards.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
-    await expect(card.locator("b")).toHaveText(`${data.runs[key].toLocaleString("ko-KR")}건`);
+    if (!small.includes(key)) await expect(card(name).locator("b")).toHaveText(count(data.runs[key]));
+    else {
+      await expect(card(name)).toHaveCount(0);
+      if (data.runs[key] > 0) await expect(card("전체 실행").locator("small")).toContainText(`${name} ${count(data.runs[key])}`);
+      else await expect(card("전체 실행").locator("small")).not.toContainText(name);
+    }
   }
+  const parts = fields.slice(1);
+  expect(parts.reduce((sum, [, key]) => sum + data.runs[key], 0), "다섯 결과를 더하면 전체와 같다").toBe(data.runs.totalCnt);
+  await expect(page.locator("dl").filter({ has: page.getByText("부분 성공", { exact: true }) }).locator("> div")).toHaveText(parts.map(([name, key]) => `${name}${count(data.runs[key])}`));
   const recent = page.getByRole("region", { name: "최근 실행", exact: true }).last();
   await expect(recent, "실제 최근 실행 자료가 있어야 표 끝을 검증할 수 있다").toBeVisible();
   await expect(recent.locator("tbody tr").first()).toBeVisible();

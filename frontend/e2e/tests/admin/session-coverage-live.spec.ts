@@ -11,7 +11,8 @@ type Demo = { first: Account; second: Account; orderNo: string; covered: Span; m
 // 공용 인증 상태는 읽지 않으며, 전용 계정은 실행 전 61초 이상 인증 요청이 없어야 한다.
 const lastLogin = new Map<string, number>();
  
-test.describe.configure({ retries: 0 });
+// 두 시험이 같은 전용 계정을 쓴다. 나란히 돌면 60초 안의 두 번째 로그인이 429라 한 실행기에서 차례로 돈다
+test.describe.configure({ mode: "default", retries: 0 });
 test.use({ storageState: { cookies: [], origins: [] } });
 test.setTimeout(180_000);
 

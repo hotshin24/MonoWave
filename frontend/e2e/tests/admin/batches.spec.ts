@@ -94,7 +94,7 @@ test("알림 템플릿: 새 버전 → 타 관리자 승인 → 사용 시작 �
   const all = (await admin.call<Template[]>("GET", "/api/admin/notification-templates"))
     .filter(t => ["ORD_ORDER_RECEIPT", "ORD_CONTRACT_DOCUMENT", "DLV_SHIPPED"].includes(t.notificationTypeCd) && t.notificationChannelCd === "EMAIL");
   const groups = [...new Set(all.map(t => `${t.notificationTypeCd}:${t.notificationChannelCd}`))].sort();
-  const owned = (t: Template) => groups.indexOf(`${t.notificationTypeCd}:${t.notificationChannelCd}`) % 3 === browserNo(browserName);
+  const owned = (t: Template) => groups.indexOf(`${t.notificationTypeCd}:${t.notificationChannelCd}`) % 3 === browserNo(browserName) % groups.length;   // 이메일을 쓰는 종류가 셋보다 적으면 남는 브라우저도 몫이 있게
   const current = all.filter(t => owned(t) && t.useStartAt && !t.useEndAt && !all.some(x => x.notificationTypeCd === t.notificationTypeCd && x.notificationChannelCd === t.notificationChannelCd && ["DRAFT", "IN_REVIEW"].includes(x.templateApprovalStatusCd)))[0];
   expect(current, "진행 중 버전이 없는 사용 중 템플릿 자료 필요").toBeTruthy();
   const old = current!;

@@ -30,6 +30,11 @@ test("AI 품질: 서버의 독립 검증 상태가 서비스 카드에 반영", 
   const text = { VERIFIED_REAL: "검증 완료 (실제 AI)", VERIFIED_TEST: "검증 완료 (테스트 모델)", RECHECK: "재검증 대기", UNVERIFIED: "미검증" };
   for (const service of AI_SERVICES.flatMap(g => g.items)) {
     const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name: service.name, exact: !service.en }) });
+    // 켜기 전에는 등록되지 않는 서비스(보안 분석)는 서버가 알려 줄 때만 카드가 있다. 알려 주지 않았으면 카드가 없는 것을 본다
+    if (service.whenListed && !states.services.some(x => x.agentCd === service.agentCd)) {
+      await expect(card).toHaveCount(0);
+      continue;
+    }
     const v = d.items.find(x => x.agentCd === service.agentCd);
     const st = states.services.find(x => x.agentCd === service.agentCd);
     const status = v?.state ?? "UNVERIFIED";
