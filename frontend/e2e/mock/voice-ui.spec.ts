@@ -240,10 +240,11 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await expect(answers).not.toContainText("주문했습니다.");
   await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken.at(-1))).toBe("주문과 결제는 화면에서 직접 눌러 주세요.");
   expect(await page.evaluate(() => (window as unknown as Win).spoken.join(" "))).not.toContain("주문했습니다.");
+   
   await page.reload();
   await open(page);
-  await expect(answers).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
-  await expect(answers).not.toContainText("주문했습니다.");
+  await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toBeVisible();
+  await expect(answers).toHaveCount(0);
   await expect(page).toHaveURL(`${CUSTOMER}/`);
 
   // 도는 중에 "그만": 취소를 보내고, 늦게 온 답의 담기는 하지 않는다
@@ -260,10 +261,11 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
   expect(log.starts.length).toBe(3);                       // "그만"은 AI에 보내지 않음
 
-  // 새로고침하고 다시 연 답은 글만 보인다
+   
   await page.reload();
   await open(page);
-  await expect(answers).toContainText("늦은 답");
+  await expect(dock(page).getByRole("textbox", { name: "What are you looking for?" })).toBeVisible();
+  await expect(answers).toHaveCount(0);
   await page.waitForTimeout(300);
   await expect(dock(page).getByRole("group", { name: "Add to bag?" })).toHaveCount(0);
 

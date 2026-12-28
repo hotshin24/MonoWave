@@ -20,6 +20,7 @@ import { MIC_ERRORS, NOTHING_TO_ORDER, PAY_YOURSELF, UNFINISHED } from "@/lib/vo
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
 import { MicIcon } from "./MicIcon";
+import { reportHeight } from "@/lib/reportHeight";
 import styles from "./VoiceDock.module.css";
 
  
@@ -56,16 +57,7 @@ async function readSku(skuId: number): Promise<Sku | undefined> {
 const inBag = qtyInBag;
 
 /** 마이크를 막는 쪽의 안내 줄 높이를 쪽에 알린다. 아래에 붙는 결제 막대가 이만큼 올라가 가려지지 않는다 (Checkout.module.css.payDock) */
-function reportHeight(el: HTMLElement | null) {
-  if (!el) return;
-  const root = document.documentElement;
-  const o = new ResizeObserver(() => root.style.setProperty("--voice-dock-h", `${el.offsetHeight}px`));
-  o.observe(el, { box: "border-box" });
-  return () => {
-    o.disconnect();
-    root.style.removeProperty("--voice-dock-h");
-  };
-}
+const stripHeight = reportHeight("--voice-dock-h");
 
 export function VoiceDock() {
   const dock = useDock();
@@ -533,7 +525,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   );
   if (!allowed)
     return (
-      <section ref={reportHeight} className={styles.strip} aria-label="Voice shopping" data-voice-dock="small">
+      <section ref={stripHeight} className={styles.strip} aria-label="Voice shopping" data-voice-dock="small">
         {path === "/checkout" && done?.text === PAY_YOURSELF && (
           <p role="status" lang="ko">
             <b>{done.text}</b>

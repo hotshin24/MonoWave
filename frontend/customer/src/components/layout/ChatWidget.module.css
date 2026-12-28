@@ -26,7 +26,7 @@
 
 @media (max-width: 1023px) {
   :global(body):has([data-pay-dock]) .chat {
-    --chat-lift: calc(var(--sp90) + var(--voice-dock-h, 0px));
+    --chat-lift: calc(var(--pay-dock-h, var(--sp90)) + var(--voice-dock-h, 0px));
   }
 }
 

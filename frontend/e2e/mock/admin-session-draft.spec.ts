@@ -37,6 +37,7 @@ for (const held of [false, true]) test(`처리 창의 401 위에 재로그인 �
   await page.route("**/api/admin/orders/SESSIONTEST**", r => r.request().method() === "GET" ? json(r, {
     order:{ ORDER_ID:1, ORDER_NO:"SESSIONTEST",ORDER_STATUS_CD:"PAID",ROW_VER:1,HOLD_YN:held?"Y":"N" },items:[],payments:[],refunds:[],shipmentRequests:[],shipments:[],waybills:[],itemStatusHists:[],
   }) : json(r,{code:"UNAUTHORIZED"},401));
+  await page.route("**/api/admin/orders/SESSIONTEST/return-requests", r => json(r, []));   // 서버는 목록을 준다. 위의 주문 답이 여기까지 가면 쪽이 그려지지 않는다
   await page.goto(`${ADMIN}/orders/SESSIONTEST`);
   const action = page.getByRole("button", { name: held ? "보류 해제" : "보류 걸기", exact: true });
   await expect(action).toBeVisible();
@@ -99,9 +100,19 @@ test("좁은 화면 AI 도우미의 직접 요청 401도 최상위 재로그인�
 
 test("로그아웃을 시작하면 조회 사유를 즉시 지운다",async({page})=>{
   await adminSession(page,[],[]);
-  await seedAccessReason(page, 1, "OTHER", "현재 계정 사유");
-  await page.route("**/api/admin/auth/logout",r=>json(r,{},204));
+  // seedAccessReason은 쪽을 새로 읽을 때마다 사유를 다시 넣어, 로그아웃이 여는 로그인 쪽에서도 사유가 생긴다. 여기서는 처음 한 번만 넣는다
+  await page.addInitScript(()=>{
+    if(sessionStorage.getItem("seeded"))return;
+    sessionStorage.setItem("seeded","1");
+    localStorage.setItem("adminAccessReasonOwner","1");
+    sessionStorage.setItem("adminAccessReason",JSON.stringify({code:"OTHER",desc:"현재 계정 사유",adminUserId:1}));
+  });
+  await page.route("**/api/admin/auth/logout",r=>r.fulfill({status:204}));
   await page.goto(ADMIN);
+  await expect(page.getByRole("button",{name:"로그아웃"})).toBeVisible();
+  expect(await page.evaluate(()=>sessionStorage.getItem("adminAccessReason")),"지우기 전에는 있다").toContain("현재 계정 사유");
   await page.getByRole("button",{name:"로그아웃"}).click();
-  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem("adminAccessReason"))).toBeNull();
+  await expect(page).toHaveURL(/\/login\?reason=logout/);
+  await expect(page.getByLabel("로그인 ID")).toBeVisible();
+  expect(await page.evaluate(()=>Object.values({...sessionStorage,...localStorage}).join("\n"))).not.toContain("현재 계정 사유");
 });
