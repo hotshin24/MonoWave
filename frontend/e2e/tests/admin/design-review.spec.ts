@@ -53,8 +53,11 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
   await expect(page.getByRole("list", { name: "비교한 수" })).toBeVisible();
   await page.getByRole("button", { name: "실제 DB와 지금 견주기" }).click();
   const live = page.getByRole("list", { name: "지금 견준 수" }).getByRole("listitem");
-  await expect(live.filter({ hasText: /^같음/ })).toContainText(/[1-9]/, { timeout: 60_000 });   // 모든 표의 모양을 DB에서 읽어 시험 서버에서는 10초를 넘는다
+  await expect(live.filter({ hasText: /^같음/ })).toContainText(/[1-9]/);
   await expect(live.filter({ hasText: /^다름/ }), "마이그레이션으로 만든 시험 DB라 다름이 없다").toContainText(/^다름0$/);
+  // 줄을 모두 보내 브라우저가 멈추던 것 (F-271). 화면의 줄은 200개까지
+  const lines = page.getByRole("group", { name: "지금 견준 결과" }).getByRole("row");
+  expect(await lines.count()).toBeLessThanOrEqual(201);
   await page.screenshot(shot("5-compare"));
 
   await page.goto("/design-review/history");

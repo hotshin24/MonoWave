@@ -210,6 +210,29 @@ class DesignReviewTest {
     }
 
     @Test
+    @DisplayName("실제 DB와 견주기: 기준이 오래되어 다른 것이 수천 줄이어도 답은 200줄까지이고 다름이 먼저다. 수는 모두 세고, 몇 개만 보인다고 말한다")
+    void schemaCheckIsBounded() {
+        java.util.TreeMap<String, String> db = new java.util.TreeMap<>();
+        for (int i = 0; i < 3_000; i++) db.put("COLUMN T%d.C".formatted(i), "INT");
+        for (int i = 0; i < 300; i++) db.put("FLYWAY V%03d__x".formatted(i), "1");
+        com.shop.system.schema.SchemaComparison old = com.shop.system.schema.SchemaComparison.of(Map.of(), db);
+        assertThat(old.findings()).hasSize(3_300).allMatch(f -> f.note().length() < 200 && f.note().endsWith("밖에 297개"));
+        List<com.shop.system.schema.SchemaComparison.Finding> all = new ArrayList<>(old.findings());
+        all.add(new com.shop.system.schema.SchemaComparison.Finding("MISMATCH", "COLUMN", "Z", "C", "INT", "BIGINT", "내용이 다름"));
+        SchemaCheckService schema = org.mockito.Mockito.mock(SchemaCheckService.class);
+        org.mockito.Mockito.when(schema.check()).thenReturn(new SchemaCheckService.Report("a".repeat(40), new com.shop.system.schema.SchemaComparison(3_301, 0, all), "모양만 견줍니다."));
+        DesignReviewProperties p = new DesignReviewProperties(true, dir, "", Map.of());
+        Map<String, Object> m = new DesignReviewService(p, new ReviewFiles(p), schema).schemaCheck();
+        assertThat(new tools.jackson.databind.ObjectMapper().writeValueAsString(m).length()).as("답의 크기 (고치기 전에는 31MB)").isLessThan(200_000);
+        List<?> items = (List<?>) m.get("items");
+        assertThat(items).hasSize(200);
+        assertThat(((Map<?, ?>) items.get(0)).get("result")).isEqualTo("MISMATCH");
+        assertThat(m.get("totalCnt")).isEqualTo(3_301);
+        assertThat(((Map<?, ?>) m.get("counts")).get("NOT_CHECKED").toString()).isEqualTo("3300");
+        assertThat(m.get("notice").toString()).contains("3301개 가운데 200개만", "기준 파일이 오래되어", "마이그레이션 300개", "3300개는 견주지 못했습니다", "다름이 없다는 뜻이 아닙니다");
+    }
+
+    @Test
     @DisplayName("결과 파일을 그대로 읽는다")
     void realFile() {
         DesignReviewProperties p = new DesignReviewProperties(true, Path.of("../docs/검토기록"), "", Map.of());

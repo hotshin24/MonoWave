@@ -211,6 +211,8 @@ public class DesignReviewService {
         return n == 0 ? null : n;
     }
 
+    private static final int SCHEMA_ROWS = 200;
+
     /** 지금 이 서버가 쓰는 DB의 구조. 부를 때마다 DB를 읽으므로 사람이 단추를 눌렀을 때만 */
     Map<String, Object> schemaCheck() {
         Loaded l = open(Screen.COMPARE);
@@ -218,14 +220,20 @@ public class DesignReviewService {
         SchemaComparison c = r.comparison();
         Map<String, Object> m = head(l);
         m.put("baselineCommit", r.baselineCommit());
-        m.put("notice", r.notice());
-        m.put("comparedCnt", c.examined());
+        int total = c.findings().size();
         long off = c.findings().stream().filter(f -> f.kind().equals("MISMATCH")).count();
-        m.put("counts", row("MATCH", c.matched(), "MISMATCH", off, "KNOWN", 0, "NOT_CHECKED", c.findings().size() - off, "ERROR", 0));
+        long newer = c.findings().stream().filter(f -> f.item().equals("FLYWAY") && f.expected() == null).count();
+        // 다른 것을 먼저, 한 번에 200줄까지. 모두 보내면 브라우저가 표를 그리느라 멈춘다 (F-271). 수는 counts에 모두 있다
+        List<SchemaComparison.Finding> shown = c.findings().stream().sorted(java.util.Comparator.comparing(f -> !f.kind().equals("MISMATCH"))).limit(SCHEMA_ROWS).toList();
+        m.put("notice", r.notice()
+                + (newer > 0 ? " 기준 파일이 오래되어(그 뒤에 들어간 마이그레이션 " + newer + "개) " + (total - off) + "개는 견주지 못했습니다. 다름이 0이어도 다름이 없다는 뜻이 아닙니다." : "")
+                + (total > shown.size() ? " 같다고 확인하지 못한 것 " + total + "개 가운데 " + shown.size() + "개만 보입니다." : ""));
+        m.put("comparedCnt", c.examined());
+        m.put("counts", row("MATCH", c.matched(), "MISMATCH", off, "KNOWN", 0, "NOT_CHECKED", total - off, "ERROR", 0));
         m.put("page", 1);
-        m.put("size", c.findings().size());
-        m.put("totalCnt", c.findings().size());
-        m.put("items", c.findings().stream().map(f -> row("table", f.table(), "column", f.column().isEmpty() ? null : f.column(), "item", f.item() + (f.note() == null || f.note().isEmpty() ? "" : " · " + f.note()),
+        m.put("size", SCHEMA_ROWS);
+        m.put("totalCnt", total);
+        m.put("items", shown.stream().map(f -> row("table", f.table(), "column", f.column().isEmpty() ? null : f.column(), "item", f.item() + (f.note() == null || f.note().isEmpty() ? "" : " · " + f.note()),
                 "left", f.expected(), "right", f.actual(), "result", f.kind(), "evidence", List.of())).toList());
         return m;
     }
