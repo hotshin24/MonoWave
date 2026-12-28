@@ -9,7 +9,9 @@ for (const kind of ["single", "set"] as const) {
     const list = await page.request.get("/api/products?size=100&sort=NEW", { headers: H });
     expect(list.ok()).toBe(true);
     let no: string | undefined;
-    for (const card of (await list.json()).items) {
+    // 준비한 한도 상품(acceptFixtures)은 새 상품 100개 밖에 있을 수 있어 먼저 본다. 조건은 똑같이 확인한다
+    const prepared = (JSON.parse(process.env.E2E_F007_LIMITED_SKUS ?? "[]") as { styleNo: string }[]).map((x) => ({ styleNo: x.styleNo }));
+    for (const card of [...prepared, ...(await list.json()).items]) {
       const r = await page.request.get(`/api/products/${card.styleNo}`, { headers: H });
       expect(r.ok()).toBe(true);
       const d = await r.json();

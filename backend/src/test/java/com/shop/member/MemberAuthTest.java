@@ -331,6 +331,25 @@ class MemberAuthTest {
     }
 
     @Test
+    @DisplayName("같은 토큰으로 두 창이 동시에 재발급하면 한쪽만 새 토큰을 받고, 다른 쪽은 재시도 오류. 계열은 살아 있다")
+    void concurrentRefreshGivesOneToken() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            String t = JsonPath.read(login(newMember(), "Shop!2026pw", "APP").getResponse().getContentAsString(), "$.refreshToken");
+            java.util.concurrent.CyclicBarrier start = new java.util.concurrent.CyclicBarrier(2);
+            java.util.concurrent.Callable<MvcResult> one = () -> { start.await(); return refreshApp(t); };
+            java.util.List<MvcResult> r = new java.util.ArrayList<>();
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                for (var f : pool.invokeAll(java.util.List.of(one, one))) r.add(f.get());
+            }
+            assertThat(r).extracting(x -> x.getResponse().getStatus()).containsExactlyInAnyOrder(200, 409);
+            MvcResult ok = r.stream().filter(x -> x.getResponse().getStatus() == 200).findFirst().orElseThrow();
+            assertThat(code(r.stream().filter(x -> x != ok).findFirst().orElseThrow())).isEqualTo("REFRESH_RETRY");
+            String next = JsonPath.read(ok.getResponse().getContentAsString(), "$.refreshToken");
+            assertThat(refreshApp(next).getResponse().getStatus()).isEqualTo(200);
+        }
+    }
+
+    @Test
     @DisplayName("웹 재발급은 쿠키로, 로그아웃하면 그 토큰은 못 쓴다")
     void webRefreshAndLogout() throws Exception {
         String email = newMember();
