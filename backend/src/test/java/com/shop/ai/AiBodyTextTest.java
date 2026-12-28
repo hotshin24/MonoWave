@@ -31,7 +31,7 @@ class AiBodyTextTest {
         assertThat(AiBodyText.measured("가슴 95")).isTrue();
     }
 
-    static final List<String> SENSITIVE = List.of("무릎이 아파서 편한 바지", "임신 중인데 원피스", "와이프가 임신 7개월이라 편한 원피스", "울 알레르기가 있어서 면 니트", "허리 디스크가 있는데 신발 추천", "발볼이 넓은 편인데 스니커즈", "어깨가 넓어서 큰 코트", "휠체어 타는데 편한 바지", "임산부용 바지", "아토피 있는 피부에 순한 니트", "체형이 통통한데 원피스", "마른 편인데 코트", "키가 작아서 짧은 코트", "수술 후라 앞이 열리는 셔츠", "키 큰 남자 바지", "재활 중이라 편한 바지", "무릎아파서 편한 신발", "산후에 입을 원피스",
+    static final List<String> SENSITIVE = List.of("무릎이 아파서 편한 바지", "임신 중인데 원피스", "와이프가 임신 7개월이라 편한 원피스", "울 알레르기가 있어서 면 니트", "허리 디스크가 있는데 신발 추천", "발볼이 넓은 편인데 스니커즈", "어깨가 넓어서 큰 코트", "휠체어 타는데 편한 바지", "임산부용 바지", "아토피 있는 피부에 순한 니트", "체형이 통통한데 원피스", "마른 편인데 코트", "키가 작아서 짧은 코트", "수술 후라 앞이 열리는 셔츠", "키 큰 남자 바지", "재활 중이라 편한 바지", "무릎아파서 편한 신발", "류마티스라 신기 쉬운 신발", "산후에 입을 원피스",
             "I'm pregnant and need a dress", "my knees hurt, comfortable pants", "I have arthritis, easy shoes", "a dress for a pregnant friend", "I'm petite, a short coat", "I'm very tall, long pants", "boots for wide feet", "I have a wool allergy, cotton knit", "a coat that hides my belly", "maternity dress");
 
     @Test
@@ -40,11 +40,22 @@ class AiBodyTextTest {
         for (String s : SENSITIVE) assertThat(AiBodyText.sensitive(s)).as(s).isTrue();
         for (String s : List.of("무릎 길이 스커트", "무릎까지 오는 코트", "skinny jeans under 200,000", "a slim fit shirt", "허리 밴딩 바지", "하이웨이스트 진", "다리가 길어 보이는 바지", "어깨가 넓은 재킷", "큰 사이즈 있어요?", "통풍이 잘 되는 셔츠", "물이 빠지지 않는 청바지", "긴 팔 니트", "목이 올라오는 니트", "high-waisted pants", "a knee-length skirt",
                 "something light for summer", "I'm looking for a big bag", "I'm a big fan of navy", "a short coat", "a coat for my wife", "comfortable shoes for walking", "발이 편한 신발", "가슴 주머니 셔츠", "허리가 고무줄인 바지", "키즈 아니고 어른 거",
-                "재활용 소재 코트", "재활용 폴리에스터 재킷", "등산모자", "아프리카 무늬 셔츠", "아파트 단지에서 산책할 때 입을 바지", "이 조건선택 말고", "선물 준비만 하면 돼요. 니트"))
+                "재활용 소재 코트", "재활용 폴리에스터 재킷", "등산모자", "아프리카 무늬 셔츠", "종류마다 하나씩 보여 줘", "아파트 단지에서 산책할 때 입을 바지", "이 조건선택 말고", "선물 준비만 하면 돼요. 니트"))
             assertThat(AiBodyText.sensitive(s)).as(s).isFalse();
         assertThat(new String(getClass().getResourceAsStream("/ai/plain_questions.txt").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().filter(AiBodyText::sensitive).toList()).isEmpty();
         // 알려진 한계: 낱말이 없는 말은 알아보지 못한다
         for (String s : List.of("곧 아기가 태어나서 넉넉한 원피스", "오래 서 있으면 힘들어서 편한 신발")) assertThat(AiBodyText.sensitive(s)).as("놓치는 것: " + s).isFalse();
+    }
+
+    @Test
+    @DisplayName("옷을 잰 말과 물건의 이름은 걸리지 않는다. 사람일 수도 있는 둘레, 어깨너비, 사람의 이름이 섞이면 전처럼 걸린다 ")
+    void garmentWords() {
+        for (String s : List.of("허리 단면 38cm", "총장 110cm, 가슴단면 58cm", "밑단 20cm 바지", "실측 어깨너비 47cm", "밑위 30cm", "모델 키 176cm", "상품 이름: Loafer Bag", "브랜드 이름은 뭐예요", "product name: Loafer Bag")) {
+            assertThat(AiBodyText.measured(s)).as(s).isFalse();
+            assertThat(AiBodyText.named(s)).as(s).isFalse();
+        }
+        for (String s : List.of("허리 둘레 72cm", "어깨너비 47cm인데 맞을까", "총장 110cm 코트가 키 160cm에 맞나요", "실측 키 160cm", "가슴단면 58cm인데 제 가슴은 97cm예요", "모델 키 176cm인데 저는 키 160cm예요", "실측 제 허리 72cm")) assertThat(AiBodyText.measured(s)).as(s).isTrue();
+        for (String s : List.of("상품 이름: Loafer Bag, 제 이름은 김하늘", "이름: 김하늘", "product name: Loafer Bag, my name is Kim")) assertThat(AiBodyText.named(s)).as(s).isTrue();
     }
 
     @Test
