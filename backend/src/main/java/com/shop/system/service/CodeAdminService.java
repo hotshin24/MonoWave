@@ -162,7 +162,7 @@ public class CodeAdminService {
         diff(ch, "CODE_GROUP_DESC", g.codeGroupDesc, desc);
         diff(ch, "USE_YN", g.useYn, use);
         if (ch.containsKey("USE_YN") && (g.checkColumnCnt > 0 || policyGroup(groupCd)))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "값 목록이 업무 CHECK에 있거나 정책 그룹이라 사용 여부는 Flyway로만 바꿉니다 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "값 목록이 업무 CHECK에 있거나 정책 그룹이라 사용 여부는 Flyway로만 바꿉니다.");
         if (ch.isEmpty()) return List.of();
         g.codeGroupNm = nm;
         g.codeGroupEnglishNm = en;
@@ -182,7 +182,7 @@ public class CodeAdminService {
         CodeRows.Group g = mapper.lockGroup(groupCd);
         if (g == null) throw new BusinessException(ErrorCode.CODE_GROUP_NOT_FOUND, "없는 공통코드 그룹입니다: " + groupCd);
         if (g.checkColumnCnt > 0 || policyGroup(groupCd))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "값 목록이 업무 CHECK에 있거나 정책 그룹이라 값은 Flyway로만 더합니다 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "값 목록이 업무 CHECK에 있거나 정책 그룹이라 값은 Flyway로만 더합니다.");
         String cd = body.get("codeCd") == null ? "" : String.valueOf(body.get("codeCd")).trim();
         if (!CODE.matcher(cd).matches()) throw new BusinessException(ErrorCode.CODE_INPUT_INVALID, "코드는 영문 대문자·숫자·밑줄 50자 이내입니다.");
         CodeRows.Value v = new CodeRows.Value();
@@ -220,7 +220,7 @@ public class CodeAdminService {
         CodeRows.Group g = mapper.lockGroup(v.codeGroupCd);
         v = mapper.findValue(codeId);
         if (policyGroup(g.codeGroupCd) && (body.containsKey("attr1Val") || body.containsKey("useYn")))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "정책값은 정책값 수정으로 바꿉니다 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "정책값은 정책값 수정으로 바꿉니다.");
         checkVer(body, v.rowVer);
         boolean locked = g.checkColumnCnt > 0 || policyGroup(g.codeGroupCd) || "N".equals(v.adminValueEditYn);
         Map<String, Object[]> ch = new LinkedHashMap<>();
@@ -236,7 +236,7 @@ public class CodeAdminService {
         diff(ch, "USE_YN", v.useYn, use);
         for (int i = 0; i < 5; i++) diff(ch, "ATTR" + (i + 1) + "_VAL", before[i], after[i]);
         if (locked && ch.keySet().stream().anyMatch(k -> k.equals("USE_YN") || k.startsWith("ATTR")))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "업무 CHECK 그룹이거나 화면 수정 불가 값이라 사용 여부·추가 속성은 Flyway로만 바꿉니다 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "업무 CHECK 그룹이거나 화면 수정 불가 값이라 사용 여부·추가 속성은 Flyway로만 바꿉니다.");
         if (ch.isEmpty()) return List.of();
         v.codeNm = nm;
         v.codeEnglishNm = en;
@@ -259,9 +259,9 @@ public class CodeAdminService {
         v = mapper.findValue(codeId);
         checkVer(body, v.rowVer);
         if (approvalCriterion(v))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "승인이 필요한지를 가르는 기준이라 화면과 API로 바꿀 수 없습니다. 개발 담당에게 변경 파일(Flyway)을 요청해 주세요 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "승인이 필요한지를 가르는 기준이라 화면과 API로 바꿀 수 없습니다. 개발 담당에게 변경 파일(Flyway)을 요청해 주세요.");
         if ("N".equals(v.adminValueEditYn))
-            throw new BusinessException(ErrorCode.CODE_LOCKED, "삭제에 쓰는 보관 기간 등 화면에서 고칠 수 없는 정책값이라 Flyway로만 바꿉니다 .");
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "삭제에 쓰는 보관 기간 등 화면에서 고칠 수 없는 정책값이라 Flyway로만 바꿉니다.");
         Object raw = body.get("value");
         String value = raw == null ? "" : String.valueOf(raw).trim();
         String why = PolicyKey.check(v.attr3Val, value, v.attr4Val, v.attr5Val);

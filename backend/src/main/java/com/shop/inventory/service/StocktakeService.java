@@ -97,7 +97,7 @@ public class StocktakeService {
         int total = r.normalDelta() + r.defectiveDelta();
         if (r.normalDelta() == 0 && r.defectiveDelta() == 0) throw new BusinessException(ErrorCode.STOCK_ADJUST_INPUT_INVALID, "증감이 없습니다.");
         if (Set.of("LOSS", "DAMAGE").contains(r.reasonCd()) && total >= 0 || "FOUND".equals(r.reasonCd()) && total <= 0)
-            throw new BusinessException(ErrorCode.STOCK_ADJUST_INPUT_INVALID, "분실·파손은 실물을 줄이고 초과 발견은 늘려야 합니다 .");
+            throw new BusinessException(ErrorCode.STOCK_ADJUST_INPUT_INVALID, "분실·파손은 실물을 줄이고 초과 발견은 늘려야 합니다.");
         StockExceptionView peek = recon.findException(exceptionId);
         if (peek == null) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_NOT_FOUND, "재고 예외 " + exceptionId + "이 없습니다.");
         if (peek.stockId == null || !"FIELD_DISCOVERY".equals(peek.stockExceptionTypeCd))
@@ -115,7 +115,7 @@ public class StocktakeService {
             throw new BusinessException(ErrorCode.STOCK_ADJUST_INPUT_INVALID, "조정 뒤 수량이 0보다 작습니다.");
         if (s.normalQty + r.normalDelta() < s.reservedQty + s.allocatedQty)
             throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "조정 뒤 정상 수량이 예약 + 할당(" + (s.reservedQty + s.allocatedQty)
-                    + ")보다 적습니다. 확보를 먼저 정리해 주세요 .");
+                    + ")보다 적습니다. 확보를 먼저 정리해 주세요.");
         int up = Math.max(r.normalDelta(), 0) + Math.max(r.defectiveDelta(), 0);
         int down = -(Math.min(r.normalDelta(), 0) + Math.min(r.defectiveDelta(), 0));
         Signers who = Signers.resolve(caller, r.requestedByAdminUserId(), Math.max(up, down) > props.stocktakeApprovalQty(),
@@ -170,7 +170,7 @@ public class StocktakeService {
         if (book == other + c.remainingCommittedQty) applied = "Y";
         else if (book == other) applied = "N";
         else throw new BusinessException(ErrorCode.STOCK_CORRECTION_MISMATCH, "장부 " + book + "이 이 확보를 뺀 합계 " + other + ", 포함한 합계 "
-                + (other + c.remainingCommittedQty) + " 어느 쪽과도 같지 않아 정정할 수 없습니다 .");
+                + (other + c.remainingCommittedQty) + " 어느 쪽과도 같지 않아 정정할 수 없습니다.");
         Signers who = Signers.resolve(caller, requestedByAdminUserId, "Y".equals(applied), ErrorCode.STOCK_APPROVAL_REQUIRED, "현재고에 반영되는 관리자 정정");
         String key = "RECON:" + exceptionId + ":" + commitmentId;
         if (mapper.existsEventKey(commitmentId, key)) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "이미 정정한 확보입니다.");

@@ -111,7 +111,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("상세 검색 노출 제목·설명: 관리자가 적은 값, 비었으면 상품명·요약 설명 ")
+    @DisplayName("상세 검색 노출 제목·설명: 관리자가 적은 값, 비었으면 상품명·요약 설명")
     void metaOverride() throws Exception {
         String style = " WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = 'MW26FWCT001')";
         jdbc.update("UPDATE PRD_STYLE_CONTENT SET META_TITLE_NM = NULL, META_DESC = ' ', SUMMARY_DESC = '울 100% 싱글 코트'" + style);
@@ -150,7 +150,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("상세: 진행 중 고시 버전, 가격 종료·그 뒤 가격, 착용 모델 ")
+    @DisplayName("상세: 진행 중 고시 버전, 가격 종료·그 뒤 가격, 착용 모델")
     void detailNoticeAndPriceEnd() throws Exception {
         MvcResult r = detail("MW26FWCT001", "PC");
         Long histId = jdbc.queryForObject("SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'"
@@ -222,7 +222,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("판매 기간은 상품, 컬러, 사이즈를 모두 만족해야 하고 상세, 장바구니, 목록, 주문의 판정이 같다 ")
+    @DisplayName("판매 기간은 상품, 컬러, 사이즈를 모두 만족해야 하고 상세, 장바구니, 목록, 주문의 판정이 같다")
     void salePeriodIsIntersection() throws Exception {
         String style = "UPDATE PRD_STYLE SET SALE_START_AT = ?, SALE_END_AT = ?, DISPLAY_START_AT = '2026-11-01' WHERE STYLE_NO = 'MW26FWCT001'";
         String color = "UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ?, SALE_END_AT = ? WHERE STYLE_COLOR_ID = (SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = 1)";
@@ -251,7 +251,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("재고 표시: 모든 창고 합계로 품절, 임계값 이하일 때만 남은 수량, 컬러·스타일·카드는 묶어서 ")
+    @DisplayName("재고 표시: 모든 창고 합계로 품절, 임계값 이하일 때만 남은 수량, 컬러·스타일·카드는 묶어서")
     void stockDisplay() throws Exception {
         MvcResult r = detail("MW26FWCT001", "PC");
         assertThat((Object) read(r, "$.colors[0].skus[0].remainingQty")).isNull(); // 블랙 M 합계 17 > 5
@@ -272,7 +272,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("배송비 조건: 주문 설정값 그대로, 일반·묶음 가능이면 따로 배송비 없음, 단독 배송이나 묶음 불가면 있음 ")
+    @DisplayName("배송비 조건: 주문 설정값 그대로, 일반·묶음 가능이면 따로 배송비 없음, 단독 배송이나 묶음 불가면 있음")
     void deliveryFee() throws Exception {
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID"
                 + " SET d.DELIVERY_TYPE_CD = 'NORMAL', d.BUNDLE_DELIVERY_YN = 'Y' WHERE s.STYLE_NO = 'MW26FWKN002'");
@@ -295,7 +295,7 @@ class ProductQueryTest {
     }
 
     @Test
-    @DisplayName("배송비 조건 값: 설정값이 바뀌면 그대로 따라가고, 무료배송 기준이 없으면 null ")
+    @DisplayName("배송비 조건 값: 설정값이 바뀌면 그대로 따라가고, 무료배송 기준이 없으면 null")
     void deliveryFeeValues() {
         ProductDetail.DeliveryFee f = ProductDetail.DeliveryFee.of(70_000L, 3_500, 4_000, "NORMAL", "Y");
         assertThat(f.freeShippingThresholdAmt()).isEqualTo(70_000L);
@@ -340,7 +340,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("목록 개수: 첫 쪽만 조건에 맞는 전체 수, 다음 쪽은 null ")
+    @DisplayName("목록 개수: 첫 쪽만 조건에 맞는 전체 수, 다음 쪽은 null")
     void listTotalCount() throws Exception {
         MvcResult first = mvc.perform(get("/api/products?category=TOP&size=2").header(CH, "PC")).andReturn();
         assertThat((Integer) read(first, "$.totalCnt")).isEqualTo(3);
@@ -378,7 +378,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("목록: 성별 조건은 그 성별 상품만, 공용은 조건 없을 때만 ")
+    @DisplayName("목록: 성별 조건은 그 성별 상품만, 공용은 조건 없을 때만")
     void listByGender() throws Exception {
         assertThat(allPages("gender=FEMALE", 40)).hasSize(5); // 테스트 데이터 5개 모두 여성
         assertThat(allPages("gender=MALE", 40)).isEmpty();
@@ -392,7 +392,7 @@ class ProductQueryTest {
     }
 
     @Test
-    @DisplayName("목록 카드 사이즈: 컬러마다 보이는 SKU와 최종가·품절·구매 가능, 판정은 상세와 같다 ")
+    @DisplayName("목록 카드 사이즈: 컬러마다 보이는 SKU와 최종가·품절·구매 가능, 판정은 상세와 같다")
     void cardSizes() throws Exception {
         MvcResult r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
         assertThat((List<String>) read(r, "$.items[0].colors[0].sizes[*].sizeCd")).containsExactly("M", "L", "XXL");
@@ -408,7 +408,7 @@ class ProductQueryTest {
     }
 
     @Test
-    @DisplayName("세트 구성 : 세트 상세에 확인된 구성품 2개(표시 이름·낱개 링크·품절), 낱개 상세에 그 세트 링크")
+    @DisplayName("세트 구성: 세트 상세에 확인된 구성품 2개(표시 이름·낱개 링크·품절), 낱개 상세에 그 세트 링크")
     void setLinks() throws Exception {
         MvcResult set = detail("MW26FWPJ001", "PC");
         assertThat(set.getResponse().getStatus()).isEqualTo(200);
@@ -422,7 +422,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("상세 이야기 콘텐츠: STORY_JSON 그대로, STYLE INFO 품번은 보이는 상품만 저장 순서대로 ")
+    @DisplayName("상세 이야기 콘텐츠: STORY_JSON 그대로, STYLE INFO 품번은 보이는 상품만 저장 순서대로")
     void detailStory() throws Exception {
         assertThat((Object) read(detail("MW26FWCT001", "PC"), "$.story")).isNull();
         jdbc.update("UPDATE PRD_STYLE_CONTENT SET STORY_JSON = ? WHERE STYLE_ID = 1",
@@ -437,7 +437,7 @@ class ProductQueryTest {
     }
 
     @Test
-    @DisplayName("장바구니 줄: SKU 목록 → 상품 정보·지금 가격·품절, 보이지 않는 SKU는 빠지고 50개 넘으면 400 ")
+    @DisplayName("장바구니 줄: SKU 목록 → 상품 정보·지금 가격·품절, 보이지 않는 SKU는 빠지고 50개 넘으면 400")
     void bagSkus() throws Exception {
         MvcResult r = mvc.perform(get("/api/products/skus?ids=1,10,999999").header(CH, "PC")).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
@@ -456,7 +456,7 @@ class ProductQueryTest {
     }
 
     @Test
-    @DisplayName("장바구니 쪽: 줄마다 같은 컬러 사이즈 목록(품절 표시)과 배송비·반품 안내 값 ")
+    @DisplayName("장바구니 쪽: 줄마다 같은 컬러 사이즈 목록(품절 표시)과 배송비·반품 안내 값")
     void bagSizesAndDeliveryPolicy() throws Exception {
         MvcResult r = mvc.perform(get("/api/products/skus?ids=1").header(CH, "PC")).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
@@ -475,7 +475,7 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("목록 카드 제품 컷: 보이는 컬러의 메인 이미지, 없으면 null ")
+    @DisplayName("목록 카드 제품 컷: 보이는 컬러의 메인 이미지, 없으면 null")
     void cardHoverImage() throws Exception {
         MvcResult r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
         assertThat((Object) read(r, "$.items[0].hoverImageUrl")).isNull(); // 테스트 데이터에 메인 이미지 없음

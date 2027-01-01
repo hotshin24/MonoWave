@@ -250,7 +250,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("규칙마다 위반 행 1개를 만들면 그 규칙만 잡힘 ")
+    @DisplayName("규칙마다 위반 행 1개를 만들면 그 규칙만 잡힘")
     void eachRuleCatchesItsViolation() {
         assertThat(CASES.keySet()).containsExactlyInAnyOrderElementsOf(allCounts().keySet());
         TransactionTemplate tx = new TransactionTemplate(tm);
@@ -325,7 +325,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("재고 대사: 피킹 결품 실사 조정이 기준을 넘으면 그 재고 예외 처리 내용에 사후 확인 문구를 한 번만 덧붙임 ")
+    @DisplayName("재고 대사: 피킹 결품 실사 조정이 기준을 넘으면 그 재고 예외 처리 내용에 사후 확인 문구를 한 번만 덧붙임")
     void pickShortageOverThresholdMarked() {
         CASES.get("PICK_SHORTAGE_OVER_THRESHOLD").forEach(jdbc::update);
         try {
@@ -387,7 +387,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("실행기: 만료된 잠금을 넘겨받으면 앞 실행 중 행을 중단으로 끝내고 새 실행을 시작 ")
+    @DisplayName("실행기: 만료된 잠금을 넘겨받으면 앞 실행 중 행을 중단으로 끝내고 새 실행을 시작")
     void runnerAbortsExpiredRun() {
         long job = jobId(OrderDailyCheckService.JOB);
         long dead = insertRun(job, "RUNNING", NOW.minusHours(2));
@@ -404,7 +404,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다 ")
+    @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다")
     void progressExtendsLock() {
         String jobCd = "PAY_MONITOR";
         int limit = stallMinutes(jobCd);
@@ -426,7 +426,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("실행기: 진행을 적은 뒤의 잠금은 지금 + 진행 없음 한도다. 한도 안에는 다음 실행이 넘겨받지 못하고, 1초라도 넘으면 실행 한도 전이어도 넘겨받는다 ")
+    @DisplayName("실행기: 진행을 적은 뒤의 잠금은 지금 + 진행 없음 한도다. 한도 안에는 다음 실행이 넘겨받지 못하고, 1초라도 넘으면 실행 한도 전이어도 넘겨받는다")
     void lockAfterProgressIsStallLimit() {
         String jobCd = "PAY_MONITOR";
         int stall = stallMinutes(jobCd);
@@ -456,7 +456,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("실행기: 진행을 적지 못한 채 한도가 지나 다른 실행이 넘겨받았으면, 앞 실행은 새 잠금을 늘리거나 풀지 않고 남은 대상을 시작하지 않는다 ")
+    @DisplayName("실행기: 진행을 적지 못한 채 한도가 지나 다른 실행이 넘겨받았으면, 앞 실행은 새 잠금을 늘리거나 풀지 않고 남은 대상을 시작하지 않는다")
     void lostLockStops() {
         String jobCd = "PAY_MONITOR";
         int limit = lockMinutes(jobCd);
@@ -656,7 +656,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("자동 재시도 : 재시도 횟수 1·간격 15분인 작업이 실패하면 간격이 지난 뒤 감시가 관리자 없는 재실행(차수 2)을 한 번, 차수가 횟수를 넘으면 더 하지 않음")
+    @DisplayName("자동 재시도: 재시도 횟수 1·간격 15분인 작업이 실패하면 간격이 지난 뒤 감시가 관리자 없는 재실행(차수 2)을 한 번, 차수가 횟수를 넘으면 더 하지 않음")
     void autoRetry() throws Exception {
         long job = jobId("PAY_MONITOR");
         Map<String, Object> saved = jdbc.queryForMap("SELECT AUTO_RETRY_CNT, AUTO_RETRY_INTERVAL_MINUTE_CNT FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", job);

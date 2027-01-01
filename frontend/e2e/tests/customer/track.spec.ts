@@ -7,7 +7,7 @@ import { ADDRESS, buyableSku, newMember, placeOrder, H } from "../../lib/member"
 // 회원·주문은 request(브라우저와 쿠키가 따로)로 만들어 화면은 로그인 전 상태다.
 
 // 조회 실패 수는 접속 주소마다 백엔드 메모리에 30분 남는다(OrderLookupService). 화면 요청은 고객 앱 서버를 거쳐 모두 127.0.0.1이라
-// 프로젝트 6개·반복 실행의 실패가 한 주소에 쌓여 을 넘으면 관계없는 시험이 "Too many attempts."가 된다.
+// 프로젝트 6개·반복 실행의 실패가 한 주소에 쌓여 한도를 넘으면 관계없는 시험이 "Too many attempts."가 된다.
 // 시험마다 고유 주소를 붙여(내부망 요청의 X-Forwarded-For를 믿음) 주소 제한을 서로 떼어 놓는다. 주문번호 제한은 그대로 시험된다.
 const testIp = () => `198.${18 + Math.floor(Math.random() * 2)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
 async function ownIp(page: Page, ip = testIp()): Promise<string> {
@@ -78,13 +78,13 @@ test("주문 조회: 빈 칸 안내 → 틀린 이메일 → 맞는 정보로 �
   await expect(page.locator("dialog[open]")).toBeVisible();
 });
 
-test("주문 조회: 10번 틀리면 잠시 막음", async ({ page, request }) => {
+test("주문 조회: 12번 틀리면 잠시 막음", async ({ page, request }) => {
   const m = await newMember(request);
   const no = await placeOrder(request, m, (await buyableSku(request)).skuId);
   // 같은 주문번호로 세는 제한만 쓰도록 접속 주소를 시험마다 다르게. 후보가 적으면(전에는 250개) 반복 실행에서 겹쳐 준비 단계가 429가 됐다 → 약 13만 개.
   // 화면 요청은 또 다른 주소라, 막히는 것은 주문번호 제한 때문이다.
   const ip = testIp();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {   // OrderLookupLimiter.MAX_FAILURES
     const r = await request.post("/api/orders/lookup", { headers: { ...H, "X-Forwarded-For": ip }, data: { orderNo: no, postalCode: "00000", email: m.email } });
     expect(r.status()).toBe(404);
   }

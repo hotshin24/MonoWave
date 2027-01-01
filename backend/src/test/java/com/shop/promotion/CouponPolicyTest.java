@@ -562,7 +562,7 @@ class CouponPolicyTest {
     }
 
     @Test
-    @DisplayName("첫 구매 쿠폰은 구매 확정 전이면 여러 장 받을 수 있다. 한 주문에만 쓰게 막는 일은 주문이 한다 ")
+    @DisplayName("첫 구매 쿠폰은 구매 확정 전이면 여러 장 받을 수 있다. 한 주문에만 쓰게 막는 일은 주문이 한다")
     void firstPurchaseTwice() {
         create(code("FIRSTA").firstPurchase().build());
         create(code("FIRSTB").firstPurchase().perMember(1, "ALL").build());
@@ -803,7 +803,7 @@ class CouponPolicyTest {
     }
 
     @Test
-    @DisplayName("진행 중 할인의 연장 결재 : 기다리는 동안은 원래 조건 그대로 발급되고, 승인하면 적용된다. 반려와 회수는 원래대로. 원래 종료일이 지나면 승인할 수 없다")
+    @DisplayName("진행 중 할인의 연장 결재: 기다리는 동안은 원래 조건 그대로 발급되고, 승인하면 적용된다. 반려와 회수는 원래대로. 원래 종료일이 지나면 승인할 수 없다")
     void approveRunningChange() {
         String no = create(code("EXT1").max(10).budget(5_000_000).build()).policy().discountPolicyNo;
         long id = policies.detail(no).policy().discountPolicyId;
@@ -896,7 +896,7 @@ class CouponPolicyTest {
     }
 
     @Test
-    @DisplayName("동시성: 주문이 회원 행을 잡고 쿠폰을 예약하는 동안 회수나 만료가 겹쳐도 교착 없이 하나만 된다 ")
+    @DisplayName("동시성: 주문이 회원 행을 잡고 쿠폰을 예약하는 동안 회수나 만료가 겹쳐도 교착 없이 하나만 된다")
     void revokeVsOrder() throws Exception {
         for (int i = 0; i < 6; i++) {
             String cd = "RVO" + i;
@@ -1001,7 +1001,7 @@ class CouponPolicyTest {
     }
 
     @Test
-    @DisplayName("승인자 제한 : 한도 안에서 조금씩 나눠 키운 관리자도, 결재를 요청한 관리자도 승인하지 못한다. 줄이거나 이름만 고친 관리자는 된다. 승인되면 처음부터 다시 센다")
+    @DisplayName("승인자 제한: 한도 안에서 조금씩 나눠 키운 관리자도, 결재를 요청한 관리자도 승인하지 못한다. 줄이거나 이름만 고친 관리자는 된다. 승인되면 처음부터 다시 센다")
     void involvedCannotApprove() {
         String no = create(code("SPLIT").max(100).build()).policy().discountPolicyNo;   // 등록 1
         as(7, () -> policies.update(7, no, 0, code("SPLIT").max(1_000).build(), null));   // 넓힘 7 (한도 안, 결재 없음)

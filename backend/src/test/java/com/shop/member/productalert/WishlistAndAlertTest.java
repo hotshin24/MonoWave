@@ -482,7 +482,7 @@ class WishlistAndAlertTest {
     }
 
     @Test
-    @DisplayName("앞 신청자가 정지 중이면 건너뛰고 다음 사람에게 보낸다. 정지가 풀리면 다음 입고 때 받는다 ")
+    @DisplayName("앞 신청자가 정지 중이면 건너뛰고 다음 사람에게 보낸다. 정지가 풀리면 다음 입고 때 받는다")
     void suspendedDoesNotBlock() throws Exception {
         List<Member> ms = new ArrayList<>();
         List<Long> ids = new ArrayList<>();
@@ -587,7 +587,7 @@ class WishlistAndAlertTest {
     }
 
     @Test
-    @DisplayName("수신 설정: 가입할 때 행이 생기고, 끄면 건너뛰어 다음 사람이 받는다. 이미 만든 알림도 보내기 직전에 멈추고, 신청은 남는다 ")
+    @DisplayName("수신 설정: 가입할 때 행이 생기고, 끄면 건너뛰어 다음 사람이 받는다. 이미 만든 알림도 보내기 직전에 멈추고, 신청은 남는다")
     void notificationSetting() throws Exception {
         Member a = join(), b = join();
         long ia = request(a), ib = request(b);
@@ -605,7 +605,7 @@ class WishlistAndAlertTest {
         call(put("/api/members/me/notification-settings"), b, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
         call(put("/api/members/me/notification-settings"), a, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
         batch.sendRestock(SKU);
-        assertThat(status(ia)).as("꺼 둔 동안의 입고는 다시 켜도 보내지 않는다 ").isEqualTo("WAITING");
+        assertThat(status(ia)).as("꺼 둔 동안의 입고는 다시 켜도 보내지 않는다").isEqualTo("WAITING");
         assertThat(status(ib)).isEqualTo("WAITING");
         arrive(5, 5);
         batch.sendRestock(SKU);
@@ -616,7 +616,7 @@ class WishlistAndAlertTest {
     }
 
     @Test
-    @DisplayName("재고는 그대로인데 화면에서 잠깐 내려가 돌아온 신청은 다시 보일 때 받는다. 그보다 앞선 입고로는 보내지 않는다 ")
+    @DisplayName("재고는 그대로인데 화면에서 잠깐 내려가 돌아온 신청은 다시 보일 때 받는다. 그보다 앞선 입고로는 보내지 않는다")
     void hiddenForAWhile() throws Exception {
         Member a = join();
         long id = request(a);
@@ -637,7 +637,7 @@ class WishlistAndAlertTest {
     }
 
     @Test
-    @DisplayName("발매 수신을 껐다 켬: 꺼 둔 동안 판매를 시작한 컬러는 보내지 않고, 켠 뒤에 시작하는 컬러는 보낸다. 재입고 설정과 섞이지 않는다 ")
+    @DisplayName("발매 수신을 껐다 켬: 꺼 둔 동안 판매를 시작한 컬러는 보내지 않고, 켠 뒤에 시작하는 컬러는 보낸다. 재입고 설정과 섞이지 않는다")
     void launchPaused() throws Exception {
         Member paused = join(), resumed = join();
         jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ? WHERE STYLE_COLOR_ID = ?", now().plusDays(3), LAUNCH_COLOR);
@@ -1058,7 +1058,7 @@ class WishlistAndAlertTest {
 
      
     @Test
-    @DisplayName("이메일 수신거부 : 여는 것(GET)만으로는 그대로. 끝난 링크, 고친 링크, 다른 항목은 400. 동시에 여러 번 눌러도 이력은 한 줄. 문자 동의와 찜의 켬 표시는 그대로이고, 예약된 광고는 멈추고 필수 안내는 나간다")
+    @DisplayName("이메일 수신거부: 여는 것(GET)만으로는 그대로. 끝난 링크, 고친 링크, 다른 항목은 400. 동시에 여러 번 눌러도 이력은 한 줄. 문자 동의와 찜의 켬 표시는 그대로이고, 예약된 광고는 멈추고 필수 안내는 나간다")
     void unsubscribeByLink() throws Exception {
         switchOn();
         Member m = watcher();

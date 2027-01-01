@@ -363,7 +363,7 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await expect(page.locator("body")).not.toContainText("01030181359");
 });
 
-test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 ", async ({ page }) => {
+test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값", async ({ page }) => {
   await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
   await page.getByRole("link", { name: "Size guide" }).click();
   const t = page.getByRole("table", { name: /Garment measurements/ });
@@ -408,7 +408,7 @@ test("배송을 확인하고 있는 섬 지역: 결제로 넘어가지 않고 �
   await expect(page.getByRole("button", { name: /^Pay now/ })).toBeDisabled();
 });
 
-test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 수 있는 길을 보인다 ", async ({ page }) => {
+test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 수 있는 길을 보인다", async ({ page }) => {
   await memberSession(page);
   await me(page);
   await page.route("**/api/members/orders/O1", (r) => json(r, { orderNo: "O1", orderedAt: "2026-11-01T10:00:00", orderStatusCd: "DELIVERED", paymentAmt: 199000, address: {}, items: [], refunds: [], waybills: [], cancelable: false }));

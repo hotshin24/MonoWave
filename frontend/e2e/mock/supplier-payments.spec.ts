@@ -332,7 +332,7 @@ test("권한이 없으면 화면도 메뉴도 없다", async ({ page }) => {
   await expect(page.getByRole("link", { name: "협력사 대금" })).toHaveCount(0);
 });
 
-test("승인한 계좌가 바뀌면 송금 시작이 막히고, 번호를 받지 못하며, 다시 확인하러 간다 ", async ({ page }) => {
+test("승인한 계좌가 바뀌면 송금 시작이 막히고, 번호를 받지 못하며, 다시 확인하러 간다", async ({ page }) => {
   await base(page, APPROVER);
   let bad = false;
   await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, bad ? payment("APPROVED", { startTransfer: "승인한 계좌와 다릅니다. 다시 확인하고 승인받아야 합니다." }, { accountProofFailed: true }) : payment("APPROVED", { startTransfer: null })));
@@ -351,7 +351,7 @@ test("승인한 계좌가 바뀌면 송금 시작이 막히고, 번호를 받지
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
 });
 
-test("계좌를 견줄 수 없으면 바뀌었다고 하지 않고, 승인과 송금만 막혔다고 알린다 ", async ({ page }) => {
+test("계좌를 견줄 수 없으면 바뀌었다고 하지 않고, 승인과 송금만 막혔다고 알린다", async ({ page }) => {
   await base(page, APPROVER);
   const why = "승인한 계좌와 같은지 확인할 수 없습니다.";
   await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, payment("APPROVED", { startTransfer: why }, { accountProofFailed: null })));

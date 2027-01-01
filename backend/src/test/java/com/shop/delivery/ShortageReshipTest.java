@@ -369,7 +369,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("구매 확정 뒤 미수령: 주문 상품은 그대로, 운송장을 예외 수동 처리 SHORTAGE_AFTER_PURCHASE_CONFIRM으로 ")
+    @DisplayName("구매 확정 뒤 미수령: 주문 상품은 그대로, 운송장을 예외 수동 처리 SHORTAGE_AFTER_PURCHASE_CONFIRM으로")
     void afterPurchaseConfirmFlags() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst();
@@ -467,7 +467,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("재발송할 상품이 창고에 없음 : 재발송에 잡은 재고만 풀리고 실물이 줄며 요청이 닫힌다. 주문 상품·환불·원래 출고에 남은 확보는 그대로고, 재고가 있으면 다시 재발송할 수 있다")
+    @DisplayName("재발송할 상품이 창고에 없음: 재발송에 잡은 재고만 풀리고 실물이 줄며 요청이 닫힌다. 주문 상품·환불·원래 출고에 남은 확보는 그대로고, 재고가 있으면 다시 재발송할 수 있다")
     void reshipShortage() {
         Shipped s = shipped(3, 2);   // 1벌은 원래 출고 요청에 남아 확보가 살아 있다
         long w = s.waybillIds().getFirst();
@@ -511,7 +511,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("재발송 2벌 가운데 1벌만 없음 : 요청은 열려 있고 남은 1벌은 그대로 떠난다. 같은 결품을 함께 두 번 보내도 한 번만 된다")
+    @DisplayName("재발송 2벌 가운데 1벌만 없음: 요청은 열려 있고 남은 1벌은 그대로 떠난다. 같은 결품을 함께 두 번 보내도 한 번만 된다")
     void reshipShortagePartial() throws Exception {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst();
@@ -566,14 +566,14 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("못 받은 1벌 환불 : 재고가 있으면 재발송해야 해 거절, 없으면 낸 돈의 절반을 한 번만 돌려주고 받은 1벌로 배송 완료가 된다. 재고는 그대로이고 합계 검증이 어긋난 값을 잡는다")
+    @DisplayName("못 받은 1벌 환불: 재고가 있으면 재발송해야 해 거절, 없으면 낸 돈의 절반을 한 번만 돌려주고 받은 1벌로 배송 완료가 된다. 재고는 그대로이고 합계 검증이 어긋난 값을 잡는다")
     void refundMissing() {
         long open = queries.shipmentStallCounts(null).missingOpenCnt();
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
         code(() -> quote(w, it, 1), ErrorCode.MISSING_REFUND_NOT_ALLOWED);   // 미수령을 확정하기 전
         confirmLine(w, it, 1, "WAREHOUSE_OMISSION", 0, null);
-        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).as("못 받은 수량이 남은 박스 ").isEqualTo(open + 1);
+        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).as("못 받은 수량이 남은 박스").isEqualTo(open + 1);
         assertThat(quote(w, it, null)).extracting("qty", "maxQty", "customerMaxQty", "reshippableQty", "refundAmt").containsExactly(0, 0, 1, 1, 0L);
         var have = quote(w, it, 1);
         code(() -> refund(w, it, 1, have.rowVer(), have.refundAmt()), ErrorCode.MISSING_REFUND_NOT_ALLOWED);   // 재고가 있으면 재발송이 기본
@@ -617,7 +617,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("주문한 2벌을 모두 못 받음 : 한 벌씩 나눠 환불해도 끝수까지 맞고, 마지막에 처음 낸 배송비도 돌려주며 주문이 취소로 끝난다")
+    @DisplayName("주문한 2벌을 모두 못 받음: 한 벌씩 나눠 환불해도 끝수까지 맞고, 마지막에 처음 낸 배송비도 돌려주며 주문이 취소로 끝난다")
     void refundMissingWholeOrder() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
@@ -637,7 +637,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("동시성 : 같은 환불 두 번, 환불과 재발송이 함께 와도 하나만 된다. 못 받은 수량보다 많이 처리되지 않는다")
+    @DisplayName("동시성: 같은 환불 두 번, 환불과 재발송이 함께 와도 하나만 된다. 못 받은 수량보다 많이 처리되지 않는다")
     void refundMissingConcurrent() throws Exception {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
@@ -671,7 +671,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("판매 집계 : 못 받은 수량을 이틀에 나눠 1벌씩 환불하면 그날그날 취소 수량 1과 단가만큼 늘고, 처음 판매한 날의 수량과 금액은 그대로다")
+    @DisplayName("판매 집계: 못 받은 수량을 이틀에 나눠 1벌씩 환불하면 그날그날 취소 수량 1과 단가만큼 늘고, 처음 판매한 날의 수량과 금액은 그대로다")
     void missingRefundInSalesStat() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
@@ -794,7 +794,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("PG가 늦거나 답하지 않음 : 화면에는 결과 미확인으로 보이고, 다시 눌러도 환불은 한 번이며 PG에 같은 번호로만 다시 묻는다")
+    @DisplayName("PG가 늦거나 답하지 않음: 화면에는 결과 미확인으로 보이고, 다시 눌러도 환불은 한 번이며 PG에 같은 번호로만 다시 묻는다")
     void refundMissingPgUnknown(@Autowired com.shop.payment.pg.FakePgClient pg) {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
@@ -810,7 +810,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("구매 확정 뒤에 안 미수령 : 상태는 구매 확정 그대로 두고 그 수량만 취소하고 환불한다")
+    @DisplayName("구매 확정 뒤에 안 미수령: 상태는 구매 확정 그대로 두고 그 수량만 취소하고 환불한다")
     void refundMissingAfterPurchaseConfirmed() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
@@ -839,7 +839,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName(" 의심 ②, 구매 확정 전: 3벌 배송, 1벌 미수령 환불, 배송 완료 되돌림, 다시 배송 완료면 매출은 2벌과 낸 돈의 3분의 2. 단계마다 돌려도 한 번에 돌려도 같음")
+    @DisplayName("의심 ②, 구매 확정 전: 3벌 배송, 1벌 미수령 환불, 배송 완료 되돌림, 다시 배송 완료면 매출은 2벌과 낸 돈의 3분의 2. 단계마다 돌려도 한 번에 돌려도 같음")
     void revenueAfterMissingRefundAndRedelivery(@Autowired com.shop.settlement.RevenueMapper revenue) {
         java.time.YearMonth dec = java.time.YearMonth.of(2026, 12);
         var daily = new com.shop.settlement.RevenueProbe(revenue);
@@ -873,7 +873,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName(" 의심 ②, 구매 확정 뒤: 1벌을 미수령 환불한 상품은 배송 완료를 되돌릴 수 없어 이력에 되돌림도 재배송도 생기지 않음")
+    @DisplayName("의심 ②, 구매 확정 뒤: 1벌을 미수령 환불한 상품은 배송 완료를 되돌릴 수 없어 이력에 되돌림도 재배송도 생기지 않음")
     void noRedeliveryAfterConfirmedMissingRefund() {
         Shipped s = shipped(3, 3);
         long w = s.waybillIds().getFirst();
@@ -900,7 +900,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("택배사 발번 요청에 수령 장소·배송 요청·공동현관 출입 방법이 들어가고, 요청을 글로 찍어도 비밀번호와 주소는 나오지 않는다 ")
+    @DisplayName("택배사 발번 요청에 수령 장소·배송 요청·공동현관 출입 방법이 들어가고, 요청을 글로 찍어도 비밀번호와 주소는 나오지 않는다")
     void issueRequestCarriesDeliveryNotes() {
         Shipped s = shipped(1, 1);
         var r = carrier.request("ISSUE:" + shipment(s.shipmentId()).get("SHIPMENT_NO") + ":1");
@@ -912,7 +912,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("결품을 고객에게 알리면 그때가 주문 상품과 출고 요청에 함께 남는다 ")
+    @DisplayName("결품을 고객에게 알리면 그때가 주문 상품과 출고 요청에 함께 남는다")
     void supplyNoticeMarksRequest() {
         Shipped s = shipped(2, 1);
         assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, "ORDERSHORT02")).done()).isTrue();
@@ -937,7 +937,7 @@ class ShortageReshipTest {
     // ---------------------------------------------------------------- 동시성
 
     @Test
-    @DisplayName("같은 재발송 요청이 두 번 : 행 버전을 보지 않으면 요청과 재고 할당이 두 번 되고, 화면에서 본 행 버전을 주면 차례로 와도 함께 와도 한 번만 된다")
+    @DisplayName("같은 재발송 요청이 두 번: 행 버전을 보지 않으면 요청과 재고 할당이 두 번 되고, 화면에서 본 행 버전을 주면 차례로 와도 함께 와도 한 번만 된다")
     void sameReshipTwice() throws Exception {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst();
@@ -965,7 +965,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("같은 송장 발번 요청이 두 번 : 행 버전을 보지 않으면 박스와 송장이 두 개 되고, 화면에서 본 행 버전을 주면 한 번만 되며 택배사에도 새 송장을 청하지 않는다")
+    @DisplayName("같은 송장 발번 요청이 두 번: 행 버전을 보지 않으면 박스와 송장이 두 개 되고, 화면에서 본 행 버전을 주면 한 번만 되며 택배사에도 새 송장을 청하지 않는다")
     void sameWaybillTwice() throws Exception {
         Shipped s = opened(2);
         for (int i = 0; i < 2; i++) asWorker(() -> work.issueWaybill(s.shipmentId(), List.of(new PackLine(s.requestItemId(), 1)), "MEDIUM"));
@@ -1080,7 +1080,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("미수령을 확정했다가 0으로 되돌려 같은 배송 완료가 다시 기록돼도 자동 구매 확정이 늦춰지지 않는다 ")
+    @DisplayName("미수령을 확정했다가 0으로 되돌려 같은 배송 완료가 다시 기록돼도 자동 구매 확정이 늦춰지지 않는다")
     void restoredDeliveryDoesNotExtendAutoConfirm() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst();
@@ -1114,7 +1114,7 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("재발송 재고: 출고 센터 판매 가능 수량이 모자라면 409 OUT_OF_STOCK이고 요청을 만들지 않음, 안전 재고까지 쓰면 확보 행에 사용 수량 ")
+    @DisplayName("재발송 재고: 출고 센터 판매 가능 수량이 모자라면 409 OUT_OF_STOCK이고 요청을 만들지 않음, 안전 재고까지 쓰면 확보 행에 사용 수량")
     void reshipStock() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst();

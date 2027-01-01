@@ -178,7 +178,7 @@ class CartTest {
     }
 
     @Test
-    @DisplayName("50줄이 차면 새 상품은 409, 이미 담긴 상품은 더할 수 있고, 로그인하며 합칠 때는 넘어도 받는다. 50줄이 넘어도 열리고 지울 수 있다 ")
+    @DisplayName("50줄이 차면 새 상품은 409, 이미 담긴 상품은 더할 수 있고, 로그인하며 합칠 때는 넘어도 받는다. 50줄이 넘어도 열리고 지울 수 있다")
     void fullCart() {
         // 실제 SKU는 스무 개 남짓이라 시험 동안만 SKU를 가리키는 FK 검사를 끄고 줄 수를 채운다
         jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
@@ -233,7 +233,7 @@ class CartTest {
     }
 
     @Test
-    @DisplayName("결제 완료: 주문한 상품의 줄만 지우고, 주문한 뒤 다시 담거나 수량을 바꾼 줄은 남긴다. 바로 구매는 지우지 않는다 ")
+    @DisplayName("결제 완료: 주문한 상품의 줄만 지우고, 주문한 뒤 다시 담거나 수량을 바꾼 줄은 남긴다. 바로 구매는 지우지 않는다")
     void paid() {
         assertThat(((Number) order.get("MEMBER_ID")).longValue()).isEqualTo(MEMBER);
         long bought = jdbc.queryForObject("SELECT MIN(SKU_ID) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, ORDER);
@@ -305,7 +305,7 @@ class CartTest {
     }
 
     @Test
-    @DisplayName("재입고 신청 표시: 품절 줄에서 신청하면 켜지고 취소하면 꺼진다 ")
+    @DisplayName("재입고 신청 표시: 품절 줄에서 신청하면 켜지고 취소하면 꺼진다")
     void restockFlag() {
         long sku = 7;
         Map<String, Object> stock = jdbc.queryForMap("SELECT NORMAL_QTY, SOLD_OUT_AT FROM INV_STOCK WHERE STOCK_ID = 12");

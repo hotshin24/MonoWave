@@ -133,7 +133,7 @@ public class SystemMasterService {
     /** 정보 수정 (코드·사용 여부 제외). 바뀐 항목 이름을 돌려준다 */
     @Transactional
     public List<String> updateVendor(long adminUserId, long id, Map<String, Object> body) {
-        if (body.containsKey("vendorCd")) throw vendorInvalid("업체 코드는 바꿀 수 없습니다 .");
+        if (body.containsKey("vendorCd")) throw vendorInvalid("업체 코드는 바꿀 수 없습니다.");
         Map<String, Object> cur = lockVendor(id);
         expect(cur, body);
         Map<String, Object> next = new LinkedHashMap<>(cur);

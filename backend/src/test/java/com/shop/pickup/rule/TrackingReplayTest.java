@@ -27,7 +27,7 @@ class TrackingReplayTest {
     private static final Event PICK = ev("p", 0, null, PICKED_UP);
 
     @Test
-    @DisplayName("집화 이벤트가 빠져도 이동 중과 도착은 받고 집화 일시는 비워 둔다. 늦게 온 집화는 시각만 채운다. 분실만 왔으면 사람이 확인한다 ")
+    @DisplayName("집화 이벤트가 빠져도 이동 중과 도착은 받고 집화 일시는 비워 둔다. 늦게 온 집화는 시각만 채운다. 분실만 왔으면 사람이 확인한다")
     void missingPickup() {
         Event moving = ev("m", 3, null, IN_TRANSIT), arrived = ev("d", 5, null, ARRIVED);
         assertThat(TrackingReplay.decide(ISSUED, List.of(moving))).isEqualTo(new Outcome(IN_TRANSIT, false, null));

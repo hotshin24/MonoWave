@@ -437,7 +437,7 @@ class NonOrderShipmentTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 비주문 출고도 제주로는 등록되지 않고 재고도 잡지 않는다")
+    @DisplayName("도서산간: 비주문 출고도 제주로는 등록되지 않고 재고도 잡지 않는다")
     void remoteArea() {
         var to = new NonOrderRecipient("김하린", "010-7777-1234", "63309", "제주특별자치도 제주시 첨단로 242", "", "302호", "DOOR", null);
         Long before = jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST", Long.class);

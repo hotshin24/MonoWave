@@ -122,7 +122,7 @@ class ProductSearchDbTest {
     }
 
     @Test
-    @DisplayName("알아듣지 못한 말로 조건 없이 찾으면 카드와 건수 없이 되묻고, 이어서 둘러보는 말을 하면 상품을 보인다 ")
+    @DisplayName("알아듣지 못한 말로 조건 없이 찾으면 카드와 건수 없이 되묻고, 이어서 둘러보는 말을 하면 상품을 보인다")
     void unclearThenBrowse() {
         willFind(Map.of(), "{\"text\":\"We found many\"}");
         Map<String, Object> run = ask(null, "Do you sell umbrellas?", null, null), a = (Map<String, Object>) run.get("answer");
@@ -234,7 +234,7 @@ class ProductSearchDbTest {
         assertThat(search(r).get("excluded")).isEqualTo(List.of(first));
         String asked = model.requests().getLast().messages().toString();
         assertThat(asked).contains("MAX_PRICE=90000000", "Not wanted: " + first).doesNotContain("Up to ₩90,000,000");
-        assertThat(jdbc.queryForList("SELECT CONCAT_WS(' ', PARAMETER_JSON, EVIDENCE_JSON) FROM SYS_AI_TOOL_CALL", String.class).toString()).as("도구 기록에는 예산이 없다 ").contains(first).doesNotContain("90000000", "maxPrice");
+        assertThat(jdbc.queryForList("SELECT CONCAT_WS(' ', PARAMETER_JSON, EVIDENCE_JSON) FROM SYS_AI_TOOL_CALL", String.class).toString()).as("도구 기록에는 예산이 없다").contains(first).doesNotContain("90000000", "maxPrice");
         clock.now = clock.now.plusSeconds(31 * 60);
         assertThat(refused(me, act(search(r).get("stateToken"), "MORE", null, null, null))).isEqualTo(ErrorCode.AI_STATE_CHANGED);
     }
@@ -318,7 +318,7 @@ class ProductSearchDbTest {
     }
 
     @Test
-    @DisplayName("보이는 상품이 500개를 넘어도 실제 SQL로 끝까지 읽는다: 전체 건수가 맞고, 더 보기로 빠짐과 겹침 없이 맨 끝 상품까지 닿는다 ")
+    @DisplayName("보이는 상품이 500개를 넘어도 실제 SQL로 끝까지 읽는다: 전체 건수가 맞고, 더 보기로 빠짐과 겹침 없이 맨 끝 상품까지 닿는다")
     void past500(@Autowired com.shop.ai.search.ProductSearch search, @Autowired com.shop.product.service.ProductQueryService products) {
         var all = products.list(SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items();
         var one = all.stream().filter(p -> p.colors.stream().anyMatch(c -> c.sizes.stream().anyMatch(z -> z.purchasable))).findFirst().orElseThrow();

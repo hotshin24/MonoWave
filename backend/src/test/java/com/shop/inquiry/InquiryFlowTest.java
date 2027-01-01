@@ -362,7 +362,7 @@ class InquiryFlowTest {
     }
 
     @Test
-    @DisplayName("문의 제한: 상품 문의, 기타 문의, 상품 Q&A만 막는다. 산 주문의 배송·환불·반품, 회원 정보(이의)는 받고 이어 묻기도 같다. 주문을 고르지 않은 환불 문의와 남의 주문은 받지 않는다 ")
+    @DisplayName("문의 제한: 상품 문의, 기타 문의, 상품 Q&A만 막는다. 산 주문의 배송·환불·반품, 회원 정보(이의)는 받고 이어 묻기도 같다. 주문을 고르지 않은 환불 문의와 남의 주문은 받지 않는다")
     void sanctioned() {
         Item mine = buy(1), other = buy(2);
         String product = inquiries.open(BASE + 1, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC), order = inquiries.open(BASE + 1, input("PAYMENT_REFUND", mine), List.of(), SalesChannel.PC);
@@ -625,7 +625,7 @@ class InquiryFlowTest {
     @Autowired com.shop.display.service.SearchDictionaryService dictionary;
 
     @Test
-    @DisplayName("금칙어: 상품 Q&A의 질문과 답변은 저장하지 않고 걸린 말을 알려 준다. 1:1 문의는 받고 상담원에게만 표시하며 고객에게는 보이지 않는다 ")
+    @DisplayName("금칙어: 상품 Q&A의 질문과 답변은 저장하지 않고 걸린 말을 알려 준다. 1:1 문의는 받고 상담원에게만 표시하며 고객에게는 보이지 않는다")
     void bannedWords() {
         long max = jdbc.queryForObject("SELECT MAX(SEARCH_DICTIONARY_ID) FROM PRM_SEARCH_DICTIONARY", Long.class);
         try {

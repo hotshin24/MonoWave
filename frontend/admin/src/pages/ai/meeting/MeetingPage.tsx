@@ -296,7 +296,7 @@ function Report({ run }: { run: AiRun }) {
                   <h3>부분별 정리</h3>
                   <ul className={styles.parts}>{parts.map((c, i) => <li key={`${c.agentCd}-${i}`}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
                     <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
-                    {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}> {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
+                    {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}>근거: {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
                   </li>)}</ul>
                 </section>
               )}

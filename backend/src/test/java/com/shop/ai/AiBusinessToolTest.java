@@ -293,7 +293,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("상품의 큰 변화 셋 : 앞 기간에만 팔린 상품도 0원으로 넣고 차이가 큰 순으로 준다. 다 읽지 못했으면 두 기간에 모두 나온 것에서만 고른다")
+    @DisplayName("상품의 큰 변화 셋: 앞 기간에만 팔린 상품도 0원으로 넣고 차이가 큰 순으로 준다. 다 읽지 못했으면 두 기간에 모두 나온 것에서만 고른다")
     @SuppressWarnings("unchecked")
     void movers() {
         when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(item(1, 200_000), item(2, 500), item(3, 90)));
@@ -310,7 +310,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("상품의 수량 셋 : 판매 수량은 그대로 두고, 반품 수량과 취소·반품을 뺀 순판매 수량을 따로 준다. 합계도 같다")
+    @DisplayName("상품의 수량 셋: 판매 수량은 그대로 두고, 반품 수량과 취소·반품을 뺀 순판매 수량을 따로 준다. 합계도 같다")
     void soldReturnedNet() {
         Map<String, Object> a = item(1, 900_000), b = item(2, 100_000);
         a.put("orderQty", 10L); a.put("canceledQty", 2L); a.put("returnedQty", 3L);
@@ -329,7 +329,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("차이의 몫 : 주문 수, 주문당 금액, 취소로 나눈 값을 더하면 순매출 차이와 같고, 채널마다 앞 기간의 값도 준다")
+    @DisplayName("차이의 몫: 주문 수, 주문당 금액, 취소로 나눈 값을 더하면 순매출 차이와 같고, 채널마다 앞 기간의 값도 준다")
     @SuppressWarnings("unchecked")
     void salesParts() {
         when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 6_500_000, 12, 500_000), sale("2026-11-24", "APP", 3_000_000, 8, 0)));
@@ -358,7 +358,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("오늘 할 일의 순서 : 서버가 정한 급한 순서대로 주고, 0건은 순번 없이 뒤에, 모르는 칸은 맨 뒤에 준다")
+    @DisplayName("오늘 할 일의 순서: 서버가 정한 급한 순서대로 주고, 0건은 순번 없이 뒤에, 모르는 칸은 맨 뒤에 준다")
     void urgentOrder() {
         Map<String, Long> counts = new java.util.LinkedHashMap<>();
         for (String[] x : new String[][]{{"ORDER_SHIPPED", "9"}, {"PRICE_APPROVAL", "1"}, {"NEW_BOX", "4"}, {"SHIPMENT_HOLD", "2"}, {"REFUND_DUE", "0"}, {"SUPPLY_OVERDUE", "3"}, {"PAYMENT_EXCEPTION", "5"}}) counts.put(x[0], Long.valueOf(x[1]));
@@ -387,7 +387,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("기간의 이름 : 지난주는 월~일, 이번 달은 1일~어제이고 지난달 같은 날짜와 비교한다. 날짜와 함께 쓰면 거절한다")
+    @DisplayName("기간의 이름: 지난주는 월~일, 이번 달은 1일~어제이고 지난달 같은 날짜와 비교한다. 날짜와 함께 쓰면 거절한다")
     void namedPeriods() {
         LocalDate sunday = day("2026-12-06");
         String[][] cases = {{"LAST_WEEK", "2026-11-23", "2026-11-29"}, {"THIS_WEEK", "2026-11-30", "2026-12-05"}, {"LAST_7_DAYS", "2026-11-29", "2026-12-05"}, {"LAST_MONTH", "2026-11-01", "2026-11-30"}, {"THIS_MONTH", "2026-12-01", "2026-12-05"}};
@@ -700,7 +700,7 @@ class AiBusinessToolTest {
     }
 
     @Test
-    @DisplayName("상품의 글 읽기 : 낱말표에 없는 문장도 그대로 주고, 훑을 때는 낱말이 든 문장만 상품마다 돌아가며, 읽은 상품 수와 전체를 함께 준다")
+    @DisplayName("상품의 글 읽기: 낱말표에 없는 문장도 그대로 주고, 훑을 때는 낱말이 든 문장만 상품마다 돌아가며, 읽은 상품 수와 전체를 함께 준다")
     void copySentences() {
         when(styles.copies(anyLong(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(new StyleAdminService.Page(1, 6, 40, List.of(
                 row("STYLE_NO", "MW26FWKN103", "STYLE_NM", "Cable Cardigan", "SUMMARY_DESC", "Everyone will envy you. Guaranteed warm. Guaranteed soft.", "STORY_JSON", "{\"intro\":{\"title\":\"NAVY\",\"body\":\"Knitted in a loose gauge.\"}}"),

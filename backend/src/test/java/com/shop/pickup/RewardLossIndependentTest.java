@@ -251,7 +251,7 @@ class RewardLossIndependentTest {
     @org.junit.jupiter.params.ParameterizedTest(name = "[23] 상품평 적립과 반품: {0}, 구매 확정 {1}, 회수 중 분실 {2}")
     @org.junit.jupiter.params.provider.CsvSource({"DEFECTIVE,true,true", "DEFECTIVE,true,false", "DEFECTIVE,false,true", "DEFECTIVE,false,false",
             "SIMPLE_CHANGE_OF_MIND,true,true", "SIMPLE_CHANGE_OF_MIND,true,false", "SIMPLE_CHANGE_OF_MIND,false,true", "SIMPLE_CHANGE_OF_MIND,false,false"})
-    @DisplayName("[23] 회사 잘못으로 돌려받으면 상품평 적립을 거두지 않는다: 택배사가 회수 중에 잃어버려도, 구매 확정 전이어도 같다. 고객 사정이면 거둔다 ")
+    @DisplayName("[23] 회사 잘못으로 돌려받으면 상품평 적립을 거두지 않는다: 택배사가 회수 중에 잃어버려도, 구매 확정 전이어도 같다. 고객 사정이면 거둔다")
     void rewardKeptWhenSellerAtFault(String reason, boolean confirmed, boolean lost) {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET ACCRUAL_TRIGGER_CD = 'REVIEW_WRITTEN', NEW_MEMBER_JOIN_DAY_CNT = NULL, FIRST_PURCHASE_ONLY_YN = 'N' WHERE DISCOUNT_POLICY_ID = 107");
         Made m = made(1);
@@ -303,7 +303,7 @@ class RewardLossIndependentTest {
 
     @org.junit.jupiter.params.ParameterizedTest(name = "[18] 2벌 가운데 1벌은 {0}, 남은 1벌은 {1} → {2}")
     @org.junit.jupiter.params.provider.CsvSource({"DEFECTIVE,DEFECTIVE,2000 0 GRANTED CONFIRMED", "DEFECTIVE,SIMPLE_CHANGE_OF_MIND,2000 2000 REVOKED CANCELED", "SIMPLE_CHANGE_OF_MIND,DEFECTIVE,2000 2000 REVOKED CANCELED"})
-    @DisplayName("[18] 두 벌을 나눠 반품: 한 벌이 남아 있으면 까닭과 상관없이 상품평도 적립도 그대로다. 모두 반품한 때에는 모두 회사 잘못이어야 적립이 남는다 ")
+    @DisplayName("[18] 두 벌을 나눠 반품: 한 벌이 남아 있으면 까닭과 상관없이 상품평도 적립도 그대로다. 모두 반품한 때에는 모두 회사 잘못이어야 적립이 남는다")
     void rewardPartialReturn(String first, String second, String expected) {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET ACCRUAL_TRIGGER_CD = 'REVIEW_WRITTEN', NEW_MEMBER_JOIN_DAY_CNT = NULL, FIRST_PURCHASE_ONLY_YN = 'N' WHERE DISCOUNT_POLICY_ID = 107");
         Made m = made(2, 1);

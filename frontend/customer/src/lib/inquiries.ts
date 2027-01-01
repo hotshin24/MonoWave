@@ -5,7 +5,7 @@ import { call, photoErrorText, request, type ReviewError } from "@/lib/reviews";
 // 고객센터 API (3차). 모양은 계약. 호출 방식은 상품평과 같다.
 
 export type InquiryType = { code: string; englishName: string; group: string };
-export type Options = { groups: { code: string; englishName: string }[]; types: InquiryType[]; titleMax: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; reopenDays: number; /** PDF를 그림으로 바꾸는 서버가 켜져 있을 때만 true  */ pdfAllowed?: boolean; pdfPageMax?: number };
+export type Options = { groups: { code: string; englishName: string }[]; types: InquiryType[]; titleMax: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; reopenDays: number; /** PDF를 그림으로 바꾸는 서버가 켜져 있을 때만 true */ pdfAllowed?: boolean; pdfPageMax?: number };
 export type InquiryRow = { inquiryNo: string; type: string; title: string; status: string; receivedAt: string; answeredAt: string | null; lastMessageAt: string; unread: boolean };
 export type Message = {
   messageId: number;

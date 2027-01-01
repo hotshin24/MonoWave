@@ -111,7 +111,7 @@ class SupplyDeadlineTest {
     }
 
     @Test
-    @DisplayName("기한 범위: 지난 것과 오늘은 모두, 다음 영업일까지는 재고 입고 대기만. 금요일의 다음 영업일은 월요일 ")
+    @DisplayName("기한 범위: 지난 것과 오늘은 모두, 다음 영업일까지는 재고 입고 대기만. 금요일의 다음 영업일은 월요일")
     void range() {
         clock.set(LocalDateTime.of(2026, 12, 4, 9, 0));   // 금요일
         jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET SUPPLY_ACTION_DUE_DT = '2026-12-03' WHERE ORDER_ITEM_ID = ?", ITEM);
@@ -129,7 +129,7 @@ class SupplyDeadlineTest {
     }
 
     @Test
-    @DisplayName("차단 사유: 서면 미교부, 보류, 재고 입고 대기, 작업 지시 전, 창고 작업 중. 다 출고된 주문 상품은 나오지 않음, 사유 조건 ")
+    @DisplayName("차단 사유: 서면 미교부, 보류, 재고 입고 대기, 작업 지시 전, 창고 작업 중. 다 출고된 주문 상품은 나오지 않음, 사유 조건")
     void reasons() {
         clock.set(LocalDateTime.of(2026, 12, 4, 9, 0));
         assertThat(reason()).isEqualTo("NOT_RELEASED");
@@ -153,7 +153,7 @@ class SupplyDeadlineTest {
     }
 
     @Test
-    @DisplayName("감시 배치: 주문 쓰기·출고 쓰기 권한이 있는 관리자마다 하루 1건, 건수가 목록과 같음, 대상이 없으면 보내지 않음 ")
+    @DisplayName("감시 배치: 주문 쓰기·출고 쓰기 권한이 있는 관리자마다 하루 1건, 건수가 목록과 같음, 대상이 없으면 보내지 않음")
     void monitor() {
         clock.set(LocalDateTime.of(2026, 12, 4, 9, 0));
         Result r = service.list(null, 1, 100);

@@ -115,7 +115,7 @@ class PiiBreachNoticeTest {
     }
 
     @Test
-    @DisplayName(" 전에 등록된 사고(새 두 항목이 빔)는 채우기 전에 대상도 못 올리고 이미 올린 대상도 못 보낸다. 예전에 보낸 사람은 다시 받지 않는다")
+    @DisplayName("전에 등록된 사고(새 두 항목이 빔)는 채우기 전에 대상도 못 올리고 이미 올린 대상도 못 보낸다. 예전에 보낸 사람은 다시 받지 않는다")
     void oldIncident() {
         String no = "PIB20261101-01";
         String at = "2026-11-01 10:00:00";

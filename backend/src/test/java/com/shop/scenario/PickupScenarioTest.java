@@ -84,7 +84,7 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(2)
-    @DisplayName("3벌 모두 반품, 두 박스 가운데 1벌 박스가 분실: 반품 확인 뒤 온 2벌 72,000원과 분실 1벌 39,000원이 따로 환불된다. 재고에는 2벌만 들어오고 신청과 주문은 끝난다 ")
+    @DisplayName("3벌 모두 반품, 두 박스 가운데 1벌 박스가 분실: 반품 확인 뒤 온 2벌 72,000원과 분실 1벌 39,000원이 따로 환불된다. 재고에는 2벌만 들어오고 신청과 주문은 끝난다")
     void oneBoxLost() {
         Member m = join();
         Placed o = bought(m, 18, 3);
@@ -350,7 +350,7 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(9)
-    @DisplayName("택배 기사가 못 가져가 다시 접수하고, 가져갔다는 소식 없이 도착한 1벌: 한 번만 환불되고 배송비 둘을 빼고 36,000원. 재접수해도 반품 배송비는 한 번 ")
+    @DisplayName("택배 기사가 못 가져가 다시 접수하고, 가져갔다는 소식 없이 도착한 1벌: 한 번만 환불되고 배송비 둘을 빼고 36,000원. 재접수해도 반품 배송비는 한 번")
     void failedThenArrivedWithoutPickupNews() {
         Member m = join();
         Placed o = bought(m, 80, 1);

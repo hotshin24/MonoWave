@@ -48,7 +48,7 @@ test("배송 완료 뒤 주문 상세에 서버가 저장한 자동 구매 확�
   await admin.close();
 });
 
-test("보류하는 동안 날짜를 지우고, 풀면 다시 보인다 ", async ({ page }) => {
+test("보류하는 동안 날짜를 지우고, 풀면 다시 보인다", async ({ page }) => {
   test.setTimeout(300_000);
   const admin = await Admin.open();
   const m = await newMember(page.request);

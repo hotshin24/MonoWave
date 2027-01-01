@@ -49,7 +49,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("시뮬레이터: 주문이 그대로라고 가정한 금액을 실적이라고 적은 문장은 빠지고, 가정을 밝히지 않으면 서버가 덧붙인다. 가정을 있었던 일의 까닭이나 추세로 적은 문장도 빠진다 ")
+    @DisplayName("시뮬레이터: 주문이 그대로라고 가정한 금액을 실적이라고 적은 문장은 빠지고, 가정을 밝히지 않으면 서버가 덧붙인다. 가정을 있었던 일의 까닭이나 추세로 적은 문장도 빠진다")
     void sameQuantityIsAnAssumption() {
         Map<String, Object> row = new java.util.HashMap<>(Map.of("plan", "첫째 안", "discountRt", 10, "breakEvenRt", new BigDecimal("11.1"), "sameQtySalesAmt", 1_373_400L, "sameQtyDiffAmt", -152_600L, "sameQtyDiffRt", new BigDecimal("-10.0")));
         Outcome o = new Outcome("simulate_product", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(row), Map.of("salesAmt", 1_526_000L, "baseAmt", 1_526_000L), Map.of(), 1, false);
@@ -65,7 +65,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("시뮬레이터: 매출이 그대로이려면 늘어야 하는 주문 앞에 붙은 '주문이 그대로라고 가정하면'은 지운다. 그 뒤에 금액을 말한 문장은 그대로 둔다 ")
+    @DisplayName("시뮬레이터: 매출이 그대로이려면 늘어야 하는 주문 앞에 붙은 '주문이 그대로라고 가정하면'은 지운다. 그 뒤에 금액을 말한 문장은 그대로 둔다")
     void breakEvenIsNotSameQuantity() {
         Map<String, Object> ten = new java.util.HashMap<>(Map.of("plan", "둘째 안", "discountRt", 10, "qtyChangeRt", 20, "breakEvenRt", new BigDecimal("11.1"), "sameQtySalesAmt", 1_373_400L, "sameQtyDiffAmt", -152_600L));
         Map<String, Object> twenty = new java.util.HashMap<>(Map.of("plan", "셋째 안", "discountRt", 20, "qtyChangeRt", 40, "breakEvenRt", new BigDecimal("25.0")));
@@ -82,7 +82,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("시뮬레이터: 계산하기 전에는 되묻거나 구할 수 없다는 말만 남는다. 변화가 없다고 단정하는 말은 빠진다 ")
+    @DisplayName("시뮬레이터: 계산하기 전에는 되묻거나 구할 수 없다는 말만 남는다. 변화가 없다고 단정하는 말은 빠진다")
     void beforeCalculating() {
         Rules rules = new Rules(List.of("SYS_STAT_PRODUCT:READ"), Map.of(), Map.of(), Map.of(), true).assuming(true);
         java.util.function.Function<String, String> said = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "10% 내리면?", Map.of(), rules).text();
@@ -105,7 +105,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("출고 정체, 재고 예외와 함께 적은 건수는 그 조회의 수여야 한다. '출고'와 '재고'의 '고'에서 문장을 나누지 않는다 ")
+    @DisplayName("출고 정체, 재고 예외와 함께 적은 건수는 그 조회의 수여야 한다. '출고'와 '재고'의 '고'에서 문장을 나누지 않는다")
     void topicNotSplit() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 27, 10, 0);
         Outcome stalls = new Outcome("shipment_stalls", null, Map.of(), null, null, null, at, List.of(Map.of("cancelStalled", 1, "dispatchStalled", 2, "stalledCnt", 3)), Map.of(), Map.of(), 1, false);
@@ -148,7 +148,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("조회가 여럿이면 글이 말한 조회의 표만 붙인다. 가릴 수 없으면 붙이지 않고 표를 말한 문장을 뺀다. 한 줄도 표로 보이고, 0줄이면 없다고 한다 ")
+    @DisplayName("조회가 여럿이면 글이 말한 조회의 표만 붙인다. 가릴 수 없으면 붙이지 않고 표를 말한 문장을 뺀다. 한 줄도 표로 보이고, 0줄이면 없다고 한다")
     void owedTableOfTheSameSubject() {
         Outcome ask = new Outcome("inquiry_status", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 19, 54), List.of(Map.of("code", "배송 문의", "count", 37), Map.of("code", "반품 문의", "count", 12)), Map.of(), Map.of(), 2, false);
         java.util.function.BiFunction<String, Map<String, Outcome>, AiAnswer> read = (t, m) -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "급한 일은?", new java.util.TreeMap<>(m), OPS);
@@ -277,7 +277,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @DisplayName("세어 보니 없는 상태는 0건이라고 답할 수 있다. 건이 있는 상태, 기한이 지난 것, 남은 일을 0건이나 없다고 하면 전처럼 빠진다 ")
+    @DisplayName("세어 보니 없는 상태는 0건이라고 답할 수 있다. 건이 있는 상태, 기한이 지난 것, 남은 일을 0건이나 없다고 하면 전처럼 빠진다")
     void zeroIsAnAnswer() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 28, 0, 40);
         Outcome o = new Outcome("order_status", null, Map.of(), null, null, null, at, List.of(Map.of("status", "완료", "count", 1202), Map.of("status", "결제 만료", "count", 4), Map.of("status", "배송 중", "count", 14)),
@@ -448,7 +448,7 @@ class AiAnswerReaderTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("줄마다 상세 화면 : 서버가 번호로 주소를 만든다. 그 메뉴를 볼 수 없거나, 번호의 모양이 다르거나, 재고 대사의 실행 번호면 주소가 없다")
+    @org.junit.jupiter.api.DisplayName("줄마다 상세 화면: 서버가 번호로 주소를 만든다. 그 메뉴를 볼 수 없거나, 번호의 모양이 다르거나, 재고 대사의 실행 번호면 주소가 없다")
     void rowPaths() {
         var rows = java.util.List.<Map<String, Object>>of(com.shop.ai.tool.AiTool.row("orderNo", "20261209-AB12CD", "runId", 7L), com.shop.ai.tool.AiTool.row("orderNo", "../admin", "runId", 8L));
         java.util.function.BiFunction<String, java.util.List<String>, java.util.List<String>> paths = (tool, menus) -> AiAnswerReader.read("{\"text\":\"확인하세요.\",\"tables\":[{\"ref\":\"r1\",\"title\":\"\",\"columns\":[\"orderNo\"],\"rows\":[0,1]}]}", "",

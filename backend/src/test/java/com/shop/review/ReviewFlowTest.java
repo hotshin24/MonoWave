@@ -278,7 +278,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("임시조치: 법률 검토 전이라 저절로 다시 보이거나 지우지 않는다. 기한이 지난 뒤 한 달 동안 상품평 작업을 매일 모두 돌려도 상품평·제한·사진 행과 파일이 그대로다 ")
+    @DisplayName("임시조치: 법률 검토 전이라 저절로 다시 보이거나 지우지 않는다. 기한이 지난 뒤 한 달 동안 상품평 작업을 매일 모두 돌려도 상품평·제한·사진 행과 파일이 그대로다")
     void overdueTempMeasureChangesNothing() {
         Item i = buy(1);
         long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(5, GOOD), List.of(photo(60, 40)));
@@ -331,7 +331,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("판매자 답글: 고객에게 보이고, 신고가 와도 상품평과 답글이 그대로다. 쓰거나 고친 관리자는 그 신고를 처리하지 못하고 다른 관리자가 고친다. 앞의 글과 까닭이 남는다 ")
+    @DisplayName("판매자 답글: 고객에게 보이고, 신고가 와도 상품평과 답글이 그대로다. 쓰거나 고친 관리자는 그 신고를 처리하지 못하고 다른 관리자가 고친다. 앞의 글과 까닭이 남는다")
     void sellerReply() {
         Item a = buy(1);
         buy(2);
@@ -543,7 +543,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("적립: 작성 적립이 포토 적립보다 크면 사진을 붙여도 작성 적립을 받고, 사진을 빼도 그대로다 ")
+    @DisplayName("적립: 작성 적립이 포토 적립보다 크면 사진을 붙여도 작성 적립을 받고, 사진을 빼도 그대로다")
     void rewardPhotoSmaller() {
         Item a = buy(1);
         writtenPolicy(3000, null);
@@ -579,7 +579,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("적립: 고객 사정으로 모두 반품하면 거두고, 돌려받은 것이 모두 회사 잘못이면 거두지 않는다 ")
+    @DisplayName("적립: 고객 사정으로 모두 반품하면 거두고, 돌려받은 것이 모두 회사 잘못이면 거두지 않는다")
     void rewardReturn() {
         Item a = buy(1), b = buy(2);
         writtenPolicy(500, null);
@@ -602,7 +602,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("적립: 구매 확정 전에 회사 잘못으로 모두 반품하면 그때 한 번 확정한다. 신청이 아니라 검수가 정한 사유를 보고, 뒤에 고객 사정으로 바뀌면 한 번만 거둔다 ")
+    @DisplayName("적립: 구매 확정 전에 회사 잘못으로 모두 반품하면 그때 한 번 확정한다. 신청이 아니라 검수가 정한 사유를 보고, 뒤에 고객 사정으로 바뀌면 한 번만 거둔다")
     void rewardReturnBeforeConfirm() {
         Item a = buy(1), b = buy(2);
         writtenPolicy(500, null);
@@ -647,7 +647,7 @@ class ReviewFlowTest {
     /** 적립 500원 가운데 used원을 쓰고 나머지는 기한이 지나 사라진 뒤 상품평을 지웠을 때, 매일 검증이 "덜 거둠"으로 보는지. other는 따로 가진 적립금 */
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}원 사용, 다른 적립금 {1}원, 소멸 작업이 돌았음 {2} → 부족 {3}")
     @org.junit.jupiter.params.provider.CsvSource({"0,0,true,false", "0,0,false,false", "0,1000,true,false", "200,1000,true,false", "200,0,true,true", "200,0,false,true", "500,100,true,true"})
-    @DisplayName("적립: 쓰지 못하고 기한이 지나 사라진 금액은 부족으로 알리지 않고, 쓴 금액을 못 거둔 것만 알린다 ")
+    @DisplayName("적립: 쓰지 못하고 기한이 지나 사라진 금액은 부족으로 알리지 않고, 쓴 금액을 못 거둔 것만 알린다")
     void rewardShortageWithoutLapsed(long used, long other, boolean expired, boolean shortage) {
         Item a = buy(1);
         writtenPolicy(500, null);

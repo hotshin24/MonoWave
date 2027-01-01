@@ -94,7 +94,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("요청 IP: 주문 3개월·결제 6개월이 된 날은 남기고 다음 날 지움, 처리 기록의 IP·기기 값도 ")
+    @DisplayName("요청 IP: 주문 3개월·결제 6개월이 된 날은 남기고 다음 날 지움, 처리 기록의 IP·기기 값도")
     void requestIp() {
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET ORDER_REQUEST_IP = '10.0.0.1' WHERE ORDER_ID IN (1, 2)");
         jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = CURDATE() - INTERVAL 3 MONTH - INTERVAL 1 SECOND WHERE ORDER_ID = 1");
@@ -115,7 +115,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("회원 2차 표의 파기: 끝난 지 3년 지난 제재와 이력(이어진 제재는 뒤의 것부터), 파기 예정일이 지난 대리인 동의(주문이 가리키면 남김), 10년 지난 병합 이력. 진행 중인 것은 남김 ")
+    @DisplayName("회원 2차 표의 파기: 끝난 지 3년 지난 제재와 이력(이어진 제재는 뒤의 것부터), 파기 예정일이 지난 대리인 동의(주문이 가리키면 남김), 10년 지난 병합 이력. 진행 중인 것은 남김")
     void memberPhase2() {
         jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = '2020-01-01', STATUS_CHANGED_AT = '2020-02-01', SANCTION_END_AT = CURDATE() - INTERVAL 3 YEAR - INTERVAL 1 SECOND WHERE SANCTION_ID = 1");
         jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = '2020-01-01', STATUS_CHANGED_AT = '2020-02-01', SANCTION_END_AT = '2099-01-01', RELEASED_AT = '2020-02-01', PREVIOUS_SANCTION_ID = 1 WHERE SANCTION_ID = 2");
@@ -134,7 +134,7 @@ class PurgeJobsTest {
         assertThat(count("SELECT COUNT(*) FROM MBR_SANCTION WHERE SANCTION_ID = 3")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 1")).isZero();
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 3")).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE EVIDENCE_FILE_URL IS NOT NULL")).as("증빙 파일이 남은 이력은 지우지 않음 ").isEqualTo(withFile);
+        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE EVIDENCE_FILE_URL IS NOT NULL")).as("증빙 파일이 남은 이력은 지우지 않음").isEqualTo(withFile);
         jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET EVIDENCE_FILE_URL = NULL, EVIDENCE_FILE_DELETED_AT = '2010-02-01' WHERE EVIDENCE_FILE_URL IS NOT NULL");
 
         // 동의를 근거로 삼은 주문이 지워진 뒤에는 동의도 지운다
@@ -154,7 +154,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("주문 개인정보 파기: 비회원 주문자와 본인인증 값, 선물 받는 사람도 같은 트랜잭션에서 지우고 행과 주문 조건은 남김 ")
+    @DisplayName("주문 개인정보 파기: 비회원 주문자와 본인인증 값, 선물 받는 사람도 같은 트랜잭션에서 지우고 행과 주문 조건은 남김")
     void orderPhase2Pii() {
         long id = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_GUEST_ORDER_DETAIL WHERE ORDERER_NM IS NOT NULL", Long.class);
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = NOW(6) WHERE PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT < CURDATE()");   // 다른 주문은 이번 대상에서 뺀다
@@ -173,7 +173,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("웹훅 수신함: 1년이 지나고 처리가 끝난 행만 지우고 미처리 행은 남겨 건수를 적음 ")
+    @DisplayName("웹훅 수신함: 1년이 지나고 처리가 끝난 행만 지우고 미처리 행은 남겨 건수를 적음")
     void webhookInbox() {
         jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = CURDATE() - INTERVAL 12 MONTH - INTERVAL 1 SECOND WHERE PG_WEBHOOK_INBOX_ID IN (1, 3)");
         jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = CURDATE() - INTERVAL 12 MONTH WHERE PG_WEBHOOK_INBOX_ID IN (2, 4)");
@@ -182,7 +182,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("취소된 출고 요청: 취소 + 5년이 지나고 운송장에 담긴 적 없는 요청만, 이력·요청 상품과 함께 ")
+    @DisplayName("취소된 출고 요청: 취소 + 5년이 지나고 운송장에 담긴 적 없는 요청만, 이력·요청 상품과 함께")
     void canceledRequests() {
         jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET REQUESTED_AT = '2019-01-01', CANCELED_AT = CURDATE() - INTERVAL 5 YEAR WHERE SHIPMENT_REQUEST_ID = 5");
         assertThat(run("DLV_CANCELED_REQUEST_PURGE")).contains("\"deletedRequests\": 0");
@@ -197,7 +197,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("재고 확보: 확보 일시 + 5년이 지난 종결 확보만 이력과 함께, 진행 중이면 오래돼도 남김 ")
+    @DisplayName("재고 확보: 확보 일시 + 5년이 지난 종결 확보만 이력과 함께, 진행 중이면 오래돼도 남김")
     void commitments() {
         long withEvent = jdbc.queryForObject("SELECT MIN(e.STOCK_COMMITMENT_ID) FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c"
                 + " ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.STOCK_COMMITMENT_STATUS_CD = 'CLOSED'", Long.class);
@@ -212,7 +212,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움 ")
+    @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움")
     void commitmentsWaitForDiscountStat() {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NULL");   // 앞선 시험이 마감했을 수 있다
         // 확보 1은 회원 쿠폰 8801(할인 정책 101)을 쓴 주문 상품 1의 것이다. 그 주문의 날에 확정되지 않은 실적이 있다
@@ -225,7 +225,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("재고 보관 정리 : 재고 예외 1년·대사 실행 5년·입고 예정 5년이 지난 날만, 가리키는 행이 있으면 남기고, 예외 → 실행, 이월한 차수 → 받은 차수 순, 상태 이력도 함께")
+    @DisplayName("재고 보관 정리: 재고 예외 1년·대사 실행 5년·입고 예정 5년이 지난 날만, 가리키는 행이 있으면 남기고, 예외 → 실행, 이월한 차수 → 받은 차수 순, 상태 이력도 함께")
     void inventoryRetention() {
         // 다른 행이 가리키지 않는 새 행으로: 대사 실행 3개, 그 실행을 가리키는 예외 2개, 이월로 이어진 입고 예정 2개와 기한 하루 전 1개
         long expired = reconRun("CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY", "A"), edgeRun = reconRun("CURDATE() - INTERVAL 5 YEAR", "B"),
@@ -301,7 +301,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("배치 실행 이력: 일반 12개월, 개인정보 파기 작업 36개월, 지울 실행을 가리키는 재실행은 기한 전이어도 함께 ")
+    @DisplayName("배치 실행 이력: 일반 12개월, 개인정보 파기 작업 36개월, 지울 실행을 가리키는 재실행은 기한 전이어도 함께")
     void batchRuns() {
         long old = insertRun("PAY_DAILY_CHECK", "CURDATE() - INTERVAL 12 MONTH - INTERVAL 1 SECOND", null);
         long rerun = insertRun("PAY_DAILY_CHECK", "CURDATE() - INTERVAL 12 MONTH + INTERVAL 1 HOUR", old);
@@ -337,7 +337,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("주문 10년: 10년이 된 날은 남기고 다음 날 주문·결제·환불·출고 행을 함께 지우고 번호 3종을 보관, 개인정보 파기 전·알림이 가리키는 주문은 건너뜀 ")
+    @DisplayName("주문 10년: 10년이 된 날은 남기고 다음 날 주문·결제·환불·출고 행을 함께 지우고 번호 3종을 보관, 개인정보 파기 전·알림이 가리키는 주문은 건너뜀")
     void tenYears() {
         List<String> payNos = jdbc.queryForList("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = 7", String.class);
         List<String> cancelNos = jdbc.queryForList("SELECT c.CANCEL_NO FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = 7", String.class);
@@ -396,7 +396,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("주문 10년: 끝나지 않은 환불, 반품 신청, 결제, 웹훅, 예외 처리(결제, 환불, 출고 요청, 출고, 운송장)가 있으면 하나씩 모두 남기고, 끝나면 지움 ")
+    @DisplayName("주문 10년: 끝나지 않은 환불, 반품 신청, 결제, 웹훅, 예외 처리(결제, 환불, 출고 요청, 출고, 운송장)가 있으면 하나씩 모두 남기고, 끝나면 지움")
     void tenYearsKeepsUnfinished() {
         age(7, "CURDATE() - INTERVAL 11 YEAR", true);
         String open = "MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER'", closed = "MANUAL_CHECK_REQUIRED_YN = 'N', MANUAL_CHECK_REASON_CD = NULL";
@@ -434,7 +434,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("만료 주문: 승인·결과 불명 결제, 열린 예외 처리, 처리 안 된 웹훅(결제번호로만 아는 것도)이 있으면 남기고, 끝나면 지움 ")
+    @DisplayName("만료 주문: 승인·결과 불명 결제, 열린 예외 처리, 처리 안 된 웹훅(결제번호로만 아는 것도)이 있으면 남기고, 끝나면 지움")
     void expiredKeepsUnfinished() {
         List<Long> ids = orders("19990120", 7, true, -1);
         String src = "(SELECT ORDER_ID AS k FROM ORD_ORDER WHERE ORDER_NO LIKE '19990120-%')";
@@ -459,7 +459,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("주문 10년, 합포장: 먼저 기한이 된 주문은 자기 줄만 지우고 출고·운송장은 묶인 주문까지 지울 때 지움 ")
+    @DisplayName("주문 10년, 합포장: 먼저 기한이 된 주문은 자기 줄만 지우고 출고·운송장은 묶인 주문까지 지울 때 지움")
     void tenYearsMergedShipment() {
         // 주문 7의 줄 하나를 주문 1의 운송장 1로 옮겨 합포장을 만든다 (줄 9는 운송장 4에 남아 주문 7은 출고 1·4에 걸친다)
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET SHIPMENT_WAYBILL_ID = 1 WHERE SHIPMENT_WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8");
@@ -515,7 +515,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("회원 보관 정리: 계열의 마지막 토큰이 끝난 지 30일이 지나면 계열째 지우고, 토큰이 남지 않은 웹 기기만 지움 ")
+    @DisplayName("회원 보관 정리: 계열의 마지막 토큰이 끝난 지 30일이 지나면 계열째 지우고, 토큰이 남지 않은 웹 기기만 지움")
     void memberRetention() {
         String old = "NOW(6) - INTERVAL 31 DAY", recent = "NOW(6) - INTERVAL 29 DAY", longAgo = "NOW(6) - INTERVAL 90 DAY", future = "NOW(6) + INTERVAL 10 DAY";
         run("MBR_RETENTION_PURGE");   // 테스트 데이터의 오래된 기기·토큰을 먼저 정리해 아래 건수가 날짜에 따라 바뀌지 않게 한다
@@ -541,7 +541,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("동의 행: 탈퇴 확정 + 5년이 된 날은 남기고 다음 날 그 회원의 행만 지움, 주문이 가리키는 행은 남김 ")
+    @DisplayName("동의 행: 탈퇴 확정 + 5년이 된 날은 남기고 다음 날 그 회원의 행만 지움, 주문이 가리키는 행은 남김")
     void withdrawnConsents() {
         long member = jdbc.queryForObject("SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'", Long.class);
         jdbc.update("DELETE FROM MBR_CONSENT WHERE MEMBER_ID = ?", member);
@@ -563,7 +563,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("분리 보관: 파기 예정일 다음 날 행째 지우고, 예정일이 없는 행은 남김 ")
+    @DisplayName("분리 보관: 파기 예정일 다음 날 행째 지우고, 예정일이 없는 행은 남김")
     void piiArchive() {
         for (String end : List.of("CURDATE() - INTERVAL 1 DAY", "CURDATE()", "NULL"))
             jdbc.update("INSERT INTO SYS_PII_ARCHIVE (MEMBER_ID, ARCHIVE_REASON_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ARCHIVED_PAYLOAD_ENC, ENCRYPTION_KEY_VER, PAYLOAD_SCHEMA_VER, ARCHIVED_AT,"
@@ -782,7 +782,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("T8 주문 하나의 오류: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 그 주문만 남고 나머지는 지워지며 PARTIALLY_FAILED, 원인을 치운 뒤 재실행하면 남은 1건 ")
+    @DisplayName("T8 주문 하나의 오류: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 그 주문만 남고 나머지는 지워지며 PARTIALLY_FAILED, 원인을 치운 뒤 재실행하면 남은 1건")
     void failMidBatchThenRerun() {
         List<Long> ids = orders("19990113", 20, true, -1);
         String tenth = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, ids.get(9));
@@ -1094,7 +1094,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("V39 실제 이벤트: 지울 행 하나가 잠겨 있으면 그것만 남기고 나머지를 지움(일부 실패로 기록), 풀린 뒤 다음 실행에서 남은 것까지 모두 지움. 고치기 전에는 실행 전체가 실패 ")
+    @DisplayName("V39 실제 이벤트: 지울 행 하나가 잠겨 있으면 그것만 남기고 나머지를 지움(일부 실패로 기록), 풀린 뒤 다음 실행에서 남은 것까지 모두 지움. 고치기 전에는 실행 전체가 실패")
     void lockedRowIsSkippedThenPurged() throws Exception {
         for (Locked j : lockedJobs()) {
             j.due.run();
@@ -1210,7 +1210,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("V39 겹침: 지울 대사 실행을 고른 뒤 잠그기 전에 새 재고 예외가 그 실행을 가리키면 지우지 않고, 같이 고른 다른 실행은 다음 실행에서 지움 ")
+    @DisplayName("V39 겹침: 지울 대사 실행을 고른 뒤 잠그기 전에 새 재고 예외가 그 실행을 가리키면 지우지 않고, 같이 고른 다른 실행은 다음 실행에서 지움")
     void newReferenceWhilePurging() throws Exception {
         long a = reconRun("'2015-01-01'", "R1"), b = reconRun("'2015-01-01'", "R2");
         String now = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE INV_RETENTION_PURGE_RUN").get("Create Procedure");

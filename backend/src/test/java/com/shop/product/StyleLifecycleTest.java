@@ -229,7 +229,7 @@ class StyleLifecycleTest {
     private static final String OPEN = "SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND DISPLAY_END_AT IS NULL ORDER BY 1";
 
     @Test
-    @DisplayName(" 스타일 단종: 진행 중 표시 기록(출고 예정일·SKU 행 포함)이 모두 단종 일시·사유 단종·보존 6개월로 끝나고, 이미 끝난 기록과 다른 스타일은 그대로, 뒤의 노출 전환이 새 기록을 만들지 않음")
+    @DisplayName("스타일 단종: 진행 중 표시 기록(출고 예정일·SKU 행 포함)이 모두 단종 일시·사유 단종·보존 6개월로 끝나고, 이미 끝난 기록과 다른 스타일은 그대로, 뒤의 노출 전환이 새 기록을 만들지 않음")
     void discontinueClosesDisplay() {
         clock.set(KNIT_END);
         List<Long> open = jdbc.queryForList(OPEN, Long.class, 2);
@@ -266,7 +266,7 @@ class StyleLifecycleTest {
     @Autowired com.shop.product.service.ProductQueryService query;
 
     @Test
-    @DisplayName("컬러만 단종 : 상세에 판매 종료로 남고 표시 기록도 이어지지만, 상세·장바구니에서 살 수 없고 새 주문과 결제가 막히며, 이미 산 주문의 컬러는 그대로")
+    @DisplayName("컬러만 단종: 상세에 판매 종료로 남고 표시 기록도 이어지지만, 상세·장바구니에서 살 수 없고 새 주문과 결제가 막히며, 이미 산 주문의 컬러는 그대로")
     @org.springframework.transaction.annotation.Transactional
     void discontinuedColorStaysButCannotBeBought() {
         String coat = "MW26FWCT001";   // 컬러 1 = SKU 1, 2. 주문 1·4·5가 이 컬러를 샀고 주문 4는 결제를 기다린다
@@ -301,7 +301,7 @@ class StyleLifecycleTest {
     }
 
     @Test
-    @DisplayName(" 표시 기록 하나를 닫지 못하면 단종과 먼저 닫은 기록까지 모두 되돌아감")
+    @DisplayName("표시 기록 하나를 닫지 못하면 단종과 먼저 닫은 기록까지 모두 되돌아감")
     void discontinueRollsBackTogether() {
         clock.set(KNIT_END);
         List<Long> open = jdbc.queryForList(OPEN, Long.class, 2);
@@ -352,7 +352,7 @@ class StyleLifecycleTest {
     }
 
     @Test
-    @DisplayName("결제 시작 다시 확인: 주문 뒤 줄어든 1회 한도를 넘으면 거절, 주문 뒤 끝난 가격은 주문한 금액 그대로 통과 ")
+    @DisplayName("결제 시작 다시 확인: 주문 뒤 줄어든 1회 한도를 넘으면 거절, 주문 뒤 끝난 가격은 주문한 금액 그대로 통과")
     @org.springframework.transaction.annotation.Transactional
     void payableRecheckLimitAndEndedPrice() {
         LocalDateTime now = LocalDateTime.of(2026, 11, 20, 22, 0);

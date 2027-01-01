@@ -92,7 +92,7 @@ test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 �
   }
 });
 
-test("글 칸의 상한 글자 수가 실제로 저장된다: 상품명 67, 사이즈 안내 167, 디자이너 노트·스타일링 팁 667 ", async ({ page, admin, browserName }) => {
+test("글 칸의 상한 글자 수가 실제로 저장된다: 상품명 67, 사이즈 안내 167, 디자이너 노트·스타일링 팁 667", async ({ page, admin, browserName }) => {
   /** 상한보다 하나 모자라게 채우고 두 글자를 더 친다: 마지막 글자는 들어가지 않아야 한다 */
   const fillUp = async (box: Locator, max: number, head = "") => {
     const want = head + "가".repeat(max - 1 - head.length) + "나";

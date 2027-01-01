@@ -190,7 +190,7 @@ class NotificationTemplateTest {
     }
 
     @Test
-    @DisplayName("광고 표기 검사(광고성 종류만): 알림톡 앞 (광고)·끝 무료 수신거부, 이메일 제목 (광고)·한글·영문 수신거부 ")
+    @DisplayName("광고 표기 검사(광고성 종류만): 알림톡 앞 (광고)·끝 무료 수신거부, 이메일 제목 (광고)·한글·영문 수신거부")
     void advertisingLabels() {
         TemplateRules.checkAdvertising(NotificationType.PAY_REFUND_COMPLETED, "ALIMTALK", null, "광고 아님");   // 광고성이 아니면 검사하지 않음
         TemplateRules.checkAdvertisingLabels("ALIMTALK", null, "(광고) 예시몰 쿠폰이 왔습니다. 무료 수신거부 080-000-0000");

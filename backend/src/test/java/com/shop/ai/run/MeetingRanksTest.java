@@ -105,7 +105,7 @@ class MeetingRanksTest {
     void trueOnes(String t) { assertThat(MeetingRanks.kept(t, READ)).isEqualTo(t); }
 
     @Test
-    @DisplayName("틀린 순위의 자리에는 서버의 순위표를 넣는다. 기준과 기간을 적고, 맞춰 볼 표가 없으면 확인하지 못했다고 한다 ")
+    @DisplayName("틀린 순위의 자리에는 서버의 순위표를 넣는다. 기준과 기간을 적고, 맞춰 볼 표가 없으면 확인하지 못했다고 한다")
     void repaired() {
         assertThat(MeetingRanks.fix("11월 판매 금액 2위는 Chelsea Loafer Boots In Mustard입니다.", READ).server()).isEqualTo("판매 금액 순위(2026-11-01 ~ 2026-11-30): 1위 Curved Hem Cropped Biker Jacket(MW26SSJK118) 234,360,000원, 2위 Curved Hem Cropped Biker Jacket In Khaki(MW26SSJK105) 217,350,000원, 3위 Tuxedo Drape Silk Dress In Off White(MW26SSOP105) 211,250,000원.");
         assertThat(MeetingRanks.fix("판매 수량 1위는 MW26SSJK118입니다.", READ).server()).startsWith("판매 수량 순위(2026-11-01 ~ 2026-11-30): 1위 Chelsea Loafer Boots In Mustard(MW26SSBT101)");
@@ -128,7 +128,7 @@ class MeetingRanksTest {
             OCT = month(10, null, 0, "MW26SSSB101", G, 300, 400_000_000, "MW26SSBT101", B, 290, 390_000_000, "MW26SSOP105", "Silk Dress", 3, 9, "MW26SSJK118", "Biker Jacket", 1, 8);
 
     @Test
-    @DisplayName("서버가 넣는 순위표: 물은 달, 틀린 자리의 기준, 가장 나중에 읽은 값, 그 분류 ")
+    @DisplayName("서버가 넣는 순위표: 물은 달, 틀린 자리의 기준, 가장 나중에 읽은 값, 그 분류")
     void rightTable() {
         assertThat(MeetingRanks.fix("판매 금액 1위는 " + B + "입니다.", "11월에 잘 팔린 상품은?", List.of(NOV, OCT)).server()).contains("2026-11-01 ~ 2026-11-30");
         assertThat(MeetingRanks.fix("판매 금액 1위는 " + B + "입니다.", "10월에 잘 팔린 상품은?", List.of(NOV, OCT)).server()).contains("2026-10-01 ~ 2026-10-31");
@@ -147,7 +147,7 @@ class MeetingRanksTest {
     }
 
     @Test
-    @DisplayName("차례와 달: 각각은 하나씩, 두 달은 달마다 맞춰 본다 ")
+    @DisplayName("차례와 달: 각각은 하나씩, 두 달은 달마다 맞춰 본다")
     void eachOne() {
         assertThat(MeetingRanks.kept("11월 판매 금액 1위와 2위는 각각 MW26SSJK105와 MW26SSJK118입니다.", READ)).isEmpty();
         assertThat(MeetingRanks.kept("11월 판매 금액 1위와 2위는 각각 MW26SSJK118과 MW26SSJK105입니다.", READ)).isNotEmpty();

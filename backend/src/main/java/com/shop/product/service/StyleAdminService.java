@@ -180,7 +180,7 @@ public class StyleAdminService {
         if (!Objects.equals(b.categoryId(), st.categoryId)) {
             Map<String, Object> cat = smallCategory(b.categoryId());
             if (!Objects.equals(cat.get("PARENT_CATEGORY_PATH_KEY_VAL"), st.parentCategoryPathKeyVal))
-                throw invalid("소분류는 같은 중분류 안에서만 옮길 수 있습니다 .");
+                throw invalid("소분류는 같은 중분류 안에서만 옮길 수 있습니다.");
         }
         Object beforeName = mapper.findStyle(styleId).get("STYLE_NM");
         StyleAdminRows.Style s = row(b);
@@ -345,7 +345,7 @@ public class StyleAdminService {
         if (!missing.isEmpty())
             throw new BusinessException(ErrorCode.STYLE_APPROVAL_BLOCKED, "필수 항목이 맞지 않습니다: " + String.join(", ", missing), Map.of("missing", missing));
         if (st.firstRegistrationApprovedAt == null && (st.listPriceAmt == null || st.currentSalePriceAmt == null || st.lowestSalePriceAmt == null))
-            throw new BusinessException(ErrorCode.STYLE_PRICE_NOT_READY, "최초 가격이 반영되어 있지 않습니다 .");
+            throw new BusinessException(ErrorCode.STYLE_PRICE_NOT_READY, "최초 가격이 반영되어 있지 않습니다.");
         StyleAdminRows.Transition t = transition(styleId, "REVIEW_REQUESTED", "APPROVED", null);
         t.at = l.at;
         if (mapper.approveStyle(t) != 1) throw conflict("검수 요청 상태가 아닙니다.");

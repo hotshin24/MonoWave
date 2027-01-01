@@ -209,7 +209,7 @@ class AdminAccountTest {
     // ---------------------------------------------------------------- 시험
 
     @Test
-    @DisplayName("고를 값(사용 중 역할·창고·브랜드)과 목록·상세의 이름: 목록 효력 역할 이름, 범위 대상 이름, 부여자·처리자 이름 ")
+    @DisplayName("고를 값(사용 중 역할·창고·브랜드)과 목록·상세의 이름: 목록 효력 역할 이름, 범위 대상 이름, 부여자·처리자 이름")
     @SuppressWarnings("unchecked")
     void optionsAndNames() {
         Options o = accounts.options();

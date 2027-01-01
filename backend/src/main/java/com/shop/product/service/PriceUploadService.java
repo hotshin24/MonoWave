@@ -135,7 +135,7 @@ public class PriceUploadService {
                 String m = PriceChangeService.lineProblem(l, now);
                 if (m != null) throw new IllegalArgumentException(m);
                 if (!keys.add(styleId + "|" + colorId + "|" + skuId + "|" + type + "|" + start))
-                    throw new IllegalArgumentException("같은 대상·종류·적용 시작의 줄이 앞에 있습니다 .");
+                    throw new IllegalArgumentException("같은 대상·종류·적용 시작의 줄이 앞에 있습니다.");
                 ok.add(l);
                 rowNos.add(r.rowNo());
                 used.put(styleNo, styleId);

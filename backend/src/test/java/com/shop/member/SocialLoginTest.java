@@ -152,7 +152,7 @@ class SocialLoginTest {
     }
 
     @Test
-    @DisplayName("이미 가입한 사람(같은 CI)이 소셜로 시작하면 새 회원을 만들지 않고 그 회원에 연결해 로그인 ")
+    @DisplayName("이미 가입한 사람(같은 CI)이 소셜로 시작하면 새 회원을 만들지 않고 그 회원에 연결해 로그인")
     void existingCiLinks() throws Exception {
         String ci = "CI-" + UUID.randomUUID();
         String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
@@ -285,7 +285,7 @@ class SocialLoginTest {
     }
 
     @Test
-    @DisplayName("잠금 순서 : 소셜 로그인이 회원 행을 고치기 직전에 같은 회원이 그 연결을 해제해도 교착 없이 둘 다 성공")
+    @DisplayName("잠금 순서: 소셜 로그인이 회원 행을 고치기 직전에 같은 회원이 그 연결을 해제해도 교착 없이 둘 다 성공")
     void loginWhileUnlink() throws Exception {
         String a = "l" + UUID.randomUUID();
         long id = newSocialMember("KAKAO", a);

@@ -335,7 +335,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("재전송: 잔액 부족 409(부족 금액) → 다시 실패하면 예외 재개·요청 보류 → 다시 재전송해 완료, 요청 완료 ")
+    @DisplayName("재전송: 잔액 부족 409(부족 금액) → 다시 실패하면 예외 재개·요청 보류 → 다시 재전송해 완료, 요청 완료")
     void resend() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -372,7 +372,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("결과 불명 예외: PG 조회로 취소가 확인될 때만 완료 확정, 확인되지 않으면 완료도 실패도 409, 재전송은 받지 않음 ")
+    @DisplayName("결과 불명 예외: PG 조회로 취소가 확인될 때만 완료 확정, 확인되지 않으면 완료도 실패도 409, 재전송은 받지 않음")
     void confirmCompleted() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -411,7 +411,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("결과 불명 예외: 실패 확정 → 처리 중 금액 해제·요청 다시 판정 = 요청 → 처리기가 새 취소번호로 보내 완료 ")
+    @DisplayName("결과 불명 예외: 실패 확정 → 처리 중 금액 해제·요청 다시 판정 = 요청 → 처리기가 새 취소번호로 보내 완료")
     void confirmFailedThenNewCancel() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -430,7 +430,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("금액 대사 필요 보류 다시 판정: 잔액이 모자라면 보류 유지·부족 금액, 잔액이 돌아오면 요청, 보류가 아니면 409 ")
+    @DisplayName("금액 대사 필요 보류 다시 판정: 잔액이 모자라면 보류 유지·부족 금액, 잔액이 돌아오면 요청, 보류가 아니면 409")
     void rejudge() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -487,7 +487,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("결과를 모르는 결제: 관리자가 승인·실패를 고르거나 모르는 채로 닫으면 409, 결제·주문·재고·예외는 그대로. PG에 거래가 없다는 답을 받으면 실패로 닫힘 ")
+    @DisplayName("결과를 모르는 결제: 관리자가 승인·실패를 고르거나 모르는 채로 닫으면 409, 결제·주문·재고·예외는 그대로. PG에 거래가 없다는 답을 받으면 실패로 닫힘")
     void unknownNeedsEvidence() {
         String pk = "pk-" + key();
         String a = unknownPayment(pk);
@@ -527,7 +527,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("동시성: 관리자 두 명이 동시에 PG에 다시 조회 → 승인은 한 번만 반영되고 출고 요청·결제 완료 알림도 한 번 ")
+    @DisplayName("동시성: 관리자 두 명이 동시에 PG에 다시 조회 → 승인은 한 번만 반영되고 출고 요청·결제 완료 알림도 한 번")
     void concurrentInquire() throws Exception {
         String pk = "pk-" + key();
         String a = unknownPayment(pk);
@@ -546,7 +546,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("자동 취소 조회: PG가 다른 금액으로 취소됐다고 하거나 빈 응답이면 완료로 적지 않고 다시 묻다가 한도에서 예외로 ")
+    @DisplayName("자동 취소 조회: PG가 다른 금액으로 취소됐다고 하거나 빈 응답이면 완료로 적지 않고 다시 묻다가 한도에서 예외로")
     void cancelMismatchIsNotCompleted() {
         for (boolean empty : new boolean[]{false, true}) {
             Paid p = paidOrder(1, 2);
@@ -607,7 +607,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("승인 요청이 가는 중에 PG가 거래 없음으로 답해도 실패로 정하지 않고, 바로 뒤 승인이 오면 정상 결제 ")
+    @DisplayName("승인 요청이 가는 중에 PG가 거래 없음으로 답해도 실패로 정하지 않고, 바로 뒤 승인이 오면 정상 결제")
     void notFoundWhileApprovalInFlight() throws Exception {
         String a = approvalArrivesAfterNotFound(false, "AUTHENTICATED");
         assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
@@ -615,7 +615,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("거래 없음으로 실패가 된 뒤에 승인이 성공으로 돌아오면 버리지 않고 늦은 승인으로 받아 전액 자동 취소, 주문은 결제 대기 그대로 ")
+    @DisplayName("거래 없음으로 실패가 된 뒤에 승인이 성공으로 돌아오면 버리지 않고 늦은 승인으로 받아 전액 자동 취소, 주문은 결제 대기 그대로")
     void approvalAfterFailedByNotFound() throws Exception {
         String a = approvalArrivesAfterNotFound(true, "FAILED");
         assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
@@ -649,7 +649,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("앞 예외를 확정 없이 끝낸 결제가 뒤에 승인됐는데 카드사 코드에 대응이 없으면 새 예외로 다시 나온다 ")
+    @DisplayName("앞 예외를 확정 없이 끝낸 결제가 뒤에 승인됐는데 카드사 코드에 대응이 없으면 새 예외로 다시 나온다")
     void unmappedCardAfterResolved() {
         String pk = "pk-" + key();
         String no = unknownPayment(pk);
@@ -692,7 +692,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("동시성: 같은 취소를 운영자 둘이 동시에 재전송 → 한 명만 선점해 PG 1회, 다른 쪽은 409 ")
+    @DisplayName("동시성: 같은 취소를 운영자 둘이 동시에 재전송 → 한 명만 선점해 PG 1회, 다른 쪽은 409")
     void concurrentResend() throws Exception {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -707,7 +707,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("동시성: 운영자 재전송과 자동 재시도 배치가 같은 취소를 → PG 1회, 재시도는 건너뜀 ")
+    @DisplayName("동시성: 운영자 재전송과 자동 재시도 배치가 같은 취소를 → PG 1회, 재시도는 건너뜀")
     void resendVersusRetry() throws Exception {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -959,7 +959,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("결제 목록 조건 : 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인이 SQL로 센 건수와 같다")
+    @DisplayName("결제 목록 조건: 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인이 SQL로 센 건수와 같다")
     void paymentListFilters() {
         Paid p = paidOrder(1, 1);
         jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_ID = ?", p.paymentId());

@@ -307,7 +307,7 @@ class EmployeeTest {
     }
 
     @Test
-    @DisplayName("다시 인증 : 만료와 퇴사 뒤에는 정상 인증으로 다시 얻고 쓴 금액은 그대로다. 거짓 인증과 강제 취소 뒤에는 스스로 얻지 못한다. 앞의 기록은 바뀌지 않는다")
+    @DisplayName("다시 인증: 만료와 퇴사 뒤에는 정상 인증으로 다시 얻고 쓴 금액은 그대로다. 거짓 인증과 강제 취소 뒤에는 스스로 얻지 못한다. 앞의 기록은 바뀌지 않는다")
     void verifyAgain() {
         for (String why : List.of("EXPIRED", "RESIGNED", "FALSE_VERIFICATION", "ADMIN_REVOKED")) {
             at(NOW);

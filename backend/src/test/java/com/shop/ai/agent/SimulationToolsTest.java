@@ -157,7 +157,7 @@ class SimulationToolsTest {
     }
 
     @Test
-    @DisplayName("이미 재고가 없는 사이즈는 앞으로 떨어질 사이즈로 주지 않고 이미 없다고 따로 적는다. 오늘 안에 떨어질 만큼 남은 것은 그대로 준다 ")
+    @DisplayName("이미 재고가 없는 사이즈는 앞으로 떨어질 사이즈로 주지 않고 이미 없다고 따로 적는다. 오늘 안에 떨어질 만큼 남은 것은 그대로 준다")
     void alreadyGone() {
         SoldOut s = new SoldOut("S-S", "Black", "S", 0L, LocalDate.of(2026, 12, 24)), m = new SoldOut("S-M", "Black", "M", 10L, LocalDate.of(2027, 1, 3)), l = new SoldOut("S-L", "Black", "L", 452L, LocalDate.of(2028, 3, 20));
         Scenario plan = new Scenario(20, 30, new BigDecimal("2.6"), 2_683_200, 103_200, new BigDecimal("4.0"), 670_800, 2_000_000L, new BigDecimal("25.0"), true, null, List.of(), s, List.of(l, s, m), List.of());

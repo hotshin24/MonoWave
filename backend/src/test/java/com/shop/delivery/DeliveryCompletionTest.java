@@ -270,7 +270,7 @@ class DeliveryCompletionTest {
     // ---------------------------------------------------------------- 고객 안내 알림
 
     @Test
-    @DisplayName("고객 안내: 출발 확정에 출고 안내 1건(키 출고 ID·송장 모두), 배송 완료 입력 → 되돌림 → 다시 입력해도 운송장마다 1건, 알림톡 실패면 LMS 대체 ")
+    @DisplayName("고객 안내: 출발 확정에 출고 안내 1건(키 출고 ID·송장 모두), 배송 완료 입력 → 되돌림 → 다시 입력해도 운송장마다 1건, 알림톡 실패면 LMS 대체")
     void customerNotices() {
         Shipped s = shipped(2, 1, 1);
         long w1 = s.waybillIds().get(0), w2 = s.waybillIds().get(1);
@@ -352,7 +352,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("입력 검사: 관리자만, 확인 근거 필수, 배송 완료 일시는 출고 일시 ~ 입력 시각, 출발 전 출고·이미 배송 완료인 운송장은 거절 ")
+    @DisplayName("입력 검사: 관리자만, 확인 근거 필수, 배송 완료 일시는 출고 일시 ~ 입력 시각, 출발 전 출고·이미 배송 완료인 운송장은 거절")
     void inputChecks() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -374,7 +374,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("결품 뒤 다시 판정: 3벌 중 2벌 박스가 12-07 배송 완료, 남은 1벌 피킹 결품이면 배송 완료이고 일시는 박스의 날 ")
+    @DisplayName("결품 뒤 다시 판정: 3벌 중 2벌 박스가 12-07 배송 완료, 남은 1벌 피킹 결품이면 배송 완료이고 일시는 박스의 날")
     void shortageRejudges() {
         Shipped s = shipped(3, 2);
         assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, s.requestId()))
@@ -453,7 +453,7 @@ class DeliveryCompletionTest {
     // ---------------------------------------------------------------- 구매 확정
 
     @Test
-    @DisplayName("자동 구매 확정: 12-07 배송 완료는 12-14 02:00에는 그대로, 12-15 02:00 배치가 확정하고 기준 일시·기준 이력 행·배치 실행 ID를 남긴다 ")
+    @DisplayName("자동 구매 확정: 12-07 배송 완료는 12-14 02:00에는 그대로, 12-15 02:00 배치가 확정하고 기준 일시·기준 이력 행·배치 실행 ID를 남긴다")
     void autoConfirmBoundary() {
         Shipped s = shipped(1, 1);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
@@ -479,7 +479,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 저장한 예정일도 12-20이라 고객 화면에 지난 날이 나오지 않고 매일 검증도 걸리지 않는다. 같은 완료를 다시 넣어도 늘지 않는다 ")
+    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 저장한 예정일도 12-20이라 고객 화면에 지난 날이 나오지 않고 매일 검증도 걸리지 않는다. 같은 완료를 다시 넣어도 늘지 않는다")
     void autoConfirmWaitsAfterLateNotice() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -503,7 +503,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 예정일은 48시간이 되는 날의 다음 날이다 ")
+    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 예정일은 48시간이 되는 날의 다음 날이다")
     void autoConfirmCountsFromReentry() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -527,7 +527,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("고객 구매 확정: 출고 상태면 409, 배송 완료면 확정(CUSTOMER_ACTION), 다시 눌러도 그대로, 다른 회원은 404 ")
+    @DisplayName("고객 구매 확정: 출고 상태면 409, 배송 완료면 확정(CUSTOMER_ACTION), 다시 눌러도 그대로, 다른 회원은 404")
     void customerConfirm() {
         Shipped s = shipped(1, 1);
         Runnable byMe = () -> ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()));
@@ -627,7 +627,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("예정일: 예외 상품을 되돌렸다 다시 완료하면 더 늦은 예외 날짜는 지키고 근거는 정책으로 바뀐다 ")
+    @DisplayName("예정일: 예외 상품을 되돌렸다 다시 완료하면 더 늦은 예외 날짜는 지키고 근거는 정책으로 바뀐다")
     void exceptionRedelivered() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -693,7 +693,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("예정일: 기준을 몰라 V47이 예외로 저장한 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 ")
+    @DisplayName("예정일: 기준을 몰라 V47이 예외로 저장한 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다")
     void unknownBasisWaits31Days() {
         Shipped old = shipped(1, 1);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));

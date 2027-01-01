@@ -357,7 +357,7 @@ class StatTest {
     }
 
     @Test
-    @DisplayName("테스트 계정은 매출·회원 계산에서 빠진다 ")
+    @DisplayName("테스트 계정은 매출·회원 계산에서 빠진다")
     void testAccountsExcluded() {
         Map<String, Object> o = jdbc.queryForMap("SELECT o.ORDER_ID, o.PAYMENT_COMPLETED_AT, o.SALES_CHANNEL_CD FROM ORD_ORDER o"
                 + " JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID WHERE o.PAYMENT_COMPLETED_AT IS NOT NULL ORDER BY o.ORDER_ID LIMIT 1");
@@ -393,7 +393,7 @@ class StatTest {
     }
 
     @Test
-    @DisplayName("오늘 숫자: 집계 전에는 계산 프로시저 값(live)을 붙이고, 그 값이 다음 날 집계한 행과 같다 ")
+    @DisplayName("오늘 숫자: 집계 전에는 계산 프로시저 값(live)을 붙이고, 그 값이 다음 날 집계한 행과 같다")
     void liveEqualsAggregate() {
         clock.set(TO.atTime(23, 59, 59, 999_999_000));
         List<Map<String, Object>> live = stats.sales(TO.minusDays(1), TO, null);
@@ -471,7 +471,7 @@ class StatTest {
     }
 
     @Test
-    @DisplayName("HTTP: 권한별 요약 카드·조회·내려받기, 내려받기는 작업 로그 1행, 접속 기록에는 남기지 않음 ")
+    @DisplayName("HTTP: 권한별 요약 카드·조회·내려받기, 내려받기는 작업 로그 1행, 접속 기록에는 남기지 않음")
     void http() throws Exception {
         Login l = login7();   // 관리자 = MD·결제 운영·고객 응대: 매출 조회·내려받기, 상품 조회·내려받기, 회원 조회만
         long accessBefore = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
@@ -567,7 +567,7 @@ class StatTest {
     }
 
     @Test
-    @DisplayName("유입 경로: 출처·출처×매체·캠페인 묶음이 원천 행과 같고, UTM이 없으면 유입 도메인 (referral)·(direct), 테스트 계정 제외, 3개월 상한 ")
+    @DisplayName("유입 경로: 출처·출처×매체·캠페인 묶음이 원천 행과 같고, UTM이 없으면 유입 도메인 (referral)·(direct), 테스트 계정 제외, 3개월 상한")
     void attribution() {
         List<Map<String, Object>> joins = moveJoins();
         try {

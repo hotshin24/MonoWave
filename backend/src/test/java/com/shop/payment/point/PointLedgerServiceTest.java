@@ -209,7 +209,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("한 푼도 거두지 못한 요청도 끝난 요청이다: 적립금이 생긴 뒤 같은 요청이 와도, 넷이 함께 와도 거두지 않고 처음 결과를 준다. 고객 내역과 거둔 합계에는 없고, 다른 요청은 전처럼 거둔다 ")
+    @DisplayName("한 푼도 거두지 못한 요청도 끝난 요청이다: 적립금이 생긴 뒤 같은 요청이 와도, 넷이 함께 와도 거두지 않고 처음 결과를 준다. 고객 내역과 거둔 합계에는 없고, 다른 요청은 전처럼 거둔다")
     void nothingTakenIsDone() throws Exception {
         long a = grant("A", "OTHER", 500, NEXT_YEAR);
         run(() -> { points.reserveUse(m, ORDER, 500); points.confirmUse(ORDER); });
@@ -227,7 +227,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName(" 표 7줄: 받음, 씀, 사라짐, 남음마다 거두는 금액. 소멸 작업 전과 뒤가 같고 미리 본 것과 같으며, 사라진 금액은 모자란 금액이 아니다")
+    @DisplayName("표 7줄: 받음, 씀, 사라짐, 남음마다 거두는 금액. 소멸 작업 전과 뒤가 같고 미리 본 것과 같으며, 사라진 금액은 모자란 금액이 아니다")
     void clawbackTable() {
         // 받음 씀 사라짐 합계 거둠
         long[][] rows = {{500, 500, 0, 500, 500}, {500, 200, 300, 500, 200}, {500, 200, 300, 100, 0}, {2_000, 500, 1_500, 1_500, 0}, {500, 0, 500, 500, 0}, {500, 0, 0, 500, 500}};
@@ -412,7 +412,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("구매 적립의 끝나는 날은 확정한 날부터 1년이 되는 달의 말일이고 행에 저장된다. 정책을 바꿔도 이미 준 것은 그대로다 ")
+    @DisplayName("구매 적립의 끝나는 날은 확정한 날부터 1년이 되는 달의 말일이고 행에 저장된다. 정책을 바꿔도 이미 준 것은 그대로다")
     void expiryDate() {
         long a = tx(() -> points.schedule(purchase("Y1", 1_190)));
         assertThat(tx(() -> points.confirm(a))).isTrue();
@@ -438,7 +438,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴 소멸: 남은 금액을 다른 유형으로 없애고 예정은 취소한다. 여러 번 함께 불러도 한 행이고 원장의 합이 0이다. 결제를 기다리는 사용이 있으면 409 ")
+    @DisplayName("탈퇴 소멸: 남은 금액을 다른 유형으로 없애고 예정은 취소한다. 여러 번 함께 불러도 한 행이고 원장의 합이 0이다. 결제를 기다리는 사용이 있으면 409")
     void forfeit() throws Exception {
         grant("F1", "PURCHASE", 700, NEXT_YEAR);
         long old = grant("F2", "OTHER", 300, NEXT_YEAR);
@@ -455,7 +455,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴 소멸은 손해를 물어 준 보상을 남긴다. 기한을 늘려 다시 준 보상과 계정 합치기로 옮긴 보상도 보상이다 ")
+    @DisplayName("탈퇴 소멸은 손해를 물어 준 보상을 남긴다. 기한을 늘려 다시 준 보상과 계정 합치기로 옮긴 보상도 보상이다")
     void forfeitKeepsCompensation() {
         long comp = grant("K1", "OTHER", 300, NEXT_YEAR);
         jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL WHERE POINT_LEDGER_ID = ?", comp);
@@ -470,7 +470,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("반품 배송비 : 구매 20,000원과 행사 18,000원을 되돌리며 2,000원을 빼면 행사에서 먼저 빠진다. 미리 본 금액과 같고, 두 번 와도 한 번이며, 되돌린 적립금 밖의 것은 건드리지 않는다")
+    @DisplayName("반품 배송비: 구매 20,000원과 행사 18,000원을 되돌리며 2,000원을 빼면 행사에서 먼저 빠진다. 미리 본 금액과 같고, 두 번 와도 한 번이며, 되돌린 적립금 밖의 것은 건드리지 않는다")
     void returnFee() {
         long event = grant("R1", "OTHER", 18_000, TODAY.plusDays(90)), buy = grant("R2", "PURCHASE", 20_000, NEXT_YEAR), mine = grant("R3", "PURCHASE", 5_000, TODAY.plusYears(2));
         run(() -> { points.reserveUse(m, ORDER, 38_000); points.confirmUse(ORDER); });
@@ -497,7 +497,7 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("소멸 예정 안내 : 30일 전과 7일 전에 날짜마다 한 건, 같은 날 두 번 돌아도 한 번. 그사이 쓴 만큼 줄고 다 썼으면 보내지 않는다. 10일 남은 것에 30일 전 안내를 보내지 않는다")
+    @DisplayName("소멸 예정 안내: 30일 전과 7일 전에 날짜마다 한 건, 같은 날 두 번 돌아도 한 번. 그사이 쓴 만큼 줄고 다 썼으면 보내지 않는다. 10일 남은 것에 30일 전 안내를 보내지 않는다")
     void expiryNotice() {
         long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class), sent = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
         try {

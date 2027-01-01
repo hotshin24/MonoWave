@@ -197,7 +197,7 @@ class InquiryPdfTest {
     }
 
     @Test
-    @DisplayName("답의 머리만 오고 본문이 멈추거나, 받기로 한 것보다 큰 답이 오면 정한 시간 안에 끝난다 ")
+    @DisplayName("답의 머리만 오고 본문이 멈추거나, 받기로 한 것보다 큰 답이 오면 정한 시간 안에 끝난다")
     void stalled() throws Exception {
         for (String head : List.of("Content-Length: 1000\r\n\r\nabc", "Content-Length: 2000000000\r\n\r\n")) {
             try (var server = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {

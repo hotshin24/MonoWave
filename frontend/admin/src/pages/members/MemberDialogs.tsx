@@ -82,7 +82,7 @@ export function ManualGradeDialog({ start, onClose, onDone }: { start?: GradeSta
               {state.memberStatusCd !== "ACTIVE" && " · 정상 회원이 아니라 지정할 수 없습니다"}
             </p>
             <SelectField label="등급 (원래 등급보다 높은 것만)" value={grade} onChange={setGrade} list={higher} empty="고르세요" />
-            <label className={form.field}><span>만료일 (내일  1년 뒤)</span>
+            <label className={form.field}><span>만료일 (내일 ~ 1년 뒤)</span>
               <input type="date" className={form.control} min={limits.min} max={limits.max} value={endDt} onChange={(e) => setEndDt(e.target.value)} /></label>
             <MemoField label="사유 (필수, 140자)" value={reason} onChange={setReason} maxLength={140} />
             <p className={form.small}>만료일 다음 날 00:10 배치가 원래 등급으로 되돌립니다. 저장하면 등급 변경 이력과 작업 로그가 남습니다.</p>

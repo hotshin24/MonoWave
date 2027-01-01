@@ -196,7 +196,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("담당자 연락처 : 거래를 끝낸 지 12개월의 마지막 날까지는 두고 다음 날의 작업이 비운다. 거래 중인 협력사와 거래 조건은 그대로이고, 다시 하면 아무 일도 없다")
+    @DisplayName("담당자 연락처: 거래를 끝낸 지 12개월의 마지막 날까지는 두고 다음 날의 작업이 비운다. 거래 중인 협력사와 거래 조건은 그대로이고, 다시 하면 아무 일도 없다")
     void purgeContact() {
         java.time.LocalDate today = NOW.toLocalDate();
         long due = supplier("SME"), last = supplier("SME"), active = supplier("SME");

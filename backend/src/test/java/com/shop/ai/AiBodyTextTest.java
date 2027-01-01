@@ -48,7 +48,7 @@ class AiBodyTextTest {
     }
 
     @Test
-    @DisplayName("옷을 잰 말과 물건의 이름은 걸리지 않는다. 사람일 수도 있는 둘레, 어깨너비, 사람의 이름이 섞이면 전처럼 걸린다 ")
+    @DisplayName("옷을 잰 말과 물건의 이름은 걸리지 않는다. 사람일 수도 있는 둘레, 어깨너비, 사람의 이름이 섞이면 전처럼 걸린다")
     void garmentWords() {
         for (String s : List.of("허리 단면 38cm", "총장 110cm, 가슴단면 58cm", "밑단 20cm 바지", "실측 어깨너비 47cm", "밑위 30cm", "모델 키 176cm", "상품 이름: Loafer Bag", "브랜드 이름은 뭐예요", "product name: Loafer Bag")) {
             assertThat(AiBodyText.measured(s)).as(s).isFalse();

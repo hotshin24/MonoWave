@@ -152,7 +152,7 @@ class ProductDisplayTest {
     }
 
     @Test
-    @DisplayName("격리 수준 : 콘텐츠 수정이 SKU 잠금을 쥔 채 커밋을 기다리는 동안 시작한 공개 시작 배치가 수정된 고시 값으로 첫 버전을 만듦")
+    @DisplayName("격리 수준: 콘텐츠 수정이 SKU 잠금을 쥔 채 커밋을 기다리는 동안 시작한 공개 시작 배치가 수정된 고시 값으로 첫 버전을 만듦")
     void publishSeesContentCommittedWhileWaiting() throws Exception {
         String before = jdbc.queryForObject("SELECT MANUFACTURER_NM FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", String.class, STYLE);
         clock.set(NOW.plusMinutes(3));
@@ -237,7 +237,7 @@ class ProductDisplayTest {
     }
 
     @Test
-    @DisplayName("판매 시작 : 시각이 되면 스타일·컬러·SKU가 판매 중·출시일·이력 1행, 늦게 여는 SKU는 그 시각에, 승인 전 컬러·종료된 일정·판매 중지는 그대로, 행 버전 그대로, 다시 돌려도 그대로")
+    @DisplayName("판매 시작: 시각이 되면 스타일·컬러·SKU가 판매 중·출시일·이력 1행, 늦게 여는 SKU는 그 시각에, 승인 전 컬러·종료된 일정·판매 중지는 그대로, 행 버전 그대로, 다시 돌려도 그대로")
     void saleStart() {
         long maxStatus = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         LocalDateTime start = NOW.plusHours(1), skuStart = NOW.plusHours(2);
@@ -317,7 +317,7 @@ class ProductDisplayTest {
     }
 
     @Test
-    @DisplayName("노출 전환: 스타일 공개 전 컬러 Y는 저장만 하고 배치가 같은 게시 시각으로, 공개 뒤 숨겨 둔 컬러·SKU의 N → Y는 전환이 첫 버전·고지를 씀 ")
+    @DisplayName("노출 전환: 스타일 공개 전 컬러 Y는 저장만 하고 배치가 같은 게시 시각으로, 공개 뒤 숨겨 둔 컬러·SKU의 N → Y는 전환이 첫 버전·고지를 씀")
     void transitions() {
         jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", COLOR);
         long v = ((Number) color().get("ROW_VER")).longValue();
@@ -378,7 +378,7 @@ class ProductDisplayTest {
     }
 
     @Test
-    @DisplayName("컬러별 실측 : 나중에 공개한 컬러의 실측이 다르면 실측표 기록만 새 버전, 지난 기록과 고시 버전은 그대로. 사이즈를 숨겼다 다시 보여도 더 생기지 않음. 화면의 제조국 코드는 이름으로 보이고 기록은 그대로 ")
+    @DisplayName("컬러별 실측: 나중에 공개한 컬러의 실측이 다르면 실측표 기록만 새 버전, 지난 기록과 고시 버전은 그대로. 사이즈를 숨겼다 다시 보여도 더 생기지 않음. 화면의 제조국 코드는 이름으로 보이고 기록은 그대로")
     void colorSizeGuide() throws Exception {
         String size = jdbc.queryForObject("SELECT SIZE_CD FROM PRD_SKU WHERE SKU_ID = ?", String.class, SKU);
         jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = ? WHERE STYLE_ID = ?", "{\"" + size + "\":{\"TOTAL_LENGTH\":68,\"CHEST_WIDTH\":58}}", STYLE);
@@ -457,7 +457,7 @@ class ProductDisplayTest {
     // ---------------------------------------------------------------- 매일 검증
 
     @Test
-    @DisplayName("매일 검증: 규칙 8개를 모두 보고, 넣은 위반(자기 참조, 공개됐는데 고시 없음)이 규칙별 건수에 잡힘. 고치지는 않음 ")
+    @DisplayName("매일 검증: 규칙 8개를 모두 보고, 넣은 위반(자기 참조, 공개됐는데 고시 없음)이 규칙별 건수에 잡힘. 고치지는 않음")
     @SuppressWarnings("unchecked")
     void dailyCheck() {
         BatchRunRow first = batch.dailyCheck();
@@ -482,7 +482,7 @@ class ProductDisplayTest {
     }
 
     @Test
-    @DisplayName("매일 검증 나머지 규칙 6개: 어긋난 자료를 넣으면 그 규칙의 건수가 늘고, 처음 종료 정하기의 복귀 행은 위반이 아니다 ")
+    @DisplayName("매일 검증 나머지 규칙 6개: 어긋난 자료를 넣으면 그 규칙의 건수가 늘고, 처음 종료 정하기의 복귀 행은 위반이 아니다")
     void everyRuleFindsItsViolation() {
         breaks("STYLE_ONE_TO_ONE", 1, "DELETE FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = 5");
         breaks("STYLE_ONE_TO_ONE", 1, "DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID = 5");

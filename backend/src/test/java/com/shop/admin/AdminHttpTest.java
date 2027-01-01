@@ -116,7 +116,7 @@ class AdminHttpTest {
     }
 
     @Test
-    @DisplayName("파일 올리기 : 파일을 받지 않는 주소는 415, CSRF 머리글이 없으면 403, 한도를 넘으면 413, 한도 안이면 본문을 읽음. 오류 로그는 남지 않음")
+    @DisplayName("파일 올리기: 파일을 받지 않는 주소는 415, CSRF 머리글이 없으면 403, 한도를 넘으면 413, 한도 안이면 본문을 읽음. 오류 로그는 남지 않음")
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void uploads(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
         assertThat(upload("/auth/login", null, null, 300_000)).startsWith("415 ").contains("UNSUPPORTED_MEDIA_TYPE");

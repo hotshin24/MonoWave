@@ -445,7 +445,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("재고 입고 대기(보관 센터 확보) 주문도 취소된다 : 부산 할당이 풀림")
+    @DisplayName("재고 입고 대기(보관 센터 확보) 주문도 취소된다: 부산 할당이 풀림")
     void cancelWaitingStock() {
         long ich = l(stock(1, "FULFILLMENT").get("STOCK_ID"));
         jdbc.update("UPDATE INV_STOCK SET SAFETY_STOCK_QTY = NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY, SOLD_OUT_AT = ? WHERE STOCK_ID = ?", NOW, ich);
@@ -460,7 +460,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("작업 지시 뒤에는 409 ORDER_NOT_CANCELABLE이고 아무것도 바뀌지 않는다, 결제 전 주문도 409 ")
+    @DisplayName("작업 지시 뒤에는 409 ORDER_NOT_CANCELABLE이고 아무것도 바뀌지 않는다, 결제 전 주문도 409")
     void cancelRejected() {
         Paid p = paid(1);
         assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
@@ -576,7 +576,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 같은 화면 행 버전으로 반품 확인 두 번 → 하나만 되고 반품·원장·환불은 1건 ")
+    @DisplayName("동시성: 같은 화면 행 버전으로 반품 확인 두 번 → 하나만 되고 반품·원장·환불은 1건")
     void doubleReturn() throws Exception {
         Paid p = deliveredTwo();
         long ver = l(item(p.orderItemId()).get("ROW_VER"));
@@ -680,7 +680,7 @@ class CustomerCancelReturnTest {
              ORDER BY i.STYLE_ID, o.PAYMENT_COMPLETED_AT, o.ORDER_ID""";
 
     @Test
-    @DisplayName("재판매 의심 조회를 바꾸기 전과 결과가 같다 : 7일의 끝 시각, 9개와 10개, 취소, 테스트 계정, 회원과 주소가 겹치는 주문")
+    @DisplayName("재판매 의심 조회를 바꾸기 전과 결과가 같다: 7일의 끝 시각, 9개와 10개, 취소, 테스트 계정, 회원과 주소가 겹치는 주문")
     void resaleSameAsBefore() {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50 WHERE SKU_ID = 1");
         String home = "900동 1호";
@@ -743,7 +743,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("재판매 의심 보류 알림: 보류 중이면 주문 쓰기 권한 관리자마다 하루 1건(건수·주문번호), 같은 날 두 번째는 건너뜀, 풀면 다음 날 보내지 않음 ")
+    @DisplayName("재판매 의심 보류 알림: 보류 중이면 주문 쓰기 권한 관리자마다 하루 1건(건수·주문번호), 같은 날 두 번째는 건너뜀, 풀면 다음 날 보내지 않음")
     void resaleHoldAlert() {
         String mine = "SELECT * FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'ORD_RESALE_HOLD_ALERT'";
         try {
@@ -818,7 +818,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("보류 중 고객이 취소하면 주문이 전체 취소가 되는 UPDATE에서 보류가 ORDER_CLOSED로 자동 해제된다 ")
+    @DisplayName("보류 중 고객이 취소하면 주문이 전체 취소가 되는 UPDATE에서 보류가 ORDER_CLOSED로 자동 해제된다")
     void holdAutoReleasedOnClose() {
         Paid p = paid(1);
         hold(p, "CUSTOMER_REQUEST", null);
@@ -894,7 +894,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("판매자 잘못 반품 : 불량이면 면제 배송비를 빼지 않는다. 한 번에 섞여 들어와도 빼지 않는다 ")
+    @DisplayName("판매자 잘못 반품: 불량이면 면제 배송비를 빼지 않는다. 한 번에 섞여 들어와도 빼지 않는다")
     void sellerFaultKeepsWaivedFee() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -920,7 +920,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("관리자의 사유 확정 : 불량으로 신청한 상품을 단순 변심으로 확정하면 배송비 규칙이 바뀐다. 신청 사유는 남고, 까닭·증빙·확정 전후 환불액·담당자가 이력에 남는다. 까닭 없이 바꾸거나, 일부를 환불한 뒤 바꾸지 못한다")
+    @DisplayName("관리자의 사유 확정: 불량으로 신청한 상품을 단순 변심으로 확정하면 배송비 규칙이 바뀐다. 신청 사유는 남고, 까닭·증빙·확정 전후 환불액·담당자가 이력에 남는다. 까닭 없이 바꾸거나, 일부를 환불한 뒤 바꾸지 못한다")
     void adminDecidesReason() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         Paid p = deliveredTwo();
@@ -950,7 +950,7 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.pickup.mapper.PickupCheckMapper reasonChecks;
 
     @Test
-    @DisplayName("반품 사유 변경 안내 : 바꿔 확정하면 한 번만 알린다. 앞뒤 사유, 근거, 환불 금액, 뺀 내역이 문구에 모두 들어간다. 사유가 그대로면 알리지 않고, 확인이 거절되면 안내도 없다")
+    @DisplayName("반품 사유 변경 안내: 바꿔 확정하면 한 번만 알린다. 앞뒤 사유, 근거, 환불 금액, 뺀 내역이 문구에 모두 들어간다. 사유가 그대로면 알리지 않고, 확인이 거절되면 안내도 없다")
     void reasonChangeNotice() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         Paid p = deliveredTwo();
@@ -988,7 +988,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("판매자 잘못 반품 : 주문 전체를 그 사유로 돌려받으면 마지막 반품에 처음 낸 배송비를 한 번 더해 낸 돈을 모두 돌려준다. 단순 변심이 섞이면 더하지 않는다")
+    @DisplayName("판매자 잘못 반품: 주문 전체를 그 사유로 돌려받으면 마지막 반품에 처음 낸 배송비를 한 번 더해 낸 돈을 모두 돌려준다. 단순 변심이 섞이면 더하지 않는다")
     void sellerFaultRefundsPaidFee() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -1096,7 +1096,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("불량 반품과 결품이 섞인 주문 : 반품이 먼저든 결품이 먼저든 환불 합계가 같고, 처음 낸 배송비까지 낸 돈을 모두 돌려준다")
+    @DisplayName("불량 반품과 결품이 섞인 주문: 반품이 먼저든 결품이 먼저든 환불 합계가 같고, 처음 낸 배송비까지 낸 돈을 모두 돌려준다")
     void mixedSellerFaultRefundsSame() {
         long[] paid = new long[2];
         long[] sum = bothOrders(true, "DEFECTIVE", paid);
@@ -1105,7 +1105,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("단순 변심 반품과 결품이 섞인 주문 : 어느 차례든 처음 낸 배송비는 돌려주지 않는다")
+    @DisplayName("단순 변심 반품과 결품이 섞인 주문: 어느 차례든 처음 낸 배송비는 돌려주지 않는다")
     void mixedChangeOfMindKeepsFee() {
         long[] paid = new long[2];
         long[] sum = bothOrders(true, "SIMPLE_CHANGE_OF_MIND", paid);
@@ -1114,7 +1114,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("배송비를 내지 않은 주문의 불량 반품과 결품 : 어느 차례든 상품 값만 돌려준다")
+    @DisplayName("배송비를 내지 않은 주문의 불량 반품과 결품: 어느 차례든 상품 값만 돌려준다")
     void mixedWithoutFee() {
         long[] paid = new long[2];
         long[] sum = bothOrders(false, "DEFECTIVE", paid);
@@ -1123,7 +1123,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("섞인 주문의 배송비는 한 번만 : 같은 결품 통지가 다시 와도, 반품과 결품이 동시에 들어와도 환불 합계는 낸 돈과 같다")
+    @DisplayName("섞인 주문의 배송비는 한 번만: 같은 결품 통지가 다시 와도, 반품과 결품이 동시에 들어와도 환불 합계는 낸 돈과 같다")
     void mixedFeeOnce() throws Exception {
         Mixed again = mixed(true);
         deliverA(again);
@@ -1155,7 +1155,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("부분 결품 : 3벌 중 1벌이 결품이고 2벌이 불량 반품이면 어느 때 결품이든 낸 돈을 모두, 1벌만 반품하거나 변심이 섞이면 배송비 없이 돌려준다")
+    @DisplayName("부분 결품: 3벌 중 1벌이 결품이고 2벌이 불량 반품이면 어느 때 결품이든 낸 돈을 모두, 1벌만 반품하거나 변심이 섞이면 배송비 없이 돌려준다")
     void partialShortageThenReturns() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -1195,7 +1195,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("창고 이동 검수 부족과 못 받은 수량의 환불도 같은 판단 : 불량 반품과 섞이면 어느 차례든 배송비까지, 변심 반품과 섞이면 배송비 없이")
+    @DisplayName("창고 이동 검수 부족과 못 받은 수량의 환불도 같은 판단: 불량 반품과 섞이면 어느 차례든 배송비까지, 변심 반품과 섞이면 배송비 없이")
     void otherSellerFaultPathsSameRule(@Autowired com.shop.delivery.service.TransferDeliverySupport transfers, @Autowired com.shop.delivery.service.WaybillShortageService shortages) {
         var tx = new org.springframework.transaction.support.TransactionTemplate(txm);
         for (String reason : List.of("DEFECTIVE", "SIMPLE_CHANGE_OF_MIND")) {
@@ -1240,7 +1240,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("배송비까지 돌려준 주문 : 그 뒤의 반품 확인, 새 결품 통지는 거절되고 환불 합계와 결제사 취소가 늘지 않는다")
+    @DisplayName("배송비까지 돌려준 주문: 그 뒤의 반품 확인, 새 결품 통지는 거절되고 환불 합계와 결제사 취소가 늘지 않는다")
     void nothingAfterFeeRefunded() {
         for (boolean returnFirst : new boolean[]{true, false}) {
             Mixed m = mixed(true);
@@ -1259,7 +1259,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("결제사 취소가 한 번 실패한 뒤 다시 보냄 : 배송비가 든 마지막 환불은 같은 취소번호로 한 번만 끝나고 합계는 낸 돈과 같다")
+    @DisplayName("결제사 취소가 한 번 실패한 뒤 다시 보냄: 배송비가 든 마지막 환불은 같은 취소번호로 한 번만 끝나고 합계는 낸 돈과 같다")
     void feeRefundRetriedOnce(@Autowired com.shop.payment.pg.FakePgClient pg, @Autowired com.shop.payment.service.RefundProcessor processor) {
         Mixed m = mixed(true);
         deliverA(m);
@@ -1335,7 +1335,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("면제 배송비와 결품 : 결품이 먼저면 변심 반품에서 빼지 않고, 반품에서 먼저 뺐으면 결품이 확정될 때 돌려준다. 두 차례의 합계가 낸 돈과 같다. 상품이 남아도 같다")
+    @DisplayName("면제 배송비와 결품: 결품이 먼저면 변심 반품에서 빼지 않고, 반품에서 먼저 뺐으면 결품이 확정될 때 돌려준다. 두 차례의 합계가 낸 돈과 같다. 상품이 남아도 같다")
     void waivedFeeWithShortageSameEitherOrder() {
         for (boolean keepOne : new boolean[]{false, true}) {
             OrderCreateRequest.Line[] lines = keepOne ? new OrderCreateRequest.Line[]{line(1, 1), line(2, 1), line(3, 1)} : new OrderCreateRequest.Line[]{line(1, 1), line(2, 1)};
@@ -1360,7 +1360,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("면제 배송비, 일부만 결품 : 한 상품 3벌이 한 벌씩 두 번 결품이고 남은 한 벌을 반품해도 3,000원은 한 번만 돌아가고, 그 금액이 상품 값에서 빠지지 않는다")
+    @DisplayName("면제 배송비, 일부만 결품: 한 상품 3벌이 한 벌씩 두 번 결품이고 남은 한 벌을 반품해도 3,000원은 한 번만 돌아가고, 그 금액이 상품 값에서 빠지지 않는다")
     void waivedFeeReturnedOnceWithPartialShortages() {
         List<Paid> o = waivedOrder(line(1, 1), line(2, 3));
         Paid a = o.get(0), b = o.get(1);
@@ -1384,7 +1384,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("면제 배송비의 동시 처리와 재시도 : 변심 반품과 결품이 동시에 와도, 결제사 취소가 실패해 다시 보내도 합계는 낸 돈과 같고 같은 통지는 돈을 더 내보내지 않는다")
+    @DisplayName("면제 배송비의 동시 처리와 재시도: 변심 반품과 결품이 동시에 와도, 결제사 취소가 실패해 다시 보내도 합계는 낸 돈과 같고 같은 통지는 돈을 더 내보내지 않는다")
     void waivedFeeConcurrentAndRetry(@Autowired com.shop.payment.pg.FakePgClient pg, @Autowired com.shop.payment.service.RefundProcessor processor) throws Exception {
         for (int round = 0; round < 3; round++) {
             List<Paid> o = waivedOrder(line(1, 1), line(2, 1));
@@ -1431,7 +1431,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("면제 배송비 검증 : 결품이 섞였는데 돌려주지 않았거나, 뺀 적 없이 돌려줬거나, 두 번 돌려준 주문을 잡는다")
+    @DisplayName("면제 배송비 검증: 결품이 섞였는데 돌려주지 않았거나, 뺀 적 없이 돌려줬거나, 두 번 돌려준 주문을 잡는다")
     void waivedFeeCheckFindsWrongReturns() {
         List<Paid> f = waivedOrder(line(1, 1), line(2, 1));
         deliverOnes(true, f.get(0));
@@ -1487,7 +1487,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("면제 배송비와 세 가지 판매자 잘못 : 변심 반품, 결품, 못 받음, 불량 반품이 한 주문에 섞이면 가능한 모든 차례에서 낸 돈을 모두 돌려주고, 뺀 배송비는 처음 확정된 잘못에서 한 번만 돌아간다")
+    @DisplayName("면제 배송비와 세 가지 판매자 잘못: 변심 반품, 결품, 못 받음, 불량 반품이 한 주문에 섞이면 가능한 모든 차례에서 낸 돈을 모두 돌려주고, 뺀 배송비는 처음 확정된 잘못에서 한 번만 돌아간다")
     void waivedFeeAllSellerFaultsAnyOrder(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
         int tried = 0;
         for (List<String> seq : permutations(List.of("변심", "결품", "못받음", "불량"))) {
@@ -1516,7 +1516,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("한 상품 두 벌의 변심과 불량 : 어느 차례든 상품 값을 모두 돌려주고, 두 벌이 한 번에 와도 같다. 끝수가 있어도 맞다")
+    @DisplayName("한 상품 두 벌의 변심과 불량: 어느 차례든 상품 값을 모두 돌려주고, 두 벌이 한 번에 와도 같다. 끝수가 있어도 맞다")
     void waivedFeeSameItemMixed() {
         for (int k = 0; k < 3; k++) {
             roomForManyOrders();
@@ -1547,7 +1547,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("확정되지 않은 판매자 잘못 : 불량 반품을 신청만 했거나, 고객이 철회했거나, 오지 않아 닫힌 신청은 뺀 배송비를 돌려주지 않는다")
+    @DisplayName("확정되지 않은 판매자 잘못: 불량 반품을 신청만 했거나, 고객이 철회했거나, 오지 않아 닫힌 신청은 뺀 배송비를 돌려주지 않는다")
     void waivedFeeUnconfirmedFault() {
         roomForManyOrders();
         List<Paid> o = waivedOrder(line(1, 1), line(2, 1), line(3, 1));
@@ -1566,7 +1566,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성 : 변심 반품과 불량 반품, 변심 반품과 못 받은 수량의 환불이 동시에 와도 합계는 낸 돈과 같다")
+    @DisplayName("동시성: 변심 반품과 불량 반품, 변심 반품과 못 받은 수량의 환불이 동시에 와도 합계는 낸 돈과 같다")
     void waivedFeeSellerFaultConcurrent(@Autowired com.shop.delivery.service.WaybillShortageService shortages) throws Exception {
         for (int round = 0; round < 6; round++) {
             boolean missing = round % 2 == 1;
@@ -1624,7 +1624,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("재발송과 면제 배송비 : 두 벌을 못 받아 재발송한다. 받은 것이 확인되면 변심 반품은 보통대로 배송비를 빼고, 재발송이 품절로 끝나 환불하거나, 한 벌만 받거나, 재발송 없이 환불하면 빼지 않는다. 변심이 확정 전, 재발송 중, 끝난 뒤 언제 와도 마지막 합계가 같다")
+    @DisplayName("재발송과 면제 배송비: 두 벌을 못 받아 재발송한다. 받은 것이 확인되면 변심 반품은 보통대로 배송비를 빼고, 재발송이 품절로 끝나 환불하거나, 한 벌만 받거나, 재발송 없이 환불하면 빼지 않는다. 변심이 확정 전, 재발송 중, 끝난 뒤 언제 와도 마지막 합계가 같다")
     void waivedFeeAndReship(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
         for (String outcome : List.of("모두 받음", "재발송 품절", "한 벌만 받음", "재발송 없이 환불"))
             for (String when : List.of("확정 전", "재발송 중", "끝난 뒤")) {
@@ -1705,7 +1705,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("반품 확인 미리 보기 : 저장할 때와 금액이 같고 아무것도 바꾸지 않는다. 화면에서 본 금액과 다르면 거절하고 재고·환불·주문 상품이 그대로다")
+    @DisplayName("반품 확인 미리 보기: 저장할 때와 금액이 같고 아무것도 바꾸지 않는다. 화면에서 본 금액과 다르면 거절하고 재고·환불·주문 상품이 그대로다")
     void previewMatchesConfirm() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -1726,7 +1726,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("뺀 배송비 검증 : 두 번 나눈 반품은 처음 회차에만 뺀 것으로 나오고 위반이 없다. 환불액이 달라지거나 배송비를 두 번 빼면 잡는다")
+    @DisplayName("뺀 배송비 검증: 두 번 나눈 반품은 처음 회차에만 뺀 것으로 나오고 위반이 없다. 환불액이 달라지거나 배송비를 두 번 빼면 잡는다")
     void returnRefundBreakdown() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -1758,7 +1758,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("판매 집계의 반품 : 4벌 가운데 3벌을 나눠 반품하면 환불이 끝난 날의 반품에만 들고, 환불이 하루 늦게 끝나면 그날에 든다. 남은 1벌의 못 받은 환불은 취소에만 들어 두 번 빠지지 않는다")
+    @DisplayName("판매 집계의 반품: 4벌 가운데 3벌을 나눠 반품하면 환불이 끝난 날의 반품에만 들고, 환불이 하루 늦게 끝나면 그날에 든다. 남은 1벌의 못 받은 환불은 취소에만 들어 두 번 빠지지 않는다")
     void returnsInSalesStat(@Autowired com.shop.delivery.service.WaybillShortageService shortages, @Autowired com.shop.payment.pg.FakePgClient pg,
                             @Autowired com.shop.payment.service.RefundProcessor processor) {
         Paid p = paid(4);
@@ -1799,7 +1799,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("한 벌은 반품하고 한 벌은 못 받음 : 반품 완료로 끝나고, 못 받은 것은 판매자 잘못이라 앞 반품에서 뺀 면제 배송비를 돌려준다 ")
+    @DisplayName("한 벌은 반품하고 한 벌은 못 받음: 반품 완료로 끝나고, 못 받은 것은 판매자 잘못이라 앞 반품에서 뺀 면제 배송비를 돌려준다")
     void returnThenMissingRefund(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
         Paid p = deliveredTwo();
         long fee = makeFreeThreshold(p.orderId()), pay = itemPaymentAmt(p.orderItemId());
@@ -1951,7 +1951,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 같은 주문 행 버전으로 배송지 변경 두 번 → 하나만 되고 하나는 409 ")
+    @DisplayName("동시성: 같은 주문 행 버전으로 배송지 변경 두 번 → 하나만 되고 하나는 409")
     void doubleAddressChange() throws Exception {
         Paid p = paid(1);
         long ver = orderVer(p.orderId());
@@ -1969,7 +1969,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("공동현관 출입·배송 요청은 모두 구매 확정될 때 지움 : 배송 완료까지는 남고, 합포장 출고의 배송 요청은 묶인 주문이 모두 끝날 때, 배송지 변경 기록에는 애초에 넣지 않음, 취소도 바로 지움")
+    @DisplayName("공동현관 출입·배송 요청은 모두 구매 확정될 때 지움: 배송 완료까지는 남고, 합포장 출고의 배송 요청은 묶인 주문이 모두 끝날 때, 배송지 변경 기록에는 애초에 넣지 않음, 취소도 바로 지움")
     void earlyPurgeOnClose() {
         Paid a = paid(1), b = paid(1), c = paid(1);
         for (Paid p : List.of(a, b, c)) asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId())));
@@ -2273,7 +2273,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("이미 탈퇴가 확정된 회원이라도 반품이 진행 중인 주문은 분리 보관으로 옮기지 않고, 매일 검증도 누락으로 보지 않는다 ")
+    @DisplayName("이미 탈퇴가 확정된 회원이라도 반품이 진행 중인 주문은 분리 보관으로 옮기지 않고, 매일 검증도 누락으로 보지 않는다")
     void archiveWaitsForReturn() {
         long m = copyMember("먼저탈퇴");
         Paid p = confirmedOne(m, "104동 104호");
@@ -2302,7 +2302,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("반품 신청: 접수 → 자동 승인(이력 2행)·귀책 고객, 남은 수량 초과 409, 철회 뒤 다시 신청, 도착 확인이 신청 상품을 채우고 클레임 완료 ")
+    @DisplayName("반품 신청: 접수 → 자동 승인(이력 2행)·귀책 고객, 남은 수량 초과 409, 철회 뒤 다시 신청, 도착 확인이 신청 상품을 채우고 클레임 완료")
     void returnRequestFlow() {
         Paid p = deliveredTwo();
         String c1 = requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
@@ -2328,7 +2328,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("반품 사유 8개: 사이즈·색상·기타는 고객 귀책(7일), 불량·오배송·설명과 다름은 판매자 귀책, 배송 지연은 안 받음 ")
+    @DisplayName("반품 사유 8개: 사이즈·색상·기타는 고객 귀책(7일), 불량·오배송·설명과 다름은 판매자 귀책, 배송 지연은 안 받음")
     void returnReasons() {
         Paid p = deliveredTwo();
         Map<String, String> fault = Map.of("SIMPLE_CHANGE_OF_MIND", "CUSTOMER", "SIZE_TOO_SMALL", "CUSTOMER", "SIZE_TOO_LARGE", "CUSTOMER", "COLOR_DESIGN_DIFFERENT", "CUSTOMER",
@@ -2350,7 +2350,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("관리자 반품 목록: 도착 대기 → 7일 넘김 → 일부 받음 → 완료, 담당 창고만, 요약 건수 = 목록 건수, 철회 ")
+    @DisplayName("관리자 반품 목록: 도착 대기 → 7일 넘김 → 일부 받음 → 완료, 담당 창고만, 요약 건수 = 목록 건수, 철회")
     void returnListForAdmin() {
         Paid p = deliveredTwo();
         String c1 = requestReturn(p, 1, "OTHER");
@@ -2432,7 +2432,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 결제한 주문의 배송지를 제주로 바꾸면 409이고 주소가 그대로다. 막기 전에 제주로 결제된 주문은 출고되고, 서울로 바꿀 수도 있다")
+    @DisplayName("도서산간: 결제한 주문의 배송지를 제주로 바꾸면 409이고 주소가 그대로다. 막기 전에 제주로 결제된 주문은 출고되고, 서울로 바꿀 수도 있다")
     void remoteAreaAddress() {
         Paid p = paid(1);
         var jeju = new OrderCreateRequest.Address("이수령", "010-3018-1359", "63309", "제주특별자치도 제주시 첨단로 242", null, "2층", "DOOR", null, null, null, "5011010100");
@@ -2450,7 +2450,7 @@ class CustomerCancelReturnTest {
     private String status(Paid p) { return (String) item(p.orderItemId()).get("ORDER_ITEM_STATUS_CD"); }
 
     @Test
-    @DisplayName("반품 신청 중인 상품은 자동 구매 확정하지 않는다: 신청하지 않은 주문은 확정하고, 고객이 철회하면 다음 배치에서 확정한다 ")
+    @DisplayName("반품 신청 중인 상품은 자동 구매 확정하지 않는다: 신청하지 않은 주문은 확정하고, 고객이 철회하면 다음 배치에서 확정한다")
     void autoConfirmWaitsForClaim() {
         Paid p = deliveredTwo();
         clock.set(NOW);
@@ -2469,7 +2469,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("교환이 진행 중이면 자동 구매 확정하지 않는다: 예정일이 있는 상품도, 기준을 몰라 31일을 기다린 옛 상품도. 신청이 끝나면 확정한다 ")
+    @DisplayName("교환이 진행 중이면 자동 구매 확정하지 않는다: 예정일이 있는 상품도, 기준을 몰라 31일을 기다린 옛 상품도. 신청이 끝나면 확정한다")
     void autoConfirmWaitsForExchange() {
         Paid p = deliveredTwo();
         clock.set(NOW);
@@ -2514,7 +2514,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("나눠 배송: 먼저 도착한 상품만 보류 날수만큼 미뤄지고, 뒤에 도착한 상품은 도착한 날부터 새로 센다. 앞의 보류 날수는 붙지 않는다 ")
+    @DisplayName("나눠 배송: 먼저 도착한 상품만 보류 날수만큼 미뤄지고, 뒤에 도착한 상품은 도착한 날부터 새로 센다. 앞의 보류 날수는 붙지 않는다")
     void holdOnSplitDelivery() {
         TwoLines o = paidTwoLines();
         long first = l(o.items().get(0).get("ORDER_ITEM_ID")), second = l(o.items().get(1).get("ORDER_ITEM_ID"));
@@ -2552,7 +2552,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 ")
+    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다")
     void autoConfirmPerItem() {
         TwoLines o = paidTwoLines();
         String orderNo = o.orderNo();
@@ -2581,7 +2581,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 배치가 대상을 고른 뒤 반품 신청이 저장돼도, 상품을 잠그고 다시 읽어 확정하지 않는다 ")
+    @DisplayName("동시성: 배치가 대상을 고른 뒤 반품 신청이 저장돼도, 상품을 잠그고 다시 읽어 확정하지 않는다")
     void autoConfirmVersusRequest() throws Exception {
         Paid p = deliveredTwo();
         clock.set(LocalDateTime.of(2026, 12, 14, 23, 59));
@@ -2614,7 +2614,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("보류를 풀면 보류됐던 날수만큼 예정일이 미뤄진다: 두 번 보류하면 두 구간만 더하고, 같은 날 풀면 그대로, 보류 중에 도착했으면 도착한 날부터. 푼 다음 날 바로 확정되지 않고 반품 기한은 그대로 ")
+    @DisplayName("보류를 풀면 보류됐던 날수만큼 예정일이 미뤄진다: 두 번 보류하면 두 구간만 더하고, 같은 날 풀면 그대로, 보류 중에 도착했으면 도착한 날부터. 푼 다음 날 바로 확정되지 않고 반품 기한은 그대로")
     void holdExtendsDue() {
         Paid p = deliveredTwo();   // 12-07 도착
         assertThat(dueAndBasis(p)).isEqualTo("2026-12-15 POLICY_AT_DELIVERY");
@@ -2664,7 +2664,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 두 관리자가 같은 보류를 동시에 풀어도 예정일은 한 번만 미뤄진다 ")
+    @DisplayName("동시성: 두 관리자가 같은 보류를 동시에 풀어도 예정일은 한 번만 미뤄진다")
     void concurrentRelease() throws Exception {
         Paid p = deliveredTwo();
         heldSince(p, "2026-12-08 09:00:00");
@@ -2686,7 +2686,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 배치가 대상을 고른 뒤 주문 보류가 저장돼도, 주문을 잠그고 다시 읽어 확정하지 않는다 ")
+    @DisplayName("동시성: 배치가 대상을 고른 뒤 주문 보류가 저장돼도, 주문을 잠그고 다시 읽어 확정하지 않는다")
     void autoConfirmVersusHold() throws Exception {
         Paid p = deliveredTwo();
         clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
@@ -2710,7 +2710,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 구매 확정이 먼저 저장되는 동안 들어온 반품 신청은 기다렸다가 확정된 상품의 신청으로 저장된다. 둘 다 잃지 않는다 ")
+    @DisplayName("동시성: 구매 확정이 먼저 저장되는 동안 들어온 반품 신청은 기다렸다가 확정된 상품의 신청으로 저장된다. 둘 다 잃지 않는다")
     void requestWaitsForConfirm() throws Exception {
         Paid p = deliveredTwo();
         clock.set(LocalDateTime.of(2026, 12, 14, 10, 0));
@@ -2756,7 +2756,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("오지 않는 반품: 14일 전에는 못 닫고, 택배사·회사 탓이거나 모르면 확인만 남기며, 고객이 보내지 않은 것이 확인되면 닫는다. 돈과 재고는 그대로고 다음 배치에서 확정된다 ")
+    @DisplayName("오지 않는 반품: 14일 전에는 못 닫고, 택배사·회사 탓이거나 모르면 확인만 남기며, 고객이 보내지 않은 것이 확인되면 닫는다. 돈과 재고는 그대로고 다음 배치에서 확정된다")
     void closeNotArrived() {
         var customer = com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER;
         Paid p = deliveredTwo();
@@ -2798,7 +2798,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("닫은 뒤 물건이 오면 바로 확인하지 못하고 처음 신청한 번호와 일시를 알려 준다. 그 일시로 대신 접수하면 7일이 지났어도 받고, 불량이면 불량으로 처리된다 ")
+    @DisplayName("닫은 뒤 물건이 오면 바로 확인하지 못하고 처음 신청한 번호와 일시를 알려 준다. 그 일시로 대신 접수하면 7일이 지났어도 받고, 불량이면 불량으로 처리된다")
     void arrivesAfterClosed() {
         Paid p = deliveredTwo();
         String no = requestReturn(p, 1, "DEFECTIVE");
@@ -2817,7 +2817,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("2개 가운데 1개만 온 신청은 오지 않은 1개만 닫아 완료로 끝난다. 철회 기간이 남은 고객은 닫은 뒤에도 다시 신청할 수 있다 ")
+    @DisplayName("2개 가운데 1개만 온 신청은 오지 않은 1개만 닫아 완료로 끝난다. 철회 기간이 남은 고객은 닫은 뒤에도 다시 신청할 수 있다")
     void closePartlyArrived() {
         Paid p = deliveredTwo();
         String no = requestReturn(p, 2, "SIMPLE_CHANGE_OF_MIND");
@@ -2835,7 +2835,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("동시성: 닫기와 도착 확인, 닫기와 고객 철회가 겹치면 하나만 된다 ")
+    @DisplayName("동시성: 닫기와 도착 확인, 닫기와 고객 철회가 겹치면 하나만 된다")
     void closeRaces() throws Exception {
         for (int i = 0; i < 4; i++) {
             clock.set(NOW);
@@ -2868,7 +2868,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 고객이 주문을 취소해 환불까지 끝나도 거짓 위반이 없고, 다음 검증에서도 맞다 ")
+    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 고객이 주문을 취소해 환불까지 끝나도 거짓 위반이 없고, 다음 검증에서도 맞다")
     void sumChecksWhileCanceling() {
         for (String rule : List.of("STOCK_LEDGER_SUM", "PAYMENT_CANCELED_SUM", "REFUND_PENDING_SUM")) {
             Paid p = paid(1);
@@ -2882,7 +2882,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 반품이 도착해 재고, 주문, 환불이 함께 바뀌어도 거짓 위반이 없고, 다음 검증에서도 맞다 ")
+    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 반품이 도착해 재고, 주문, 환불이 함께 바뀌어도 거짓 위반이 없고, 다음 검증에서도 맞다")
     void sumChecksWhileReturning() {
         Paid p = deliveredTwo();
         for (int i = 0; i < 2; i++) {

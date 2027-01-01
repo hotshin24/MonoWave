@@ -219,7 +219,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("한도 초과 연장은 결재 대기, 그사이 다른 요청이 종료를 바꾸면 승인 때 그 행만 반영하지 않음(기준값 변경) · 재요청 원래 행 ")
+    @DisplayName("한도 초과 연장은 결재 대기, 그사이 다른 요청이 종료를 바꾸면 승인 때 그 행만 반영하지 않음(기준값 변경) · 재요청 원래 행")
     void approvalAndBaseChanged() {
         long special = approvedSpecial(4, 5L, 23_000);
         Created ext = createEnd(MD, "41% 연장", null, end(special, D12, "STOCK_CLEARANCE"));
@@ -256,7 +256,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("다른 요청으로 연장한 특가를 새 판매가가 끝내면 연장 복귀 예약도 함께 철회된다 ")
+    @DisplayName("다른 요청으로 연장한 특가를 새 판매가가 끝내면 연장 복귀 예약도 함께 철회된다")
     void newPriceSupersedesExtendedRestore() {
         long special = create(MD, "특가", sale(3, null, 55_200, D8, D10)).priceHistIds().getFirst();
         clock.set(D8.plusMinutes(1));
@@ -294,7 +294,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("긴 특가 안의 짧은 특가를 끝낸 새 판매가에 종료를 처음 정해도 긴 특가 가격이 아니라 원래 가격으로 돌아간다 ")
+    @DisplayName("긴 특가 안의 짧은 특가를 끝낸 새 판매가에 종료를 처음 정해도 긴 특가 가격이 아니라 원래 가격으로 돌아간다")
     void setEndAfterNestedSpecials() {
         create(MD, "긴 특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
         clock.set(D8.plusMinutes(1));
@@ -315,7 +315,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("연장 구간이 다른 컬러 특가 예약과 겹치면 409, 기존 철회는 400, 모두 제외면 400, 겹치지 않는 시각까지는 반영 ")
+    @DisplayName("연장 구간이 다른 컬러 특가 예약과 겹치면 409, 기존 철회는 400, 모두 제외면 400, 겹치지 않는 시각까지는 반영")
     void overlap() {
         long a = create(MD, "A", sale(3, 4L, 55_200, D8, D10)).priceHistIds().getFirst();
         long b = create(MD, "B", sale(3, 4L, 58_000, D12, D12.plusDays(2))).priceHistIds().getFirst();
@@ -398,7 +398,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("스타일 전체 특가 앞당기기 : 결재 없이 반영, 새 복귀 행은 기존 복귀 금액, 기존 복귀 행은 대체 철회, 변경 로그, 지난 시각 409")
+    @DisplayName("스타일 전체 특가 앞당기기: 결재 없이 반영, 새 복귀 행은 기존 복귀 금액, 기존 복귀 행은 대체 철회, 변경 로그, 지난 시각 409")
     void styleShorten() {
         Created s = create(MD, "스타일 특가", sale(3, null, 55_200, D8, D12));
         long special = s.priceHistIds().get(0), oldBack = s.priceHistIds().get(1);
@@ -437,7 +437,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("스타일 전체 특가 처음 종료 정하기 : 대체할 복귀 행 없이 특가 시작 직전 판매가로 복귀, 돌아갈 판매가가 없으면 400")
+    @DisplayName("스타일 전체 특가 처음 종료 정하기: 대체할 복귀 행 없이 특가 시작 직전 판매가로 복귀, 돌아갈 판매가가 없으면 400")
     void styleSetEnd() {
         // 처음 판매가(14)에는 직전 판매가가 없다
         assertError(() -> createEnd(MD, "x", null, end(14, D12, "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
@@ -493,7 +493,7 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("스타일 전체 특가 연장(결재 필요): 반려면 기존 복귀 행이 남아 원래 종료에 복귀, 승인이면 승인자가 기존 복귀 행을 할인 연장으로 철회 ")
+    @DisplayName("스타일 전체 특가 연장(결재 필요): 반려면 기존 복귀 행이 남아 원래 종료에 복귀, 승인이면 승인자가 기존 복귀 행을 할인 연장으로 철회")
     void styleExtensionApproval() {
         long special = approvedSpecial(4, null, 23_000);
         long oldBack = jdbc.queryForObject("SELECT PRICE_HIST_ID FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REASON_CD = 'RESTORE' AND STYLE_ID = 4 AND PRICE_HIST_ID > ?",

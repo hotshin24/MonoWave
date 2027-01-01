@@ -37,7 +37,7 @@ public class PurchaseConfirmService {
 
     public static final String AUTO_JOB = "ORD_AUTO_PURCHASE_CONFIRM";
     /** 예외 기간으로 확정한 이력의 사유 */
-    public static final String UNKNOWN_BASIS = "배송 완료 때의 확정 기준을 알 수 없어 배송 완료 + 31일로 확정 ";
+    public static final String UNKNOWN_BASIS = "배송 완료 때의 확정 기준을 알 수 없어 배송 완료 + 31일로 확정";
 
     /** 배송 완료를 알게 된 뒤 자동 확정까지 고객에게 남겨 두는 시간 (배송) */
     static final java.time.Duration NOTICE_GRACE = java.time.Duration.ofHours(48);

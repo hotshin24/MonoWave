@@ -70,7 +70,7 @@ test("그 사이 택배사 기록으로 끝났으면(409) 창에 서버 문구�
   await expect(d.getByRole("alert")).toContainText("배달 중인 운송장만");
 });
 
-test("박스 하나만 집화된 출고: 남은 박스만 골라 출고 확정 무효로 보낸다 ", async ({ page }) => {
+test("박스 하나만 집화된 출고: 남은 박스만 골라 출고 확정 무효로 보낸다", async ({ page }) => {
   await setup(page, "IN_TRANSIT", [box(11, "PICKED_UP"), box(12, "WAYBILL_ISSUED")]);
   const sent: Record<string, unknown>[] = [];
   await page.route("**/api/admin/shipments/31/dispatch-void", (r) => {

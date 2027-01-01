@@ -159,7 +159,7 @@ class MeetingSynthesisTest {
     }
 
     @Test
-    @DisplayName("서버가 적는 재고: 같은 창고를 두 번 더하지 않고, 짚은 창고의 수를 적고, 나중에 읽은 값을 쓴다 ")
+    @DisplayName("서버가 적는 재고: 같은 창고를 두 번 더하지 않고, 짚은 창고의 수를 적고, 나중에 읽은 값을 쓴다")
     void rightStock() {
         String I = "이천 출고 센터", P = "부산 보관 센터";
         Outcome w = stock("stock_search", 0, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3), left("Black", "W32", P, 0), left("Black", "W32", I, 4)), again = stock("stock_search", 1, left("Indigo", "W30", I, 8), left("Indigo", "W30", P, 3));

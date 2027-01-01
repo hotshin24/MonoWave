@@ -230,7 +230,7 @@ class OpsHttpTest {
     }
 
     @Test
-    @DisplayName("회의에서 참여하지 못한 도우미(권한 없음, 쓸 수 없음)는 성공에도 실패에도 세지 않고 따로 센다. 걸린 시간은 0이 아니라 null이고, 돌다가 실패한 자식은 여기에 세지 않는다 ")
+    @DisplayName("회의에서 참여하지 못한 도우미(권한 없음, 쓸 수 없음)는 성공에도 실패에도 세지 않고 따로 센다. 걸린 시간은 0이 아니라 null이고, 돌다가 실패한 자식은 여기에 세지 않는다")
     void notJoined() throws Exception {
         String root = login(1);
         long version = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION", Long.class);

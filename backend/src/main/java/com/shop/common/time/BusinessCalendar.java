@@ -105,7 +105,7 @@ public class BusinessCalendar {
     private boolean open(LocalDate d, Map<LocalDate, Boolean> days) {
         Boolean v = days.get(d);
         if (v != null) return v;
-        log.warn("영업일 달력에 {} 행이 없어 토·일만 빼고 셉니다 ", d);
+        log.warn("영업일 달력에 {} 행이 없어 토·일만 빼고 셉니다", d);
         return d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
 }

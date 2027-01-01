@@ -134,7 +134,7 @@ class PaymentMonitorTest {
     }
 
     @Test
-    @DisplayName("보관 기한(12개월)이 지난 미처리 웹훅은 1건이라도 하루 한 번, 운영 검토 필요도 센다. 처리가 끝난 행은 세지 않음 ")
+    @DisplayName("보관 기한(12개월)이 지난 미처리 웹훅은 1건이라도 하루 한 번, 운영 검토 필요도 센다. 처리가 끝난 행은 세지 않음")
     void webhookOverRetention() {
         List<Map<String, Object>> saved = jdbc.queryForList("SELECT PG_WEBHOOK_INBOX_ID, RECEIVED_AT FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID IN (1, 3)");
         try {
@@ -157,7 +157,7 @@ class PaymentMonitorTest {
     }
 
     @Test
-    @DisplayName("기타 실패 비율: 그날 실패가 최소 수 미만이면 판단 안 함, 넘으면 받는 사람마다 하루 한 번 ")
+    @DisplayName("기타 실패 비율: 그날 실패가 최소 수 미만이면 판단 안 함, 넘으면 받는 사람마다 하루 한 번")
     void otherFailureRate() {
         // 그날 실패는 결제 1 한 건(실패 일시를 오늘로) → 기타로 바꿔도 최소 2건 미만이라 판단하지 않음
         jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_FAILURE_REASON_CD = 'OTHER', RESULT_CONFIRM_ROUTE_CD = 'BROWSER_RETURN', FAILED_AT = ? WHERE PAYMENT_ID = 1", NOW.minusHours(3));
@@ -178,7 +178,7 @@ class PaymentMonitorTest {
     }
 
     @Test
-    @DisplayName("환불 기한 : 끝나지 않은 환불 요청의 기한이 다음 영업일 안이면 09시 뒤 첫 감시에서 받는 사람마다 하루 1건, 같은 날 다시 보내지 않음, 09시 전에는 보내지 않음")
+    @DisplayName("환불 기한: 끝나지 않은 환불 요청의 기한이 다음 영업일 안이면 09시 뒤 첫 감시에서 받는 사람마다 하루 1건, 같은 날 다시 보내지 않음, 09시 전에는 보내지 않음")
     void refundDue() {
         Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID = 2");
         try {
@@ -203,7 +203,7 @@ class PaymentMonitorTest {
     }
 
     @Test
-    @DisplayName("결과를 오래 모르는 결제 : 하루 안은 알리지 않고, 하루가 지나면 결제 담당, 이틀이 지나면 최고 관리자에게도. 같은 날 다시 돌아도 한 번, 09시 전에는 없음")
+    @DisplayName("결과를 오래 모르는 결제: 하루 안은 알리지 않고, 하루가 지나면 결제 담당, 이틀이 지나면 최고 관리자에게도. 같은 날 다시 돌아도 한 번, 09시 전에는 없음")
     void unknownTooLong() {
         List<Long> pay = notifications.activeAdminsWithPermission("PAY_PAYMENT", "WRITE"), root = notifications.activeAdminsWithRole("SUPER_ADMIN");
         assertThat(root).isNotEmpty();
@@ -233,7 +233,7 @@ class PaymentMonitorTest {
     @Autowired com.shop.payment.service.WebhookReviewService reviews;
 
     @Test
-    @DisplayName("웹훅 운영 검토 : 재처리는 수신으로 되돌리고 재시도 0·다음 처리 = 지금, 종결은 무시·처리 일시, 둘 다 검토 완료 일시·관리자. 검토 필요가 아니면 409")
+    @DisplayName("웹훅 운영 검토: 재처리는 수신으로 되돌리고 재시도 0·다음 처리 = 지금, 종결은 무시·처리 일시, 둘 다 검토 완료 일시·관리자. 검토 필요가 아니면 409")
     void webhookReview() {
         Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = 1");
         String cols = "WEBHOOK_PROCESSING_STATUS_CD, WEBHOOK_PROCESSING_REASON_CD, RETRY_CNT, NEXT_RETRY_AT, PROCESSED_AT, REVIEW_REQUIRED_AT, REVIEW_RESOLVED_AT, REVIEW_RESOLVED_BY_ADMIN_USER_ID";

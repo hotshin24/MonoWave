@@ -113,7 +113,7 @@ class DepositLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("같은 요청 번호가 다른 회원으로 들어오면 앞사람의 거래를 성공으로 답하지 않고 409. 계정이 합쳐졌으면 앞 회원의 거래도 같은 사람의 것 ")
+    @DisplayName("같은 요청 번호가 다른 회원으로 들어오면 앞사람의 거래를 성공으로 답하지 않고 409. 계정이 합쳐졌으면 앞 회원의 거래도 같은 사람의 것")
     void sameKeyOtherMember() {
         Long id = refund(1, "CASH_LIKE", 5_000);
         Credit mine = credit(1, "CASH_LIKE", 5_000);
@@ -170,7 +170,7 @@ class DepositLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("일부 환불은 현금성 → 기타 → 카드성 순: 유형마다 쓴 금액까지만, 카드성은 카드성으로 돌아와 출금할 수 없다. 여러 번 나눠도, 한 번에 모두 해도 처음과 같다 ")
+    @DisplayName("일부 환불은 현금성 → 기타 → 카드성 순: 유형마다 쓴 금액까지만, 카드성은 카드성으로 돌아와 출금할 수 없다. 여러 번 나눠도, 한 번에 모두 해도 처음과 같다")
     void restoreCashFirst() {
         long card = refund(1, "CARD_LIKE", 5_000), etc = tx(() -> deposits.creditByAdmin(admin("A", 2_000, 7, 1, null))), cash = refund(2, "CASH_LIKE", 9_000);
         tx(() -> deposits.use(m, ORDER, 12_000));   // 카드성 5,000 + 기타 2,000 + 현금성 5,000

@@ -202,7 +202,7 @@ class SanctionServiceTest {
     }
 
     @Test
-    @DisplayName("전체 정지의 해제: 요청해도 정지는 그대로, 요청자는 승인 못 함, 거절하면 다시 요청할 수 있고, 다른 관리자가 승인하면 풀린다. 요청·거절·승인이 모두 이력에 남는다 ")
+    @DisplayName("전체 정지의 해제: 요청해도 정지는 그대로, 요청자는 승인 못 함, 거절하면 다시 요청할 수 있고, 다른 관리자가 승인하면 풀린다. 요청·거절·승인이 모두 이력에 남는다")
     void releaseApproval() {
         Result a = ask("ACCOUNT_SUSPENSION", null, null);
         long id = a.sanctionId();
@@ -338,7 +338,7 @@ class SanctionServiceTest {
     }
 
     @Test
-    @DisplayName("동시성: 정리 작업이 회원 행을 기다리는 사이에 전체 정지가 승인되면 회원은 정지로 남는다 ")
+    @DisplayName("동시성: 정리 작업이 회원 행을 기다리는 사이에 전체 정지가 승인되면 회원은 정지로 남는다")
     void syncWaitsForApproval() throws Exception {
         Result r = ask("ACCOUNT_SUSPENSION", null, null);
         ExecutorService pool = Executors.newFixedThreadPool(1);

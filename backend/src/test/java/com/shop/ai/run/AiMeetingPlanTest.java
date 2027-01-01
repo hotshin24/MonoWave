@@ -64,7 +64,7 @@ class AiMeetingPlanTest {
     }
 
     @Test
-    @DisplayName(" 질문이 이름을 부른 부분을 총괄이 부르지 않으면 답이 없다고 알린다. 부른 부분, 빼라고 한 부분, 규칙이 이미 읽은 재고는 알리지 않는다")
+    @DisplayName("질문이 이름을 부른 부분을 총괄이 부르지 않으면 답이 없다고 알린다. 부른 부분, 빼라고 한 부분, 규칙이 이미 읽은 재고는 알리지 않는다")
     void notCalled() {
         String s = "SALES_ANALYST", o = "OPERATIONS_ASSISTANT", p = "PRICE_REVIEW", d = "DAILY_CHECK_EXPLAINER";
         java.util.Set<String> none = java.util.Set.of();

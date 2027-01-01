@@ -133,7 +133,7 @@ class ProductRetentionTest {
     static final String DEL = "2027-08-01 00:00:00", PAST = "2028-03-01 04:34:59", EDGE = "2028-03-01 04:35:00";
 
     @Test
-    @DisplayName("사진: 기한 지난 삭제 행만 파일과 함께, 교체본의 교체 대상·세트 미리보기는 비움, 편집본이 가리키는 원본은 남김, 함께 쓰는 파일은 둠 ")
+    @DisplayName("사진: 기한 지난 삭제 행만 파일과 함께, 교체본의 교체 대상·세트 미리보기는 비움, 편집본이 가리키는 원본은 남김, 함께 쓰는 파일은 둠")
     void media() {
         long v1 = media("t/v1.webp", DEL, PAST, null, null);
         long v2 = media("t/v2.webp", DEL, PAST, v1, null);
@@ -157,7 +157,7 @@ class ProductRetentionTest {
     }
 
     @Test
-    @DisplayName("사진: 파일 삭제가 실패한 행만 남기고 나머지는 지움, 다음 실행이 이어서 지움 ")
+    @DisplayName("사진: 파일 삭제가 실패한 행만 남기고 나머지는 지움, 다음 실행이 이어서 지움")
     void mediaStorageFailure() {
         long a = media("t/a.webp", DEL, PAST, null, null), b = media("t/b.webp", DEL, PAST, null, null), c = media("t/c.webp", DEL, PAST, b, null);
         storage.failOn = "t/b.webp";
@@ -170,7 +170,7 @@ class ProductRetentionTest {
     }
 
     @Test
-    @DisplayName("표시 내용 이력: 보존 일시가 지난 행과 그 행 대상 상태 이력을 지움, 보존을 늘린 앞 버전이 가리키는 다음 버전과 지금 표시 중인 행은 남김 ")
+    @DisplayName("표시 내용 이력: 보존 일시가 지난 행과 그 행 대상 상태 이력을 지움, 보존을 늘린 앞 버전이 가리키는 다음 버전과 지금 표시 중인 행은 남김")
     void displayHists() {
         List<Long> chain = jdbc.queryForList("SELECT a.STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST a WHERE a.REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID IS NOT NULL ORDER BY 1", Long.class);
         assertThat(chain).isNotEmpty();
@@ -192,7 +192,7 @@ class ProductRetentionTest {
     }
 
     @Test
-    @DisplayName("상태 이력: 탈퇴 확정 3년·승인 전 스타일 삭제 1년이 된 날은 남기고 다음 날 지움, 다른 회원·스타일 이력은 그대로 ")
+    @DisplayName("상태 이력: 탈퇴 확정 3년·승인 전 스타일 삭제 1년이 된 날은 남기고 다음 날 지움, 다른 회원·스타일 이력은 그대로")
     void statusHists() {
         long w = jdbc.queryForObject("SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'", Long.class);
         Map<String, Object> saved = jdbc.queryForMap("SELECT WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT, WITHDRAWN_AT FROM MBR_MEMBER WHERE MEMBER_ID = ?", w);

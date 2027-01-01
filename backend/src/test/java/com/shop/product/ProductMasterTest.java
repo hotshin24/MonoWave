@@ -257,7 +257,7 @@ class ProductMasterTest {
     }
 
     @Test
-    @DisplayName("관리자 고를 값·이름 : 마스터 컬럼 코드 그룹, 담당 관리자 후보, 브랜드 범위, 목록·상세의 관리자·등록자·후속 이름")
+    @DisplayName("관리자 고를 값·이름: 마스터 컬럼 코드 그룹, 담당 관리자 후보, 브랜드 범위, 목록·상세의 관리자·등록자·후속 이름")
     void optionsAndNames() {
         ProductMasterService.Options o = masters.options(MD);
         assertThat(o.columns()).containsEntry("PRD_COLOR.COLOR_FAMILY_CD", "COLOR_FAMILY").containsEntry("PRD_SEASON.SEASON_STATUS_CD", "SEASON_STATUS");

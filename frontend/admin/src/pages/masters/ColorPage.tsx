@@ -28,7 +28,7 @@ function specs(o: MasterOptions | undefined, used: boolean): Record<string, Spec
   const c = (col: string) => mcodes(o, `PRD_COLOR.${col}`);
   return {
     name: [
-      { key: "colorCd", label: "코드 (대문자, 숫자 2~4자)", type: "text", upper: true, maxLength: 4, disabled: used,
+      { key: "colorCd", label: "코드 (대문자·숫자 2~4자)", type: "text", upper: true, maxLength: 4, disabled: used,
         hint: used ? "첫 사용 뒤에는 코드를 바꿀 수 없습니다." : "바꾸면 옛 코드는 다시 쓰지 않습니다." },
       { key: "colorNm", label: "표준 이름", type: "text", maxLength: 16, required: true },
       { key: "colorEnglishNm", label: "영문 이름", type: "text", maxLength: 50, required: true },
@@ -181,7 +181,7 @@ export function ColorPage() {
                   <dt>담당 · 정렬</dt><dd>{txt(c.responsibleAdminNm)} · {txt(c.sortSn)}</dd>
                   <dt>품질 주의 (㉒)</dt><dd>이염 주의 {c.dyeTransferCautionYn === "Y" ? "☑" : "☐"} · 광원 확인 {c.metamerismCheckYn === "Y" ? "☑" : "☐"}</dd>
                 </dl>
-                <p className={form.small}>다른 컬러의 이름·별칭과 겹치면 저장하지 않습니다 (공백, 대소문자 무시).</p>
+                <p className={form.small}>다른 컬러의 이름·별칭과 겹치면 저장하지 않습니다 (공백·대소문자 무시).</p>
               </Card>
               <Card title={`표준 기준 · 개정 v${txt(c.colorStandardVer)} (⑳)`} tools={edit("standard")}>
                 <dl className={table.dl}>

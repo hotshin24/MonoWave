@@ -65,7 +65,7 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
-    @DisplayName("재고 원장은 추가와 조회만 되고 수정·삭제·잠금 조회·비우기는 막힌다 ")
+    @DisplayName("재고 원장은 추가와 조회만 되고 수정·삭제·잠금 조회·비우기는 막힌다")
     void stockLedgerIsAppendOnly() throws SQLException {
         app("SELECT COUNT(*) FROM INV_STOCK_LEDGER");
         denied("UPDATE INV_STOCK_LEDGER SET NORMAL_DELTA_QTY = 0 WHERE 1 = 0");
@@ -85,7 +85,7 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
-    @DisplayName("판매 후 환불 상세는 추가와 조회만 되고 고치거나 지울 수 없다 ")
+    @DisplayName("판매 후 환불 상세는 추가와 조회만 되고 고치거나 지울 수 없다")
     void returnAmountDetailIsAppendOnly() throws SQLException {
         app("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL", "SELECT MIN(installed_on) FROM flyway_schema_history WHERE version = '322'");   // 빠진 상세를 찾는 매일 확인이 읽는다
         denied("UPDATE CLM_POST_SALE_REFUND_DETAIL SET PAYMENT_REFUND_AMT = 0 WHERE 1 = 0");
@@ -110,7 +110,7 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
-    @DisplayName("결제의 PG 연결 구분은 앱이 고칠 수 없고 같은 표의 다른 칸은 고칠 수 있다 ")
+    @DisplayName("결제의 PG 연결 구분은 앱이 고칠 수 없고 같은 표의 다른 칸은 고칠 수 있다")
     void paymentEnvironmentIsWriteOnce() throws SQLException {
         app("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = UPDATED_BY WHERE 1 = 0", "SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0 FOR UPDATE");   // 표 전체의 UPDATE와 DELETE가 없어도 칸 권한으로 잠금 조회가 된다
         denied("DELETE FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0");   // 지우고 다른 값으로 다시 넣지 못한다

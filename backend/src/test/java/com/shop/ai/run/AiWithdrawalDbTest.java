@@ -252,7 +252,7 @@ class AiWithdrawalDbTest {
     }
 
     @Test
-    @DisplayName("탈퇴 뒤 AI 기록에서 회원 번호와 탈퇴 시각을 찾을 수 없고, 수정 일시와 사용량 숫자와 다른 회원의 행은 그대로다 ")
+    @DisplayName("탈퇴 뒤 AI 기록에서 회원 번호와 탈퇴 시각을 찾을 수 없고, 수정 일시와 사용량 숫자와 다른 회원의 행은 그대로다")
     void nothingLeadsBack() throws Exception {
         AiSubject.Member me = member(), other = member();
         model.clear();

@@ -255,7 +255,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("창고 이동 검수 부족이 섞인 주문의 배송비, 처음부터 끝까지 : 이동 등록 → 출발 → 한 장 도착 → 한 장 불량 → 주문 담당의 취소 확정 → 출고 → 배송 완료 → 반품")
+    @DisplayName("창고 이동 검수 부족이 섞인 주문의 배송비, 처음부터 끝까지: 이동 등록 → 출발 → 한 장 도착 → 한 장 불량 → 주문 담당의 취소 확정 → 출고 → 배송 완료 → 반품")
     void transferShortageThenReturnsDeliveryFee(@Autowired com.shop.delivery.service.DeliveryCompletionService completion, @Autowired com.shop.claim.service.ReturnRequestService claims,
                                                 @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns, @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown) {
         // [배송비를 냈는가, 반품 사유, 낸 돈에서 돌려주지 않는 금액]
@@ -444,7 +444,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("취소가 생기지 않는 차례 : 앞 1장·뒤 2장에 3장 출발, 2장 먼저 도착 → 뒤 주문 2장, 앞 주문은 기다림, 취소 0 → 1장이 마저 오면 앞 주문")
+    @DisplayName("취소가 생기지 않는 차례: 앞 1장·뒤 2장에 3장 출발, 2장 먼저 도착 → 뒤 주문 2장, 앞 주문은 기다림, 취소 0 → 1장이 마저 오면 앞 주문")
     void noCancelOrder() {
         Paid a = paid(1), b = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
@@ -464,7 +464,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("나머지가 끝내 오지 않음 : 뒤 주문 2장을 먼저 보낸 뒤 접수를 닫으면 앞 주문 1장만 결품·환불, 분실 1장을 정리해도 뒤 주문은 그대로")
+    @DisplayName("나머지가 끝내 오지 않음: 뒤 주문 2장을 먼저 보낸 뒤 접수를 닫으면 앞 주문 1장만 결품·환불, 분실 1장을 정리해도 뒤 주문은 그대로")
     void restNeverArrives() {
         Paid a = paid(1), b = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
@@ -500,7 +500,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("검수 대기로 둔 채 접수 종료 : 정상으로 돌려 주문에 나누고 모자란 1장만 결품. 미리 보기와 같다. 분실 정리 뒤에도 원장과 현재고가 맞는다")
+    @DisplayName("검수 대기로 둔 채 접수 종료: 정상으로 돌려 주문에 나누고 모자란 1장만 결품. 미리 보기와 같다. 분실 정리 뒤에도 원장과 현재고가 맞는다")
     void closeWithHold() {
         List<String> gap = ledgerGap();
         Paid a = paid(2), b = paid(2);
@@ -522,7 +522,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("고르기 전에 뒤 주문을 고객이 취소 : 고를 것이 없어지고 1장은 팔 수 있는 정상으로. 확정과 취소가 겹쳐도 환불은 한 번, 교착 없음")
+    @DisplayName("고르기 전에 뒤 주문을 고객이 취소: 고를 것이 없어지고 1장은 팔 수 있는 정상으로. 확정과 취소가 겹쳐도 환불은 한 번, 교착 없음")
     void customerCancelReleasesHold() throws Exception {
         List<String> gap = ledgerGap();
         for (int turn = 0; turn < 4; turn++) {
@@ -555,7 +555,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("검수 대기가 있을 때 도착 정정 : 3장을 2장으로 고치면 검수 대기가 0, 다시 3장이면 1. 불량으로 고치면 그 1장은 끝내 모자란 채 취소를 기다린다")
+    @DisplayName("검수 대기가 있을 때 도착 정정: 3장을 2장으로 고치면 검수 대기가 0, 다시 3장이면 1. 불량으로 고치면 그 1장은 끝내 모자란 채 취소를 기다린다")
     void correctArrivalWithHold() {
         List<String> gap = ledgerGap();
         Paid a = paid(2), b = paid(2);
@@ -580,7 +580,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("동시성 : 취소 확정과 나머지 1장의 도착이 겹치면 하나만 이긴다. 확정이 먼저면 취소 1장, 도착이 먼저면 취소 0. 어느 쪽이든 확보와 재고, 원장이 맞는다")
+    @DisplayName("동시성: 취소 확정과 나머지 1장의 도착이 겹치면 하나만 이긴다. 확정이 먼저면 취소 1장, 도착이 먼저면 취소 0. 어느 쪽이든 확보와 재고, 원장이 맞는다")
     void confirmMeetsArrival() throws Exception {
         List<String> gap = ledgerGap();
         for (int turn = 0; turn < 4; turn++) {
@@ -686,7 +686,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("도착 수량 정정 : 원장 되돌림·재기록, 현재고·입고 누계 함께. 출발 넘김 409, 접수 종료 뒤 정정으로 입고 = 출발이면 정리까지(FULL_RECEIPT), 정리 뒤는 409")
+    @DisplayName("도착 수량 정정: 원장 되돌림·재기록, 현재고·입고 누계 함께. 출발 넘김 409, 접수 종료 뒤 정정으로 입고 = 출발이면 정리까지(FULL_RECEIPT), 정리 뒤는 409")
     void correctArrival() {
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
         as(() -> transfers.dispatch(t.inboundPlanId(), 4));
@@ -718,7 +718,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("동시성 : 도착 정정은 기다리는 주문을 먼저 잠근다. 주문이 잠겨 있으면 이동 행을 잡지 않고 기다렸다가 끝낸다")
+    @DisplayName("동시성: 도착 정정은 기다리는 주문을 먼저 잠근다. 주문이 잠겨 있으면 이동 행을 잡지 않고 기다렸다가 끝낸다")
     void correctArrivalLocksWaitingOrderFirst() throws Exception {
         Paid a = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
@@ -855,7 +855,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("동시성 : 나눠 도착한 2장을 나누는 동안 뒤 주문이 취소되거나 다른 고객이 같은 상품을 사도, 교착 없이 끝나고 확보 합계가 재고·입고 예정과 맞고 환불은 한 번")
+    @DisplayName("동시성: 나눠 도착한 2장을 나누는 동안 뒤 주문이 취소되거나 다른 고객이 같은 상품을 사도, 교착 없이 끝나고 확보 합계가 재고·입고 예정과 맞고 환불은 한 번")
     void partialArrivalVersusCancelAndNewOrder() throws Exception {
         for (int turn = 0; turn < 3; turn++) {
             emptyIch();

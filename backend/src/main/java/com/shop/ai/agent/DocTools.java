@@ -87,7 +87,7 @@ public class DocTools {
     public List<AiTool> all() { return List.of(search(), read()); }
 
     private AiTool search() {
-        return new AiTool("search_docs", "설계 기록에서 낱말로 찾는다. 묻는 문장을 그대로 넣지 말고 찾을 것의 이름만 두세 낱말 넣는다. 기록은 업무와 기술의 말로 적혀 있다(동시 주문, 잠금, 중복 방지, 테이블 분리). 외래어는 영문 이름으로도 찾는다. 결정 번호(예:)를 넣으면 그 기록이 맨 위에 온다", List.of(Param.text("words", "찾을 낱말", true, 2, 60)),
+        return new AiTool("search_docs", "설계 기록에서 낱말로 찾는다. 묻는 문장을 그대로 넣지 말고 찾을 것의 이름만 두세 낱말 넣는다. 기록은 업무와 기술의 말로 적혀 있다(동시 주문, 잠금, 중복 방지, 테이블 분리). 외래어는 영문 이름으로도 찾는다. 결정 번호를 넣으면 그 기록이 맨 위에 온다", List.of(Param.text("words", "찾을 낱말", true, 2, 60)),
                 menu, Scope.NONE, true, Set.of("id", "title", "snippet", "source"), HITS, c -> {
             List<Doc> hits = find(c.text("words"));
             return Rows.of(hits.stream().map(d -> row("id", d.id(), "title", d.title(), "snippet", cut(d.text(), SNIPPET), "source", d.source())).toList());

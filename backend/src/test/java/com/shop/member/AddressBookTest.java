@@ -129,7 +129,7 @@ class AddressBookTest {
     }
 
     @Test
-    @DisplayName("등록·목록·원문·수정·기본 바꾸기·삭제: 첫 배송지는 기본, 기본을 지우면 최근 사용 순으로 다음 기본 ")
+    @DisplayName("등록·목록·원문·수정·기본 바꾸기·삭제: 첫 배송지는 기본, 기본을 지우면 최근 사용 순으로 다음 기본")
     void crud() throws Exception {
         Member m = join();
         long home = add(m, "Home", false);
@@ -186,7 +186,7 @@ class AddressBookTest {
     }
 
     @Test
-    @DisplayName("동시성: 19개인 회원이 두 곳을 동시에 등록하면 하나만 저장, 다른 하나는 409 DELIVERY_ADDRESS_LIMIT_EXCEEDED ")
+    @DisplayName("동시성: 19개인 회원이 두 곳을 동시에 등록하면 하나만 저장, 다른 하나는 409 DELIVERY_ADDRESS_LIMIT_EXCEEDED")
     void limitConcurrency() throws Exception {
         Member m = join();
         for (int i = 0; i < 19; i++) add(m, "A" + i, false);
@@ -206,7 +206,7 @@ class AddressBookTest {
     }
 
     @Test
-    @DisplayName("주문에서 쓰기 : 고른 배송지는 최근 사용 일시만, 새 주소 저장, 한도면 저장만 건너뜀, 다른 회원 ID는 무시")
+    @DisplayName("주문에서 쓰기: 고른 배송지는 최근 사용 일시만, 새 주소 저장, 한도면 저장만 건너뜀, 다른 회원 ID는 무시")
     void useForOrder() throws Exception {
         Member m = join();
         Member other = join();
@@ -229,7 +229,7 @@ class AddressBookTest {
     }
 
     @Test
-    @DisplayName("잠금 순서 : 배송지 등록이 INSERT 직전에 있을 때 같은 회원의 주문(회원 행 → 저장 배송지 사용)이 와도 교착 없이 둘 다 성공")
+    @DisplayName("잠금 순서: 배송지 등록이 INSERT 직전에 있을 때 같은 회원의 주문(회원 행 → 저장 배송지 사용)이 와도 교착 없이 둘 다 성공")
     void addOrderWhileAddressCreate() throws Exception {
         Member m = join();
         long home = add(m, "Home", false);

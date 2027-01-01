@@ -60,7 +60,7 @@ export function AccessReviewPage() {
           <p className={styles.sub}>
             {r.from} ~ {r.to} · 마지막 점검 {r.lastReview ? `${dt(r.lastReview.loggedAt)} (${who(r.lastReview.adminUserId)})` : "없음"} · 다음 점검 기한 {r.nextReviewDueDt ?? "-"}
           </p>
-          <SectionCard title="점검 요약 (기준)">
+          <SectionCard title="점검 요약">
             <div className={table.wrap}>
               <table className={table.table}>
                 <thead><tr><th>항목</th><th className={table.nowrap}>건수</th><th /></tr></thead>

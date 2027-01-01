@@ -176,7 +176,7 @@ class ConsentTest {
     }
 
     @Test
-    @DisplayName("야간 광고: 문자·앱 푸시가 모두 꺼지면 같은 저장에서 야간도 철회 ")
+    @DisplayName("야간 광고: 문자·앱 푸시가 모두 꺼지면 같은 저장에서 야간도 철회")
     void nightFollowsSmsAndPush() throws Exception {
         Member m = join();
         assertThat(change(m, "[{\"item\":\"ADVERTISING_SMS\",\"agreed\":true},{\"item\":\"NIGHT_ADVERTISING\",\"agreed\":true}]").getResponse().getStatus()).isEqualTo(200);
@@ -244,7 +244,7 @@ class ConsentTest {
     }
 
     @Test
-    @DisplayName("14일 감시: 10일 지난 통지 일시 빈 광고 행을 찾아 끝나지 않은 통지마다·요청 없는 행 하루 1건 관리자 알림 ")
+    @DisplayName("14일 감시: 10일 지난 통지 일시 빈 광고 행을 찾아 끝나지 않은 통지마다·요청 없는 행 하루 1건 관리자 알림")
     void deadlineMonitor() throws Exception {
         Member a = join();   // 통지 요청은 있고 보내지 않음
         Member b = join();

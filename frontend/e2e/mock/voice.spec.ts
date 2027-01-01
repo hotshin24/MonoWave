@@ -34,7 +34,7 @@ test("동작은 방금 물은 답에서 한 번만: 되풀이, 늦은 답, 취�
   }
 });
 
-test("바로 담기: 서버가 넷을 모두 확인했거나, 묻는 순간 그 사이즈가 골라져 있고 지금도 그대로일 때만 ", () => {
+test("바로 담기: 서버가 넷을 모두 확인했거나, 묻는 순간 그 사이즈가 골라져 있고 지금도 그대로일 때만", () => {
   expect(certain([], 11, null, null)).toBe(true);
   expect(certain([], 11, 11, 11)).toBe(true);
   expect(certain(["SIZE", "COLOR"], 11, 11, 11)).toBe(true);
@@ -47,7 +47,7 @@ test("바로 담기: 서버가 넷을 모두 확인했거나, 묻는 순간 그 
   expect(readActions([{ type: "ADD_TO_BAG", skuId: 11, qty: 1 }])).toEqual([{ ...add, needs: ["QTY"] }]);   // 확인했다는 말이 없으면 확인하지 못한 것
 });
 
-test("읽어 달라는 말은 화면이 알아듣고, 사고 싶다는 말과 헷갈리지 않는다 ", () => {
+test("읽어 달라는 말은 화면이 알아듣고, 사고 싶다는 말과 헷갈리지 않는다", () => {
   for (const t of ["더 읽어 줘", "나머지도 읽어 주세요.", "나머지도", "계속 읽어줘"]) expect(readCommand(t), t).toBe("more");
   for (const t of ["다시 읽어 줘", "한 번 더 말해 줘"]) expect(readCommand(t), t).toBe("again");
   for (const t of ["더 싼 거 보여 줘", "다른 거 더 보여 줘", "하나 더 담아 줘", "다시 찾아 줘", "두 번째 거 자세히"]) expect(readCommand(t), t).toBeNull();

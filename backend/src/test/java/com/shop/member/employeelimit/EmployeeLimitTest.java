@@ -106,7 +106,7 @@ class EmployeeLimitTest {
     }
 
     @Test
-    @DisplayName("한도 낮추기 : 쓴 30만 + 넘어온 50만 = 80만 원 아래로는 못 낮춘다. 결제 대기 금액도 센다")
+    @DisplayName("한도 낮추기: 쓴 30만 + 넘어온 50만 = 80만 원 아래로는 못 낮춘다. 결제 대기 금액도 센다")
     void lowerLimit() {
         EmployeeLimit e = new EmployeeLimit(EmployeeLimit.State.AVAILABLE, 1_000_000, 0, 300_000, 500_000, 0);
         assertThat(e.canChangeLimit(800_000)).isTrue();

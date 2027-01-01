@@ -214,7 +214,7 @@ class RevenueTest {
     }
 
     @Test
-    @DisplayName("장부를 열기 전 판매의 반품은 매출을 만들지 않고 이행 조정 한 줄만 적음 ")
+    @DisplayName("장부를 열기 전 판매의 반품은 매출을 만들지 않고 이행 조정 한 줄만 적음")
     void beforeTheBooks() {
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_YM = '202612' WHERE CLOSING_YM = '202611'");
         assertThat(service.recognize(1, YearMonth.of(2026, 12), w -> { })).isZero();

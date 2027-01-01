@@ -381,7 +381,7 @@ class PaymentTest {
     }
 
     @Test
-    @DisplayName("결제 수단별 기한 : 시작할 때 주문 일시 + 고른 수단 기한으로 바꾸고, 지났으면 409와 기한 그대로, 기한이 더 긴 수단은 시작됨. 값이 같으면 주문 행을 쓰지 않음")
+    @DisplayName("결제 수단별 기한: 시작할 때 주문 일시 + 고른 수단 기한으로 바꾸고, 지났으면 409와 기한 그대로, 기한이 더 긴 수단은 시작됨. 값이 같으면 주문 행을 쓰지 않음")
     void paymentDueByMethod() throws Exception {
         try {
             String orderNo = newOrder();
@@ -659,7 +659,7 @@ class PaymentTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 막기 전에 제주로 만든 결제 대기 주문은 결제를 시작할 수 없고 결제 행이 생기지 않는다. 이미 시작한 결제를 같은 키로 다시 물으면 그대로 돌려준다")
+    @DisplayName("도서산간: 막기 전에 제주로 만든 결제 대기 주문은 결제를 시작할 수 없고 결제 행이 생기지 않는다. 이미 시작한 결제를 같은 키로 다시 물으면 그대로 돌려준다")
     void remoteArea() throws Exception {
         String started = newOrder(), jeju = newOrder(), k = key();
         assertThat(start(started, k, "CARD", null).getResponse().getStatus()).isEqualTo(201);

@@ -204,7 +204,7 @@ class PriceBatchTest {
     // ---------------------------------------------------------------- 가격 반영
 
     @Test
-    @DisplayName("니트 복귀 행 반영 : 가격 이력 4 반영·3 종료, 스타일·컬러·SKU 캐시와 비교 기준가, 상품 상세 할인 표시, 다시 돌리면 대상 없음")
+    @DisplayName("니트 복귀 행 반영: 가격 이력 4 반영·3 종료, 스타일·컬러·SKU 캐시와 비교 기준가, 상품 상세 할인 표시, 다시 돌리면 대상 없음")
     void appliesKnitRestore() {
         BatchRunRow r = batch.applyPrices();
         assertThat(status(r)).isEqualTo("SUCCEEDED");
@@ -268,7 +268,7 @@ class PriceBatchTest {
     }
 
     @Test
-    @DisplayName("판매가가 정가보다 높은 행은 철회, 컬러 특가는 종료 시각에 끝나 컬러 캐시가 스타일 판매가로 ")
+    @DisplayName("판매가가 정가보다 높은 행은 철회, 컬러 특가는 종료 시각에 끝나 컬러 캐시가 스타일 판매가로")
     void saleAboveListAndColorSpecialEnd() {
         long req = request("PCR-TEST-0002", "NOT_REQUIRED");
         long above = markdown(req, 5, 30000, LocalDateTime.of(2026, 12, 6, 9, 0), LocalDateTime.of(2026, 12, 20, 0, 0));   // 정가 29,000원보다 높음

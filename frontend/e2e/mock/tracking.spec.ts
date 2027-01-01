@@ -85,7 +85,7 @@ test("1차 서버의 응답(상태만 있고 2차 칸이 없음)에서도 깨지
   await expect(page.getByText("Tracking history")).toHaveCount(0);
 });
 
-test("로그인 없는 조회: 상태와 단계만, 기록은 없다 ", async ({ page }) => {
+test("로그인 없는 조회: 상태와 단계만, 기록은 없다", async ({ page }) => {
   await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
   await page.route("**/api/orders/lookup", (r) => json(r, { orderNo: NO, orderStatusCd: "SHIPPED", orderedAt: "2026-12-19T10:00:00", items: [item(1, "Wool Coat")], waybills: [way(1, "OUT_FOR_DELIVERY")] }));
   await page.goto(`${CUSTOMER}/track-order`);

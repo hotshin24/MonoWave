@@ -280,7 +280,7 @@ class MemberStockLockOrderTest {
     }
 
     @Test
-    @DisplayName("재시도 : PG 승인 뒤 반영 T2가 교착으로 한 번 되돌려지면 PG를 다시 부르지 않고 T2만 다시 해 승인 반영, 알림 2건")
+    @DisplayName("재시도: PG 승인 뒤 반영 T2가 교착으로 한 번 되돌려지면 PG를 다시 부르지 않고 T2만 다시 해 승인 반영, 알림 2건")
     void applyRetriedAfterDeadlock() {
         String o1 = newOrder(1);
         String pay = startCard(1, o1);

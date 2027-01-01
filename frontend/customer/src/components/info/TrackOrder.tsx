@@ -82,7 +82,7 @@ function Track() {
         code === "ORDER_NOT_FOUND"
           ? "We couldn't find an order with these details. Please check the order number, postal code and email address."
           : code === "ORDER_LOOKUP_LIMIT_EXCEEDED"
-            ? "Too many attempts. Please try again in 30 minutes, or sign in to see your orders."
+            ? "Too many attempts. Please try again in 20 minutes, or sign in to see your orders."
             : "Something went wrong. Please try again.",
       );
     } finally {

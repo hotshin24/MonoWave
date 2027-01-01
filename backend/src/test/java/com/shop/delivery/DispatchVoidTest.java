@@ -424,7 +424,7 @@ class DispatchVoidTest {
     }
 
     @Test
-    @DisplayName("나눠 보낸 첫 출고를 무효로 하면 주문 상품 첫 출고 일시가 둘째 출고로 바뀌고 주문 처리 기록에 정정 행이 남는다 ")
+    @DisplayName("나눠 보낸 첫 출고를 무효로 하면 주문 상품 첫 출고 일시가 둘째 출고로 바뀌고 주문 처리 기록에 정정 행이 남는다")
     void firstOfTwoShipments() {
         Shipped s = shipped(2, 1);   // 1장만 보냄: 확보는 아직 할당
         clock.set(NOW.plusDays(1));

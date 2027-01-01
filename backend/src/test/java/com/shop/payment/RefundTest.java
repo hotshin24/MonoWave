@@ -441,7 +441,7 @@ class RefundTest {
     }
 
     @Test
-    @DisplayName("DONE이 아닌 취소 상태: 결과 불명 → 조회에서 거래 없음이면 같은 취소번호로 다시 보내 완료 ")
+    @DisplayName("DONE이 아닌 취소 상태: 결과 불명 → 조회에서 거래 없음이면 같은 취소번호로 다시 보내 완료")
     void notDoneThenResend() {
         Paid p = paidOrder(1, 2);
         String cno = p.cancelNo(1);
@@ -460,7 +460,7 @@ class RefundTest {
     }
 
     @Test
-    @DisplayName("명확한 실패: 처리 중 금액을 잡아 둔 채 재시도 3번 → 한도 초과면 예외 수동 처리·처리 중 금액 해제·환불 요청 보류 EXECUTION_UNKNOWN ")
+    @DisplayName("명확한 실패: 처리 중 금액을 잡아 둔 채 재시도 3번 → 한도 초과면 예외 수동 처리·처리 중 금액 해제·환불 요청 보류 EXECUTION_UNKNOWN")
     void clearFailureRetryThenLimit() {
         Paid p = paidOrder(1, 2);
         String cno = p.cancelNo(1);
@@ -553,7 +553,7 @@ class RefundTest {
     // ---------------------------------------------------------------- 과세 나누기·고객 응답
 
     @Test
-    @DisplayName("과세 나누기: 과세 몫 공급가액 = round(T ÷ 1.1), 면세 몫은 남은 면세까지, 마지막 취소는 남은 부가세·면세 전부 ")
+    @DisplayName("과세 나누기: 과세 몫 공급가액 = round(T ÷ 1.1), 면세 몫은 남은 면세까지, 마지막 취소는 남은 부가세·면세 전부")
     void taxSplit() {
         CancelBalance b = new CancelBalance();
         b.approvedAmt = 120_000;
@@ -576,7 +576,7 @@ class RefundTest {
     }
 
     @Test
-    @DisplayName("고객 주문 상세: 상품 줄 취소 수량·사유, 환불 목록(금액·고객 상태 진행 중/완료/지연) ")
+    @DisplayName("고객 주문 상세: 상품 줄 취소 수량·사유, 환불 목록(금액·고객 상태 진행 중/완료/지연)")
     void orderDetailShowsRefunds() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);

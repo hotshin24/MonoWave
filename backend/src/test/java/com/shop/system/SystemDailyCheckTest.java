@@ -87,7 +87,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("상태 이력 대상: 없는 스타일·없는 테이블은 위반, 승인 전 삭제한 스타일과 그 컬러·8일 넘은 행은 아님 ")
+    @DisplayName("상태 이력 대상: 없는 스타일·없는 테이블은 위반, 승인 전 삭제한 스타일과 그 컬러·8일 넘은 행은 아님")
     void statusHistTarget() {
         hist("PRD_STYLE", 990001, "SALE_STATUS_CD", "READY", "ON_SALE", "2026-11-27 23:59:59");   // 8일 전 0시보다 이름
         reserved("STYLE_NO", "ZZ26STS001", "PRD_STYLE", 990002, "2026-12-05 11:00:00");
@@ -103,7 +103,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("상태 값: 그 컬럼의 코드 그룹에 없는 값, 코드 컬럼이 아닌 이력은 보지 않음 ")
+    @DisplayName("상태 값: 그 컬럼의 코드 그룹에 없는 값, 코드 컬럼이 아닌 이력은 보지 않음")
     void statusValue() {
         hist("PRD_STYLE", 1, "SALE_STATUS_CD", "READY", "ON_SALE", D5);
         hist("PRD_STYLE_COLOR", 1, "FIRST_APPROVED_AT", null, "APPROVED", D5);
@@ -115,7 +115,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("변경 로그 대상: 탈퇴 회원의 상세·로그인 계정·세트 SKU는 아님, 없는 회원 상세와 없는 창고는 위반. 없는 작업 로그 ")
+    @DisplayName("변경 로그 대상: 탈퇴 회원의 상세·로그인 계정·세트 SKU는 아님, 없는 회원 상세와 없는 창고는 위반. 없는 작업 로그")
     void changeLog() {
         Long withdrawn = jdbc.queryForObject("SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'", Long.class);
         assertThat(withdrawn).isNotNull();
@@ -133,7 +133,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("작업 로그의 대상 행과 작업 관리자 ")
+    @DisplayName("작업 로그의 대상 행과 작업 관리자")
     void actionLog() {
         String sql = "INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, RESULT_CD, REQUEST_IP, TARGET_TABLE_NM, TARGET_ROW_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                 + " VALUES (?, ?, 'UPDATE', 'ORD_ORDER', 'SUCCESS', '10.0.0.1', ?, ?, " + BY + ", ?)";
@@ -148,7 +148,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("재사용 금지 값이 지금 테이블에 다시 쓰임 ")
+    @DisplayName("재사용 금지 값이 지금 테이블에 다시 쓰임")
     void reusedKey() {
         reserved("STYLE_NO", "ZZ26STS009", "PRD_STYLE", 990001, D5);
         assertThat(violated()).isEmpty();
@@ -160,7 +160,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("데이터 변경 대상 목록: 중복과 없는 컬럼, 조회 권한 없는 역할 ")
+    @DisplayName("데이터 변경 대상 목록: 중복과 없는 컬럼, 조회 권한 없는 역할")
     void listsAndRoles() {
         jdbc.update("UPDATE SYS_CODE SET ATTR2_VAL = 'NOT_A_COLUMN' WHERE CODE_GROUP_CD = 'DATA_CHANGE_TARGET' AND CODE_CD = 'DCT_0001'");
         jdbc.update("UPDATE SYS_CODE a JOIN SYS_CODE b ON b.CODE_GROUP_CD = a.CODE_GROUP_CD AND b.CODE_CD = 'DCT_0002' SET a.ATTR1_VAL = b.ATTR1_VAL, a.ATTR2_VAL = b.ATTR2_VAL"
@@ -173,7 +173,7 @@ class SystemDailyCheckTest {
 
     @Test
     @Transactional
-    @DisplayName("배치 실행 참조·자기 재실행, 대체 발송 짝, PG 코드 ")
+    @DisplayName("배치 실행 참조·자기 재실행, 대체 발송 짝, PG 코드")
     void batchNotificationPg() {
         jdbc.update("UPDATE INV_RECONCILIATION_RUN SET BATCH_RUN_ID = 99999999, CREATED_AT = ? ORDER BY RECONCILIATION_RUN_ID LIMIT 1", D5);
         only(BATCH_RUN_REF, 1);
@@ -188,7 +188,7 @@ class SystemDailyCheckTest {
     }
 
     @Test
-    @DisplayName("상품 판매 집계와 매출 집계의 날짜별 합계 : 정상 0건, 상품 집계만 빠진 날·금액이 다른 날·매출 집계가 빠진 날을 8일 밖까지 찾고, 집계가 늦으면 통과가 아니라 미검증")
+    @DisplayName("상품 판매 집계와 매출 집계의 날짜별 합계: 정상 0건, 상품 집계만 빠진 날·금액이 다른 날·매출 집계가 빠진 날을 8일 밖까지 찾고, 집계가 늦으면 통과가 아니라 미검증")
     void productSumByDay() {
         long maxRun = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
         List<String> tables = List.of("SYS_STAT_DAILY_SALES", "SYS_STAT_DAILY_MEMBER", "PRD_SKU_SALES_DAILY_STAT");
@@ -293,7 +293,7 @@ class SystemDailyCheckTest {
     }
 
     @Test
-    @DisplayName("통계 = 다시 계산한 값 : 집계 직후 0, 값이 틀리거나 행이 빠지거나 남으면 위반, 8일 밖은 보지 않음")
+    @DisplayName("통계 = 다시 계산한 값: 집계 직후 0, 값이 틀리거나 행이 빠지거나 남으면 위반, 8일 밖은 보지 않음")
     void stats() {
         long maxRun = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
         for (String t : List.of("SYS_STAT_DAILY_SALES", "SYS_STAT_DAILY_MEMBER", "PRD_SKU_SALES_DAILY_STAT")) jdbc.execute("CREATE TABLE ZZ_" + t + " AS SELECT * FROM " + t);

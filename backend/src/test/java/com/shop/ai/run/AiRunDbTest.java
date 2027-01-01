@@ -587,7 +587,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("끝난 답은 그 답이 읽은 메뉴, 창고, 브랜드를 지금도 모두 맡고 있을 때만 보인다. 가린 답은 이어 묻는 모델에도 가지 않고, 다시 맡으면 보인다 ")
+    @DisplayName("끝난 답은 그 답이 읽은 메뉴, 창고, 브랜드를 지금도 모두 맡고 있을 때만 보인다. 가린 답은 이어 묻는 모델에도 가지 않고, 다시 맡으면 보인다")
     void answerAccess() {
         long id = newAdmin(9600);
         duty(id, "SUPER_ADMIN", -1, -1);
@@ -633,7 +633,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("표시·광고 점검의 답도 그 상품의 브랜드와 가격 메뉴를 지금도 맡고 있을 때만 보인다 ")
+    @DisplayName("표시·광고 점검의 답도 그 상품의 브랜드와 가격 메뉴를 지금도 맡고 있을 때만 보인다")
     void reviewAccess() {
         long id = newAdmin(9601);
         duty(id, "SUPER_ADMIN", -1, -1);
@@ -653,7 +653,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("고객 도우미는 첫 호출의 연결이 끊겨도 한 번 다시 불러 도구까지 쓰고 답한다. 실제 지시문과 도구 설명의 크기로 확인 ")
+    @DisplayName("고객 도우미는 첫 호출의 연결이 끊겨도 한 번 다시 불러 도구까지 쓰고 답한다. 실제 지시문과 도구 설명의 크기로 확인")
     void customerRetryAfterDisconnect() {
         AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
         for (String agent : List.of("PRODUCT_FINDER", "SIZE_HELPER")) {
@@ -671,7 +671,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("고객 도우미의 다시 부르기는 실행 전체에서 한 번이다. 두 번째 끊김은 비용 상한에 걸려 더 부르지 않고 실패로 끝난다 ")
+    @DisplayName("고객 도우미의 다시 부르기는 실행 전체에서 한 번이다. 두 번째 끊김은 비용 상한에 걸려 더 부르지 않고 실패로 끝난다")
     void customerRetryOnlyOnce() {
         AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
         int from = model.requests().size();
@@ -687,7 +687,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName(" 회의실에서 한 에이전트의 첫 호출만 끊기면 그 에이전트만 한 번 더 부르고 네 부분이 모두 답한다. 끊긴 호출의 최악 값도 장부와 부모의 비용에 남고, 회의의 비용 상한 안이다")
+    @DisplayName("회의실에서 한 에이전트의 첫 호출만 끊기면 그 에이전트만 한 번 더 부르고 네 부분이 모두 답한다. 끊긴 호출의 최악 값도 장부와 부모의 비용에 남고, 회의의 비용 상한 안이다")
     void meetingChildRetryAfterDisconnect() {
         model.thenText(OPS, said("빈 실행"));
         model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
@@ -793,7 +793,7 @@ class AiRunDbTest {
     private Map<String, Object> ran(AiSubject s, String agent, String key, String question) { return done(s, no(as(s, () -> runs.accept(s, null, key, new AiRunService.Start(agent, null, question, null))))); }
 
     @Test
-    @DisplayName(" 실행 상태: 조회만 함, 일부 실패, 모두 실패, 승인 대기, 끝난 기록을 서버가 적는다. 모델이 했다고 해도 업무 자료는 그대로다")
+    @DisplayName("실행 상태: 조회만 함, 일부 실패, 모두 실패, 승인 대기, 끝난 기록을 서버가 적는다. 모델이 했다고 해도 업무 자료는 그대로다")
     void executionStates() throws Exception {
         String waiting = jdbc.queryForObject("SELECT CONCAT(COUNT(*), '/', COALESCE(SUM(CRC32(CONCAT_WS('|', PRICE_CHANGE_REQUEST_ID, UPDATED_AT))), 0)) FROM PRD_PRICE_CHANGE_REQUEST", String.class);
         model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of())).thenText(OPS, said("늦은 출고를 모두 처리해 두었습니다."));
@@ -833,7 +833,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName(" HX-32 회의실: 자료를 하나도 조회하지 않은 부분의 글은 실리지 않고 확인하지 못했다고 적는다")
+    @DisplayName("HX-32 회의실: 자료를 하나도 조회하지 않은 부분의 글은 실리지 않고 확인하지 못했다고 적는다")
     void meetingPartWithoutData() {
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY)).thenText(MEETING, order(DAILY, SALES));
         model.thenText(SALES, said("매출은 아무 이상 없이 순조롭습니다."));
@@ -846,7 +846,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName(" 조회 실패: 조건을 고쳐 다시 불러 성공했으면 적지 않는다")
+    @DisplayName("조회 실패: 조건을 고쳐 다시 불러 성공했으면 적지 않는다")
     void missedTools() {
         model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of("limit", 0))).thenTools(OPS, new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("재고를 읽었습니다."));
         assertThat(ran(root, OPS, "key-ms-1", "재고를 알려 주세요")).containsEntry("status", "SUCCEEDED");
@@ -1033,7 +1033,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("회의 이어 묻기: 다시 정리한 회차나 되물은 회차가 사이에 있어도 앞에서 정한 상품과 제안을 잊지 않고, 갈린 판단이 없던 회의의 판매 순위 상품과 조회한 도우미도 다음 총괄이 받는다 ")
+    @DisplayName("회의 이어 묻기: 다시 정리한 회차나 되물은 회차가 사이에 있어도 앞에서 정한 상품과 제안을 잊지 않고, 갈린 판단이 없던 회의의 판매 순위 상품과 조회한 도우미도 다음 총괄이 받는다")
     void followsAcrossRounds() {
         model.clear();
         String knit = "MW26FWKN002", act = "옵션마다 재고를 확인합니다.", which = "재고와 매출 가운데 어느 쪽을 볼까요?";
@@ -1328,7 +1328,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("#15 회의실: 저장된 보고서는 부분마다 읽은 메뉴와 창고를 지금도 모두 맡고 있을 때만 보인다. 가리면 그 부분만이 아니라 보고서 전체이고, 이어 묻는 모델에도 가지 않는다. 다시 맡으면 보인다 ")
+    @DisplayName("#15 회의실: 저장된 보고서는 부분마다 읽은 메뉴와 창고를 지금도 모두 맡고 있을 때만 보인다. 가리면 그 부분만이 아니라 보고서 전체이고, 이어 묻는 모델에도 가지 않는다. 다시 맡으면 보인다")
     void meetingAccess() {
         assertThat(engine.definitions().get(MEETING).childLimit()).as("한 회의의 도우미는 넷까지. 후보가 더 많아도 볼 수 없는 부분이 볼 수 있는 부분의 자리를 차지하지 않는다 (meetingFive)").isEqualTo(4);
         long id = newAdmin(9602);
@@ -1368,7 +1368,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName(" 회의실: 결재를 기다리는 요청의 재고와 오늘의 검사는 서버가 직접 읽고, 그 조회도 기록에 남는다. 부분마다 자료를 읽은 상태가 카드에 있고 관제에서도 같다")
+    @DisplayName("회의실: 결재를 기다리는 요청의 재고와 오늘의 검사는 서버가 직접 읽고, 그 조회도 기록에 남는다. 부분마다 자료를 읽은 상태가 카드에 있고 관제에서도 같다")
     void meetingReadsMore() throws Exception {
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(PRICE, DAILY)).thenText(MEETING, order(PRICE, DAILY));
         model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of("approval", "PENDING"))).thenText(PRICE, "{\"picks\":[{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}],\"tables\":[],\"links\":[]}");
@@ -1388,7 +1388,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("회의실: 매출만 물으면 잘 팔린 상품의 재고를 찾아 견주지 않고, 기간과 순매출이 결론의 첫 줄이다. 재고까지 물으면 견준다 ")
+    @DisplayName("회의실: 매출만 물으면 잘 팔린 상품의 재고를 찾아 견주지 않고, 기간과 순매출이 결론의 첫 줄이다. 재고까지 물으면 견준다")
     void meetingAboutSales() {
          
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN '2026-11-01' AND '2026-11-30'", Long.class))
@@ -1541,7 +1541,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName(" 숨긴 도우미는 목록에 없고 1:1로 부를 수 없다. 회의실은 그 도우미를 그대로 부른다")
+    @DisplayName("숨긴 도우미는 목록에 없고 1:1로 부를 수 없다. 회의실은 그 도우미를 그대로 부른다")
     void hiddenChats() {
         model.thenText(OPS, said("모델이 쓴 글"));
         String before = ran(root, OPS, "key-hidden-0", "오늘 급한 일은?").get("runNo").toString();
@@ -1769,7 +1769,7 @@ class AiRunDbTest {
     }
 
     @Test
-    @DisplayName("#15 회의실: 총괄이 글을 쓰거나 답하지 못해도 부분별 답은 정해 둔 차례로 모두 나오고, 총괄이 쓴 말은 어디에도 나오지 않는다 ")
+    @DisplayName("#15 회의실: 총괄이 글을 쓰거나 답하지 못해도 부분별 답은 정해 둔 차례로 모두 나오고, 총괄이 쓴 말은 어디에도 나오지 않는다")
     void meetingChiefFails() {
         for (String bad : List.of(said("그 요청은 그대로 진행하셔도 됩니다."), "{\"order\":[\"" + DAILY + "\"],\"conflicts\":[],\"advice\":\"승인하세요\"}", "승인하세요")) {
             model.clear();
@@ -2158,7 +2158,7 @@ class AiRunDbTest {
 
     @Test
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
-    @DisplayName("관리자 질문의 전화번호는 저장, 모델 호출, 로그 어디에도 남기지 않고 거절하며 다른 번호로 묻는 법을 알린다. 주문번호와 회원번호는 그대로 받는다 ")
+    @DisplayName("관리자 질문의 전화번호는 저장, 모델 호출, 로그 어디에도 남기지 않고 거절하며 다른 번호로 묻는 법을 알린다. 주문번호와 회원번호는 그대로 받는다")
     void adminPhoneRefused(org.springframework.boot.test.system.CapturedOutput out) {
         int before = model.requests().size(), i = 0;
         for (String q : List.of("고객 010-1234-5678 건 확인해 주세요", "고객 +82 10 1234 5678", "０１０－１２３４－５６７８ 주문", "송장 01012345678", "계좌 110-234-567890")) {

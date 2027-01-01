@@ -90,7 +90,7 @@ class ConfirmDueMigrationTest {
     }
 
     @Test
-    @DisplayName("늦게 안 배송 완료 : 안 때부터 48시간이 지난 다음 날까지 미룬다. 제때 알았으면 그대로, 기준을 모르는 예외는 31일과 견주어 늦은 날")
+    @DisplayName("늦게 안 배송 완료: 안 때부터 48시간이 지난 다음 날까지 미룬다. 제때 알았으면 그대로, 기준을 모르는 예외는 31일과 견주어 늦은 날")
     void lateNotice() {
         Map<String, Object> h = jdbc.queryForMap("SELECT ORDER_ITEM_STATUS_HIST_ID AS ID, ORDER_ITEM_ID AS ITEM FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE AFTER_STATUS_CD = 'DELIVERED'"
                 + " AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST c WHERE c.ORDER_ITEM_ID = h.ORDER_ITEM_ID AND c.STATUS_CORRECTION_TYPE_CD = 'ADMIN_ENTRY_ERROR')"
@@ -122,7 +122,7 @@ class ConfirmDueMigrationTest {
         blocked("BASIS", DELIVER, DELIVERED, "2026-12-09", "SOMETHING_ELSE", ITEM);
         blocked("DUE", DELIVER, DELIVERED, "2026-12-08", "POLICY_AT_DELIVERY", ITEM);
         assertThat(jdbc.update(DELIVER, DELIVERED, "2027-01-01", "MAX_PERIOD_EXCEPTION", ITEM)).isEqualTo(1);
-        assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-26", "HOLD_EXTENDED", ITEM)).as("보류로 미룬 날 ").isEqualTo(1);
+        assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-26", "HOLD_EXTENDED", ITEM)).as("보류로 미룬 날").isEqualTo(1);
         assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-12", "POLICY_AT_DELIVERY", ITEM)).isEqualTo(1);
         String confirm = "UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', PURCHASE_CONFIRMATION_METHOD_CD = 'AUTO',"
                 + " PURCHASE_CONFIRMED_AT = ?, FINAL_STATUS_REACHED_AT = ? WHERE ORDER_ITEM_ID = ?";
@@ -131,7 +131,7 @@ class ConfirmDueMigrationTest {
     }
 
     @Test
-    @DisplayName("V49: 끝난 상품만 지금 상태로 바뀐 이력의 시각으로 채우고, 이력이 없거나 끝나지 않았으면 비워 둔다. 두 번 돌려도 같다 ")
+    @DisplayName("V49: 끝난 상품만 지금 상태로 바뀐 이력의 시각으로 채우고, 이력이 없거나 끝나지 않았으면 비워 둔다. 두 번 돌려도 같다")
     void finalStatusBackfill() throws IOException {
         String file = new ClassPathResource("db/migration/V49__ord_final_status_reached_at.sql").getContentAsString(StandardCharsets.UTF_8);
         String update = file.substring(file.indexOf("    UPDATE ORD_ORDER_ITEM_DETAIL"), file.indexOf("    COMMIT;")).replace("v_from", "0").strip().replaceAll(";$", "");

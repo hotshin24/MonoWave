@@ -103,7 +103,7 @@ export function CodePage() {
                   <dt>소유 도메인</dt><dd>{label(OWNER_DOMAIN, g.ownerDomainCd)}</dd>
                   <dt>설명</dt><dd>{g.codeGroupDesc ?? "-"}</dd>
                   <dt>화면 수정</dt>
-                  <dd>{policy ? "정책값만 (값 추가·사용 여부는 Flyway)" : g.checkColumnCnt > 0 ? `업무 CHECK ${g.checkColumnCnt}곳이 써서 이름·설명·정렬만` : "값 추가·수정 가능 (새 값 번호 900001)"}</dd>
+                  <dd>{policy ? "정책값만 (값 추가·사용 여부는 Flyway)" : g.checkColumnCnt > 0 ? `업무 CHECK ${g.checkColumnCnt}곳이 써서 이름·설명·정렬만` : "값 추가·수정 가능 (새 값 번호 900001~)"}</dd>
                 </dl>
               </SectionCard>
               {policy ? (

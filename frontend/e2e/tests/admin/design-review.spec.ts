@@ -23,7 +23,7 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
     } else await expect(page.getByRole("note").filter({ hasText: "이 서버에서는 이 화면을 켜지 않았습니다." })).toBeVisible();
     throw new Error("환경: 설계 검토 비활성 — 일곱 화면 본문 미실행");
   }
-  type S = { run: { commit: string; environment: string }; counts: Record<string, number>; domains: { domain: string; counts: Record<string, number | null> }[] };
+  type S = { run: { commit: string; environment: string }; counts: Record<string, number>; aiOpinionCnt: number | null; domains: { domain: string; counts: Record<string, number | null> }[] };
   const sum = await admin.call<S>("GET", "/api/admin/design-review/summary");
   const base = page.locator("dl[aria-label='검토의 기준']");
   await page.goto("/design-review");
@@ -32,7 +32,8 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
   const kpi = page.getByRole("list", { name: "검토 요약" }).getByRole("listitem");
   await expect(kpi.filter({ hasText: /^다름/ })).toContainText(sum.counts.MISMATCH.toLocaleString("ko-KR"));
   await expect(kpi.filter({ hasText: /^검사하지 않음/ })).toContainText(sum.counts.NOT_CHECKED.toLocaleString("ko-KR"));
-  await expect(kpi.filter({ hasText: /^AI의 의견/ })).toContainText("재지 못함");
+  // 결과 파일에 AI 의견이 있으면 그 수, 없으면 "재지 못함"
+  await expect(kpi.filter({ hasText: /^AI의 의견/ })).toContainText(sum.aiOpinionCnt == null ? "재지 못함" : `AI의 의견${sum.aiOpinionCnt.toLocaleString("ko-KR")}`);
   await page.screenshot(shot("1-summary"));
 
   await page.getByRole("group", { name: "도메인별 결과" }).getByRole("link", { name: "주문" }).click();

@@ -237,7 +237,7 @@ class DeliveryTest {
     }
 
     @Test
-    @DisplayName("보관 센터 재고로 확보한 주문은 재고 입고 대기로 만들고 작업 지시를 받지 않는다 ")
+    @DisplayName("보관 센터 재고로 확보한 주문은 재고 입고 대기로 만들고 작업 지시를 받지 않는다")
     void storageCommitmentWaitsStock() {
         long ich = stockId(1, 1);
         jdbc.update("UPDATE INV_STOCK SET SAFETY_STOCK_QTY = NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY, SOLD_OUT_AT = ? WHERE STOCK_ID = ?", NOW, ich);
@@ -655,7 +655,7 @@ class DeliveryTest {
     }
 
     @Test
-    @DisplayName("운임 : 포장 확인 때 그날의 단가를 복사한다. 무게를 모르거나 맞는 단가가 없으면 비우고 출고는 된다. 같은 상자의 재발번은 운임을 잇고, 두 상자를 동시에 확인해도 막히지 않는다")
+    @DisplayName("운임: 포장 확인 때 그날의 단가를 복사한다. 무게를 모르거나 맞는 단가가 없으면 비우고 출고는 된다. 같은 상자의 재발번은 운임을 잇고, 두 상자를 동시에 확인해도 막히지 않는다")
     void freight() throws Exception {
         long[] a = readyShipment(), b = readyShipment();
         long wa = ((Number) validWaybill(a[2]).get("SHIPMENT_WAYBILL_ID")).longValue(), wb = ((Number) validWaybill(b[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
@@ -701,7 +701,7 @@ class DeliveryTest {
     }
 
     @Test
-    @DisplayName("출고 목록 정체 조건: 취소 요청 6시간·출발 대기 36시간이 지난 출고만 ")
+    @DisplayName("출고 목록 정체 조건: 취소 요청 6시간·출발 대기 36시간이 지난 출고만")
     void stalledFilters() {
         long baseTotal = adminQuery.stalledShipmentCount(null);
         var base = adminQuery.shipmentStallCounts(null);   // 홈 카드 건수 : 목록 조건과 같은 조회

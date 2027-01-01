@@ -192,7 +192,7 @@ class StocktakeTest {
     }
 
     @Test
-    @DisplayName("피킹 결품 조정 완료 : 원장이 있을 때만 닫고 재고·원장은 그대로, 줄이는 실사 조정은 409, 다시 닫으면 409, 뒤에 찾으면 새 현장 발견으로 되돌림")
+    @DisplayName("피킹 결품 조정 완료: 원장이 있을 때만 닫고 재고·원장은 그대로, 줄이는 실사 조정은 409, 다시 닫으면 409, 뒤에 찾으면 새 현장 발견으로 되돌림")
     void pickShortageClose() {
         long plain = as(22, () -> stocktake.registerFieldDiscovery(BSN_STOCK, BSN, "선반이 비어 보임")).exception().stockExceptionId;
         assertError(() -> as(22, () -> exceptions.closePickShortage(plain, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", 0)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 재고를 뺀 원장이 없음

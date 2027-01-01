@@ -184,7 +184,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("관리자 홈 : 할 일은 권한 있는 칸만 목록과 같은 건수, 주문 처리 현황은 날짜별 SQL 건수, 발송 실패는 알림 권한")
+    @DisplayName("관리자 홈: 할 일은 권한 있는 칸만 목록과 같은 건수, 주문 처리 현황은 날짜별 SQL 건수, 발송 실패는 알림 권한")
     void homeNumbers() throws Exception {
         Login kim = login("md.kim", 7);
         var r = mvc.perform(kim.with(get("/api/admin/home/todo"))).andExpect(status().isOk())
@@ -242,7 +242,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("대시보드 8개 : 모두 열리고, 숫자는 SQL·목록과 같고, 권한 없는 구역·대시보드는 없음, 최근 가입 회원은 가림")
+    @DisplayName("대시보드 8개: 모두 열리고, 숫자는 SQL·목록과 같고, 권한 없는 구역·대시보드는 없음, 최근 가입 회원은 가림")
     void dashboards() throws Exception {
         Login root = login("admin.root", 1);
         for (String n : java.util.List.of("orders", "products", "members", "notifications", "stats", "analytics", "inventory", "security"))
@@ -279,7 +279,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("출고 목록 조건 : 원인·서비스 유형·보류 중·미출고만·기한 초과·임박·결품 있음이 SQL 건수와 같고, 기한 순 정렬·상세 상품 이름")
+    @DisplayName("출고 목록 조건: 원인·서비스 유형·보류 중·미출고만·기한 초과·임박·결품 있음이 SQL 건수와 같고, 기한 순 정렬·상세 상품 이름")
     void shipmentListFilters() throws Exception {
         Login root = login("wh.ich", 21);   // 이천 담당 (창고 범위로 이천만)
         String base = " FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1";
@@ -348,7 +348,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("권한 없음: 가격 결재자의 주문 목록·상세 403과 실패 기록(NO_PERMISSION), 가격 변경 목록은 READ라 200 ")
+    @DisplayName("권한 없음: 가격 결재자의 주문 목록·상세 403과 실패 기록(NO_PERMISSION), 가격 변경 목록은 READ라 200")
     void permissionDenied() throws Exception {
         Login approver = login("qa.park", 9);
         mvc.perform(reason(approver.with(get("/api/admin/orders?" + RANGE))))
@@ -397,7 +397,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("관리자 회원 목록 조건 : 이름 부분·등급·테스트 계정 빼기, 목록의 가린 연락처, 조건 문장에 이름 값 없음 / 수동 등급 쪽 API ")
+    @DisplayName("관리자 회원 목록 조건: 이름 부분·등급·테스트 계정 빼기, 목록의 가린 연락처, 조건 문장에 이름 값 없음 / 수동 등급 쪽 API")
     void memberListFilters() throws Exception {
         Map<String, Object> m = jdbc.queryForMap("SELECT m.MEMBER_NO, m.MEMBER_NM, DATE(m.JOINED_AT) AS D, g.GRADE_CD, d.EMAIL_ENC FROM MBR_MEMBER m"
                 + " JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID WHERE m.MEMBER_ID = 1");
@@ -501,7 +501,7 @@ class AdminQueryTest {
     }
 
     @Test
-    @DisplayName("창고 이동 조회도 담당 창고 범위: 담당이 아닌 관리자는 빈 목록 ")
+    @DisplayName("창고 이동 조회도 담당 창고 범위: 담당이 아닌 관리자는 빈 목록")
     void transferReadScope() throws Exception {
         Login kim = login("md.kim", 7);   // MD는 (INV_STOCK, READ)를 가지나 창고 범위가 없다
         mvc.perform(kim.with(get("/api/admin/stock-transfers"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));

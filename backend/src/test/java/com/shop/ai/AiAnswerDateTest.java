@@ -48,7 +48,7 @@ class AiAnswerDateTest {
     }
 
     @Test
-    @DisplayName("조건의 기간에 시각이 붙어 있거나 날짜가 아니어도 답 전체를 잃지 않는다 ")
+    @DisplayName("조건의 기간에 시각이 붙어 있거나 날짜가 아니어도 답 전체를 잃지 않는다")
     void conditionsWithTime() {
         for (String[] p : new String[][]{{"2026-11-29T00:00", "2026-12-05T00:00"}, {"전체", "전체"}}) {
             Outcome o = new Outcome("x", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 9, 10, 0), List.of(AiTool.row("cnt", 3)), Map.of(), AiTool.row("from", p[0], "to", p[1]), 1, false);

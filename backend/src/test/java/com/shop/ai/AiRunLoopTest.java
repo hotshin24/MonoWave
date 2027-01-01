@@ -240,7 +240,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName("몫을 나눈 갈래의 남은 입력은 실제로 부를 수 있는 크기와 같다: 뒤에 남길 몫을 요청 하나의 상한에서 빼 줄을 미리 줄이지 않는다 ")
+    @DisplayName("몫을 나눈 갈래의 남은 입력은 실제로 부를 수 있는 크기와 같다: 뒤에 남길 몫을 요청 하나의 상한에서 빼 줄을 미리 줄이지 않는다")
     void roomOfAShareIsWhatItCanReserve() {
         for (long kept : new long[]{0, 18_000, 36_000, 54_000, 90_000}) {
             AiRunAllowance whole = new AiRunAllowance(new Caps(20, 20, 120_000, 40_000, 60_000, 500, BigDecimal.ONE, PRICES));
@@ -517,7 +517,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName(" 끊긴 호출이 입력 한도를 다 썼어도 한 번은 다시 부른다. 두 번째도 끊기면 더 부르지 않고, 더 주는 입력도 한 번뿐이다")
+    @DisplayName("끊긴 호출이 입력 한도를 다 썼어도 한 번은 다시 부른다. 두 번째도 끊기면 더 부르지 않고, 더 주는 입력도 한 번뿐이다")
     void retryDespiteInputLimit() {
         model.thenError(A, Kind.CONNECTION);
         ask(budget(5, 5, 0));
@@ -740,7 +740,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName("모델에 보내는 질문과 도구 결과에 남은 전화번호는 보내기 바로 앞에서 가리고, 주문번호는 임시 이름으로 바꾼다. 근거로 남는 값은 그대로다 ")
+    @DisplayName("모델에 보내는 질문과 도구 결과에 남은 전화번호는 보내기 바로 앞에서 가리고, 주문번호는 임시 이름으로 바꾼다. 근거로 남는 값은 그대로다")
     void phoneHidden() {
         allow(List.of(-1L));
         AiTool titled = new AiTool("titled", "요청", List.of(), null, Scope.NONE, true, Set.of("TITLE", "ORDER_NO"), 5, c -> new Rows(List.of(Map.of("TITLE", "담당 010-1111-2222 겨울 특가", "ORDER_NO", "20261213-010123")), 1));
@@ -772,7 +772,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName("주문번호는 질문에서도 도구 결과에서도 모델에 가지 않고, 답의 글과 표에는 그 주문의 원래 번호가 나온다 ")
+    @DisplayName("주문번호는 질문에서도 도구 결과에서도 모델에 가지 않고, 답의 글과 표에는 그 주문의 원래 번호가 나온다")
     void ordersAreAliased() {
         var a = orders("20261214-3792MB는 언제까지야?", seen -> "{\"text\":\"" + name(seen, 1) + "의 기한은 2026-12-26입니다.\",\"tables\":[{\"ref\":\"r2\",\"columns\":[\"orderNo\",\"dueDt\"],\"rows\":[1]}]}");
         assertThat(a.text()).isEqualTo("20261214-3792MB의 기한은 2026-12-26입니다.");
@@ -798,7 +798,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName(" 회의의 호출 수를 끊긴 호출을 다시 부르느라 다 썼으면 연결 때문이라고 하고, 끊긴 것이 없으면 호출 수가 모자란 것이다. 어느 쪽이든 더 부르지 않는다")
+    @DisplayName("회의의 호출 수를 끊긴 호출을 다시 부르느라 다 썼으면 연결 때문이라고 하고, 끊긴 것이 없으면 호출 수가 모자란 것이다. 어느 쪽이든 더 부르지 않는다")
     void callsUsedByLostOnes() {
         for (boolean lost : new boolean[]{true, false}) {
             AiRunAllowance whole = new AiRunAllowance(caps(12, 12));

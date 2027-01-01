@@ -94,7 +94,7 @@ class DiscountResolverTest {
     private static PaymentOffer offer(Policy p, Integer... at) { return new PaymentOffer(p, Set.of(at)); }
 
     @Test
-    @DisplayName("결제 수단 행사 : 다른 할인을 모두 뺀 금액에 마지막으로 하나만. 최소 구매 금액은 할인 전, 수단을 고르지 않으면 없다")
+    @DisplayName("결제 수단 행사: 다른 할인을 모두 뺀 금액에 마지막으로 하나만. 최소 구매 금액은 할인 전, 수단을 고르지 않으면 없다")
     void paymentMethod() {
         List<Line> coat = List.of(line(200_000, 0, List.of(pct(1, "10", true)), null));
         Resolved r = DiscountResolver.resolve(coat, null, List.of(), List.of(offer(pct(7, "5", true), 0), offer(won(8, 8_000, 0), 0), offer(won(9, 50_000, 300_000), 0)));

@@ -42,7 +42,7 @@ class MeetingFollowTest {
     }
 
     @Test
-    @DisplayName("다음 총괄에게는 품번, 요청 번호, 순위의 값, 조회한 도우미만 가고 앞 결론의 글은 가지 않는다 ")
+    @DisplayName("다음 총괄에게는 품번, 요청 번호, 순위의 값, 조회한 도우미만 가고 앞 결론의 글은 가지 않는다")
     void facts() {
         String t = AiRunService.confirmed(json("{'text':'본문 글','meeting':{'conflicts':[],'compareText':'견준 글','basis':[{'agent':'매출 분석 도우미'},{'agent':'매출 분석 도우미'}],"
                 + "'products':[{'styleNo':'A1','discounts':[{'requestNo':'PCR-20261113-002'}],'conclusion':'결론 글'},{'styleNo':'B2'}],'rankings':[{'from':'2026-11-10','to':'2026-12-05','rows':[{'rank':1,'styleNo':'C3','name':'이름','soldQty':7}]}]}}"));

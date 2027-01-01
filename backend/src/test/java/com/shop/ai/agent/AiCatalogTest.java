@@ -77,7 +77,7 @@ class AiCatalogTest {
             if (d.forAdmin()) assertThat(d.startPermissions()).isNotEmpty();
             else {
                 assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
-                assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 ").isEqualTo(2L * d.caps().requestOutputTokens());
+                assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫").isEqualTo(2L * d.caps().requestOutputTokens());
             }
         });
         List<AiDefinition> withSecurity = Stream.concat(all.values().stream(), Stream.of(SecurityAgentTest.on().get(AiCatalog.SECURITY))).toList();   // 보안 분석은 스위치를 켜야 등록된다

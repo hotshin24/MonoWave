@@ -341,7 +341,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("이벤트가 뒤바뀌고 두 번 와도 결과가 같다: 집화 소식 없는 도착은 도착으로 받고 집화 일시는 비워 두며, 늦게 온 집화는 시각만 채운다 ")
+    @DisplayName("이벤트가 뒤바뀌고 두 번 와도 결과가 같다: 집화 소식 없는 도착은 도착으로 받고 집화 일시는 비워 두며, 늦게 온 집화는 시각만 채운다")
     void outOfOrderEvents() {
         Made m = made(1);
         String no = book(m, 1).trackingNos().get(0);
@@ -381,7 +381,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("회수 실패 뒤 다시 접수는 두 번까지. 세 번째도 실패하면 확인으로 올리고, 까닭을 적어야 더 접수한다. 회수지를 바꾼 재접수는 세지 않는다 ")
+    @DisplayName("회수 실패 뒤 다시 접수는 두 번까지. 세 번째도 실패하면 확인으로 올리고, 까닭을 적어야 더 접수한다. 회수지를 바꾼 재접수는 세지 않는다")
     void retryLimit() {
         Made m = made(1);
         for (int n = 0; n < 3; n++) {
@@ -579,7 +579,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("한 박스의 두 반품: 누구 잘못이든, 어느 쪽을 먼저 확인하든 고객이 내는 배송비는 많아야 한 번이고, 아무도 내지 않은 상자는 회사 부담으로 셀 수 있다 ")
+    @DisplayName("한 박스의 두 반품: 누구 잘못이든, 어느 쪽을 먼저 확인하든 고객이 내는 배송비는 많아야 한 번이고, 아무도 내지 않은 상자는 회사 부담으로 셀 수 있다")
     void onePickupFeeByFaultAndOrder() {
         freeReturns(0);
         for (boolean aSeller : List.of(false, true)) for (boolean bSeller : List.of(false, true)) for (boolean aFirst : List.of(true, false)) {
@@ -602,7 +602,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("한 번에 회수한 두 상자 가운데 첫째 반품이 분실되면 어느 쪽이 먼저 끝나든 고객은 배송비를 내지 않고, 회사 부담으로 셀 수 있다 ")
+    @DisplayName("한 번에 회수한 두 상자 가운데 첫째 반품이 분실되면 어느 쪽이 먼저 끝나든 고객은 배송비를 내지 않고, 회사 부담으로 셀 수 있다")
     void onePickupFeeWhenFirstLost() {
         freeReturns(0);
         for (boolean lostFirst : List.of(true, false)) {
@@ -625,7 +625,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("한 박스로 온 두 반품에서 월 무료 횟수는 한 번만 쓰고, 어느 쪽을 먼저 확인해도 둘 다 배송비를 내지 않는다 ")
+    @DisplayName("한 박스로 온 두 반품에서 월 무료 횟수는 한 번만 쓰고, 어느 쪽을 먼저 확인해도 둘 다 배송비를 내지 않는다")
     void onePickupOneFreeCount() {
         for (boolean smallFirst : List.of(true, false)) {
             int used = (int) num("SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = ? AND FREE_COUNT_USED_YN = 'Y' AND REQUESTED_AT >= '2026-12-01' AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED')", MEMBER);
@@ -662,7 +662,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("분실로 환불한 뒤 찾은 상품을 반품 확인으로 다시 환불하지 못한다. 따로 보낸 다른 상품이라고 지금의 분실 수량으로 확인하면 받는다 ")
+    @DisplayName("분실로 환불한 뒤 찾은 상품을 반품 확인으로 다시 환불하지 못한다. 따로 보낸 다른 상품이라고 지금의 분실 수량으로 확인하면 받는다")
     void foundAfterLossRefund() {
         Made m = made(3, 1);
         long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
@@ -788,7 +788,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("일부만 접수해 받으면 끝나지 않고, 남은 수량을 다시 접수해 받아야 끝난다 ")
+    @DisplayName("일부만 접수해 받으면 끝나지 않고, 남은 수량을 다시 접수해 받아야 끝난다")
     void remainderBookedLater() {
         Made m = made(3);
         String first = book(m, 2).trackingNos().get(0);
@@ -844,7 +844,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("확인되지 않은 제주·도서산간에서는 접수하지 않는다. 다른 관리자가 확인한 택배사 기준 행이 있으면 접수한다 ")
+    @DisplayName("확인되지 않은 제주·도서산간에서는 접수하지 않는다. 다른 관리자가 확인한 택배사 기준 행이 있으면 접수한다")
     void remoteArea() {
         Made m = made(1);
         admin(() -> requests.changeSender(m.requestId(), new Sender("김주문", "01012345678", "63122", "제주특별자치도 제주시 첨단로 1", null, null, "1층", "DOOR", null), ver(request(m))));
@@ -884,7 +884,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("회수 취소의 까닭: 고객이 직접 보내면 회수 방법만 직접 발송으로 바뀌고 반품 신청은 남는다. 그 밖이면 방법은 그대로, 철회된 반품이면 고른 까닭과 상관없이 철회로 남는다 ")
+    @DisplayName("회수 취소의 까닭: 고객이 직접 보내면 회수 방법만 직접 발송으로 바뀌고 반품 신청은 남는다. 그 밖이면 방법은 그대로, 철회된 반품이면 고른 까닭과 상관없이 철회로 남는다")
     void cancelReasons() {
         String claim = "SELECT c.CLAIM_STATUS_CD, c.PICKUP_METHOD_CD FROM CLM_CLAIM c JOIN DLV_PICKUP_REQUEST r ON r.CLAIM_ID = c.CLAIM_ID WHERE r.PICKUP_REQUEST_ID = ?";
         Made m = made(2);
@@ -1139,7 +1139,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("택배사가 분실을 부인할 때: 온 한 벌은 먼저 환불하고, 나머지는 다른 관리자가 승인해야 환불한다. 요청한 사람은 승인하지 못한다. 재고는 온 한 벌만 는다 ")
+    @DisplayName("택배사가 분실을 부인할 때: 온 한 벌은 먼저 환불하고, 나머지는 다른 관리자가 승인해야 환불한다. 요청한 사람은 승인하지 못한다. 재고는 온 한 벌만 는다")
     void lostClaimApproved() {
         Made m = oneMissing(true);
         long id = itemOf(m);
@@ -1164,7 +1164,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("받아들이지 않으면 오지 않은 한 벌만 거절하고 까닭을 알린다. 이의를 적으면 다시 심사하고, 앞서 거절한 사람은 결정하지 못한다. 이의가 받아들여지면 한 번만 환불한다 ")
+    @DisplayName("받아들이지 않으면 오지 않은 한 벌만 거절하고 까닭을 알린다. 이의를 적으면 다시 심사하고, 앞서 거절한 사람은 결정하지 못한다. 이의가 받아들여지면 한 번만 환불한다")
     void lostClaimRejectedThenObjected() {
         Made m = oneMissing(false);   // 고객이 한 벌만 넣었다고 정한 것도 다툴 수 있다
         long id = itemOf(m);
@@ -1194,7 +1194,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("오지 않은 두 벌 가운데 한 벌은 택배사가 인정하고 한 벌은 부인: 두 까닭으로 한 번씩 환불하고 합이 1원까지 같다. 심사할 것이 회수 상세에 보인다 ")
+    @DisplayName("오지 않은 두 벌 가운데 한 벌은 택배사가 인정하고 한 벌은 부인: 두 까닭으로 한 번씩 환불하고 합이 1원까지 같다. 심사할 것이 회수 상세에 보인다")
     void lostClaimAfterCourierPart() {
         Made m = made(3);
         String no = book(m, 3).trackingNos().get(0);
@@ -1228,7 +1228,7 @@ class PickupFlowTest {
     private static boolean refused(Runnable r) { try { r.run(); return false; } catch (BusinessException e) { return true; } }
 
     @Test
-    @DisplayName("동시성: 심사의 승인과 거절, 승인과 택배사의 인정이 겹쳐도 환불은 한 번이다 ")
+    @DisplayName("동시성: 심사의 승인과 거절, 승인과 택배사의 인정이 겹쳐도 환불은 한 번이다")
     void lostClaimRace() throws Exception {
         for (int n = 0; n < 3; n++) {
             Made m = oneMissing(true);
@@ -1278,7 +1278,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("회수 기한: 고객이 집에 없어 못 가져갔으면 3일 전에 한 번 알리고, 기한이 지나면 신청과 회수를 함께 끝내고 결과를 알린다. 다시 돌려도 그대로다 ")
+    @DisplayName("회수 기한: 고객이 집에 없어 못 가져갔으면 3일 전에 한 번 알리고, 기한이 지나면 신청과 회수를 함께 끝내고 결과를 알린다. 다시 돌려도 그대로다")
     void expiredByCustomer() {
         Made m = made(1);
         LocalDateTime due = (LocalDateTime) claim(m).get("PICKUP_DUE_AT");
@@ -1507,7 +1507,7 @@ class PickupFlowTest {
     @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
 
     @Test
-    @DisplayName("반품 확인은 창고에서 센 수량까지만 받는다: 두 벌 신청, 한 벌 도착이면 두 벌은 거절하고 한 벌만 재고와 환불에 들어간다 ")
+    @DisplayName("반품 확인은 창고에서 센 수량까지만 받는다: 두 벌 신청, 한 벌 도착이면 두 벌은 거절하고 한 벌만 재고와 환불에 들어간다")
     void returnUpToCounted() {
         Made m = made(2);
         long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
@@ -1545,7 +1545,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("불량으로 신청한 1벌은 회수 중이고 1벌은 단순 변심으로 직접 부쳤다: 직접 부친 변심 반품에서 면제 배송비를 먼저 빼고, 불량 도착 확정 때 그 금액을 돌려준다 ")
+    @DisplayName("불량으로 신청한 1벌은 회수 중이고 1벌은 단순 변심으로 직접 부쳤다: 직접 부친 변심 반품에서 면제 배송비를 먼저 빼고, 불량 도착 확정 때 그 금액을 돌려준다")
     void sellerFaultStaysWithItsBox() {
         Made m = made(2, 1);
         long order = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()), item = num("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", order);

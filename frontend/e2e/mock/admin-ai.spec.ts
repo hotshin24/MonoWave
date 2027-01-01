@@ -268,7 +268,7 @@ test("상품 초안: 다른 상품이나 품번을 모르는 초안에는 넣기
   await expect(a).toContainText("모델이 쓴 생각입니다.");
 });
 
-test("상세 콘텐츠: 디자이너 노트와 스타일링 팁은 DB 칸 길이(667자)까지만 들어가고, 넘으면 알린다 ", async ({ page }) => {
+test("상세 콘텐츠: 디자이너 노트와 스타일링 팁은 DB 칸 길이(667자)까지만 들어가고, 넘으면 알린다", async ({ page }) => {
   await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
   await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
   await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));

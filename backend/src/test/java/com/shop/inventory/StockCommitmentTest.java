@@ -114,7 +114,7 @@ class StockCommitmentTest {
     }
 
     @Test
-    @DisplayName("확보: 출고 센터가 수량 전체를 못 채우면 보관 센터에서 전체를, 둘 다 못 채우면 품절 ")
+    @DisplayName("확보: 출고 센터가 수량 전체를 못 채우면 보관 센터에서 전체를, 둘 다 못 채우면 품절")
     void reserveStorageFallback() {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 30 WHERE STOCK_ID = 6"); // 부산 블랙 M 가능 28
         List<CommitmentRow> cs = inTx(() -> service.reserve(List.of(new ReserveLine(9001, 1, 20))));
@@ -124,7 +124,7 @@ class StockCommitmentTest {
     }
 
     @Test
-    @DisplayName("한 품목이라도 품절이면 전부 되돌린다 ")
+    @DisplayName("한 품목이라도 품절이면 전부 되돌린다")
     void allOrNothing() {
         ErrorCode e = code(() -> inTx(() -> service.reserve(List.of(new ReserveLine(9001, 4, 2), new ReserveLine(9002, 3, 8)))));
         assertThat(e).isEqualTo(ErrorCode.OUT_OF_STOCK);
@@ -133,7 +133,7 @@ class StockCommitmentTest {
     }
 
     @Test
-    @DisplayName("같은 주문 상품을 다시 부르면 같은 확보를 돌려주고, 수량이 다르면 오류 ")
+    @DisplayName("같은 주문 상품을 다시 부르면 같은 확보를 돌려주고, 수량이 다르면 오류")
     void reserveAgain() {
         long id = inTx(() -> service.reserve(List.of(new ReserveLine(9001, 5, 2)))).get(0).stockCommitmentId;
         long again = inTx(() -> service.reserve(List.of(new ReserveLine(9001, 5, 2)))).get(0).stockCommitmentId;
@@ -143,7 +143,7 @@ class StockCommitmentTest {
     }
 
     @Test
-    @DisplayName("품절 시작 일시: 0이 되는 확보에서 채우고 해제로 양수가 되면 비운다 ")
+    @DisplayName("품절 시작 일시: 0이 되는 확보에서 채우고 해제로 양수가 되면 비운다")
     void soldOutAt() {
         inTx(() -> service.reserve(List.of(new ReserveLine(9001, 5, 6))));
         assertThat(stock(5).get("SOLD_OUT_AT")).isEqualTo(NOW);
@@ -185,7 +185,7 @@ class StockCommitmentTest {
     }
 
     @Test
-    @DisplayName("호출자 트랜잭션 없이 부르면 거부 ")
+    @DisplayName("호출자 트랜잭션 없이 부르면 거부")
     void mandatoryTransaction() {
         assertThatThrownBy(() -> service.reserve(List.of(new ReserveLine(9001, 3, 1)))).isInstanceOf(IllegalTransactionStateException.class);
     }

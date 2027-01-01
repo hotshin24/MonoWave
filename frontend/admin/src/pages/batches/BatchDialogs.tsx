@@ -82,7 +82,7 @@ export function SettingsDialog({ j, onClose, onDone }: { j: BatchJob; onClose: (
     <Dialog title={`${j.jobCd} 운영 칸`} open onClose={onClose}
       actions={<DialogActions busy={m.isPending} ok={!problem && changed} okText="저장" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <label className={form.field}><span>실행 한도 (분, 1~1, 440)</span>
+        <label className={form.field}><span>실행 한도 (분, 1~1,440)</span>
           <input className={form.control} inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
         <label className={form.field}><span>진행 없음 한도 (분, 실행 한도 이하)</span>
           <input className={form.control} inputMode="numeric" value={noProg} onChange={(e) => setNoProg(e.target.value)} /></label>

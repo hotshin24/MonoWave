@@ -66,7 +66,7 @@ class PricePhrasesTest {
     }
 
     @Test
-    @DisplayName("여러 요청의 점검: 확인할 점이 있는 요청만 까닭과 함께, 읽은 수와 전체를 나누어 말하고, 걸린 것이 없어도 문제없다고 하지 않는다 ")
+    @DisplayName("여러 요청의 점검: 확인할 점이 있는 요청만 까닭과 함께, 읽은 수와 전체를 나누어 말하고, 걸린 것이 없어도 문제없다고 하지 않는다")
     void reviewed() {
         Map<String, Object> bad = row("requestNo", "PCR-20261209-001", "approvalStatus", "결재 대기", "styleNo", A, "styleCnt", 2, "maxDiscountRt", new BigDecimal("46.5"), "checks", List.of("특별 할인 결재 대상 상품 2개", "같은 대상에 다른 요청의 예약이 있는 줄 1개")),
                 calm = row("requestNo", "PCR-20261208-003", "approvalStatus", "승인", "styleNo", B, "styleCnt", 1, "checks", List.of());

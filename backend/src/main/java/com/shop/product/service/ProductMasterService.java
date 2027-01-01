@@ -147,12 +147,12 @@ public class ProductMasterService {
             Map<String, Object> p = mapper.shareRow(BRAND, "BRAND_ID", parentId);
             if (p == null || !"BRAND".equals(str(p, "BRAND_TYPE_CD"))) throw invalid("상위 브랜드가 없거나 라인입니다.");
             if ("N".equals(str(p, "USE_YN")) && !"PREPARING".equals(str(p, "BRAND_STOP_REASON_CD")))
-                throw state("사용 중지된 브랜드에는 새 라인을 만들 수 없습니다 .");
+                throw state("사용 중지된 브랜드에는 새 라인을 만들 수 없습니다.");
             auth.requireBrands(adminId, List.of(parentId));
         } else if ("BRAND".equals(kind)) {
             if (v.get("PARENT_BRAND_ID") != null) throw invalid("브랜드에는 상위가 없습니다.");
             if (mapper.countAllBrandScope(adminId, now) == 0)
-                throw new BusinessException(ErrorCode.ADMIN_SCOPE_DENIED, "새 브랜드는 브랜드 전체 담당 범위가 있는 관리자만 만듭니다 .");
+                throw new BusinessException(ErrorCode.ADMIN_SCOPE_DENIED, "새 브랜드는 브랜드 전체 담당 범위가 있는 관리자만 만듭니다.");
         } else throw invalid("구분은 BRAND·LINE입니다.");
         notReserved("BRAND_ABBREVIATION", (String) v.get("BRAND_CD"));
         if (v.get("BRAND_SLUG_VAL") != null) notReserved("BRAND_SHOP_PATH_KEY", (String) v.get("BRAND_SLUG_VAL"));
@@ -172,13 +172,13 @@ public class ProductMasterService {
         LinkedHashMap<String, Object> sets = changed(r, MasterRows.pick(body, BRAND_FIELDS, CONTROL));
         if (sets.containsKey("BRAND_SLUG_VAL")) {
             if (r.get("BRAND_SLUG_VAL") != null && brandPublished(r))
-                throw state("고객에게 공개된 브랜드관 경로 키는 바꿀 수 없습니다 .");
+                throw state("고객에게 공개된 브랜드관 경로 키는 바꿀 수 없습니다.");
             if (sets.get("BRAND_SLUG_VAL") != null) notReserved("BRAND_SHOP_PATH_KEY", (String) sets.get("BRAND_SLUG_VAL"));
         }
         if (NOTICE.stream().anyMatch(sets::containsKey)) {
             boolean wasEmpty = NOTICE.stream().allMatch(c -> r.get(c) == null);
             boolean nowEmpty = NOTICE.stream().allMatch(c -> sets.containsKey(c) ? sets.get(c) == null : r.get(c) == null);
-            if (nowEmpty && "Y".equals(str(r, "USE_YN"))) throw state("사용 중인 브랜드의 고시 기본값을 모두 비울 수 없습니다 .");
+            if (nowEmpty && "Y".equals(str(r, "USE_YN"))) throw state("사용 중인 브랜드의 고시 기본값을 모두 비울 수 없습니다.");
             sets.put("NOTICE_DEFAULT_CHANGED_AT", nowEmpty ? null : now);
             if (!wasEmpty) sets.put("NOTICE_DEFAULT_VER", ((Number) r.get("NOTICE_DEFAULT_VER")).intValue() + 1);
         }
@@ -206,7 +206,7 @@ public class ProductMasterService {
             if (successor == id || mapper.findRow(BRAND, "BRAND_ID", successor) == null) throw invalid("후속 브랜드가 없습니다.");
         }
         if ("BRAND".equals(str(r, "BRAND_TYPE_CD")) && mapper.countActiveLines(id) > 0)
-            throw state("사용 중인 라인이 있어 상위 브랜드를 중지할 수 없습니다. 라인부터 중지하세요 .");
+            throw state("사용 중인 라인이 있어 상위 브랜드를 중지할 수 없습니다. 라인부터 중지하세요.");
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("USE_YN", "N");
         sets.put("BRAND_STOP_REASON_CD", reason);
@@ -224,14 +224,14 @@ public class ProductMasterService {
         Long parentId = id(peek, "PARENT_BRAND_ID");
         if (parentId != null) {
             Map<String, Object> p = mapper.shareRow(BRAND, "BRAND_ID", parentId);
-            if (p == null || !"Y".equals(str(p, "USE_YN"))) throw state("상위 브랜드가 사용 중일 때만 라인을 열 수 있습니다 .");
+            if (p == null || !"Y".equals(str(p, "USE_YN"))) throw state("상위 브랜드가 사용 중일 때만 라인을 열 수 있습니다.");
         }
         Map<String, Object> r = lock(BRAND, "BRAND_ID", id);
         auth.requireBrands(adminId, List.of(id));
         expect(r, body);
         if (!"N".equals(str(r, "USE_YN"))) throw state("이미 사용 중인 브랜드입니다.");
         if (NOTICE.stream().anyMatch(c -> r.get(c) == null))
-            throw state("고시 기본값(품질보증기준·A/S 책임자·A/S 전화번호)을 모두 채운 뒤 열 수 있습니다 .");
+            throw state("고시 기본값(품질보증기준·A/S 책임자·A/S 전화번호)을 모두 채운 뒤 열 수 있습니다.");
         apply(BRAND, "BRAND_ID", id, r, reopen("BRAND_STOP_REASON_CD", "BRAND_STOP_REASON_CN", "SUCCESSOR_BRAND_ID", now), null, now);
     }
 
@@ -286,9 +286,9 @@ public class ProductMasterService {
         String status = str(r, "SEASON_STATUS_CD");
         LinkedHashMap<String, Object> sets = changed(r, MasterRows.pick(body, SEASON_FIELDS, CONTROL));
         if (sets.containsKey("USE_YN") && !Set.of("PLANNING", "OPERATING").contains(status))
-            throw state("사용 여부는 기획 중·운영 중 시즌만 바꿉니다. 운영 마감·기획 취소는 사용 안 함으로 고정입니다 .");
+            throw state("사용 여부는 기획 중·운영 중 시즌만 바꿉니다. 운영 마감·기획 취소는 사용 안 함으로 고정입니다.");
         if (PLAN.stream().anyMatch(sets::containsKey)) {
-            if (Set.of("CLOSED", "CANCELED").contains(status)) throw state("운영 마감·기획 취소 시즌의 계획은 고칠 수 없습니다 .");
+            if (Set.of("CLOSED", "CANCELED").contains(status)) throw state("운영 마감·기획 취소 시즌의 계획은 고칠 수 없습니다.");
             boolean planning = "PLANNING".equals(status);
             sets.put("SEASON_PLAN_CONFIRMED_AT", planning ? null : now);
             sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", planning ? null : adminId);
@@ -325,7 +325,7 @@ public class ProductMasterService {
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("SEASON_STATUS_CD", to);
         sets.put("SEASON_STATUS_CHANGED_AT", now);
-        if ("OPERATING".equals(to) && r.get("SEASON_PLAN_CONFIRMED_AT") == null) throw state("운영 계획을 확정한 뒤 운영을 시작합니다 .");
+        if ("OPERATING".equals(to) && r.get("SEASON_PLAN_CONFIRMED_AT") == null) throw state("운영 계획을 확정한 뒤 운영을 시작합니다.");
         if (Set.of("CLOSED", "CANCELED").contains(to)) {
             String reason = text(body, "endReasonCd");
             Set<String> ok = "CLOSED".equals(to) ? Set.of("PLANNED_CLOSE", "EARLY_CLOSE", "OTHER") : Set.of("PLAN_CANCELED", "OTHER");
@@ -333,7 +333,7 @@ public class ProductMasterService {
             String cn = text(body, "endReasonCn");
             if (Set.of("EARLY_CLOSE", "OTHER").contains(reason) && cn == null) throw invalid("조기 마감·기타는 상세 사유가 필요합니다.");
             if ("CANCELED".equals(to) && mapper.countLiveSeasonStyles(id) > 0)
-                throw state("이 시즌을 가리키는 스타일 중 출시 전 취소가 아닌 것이 있어 기획 취소할 수 없습니다 .");
+                throw state("이 시즌을 가리키는 스타일 중 출시 전 취소가 아닌 것이 있어 기획 취소할 수 없습니다.");
             sets.put("SEASON_END_REASON_CD", reason);
             sets.put("SEASON_END_REASON_CN", cn);
             sets.put("USE_YN", "N");
@@ -367,7 +367,7 @@ public class ProductMasterService {
         expect(r, body);
         LinkedHashMap<String, Object> sets = changed(r, MasterRows.pick(body, CATEGORY_FIELDS, CONTROL));
         if (((Number) r.get("CATEGORY_LEVEL_VAL")).intValue() != 3 && SMALL_ONLY.stream().anyMatch(c -> sets.get(c) != null))
-            throw invalid("실측 부위·필수 속성·기본 박스 규격은 소분류만 가집니다 .");
+            throw invalid("실측 부위·필수 속성·기본 박스 규격은 소분류만 가집니다.");
         apply(CATEGORY, "CATEGORY_ID", id, r, sets, null, now);
     }
 
@@ -401,10 +401,10 @@ public class ProductMasterService {
         if ("MERGED".equals(reason)) {
             Map<String, Object> s = successor == null || successor == id ? null : mapper.findRow(CATEGORY, "CATEGORY_ID", successor);
             if (s == null || !"Y".equals(str(s, "USE_YN")) || !Objects.equals(s.get("CATEGORY_LEVEL_VAL"), r.get("CATEGORY_LEVEL_VAL")))
-                throw invalid("통합이면 같은 단계의 사용 중인 후속 분류가 필요합니다 .");
+                throw invalid("통합이면 같은 단계의 사용 중인 후속 분류가 필요합니다.");
         } else if (successor != null) throw invalid("후속 분류는 통합일 때만 지정합니다.");
         if (((Number) r.get("CATEGORY_LEVEL_VAL")).intValue() < 3 && mapper.countActiveChildren(str(r, "CATEGORY_PATH_KEY_VAL")) > 0)
-            throw state("사용 중인 하위 분류가 있어 중지할 수 없습니다. 하위부터 중지하세요 .");
+            throw state("사용 중인 하위 분류가 있어 중지할 수 없습니다. 하위부터 중지하세요.");
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("USE_YN", "N");
         sets.put("CATEGORY_STOP_REASON_CD", reason);
@@ -423,7 +423,7 @@ public class ProductMasterService {
         if (parentKey != null) {
             Long pid = mapper.findCategoryIdByPath(parentKey);
             Map<String, Object> p = pid == null ? null : mapper.shareRow(CATEGORY, "CATEGORY_ID", pid);
-            if (p == null || !"Y".equals(str(p, "USE_YN"))) throw state("상위 분류가 사용 중일 때만 열 수 있습니다 .");
+            if (p == null || !"Y".equals(str(p, "USE_YN"))) throw state("상위 분류가 사용 중일 때만 열 수 있습니다.");
         }
         Map<String, Object> r = lock(CATEGORY, "CATEGORY_ID", id);
         expect(r, body);
@@ -504,7 +504,7 @@ public class ProductMasterService {
         LocalDateTime now = now();
         LinkedHashMap<String, Object> v = MasterRows.pick(body, COLOR_FIELDS, CONTROL);
         required(v, "COLOR_CD", "COLOR_NM", "COLOR_ENGLISH_NM", "COLOR_FAMILY_CD");
-        if ("NONE".equals(v.get("COLOR_CD")) || "NONE".equals(v.get("COLOR_FAMILY_CD"))) throw invalid("가상 컬러 NONE은 시드만 씁니다 .");
+        if ("NONE".equals(v.get("COLOR_CD")) || "NONE".equals(v.get("COLOR_FAMILY_CD"))) throw invalid("가상 컬러 NONE은 시드만 씁니다.");
         notReserved("COLOR_CD", (String) v.get("COLOR_CD"));
         checkNames(null, (String) v.get("COLOR_NM"), (String) v.get("COLOR_SEARCH_ALIAS_JSON"));
         v.put("USE_YN", "N");
@@ -521,11 +521,11 @@ public class ProductMasterService {
         LocalDateTime now = now();
         Map<String, Object> r = lock(COLOR, "COLOR_ID", id);
         expect(r, body);
-        if ("NONE".equals(str(r, "COLOR_CD"))) throw state("가상 컬러 NONE은 고치지 않습니다 .");
+        if ("NONE".equals(str(r, "COLOR_CD"))) throw state("가상 컬러 NONE은 고치지 않습니다.");
         LinkedHashMap<String, Object> sets = changed(r, MasterRows.pick(body, COLOR_FIELDS, CONTROL));
         if ("NONE".equals(sets.get("COLOR_FAMILY_CD"))) throw invalid("계열 NONE은 가상 컬러만 씁니다.");
         if (sets.containsKey("COLOR_CD")) {
-            if (r.get("FIRST_USED_AT") != null) throw state("이미 스타일에 쓴 컬러의 코드는 바꿀 수 없습니다 .");
+            if (r.get("FIRST_USED_AT") != null) throw state("이미 스타일에 쓴 컬러의 코드는 바꿀 수 없습니다.");
             String code = (String) sets.get("COLOR_CD");
             if (code == null || "NONE".equals(code)) throw invalid("컬러 코드가 필요합니다.");
             notReserved("COLOR_CD", code);
@@ -567,7 +567,7 @@ public class ProductMasterService {
         LocalDateTime now = now();
         Map<String, Object> r = lock(COLOR, "COLOR_ID", id);
         expect(r, body);
-        if ("NONE".equals(str(r, "COLOR_CD"))) throw state("가상 컬러 NONE은 중지하지 않습니다 .");
+        if ("NONE".equals(str(r, "COLOR_CD"))) throw state("가상 컬러 NONE은 중지하지 않습니다.");
         if (!"Y".equals(str(r, "USE_YN"))) throw state("사용 중인 컬러만 중지합니다.");
         String reason = text(body, "stopReasonCd");
         if (!Set.of("DUPLICATE_MERGED", "PALETTE_RETIRED", "REFERENCE_REVIEW", "OTHER").contains(reason))
@@ -576,7 +576,7 @@ public class ProductMasterService {
         if (successor != null || "DUPLICATE_MERGED".equals(reason)) {
             if (!Set.of("DUPLICATE_MERGED", "PALETTE_RETIRED").contains(reason)) throw invalid("후속 컬러는 중복 통합·팔레트 종료일 때만 지정합니다.");
             Map<String, Object> s = successor == null || successor == id ? null : mapper.findRow(COLOR, "COLOR_ID", successor);
-            if (s == null || !"Y".equals(str(s, "USE_YN"))) throw invalid("후속 컬러는 승인된 사용 중 컬러입니다 .");
+            if (s == null || !"Y".equals(str(s, "USE_YN"))) throw invalid("후속 컬러는 승인된 사용 중 컬러입니다.");
         }
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("USE_YN", "N");
@@ -593,7 +593,7 @@ public class ProductMasterService {
         LocalDateTime now = now();
         Map<String, Object> r = lock(COLOR, "COLOR_ID", id);
         expect(r, body);
-        if (r.get("COLOR_APPROVED_AT") == null) throw state("승인 전 컬러는 승인으로 엽니다 .");
+        if (r.get("COLOR_APPROVED_AT") == null) throw state("승인 전 컬러는 승인으로 엽니다.");
         if (!"N".equals(str(r, "USE_YN"))) throw state("이미 사용 중인 컬러입니다.");
         apply(COLOR, "COLOR_ID", id, r, reopen("COLOR_STOP_REASON_CD", "COLOR_STOP_REASON_CN", "SUCCESSOR_COLOR_ID", now), null, now);
     }
@@ -604,7 +604,7 @@ public class ProductMasterService {
         if (r.get("COLOR_APPROVED_AT") != null || !"PREPARING".equals(str(r, "COLOR_STOP_REASON_CD")))
             throw state("승인 전 초안만 승인·반려합니다.");
         if ("ADMIN".equals(str(r, "CREATED_BY_TYPE_CD")) && String.valueOf(adminId).equals(str(r, "CREATED_BY")))
-            throw new BusinessException(ErrorCode.MASTER_SELF_APPROVAL, "초안을 등록한 관리자는 승인·반려할 수 없습니다 .");
+            throw new BusinessException(ErrorCode.MASTER_SELF_APPROVAL, "초안을 등록한 관리자는 승인·반려할 수 없습니다.");
         return r;
     }
 

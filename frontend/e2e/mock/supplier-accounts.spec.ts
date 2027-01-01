@@ -104,7 +104,7 @@ test("승인: 확인한 내용과 앞 버전이 끝나는 것을 보고, 멈추�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("승인한 뒤 바뀐 계좌: 값은 보이지 않고, 멈춘 뒤 같은 계좌의 새 버전으로 다시 확인받는다 ", async ({ page }) => {
+test("승인한 뒤 바뀐 계좌: 값은 보이지 않고, 멈춘 뒤 같은 계좌의 새 버전으로 다시 확인받는다", async ({ page }) => {
   const bad = { ...VERIFIED, supplierBankAccountId: 11, accountVer: 1, supplierBankAccountStatusCd: "APPROVED", currencyCd: "USD", proofFailed: true };
   const s = await open(page, REGISTER, [row(bad)]);
   await page.goto(`${ADMIN}/supplier-bank-accounts`);

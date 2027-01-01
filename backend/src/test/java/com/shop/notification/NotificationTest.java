@@ -190,7 +190,7 @@ class NotificationTest {
     // ---------------------------------------------------------------- 통합
 
     @Test
-    @DisplayName("결제 승인 트랜잭션이 청약 수신 확인·계약 서면 대기 행을 만들고, 발송 배치 → 결과 조회 배치가 도달 시각을 주문 행에 쓴다 ")
+    @DisplayName("결제 승인 트랜잭션이 청약 수신 확인·계약 서면 대기 행을 만들고, 발송 배치 → 결과 조회 배치가 도달 시각을 주문 행에 쓴다")
     void paidOrderNotices() {
         Paid p = paidOrder();
         List<Map<String, Object>> rows = sends(p.orderId());
@@ -233,7 +233,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("일시 오류는 같은 채널 재시도, 결과 실패는 LMS → 이메일 대체 행, 이메일 접수가 결과라 교부 채널 EMAIL·버전 v1 ")
+    @DisplayName("일시 오류는 같은 채널 재시도, 결과 실패는 LMS → 이메일 대체 행, 이메일 접수가 결과라 교부 채널 EMAIL·버전 v1")
     void retryAndFallback() {
         Paid p = paidOrder();
         String scope = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
@@ -269,7 +269,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("모든 채널이 실패한 법정 통지는 알림 발송 조회 권한이 있는 관리자마다 최종 실패 알림 대기 행 ")
+    @DisplayName("모든 채널이 실패한 법정 통지는 알림 발송 조회 권한이 있는 관리자마다 최종 실패 알림 대기 행")
     void finalFailureAlert() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
@@ -299,7 +299,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("업체를 부르기 전 오류도 재시도 횟수를 세고, 한도 뒤 다음 채널 → 최종 실패 알림. 업체는 한 번도 부르지 않는다 ")
+    @DisplayName("업체를 부르기 전 오류도 재시도 횟수를 세고, 한도 뒤 다음 채널 → 최종 실패 알림. 업체는 한 번도 부르지 않는다")
     void errorBeforeVendorCall() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
@@ -320,7 +320,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("결과를 저장하지 못한 행은 같은 요청 키로만 다시 보내고, 한도 뒤에는 다른 채널 없이 실패와 관리자 알림으로 끝난다 ")
+    @DisplayName("결과를 저장하지 못한 행은 같은 요청 키로만 다시 보내고, 한도 뒤에는 다른 채널 없이 실패와 관리자 알림으로 끝난다")
     void resultNeverSaved() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
@@ -358,7 +358,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다. 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로 ")
+    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다. 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로")
     void noResponseAndMixedFailures() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
@@ -392,7 +392,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("공급 곤란 통지는 통지 차수마다 새 발송 키, 도달 시각을 주문 상품 상세에 쓰고 행 버전을 올린다 ")
+    @DisplayName("공급 곤란 통지는 통지 차수마다 새 발송 키, 도달 시각을 주문 상품 상세에 쓰고 행 버전을 올린다")
     void supplyDifficulty() {
         Paid p = paidOrder();
         long itemId = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, p.orderId());
@@ -438,7 +438,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("보관 기한 정리 DB 이벤트 프로시저는 발송 키의 모든 행이 기한을 넘었을 때만 대체 행부터 지운다 ")
+    @DisplayName("보관 기한 정리 DB 이벤트 프로시저는 발송 키의 모든 행이 기한을 넘었을 때만 대체 행부터 지운다")
     void purge() {
         Paid p = paidOrder();
         String scope = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
@@ -533,7 +533,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("계약 서면 자동 재발송: 마지막 실패 뒤 1시간·6시간·24시간, 3번까지. 최종 실패 알림은 한도를 다 쓴 때만, 그 뒤 관리자 재발송은 따로 3번 ")
+    @DisplayName("계약 서면 자동 재발송: 마지막 실패 뒤 1시간·6시간·24시간, 3번까지. 최종 실패 알림은 한도를 다 쓴 때만, 그 뒤 관리자 재발송은 따로 3번")
     void contractAutoResend() {
         Paid p = paidOrder();
         String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
@@ -593,7 +593,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("동시성 ③: 자동 재발송과 관리자 재발송이 동시에 와도 차수가 겹치지 않고 둘 다 실패하지 않는다 ")
+    @DisplayName("동시성 ③: 자동 재발송과 관리자 재발송이 동시에 와도 차수가 겹치지 않고 둘 다 실패하지 않는다")
     void concurrentAutoAndAdminResend() throws Exception {
         Paid p = paidOrder();
         String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
@@ -607,7 +607,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("동시성: 화면에서 같은 수를 보고 누른 계약 서면 다시 보내기 두 건이 함께 오면 하나만 나간다 ")
+    @DisplayName("동시성: 화면에서 같은 수를 보고 누른 계약 서면 다시 보내기 두 건이 함께 오면 하나만 나간다")
     void concurrentSameResend() throws Exception {
         Paid p = paidOrder();
         java.util.concurrent.Callable<Object> request = () -> ActorContext.callAs(Actor.admin(7), () -> {
@@ -623,7 +623,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("동시성 ④: 자동 재발송과 교부 성공 반영이 동시에 와도 새 발송이 생기지 않고 교부 일시가 남는다 ")
+    @DisplayName("동시성 ④: 자동 재발송과 교부 성공 반영이 동시에 와도 새 발송이 생기지 않고 교부 일시가 남는다")
     void concurrentAutoResendAndDelivery() throws Exception {
         Paid p = paidOrder();
         String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
@@ -648,7 +648,7 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("HTTP: 로그인 인증번호는 알림 모듈 발송 행(발송 중 → 접수)으로 남고, 주문 알림 조회·계약 서면 다시 보내기(최대 3번 뒤 409) ")
+    @DisplayName("HTTP: 로그인 인증번호는 알림 모듈 발송 행(발송 중 → 접수)으로 남고, 주문 알림 조회·계약 서면 다시 보내기(최대 3번 뒤 409)")
     void http() throws Exception {
         Paid p = paidOrder();
         String adminPhone = "01090000007";

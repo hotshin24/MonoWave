@@ -52,7 +52,7 @@ class SizeMeasurementsTest {
     }
 
     @Test
-    @DisplayName("표시 기록 : 네이비 XL 66과 크림 XL 68이 둘 다 남고 화면의 컬러별 표와 같다. 다른 컬러가 없으면 전과 같은 모양과 해시")
+    @DisplayName("표시 기록: 네이비 XL 66과 크림 XL 68이 둘 다 남고 화면의 컬러별 표와 같다. 다른 컬러가 없으면 전과 같은 모양과 해시")
     void sizeGuide() throws Exception {
         var s = new com.shop.product.domain.DisplaySource.Style();
         s.sizeMeasurementJson = STYLE;
@@ -89,7 +89,7 @@ class SizeMeasurementsTest {
     }
 
     @Test
-    @DisplayName("화면의 제조국 : 아는 코드만 이름으로, 모르는 값과 이미 이름인 값과 고시가 아닌 값은 받은 글자 그대로")
+    @DisplayName("화면의 제조국: 아는 코드만 이름으로, 모르는 값과 이미 이름인 값과 고시가 아닌 값은 받은 글자 그대로")
     void countryOnScreen() {
         assertThat(DisplayContents.noticeForScreen("{\"제조국\":\"PT\",\"소재\":\"면\"}")).contains("\"제조국\":\"포르투갈\"", "\"소재\":\"면\"");
         assertThat(DisplayContents.noticeForScreen("{\"제조국\":\"CN, VN\"}")).isEqualTo("{\"제조국\":\"중국, 베트남\"}");

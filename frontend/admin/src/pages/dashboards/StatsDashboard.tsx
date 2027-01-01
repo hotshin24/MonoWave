@@ -340,7 +340,7 @@ function More({ data }: { data: Dashboard }) {
         <div className={s.moreBody}>
           <div className={d.two}>
             {q.isPending ? <Loading /> : <>
-              <Long title="최근 12주" head="주 (월요일  일요일)" open="이번 주" list={week} name={(v) => md(v)} days={(v) => span(v, (x) => x < addDays(v, 7))} {...common} />
+              <Long title="최근 12주" head="주 (월요일 ~ 일요일)" open="이번 주" list={week} name={(v) => md(v)} days={(v) => span(v, (x) => x < addDays(v, 7))} {...common} />
               <Long title="최근 12개월" head="월" open="이번 달" list={rows(trend.monthly)} name={(v) => v.slice(2)} days={(v) => span(`${v}-01`, (x) => x.startsWith(v))} {...common} />
             </>}
           </div>

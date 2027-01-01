@@ -56,7 +56,7 @@ class ErrorResponseTest {
     }
 
     @Test
-    @DisplayName("겹친 값은 응답에도 로그에도 남지 않고 제약 이름과 오류 번호만 남는다 ")
+    @DisplayName("겹친 값은 응답에도 로그에도 남지 않고 제약 이름과 오류 번호만 남는다")
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void duplicateValueIsNotLogged(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
         String body = mvc.perform(get("/test/duplicate")).andExpect(status().isConflict())
@@ -73,7 +73,7 @@ class ErrorResponseTest {
     }
 
     @Test
-    @DisplayName("교착·잠금 대기 초과는 409 LOCK_CONFLICT_RETRY ")
+    @DisplayName("교착·잠금 대기 초과는 409 LOCK_CONFLICT_RETRY")
     void lockConflictIs409Retry() throws Exception {
         for (String path : java.util.List.of("/test/deadlock", "/test/lock-wait"))
             mvc.perform(get(path))
@@ -91,7 +91,7 @@ class ErrorResponseTest {
     }
 
     @Test
-    @DisplayName("있는 주소에 받지 않는 메서드는 405와 Allow 머리글 ")
+    @DisplayName("있는 주소에 받지 않는 메서드는 405와 Allow 머리글")
     void unsupportedMethodIs405() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/test/conflict"))
                 .andExpect(status().isMethodNotAllowed())

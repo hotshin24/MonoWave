@@ -42,7 +42,7 @@ class OrderDiscountsTest {
     }
 
     @Test
-    @DisplayName("10,000원 양말 3켤레에 29,999원: 10,000 / 10,000 / 9,999 ")
+    @DisplayName("10,000원 양말 3켤레에 29,999원: 10,000 / 10,000 / 9,999")
     void leftoverWon() {
         Result r = OrderDiscounts.calculate(List.of(line(10_000), line(10_000), line(10_000)), new Shared(won(29_999), Set.of(0, 1, 2)), null);
         assertThat(r.lines()).extracting(LineResult::cartCouponAmt).containsExactly(10_000L, 10_000L, 9_999L);
@@ -58,7 +58,7 @@ class OrderDiscountsTest {
     }
 
     @Test
-    @DisplayName("등급 할인의 몫을 먼저 비워 둔다: 5,000원(즉시 90%)과 13,645원, 등급 10%, 장바구니 쿠폰 1,000원이면 낼 돈 11,281원 ")
+    @DisplayName("등급 할인의 몫을 먼저 비워 둔다: 5,000원(즉시 90%)과 13,645원, 등급 10%, 장바구니 쿠폰 1,000원이면 낼 돈 11,281원")
     void gradeRoomFirst() {
         Result r = OrderDiscounts.calculate(List.of(new Line(5_000, 500, 0, pct("90"), null), new Line(13_645, 1_364, 0, null, null)), new Shared(won(1_000), Set.of(0, 1)), null);
         assertThat(r.lines()).extracting(LineResult::cartCouponAmt).containsExactly(0L, 1_000L);

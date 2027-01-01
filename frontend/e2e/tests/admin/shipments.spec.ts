@@ -137,7 +137,7 @@ test("피킹 결품: 작업 지시 뒤 결품 수량·통지 번호로 처리", 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("취소");
 });
 
-test("피킹 결품 뒤 다시 찾아도 없으면 닫고, 재고는 한 번만 줄어 있다 ", async ({ page, shop, admin }) => {
+test("피킹 결품 뒤 다시 찾아도 없으면 닫고, 재고는 한 번만 줄어 있다", async ({ page, shop, admin }) => {
   test.setTimeout(240_000);
   const no = await shop.order();
   await admin.issueContract(no);

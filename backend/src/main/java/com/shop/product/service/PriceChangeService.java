@@ -192,7 +192,7 @@ public class PriceChangeService {
                 if (p.styleId() != s || !"EXTEND".equals(p.type())) continue;
                 for (PriceRow x : extensionOverlaps(locked.get(s).rows, p.target(), p.before(), p.after())) {
                     if ("WITHDRAW_EXISTING".equals(choices.get(s)))
-                        throw invalid("종료 변경 연장 구간이 겹치는 스타일은 EXCLUDE만 고를 수 있습니다. 다른 예약은 먼저 철회합니다 : 스타일 " + s);
+                        throw invalid("종료 변경 연장 구간이 겹치는 스타일은 EXCLUDE만 고를 수 있습니다. 다른 예약은 먼저 철회합니다: 스타일 " + s);
                     if (!choices.containsKey(s)) conflicts.add(conflict(s, p.target().styleColorId, p.before(), p.after(), x, p.target().priceHistId));
                 }
             }
@@ -281,7 +281,7 @@ public class PriceChangeService {
                         // 반영된 적 없는 복귀 행의 금액을 쓸 때는 그 행이 기준으로 삼은 행을 기준으로 적는다
                         prev = back == null ? p.oldRestore().previousPriceHistId : back.appliedAt == null && back.previousPriceHistId != null ? back.previousPriceHistId : back.priceHistId;
                         if (amt.compareTo(before.listAmt(p.after())) > 0)
-                            throw invalid("돌아갈 판매가 " + amt + "원이 " + p.after() + " 정가보다 높습니다 : 가격 이력 " + p.target().priceHistId);
+                            throw invalid("돌아갈 판매가 " + amt + "원이 " + p.after() + " 정가보다 높습니다: 가격 이력 " + p.target().priceHistId);
                     }
                     PriceHistInsert h = restoreRow(req.priceChangeRequestId, s, p.after(), amt, prev);
                     h.extendedSalePriceHistId = p.target().priceHistId;
@@ -339,7 +339,7 @@ public class PriceChangeService {
             PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
             for (PriceRow b : tl.saleAboveList())
                 if (!beforeIds.contains(b.priceHistId))
-                    throw invalid("판매가가 정가보다 높아집니다: 스타일 " + s + " 판매가 행 " + b.priceHistId + " " + b.salePriceAmt + "원 ");
+                    throw invalid("판매가가 정가보다 높아집니다: 스타일 " + s + " 판매가 행 " + b.priceHistId + " " + b.salePriceAmt + "원");
             boolean over = false;
             List<Pair> judged = requestPairs(tl, rows, own);
             for (PriceApplyEndChangeRow e : ends) {
@@ -396,7 +396,7 @@ public class PriceChangeService {
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "반영 마감이 지났습니다 (" + deadline + "): 이미 끝난 특가를 되살리거나 지난 시각으로 앞당기지 않습니다.");
         PriceRow oldRestore = null;
         if (t.styleColorId == null) {
-            if (e.retryOfEndChangeId() != null) throw invalid("재요청 원래 행은 컬러 종료 변경에만 둡니다 .");
+            if (e.retryOfEndChangeId() != null) throw invalid("재요청 원래 행은 컬러 종료 변경에만 둡니다.");
             // 연장·앞당기기는 기존 복귀 행을 대체하고, 처음 종료 정하기는 대체할 복귀 행이 없다
             if (!"SET_END".equals(type))
                 oldRestore = restoresOf(lk.rows, t).stream().filter(r -> r.applyStartAt.equals(t.applyEndAt)).findFirst()
@@ -404,11 +404,11 @@ public class PriceChangeService {
         } else if (e.retryOfEndChangeId() != null) {
             PriceApplyEndChangeRow o = mapper.findEndChange(e.retryOfEndChangeId());
             if (o == null || !List.of("NOT_APPLIED", "REVOKED").contains(o.applyEndChangeStatusCd) || !Objects.equals(o.priceHistId, t.priceHistId))
-                throw invalid("재요청 원래 행은 같은 대상의 반영하지 않음·철회된 종료 변경 행이어야 합니다 : " + e.retryOfEndChangeId());
+                throw invalid("재요청 원래 행은 같은 대상의 반영하지 않음·철회된 종료 변경 행이어야 합니다: " + e.retryOfEndChangeId());
         }
         if ("EXTEND".equals(type)) {
             if (new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now).saleAboveListOver(t, t.applyEndAt, after))
-                throw invalid("연장 구간에서 판매가가 정가보다 높아집니다 : 가격 이력 " + t.priceHistId);
+                throw invalid("연장 구간에서 판매가가 정가보다 높아집니다: 가격 이력 " + t.priceHistId);
             for (Line l : lines)
                 if (l.styleId() == styleId && "SALE_PRICE".equals(l.priceRowTypeCd()) && Objects.equals(l.styleColorId(), t.styleColorId)
                         && l.applyStartAt().isBefore(after) && (l.applyEndAt() == null || t.applyEndAt.isBefore(l.applyEndAt())))
@@ -596,7 +596,7 @@ public class PriceChangeService {
         List<Map<String, Object>> ext = extensionChanged(locked, req.priceChangeRequestId);
         if (!ext.isEmpty())
             throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED,
-                    "연장할 특가가 끝났거나 기존 복귀 행이 반영·철회돼 승인할 수 없습니다 .", Map.of("extensions", ext));
+                    "연장할 특가가 끝났거나 기존 복귀 행이 반영·철회돼 승인할 수 없습니다.", Map.of("extensions", ext));
         // 한도와 승인자 (할인한도-5 수정 B·6 A): 요청 뒤 한도가 바뀌었을 수 있어 지금 한도로 다시 본다. 옛 규칙으로 기다리던 요청도 여기서 막힌다
         List<Map<String, Object>> blocked = new ArrayList<>();
         List<Long> partyOf = new ArrayList<>();
@@ -664,7 +664,7 @@ public class PriceChangeService {
 
     @Transactional
     public Decided reject(long adminId, String requestNo, String comment) {
-        if (comment == null || comment.isBlank()) throw invalid("반려 의견은 필수입니다 .");
+        if (comment == null || comment.isBlank()) throw invalid("반려 의견은 필수입니다.");
         LocalDateTime now = LocalDateTime.now(clock);
         PriceRequestRow req = request(requestNo);
         Map<Long, Locked> locked = lockRequest(req.priceChangeRequestId);
@@ -758,7 +758,7 @@ public class PriceChangeService {
     @Transactional
     public EndChangeWithdrawn withdrawEndChange(long adminId, long priceApplyEndChangeId, String reasonCd, String reasonCn) {
         checkReason(reasonCd, reasonCn);
-        if ("DISCOUNT_EXTENDED".equals(reasonCd)) throw invalid("종료 변경 행은 할인 연장 사유로 철회할 수 없습니다 .");
+        if ("DISCOUNT_EXTENDED".equals(reasonCd)) throw invalid("종료 변경 행은 할인 연장 사유로 철회할 수 없습니다.");
         LocalDateTime now = LocalDateTime.now(clock);
         Long styleId = mapper.findEndChangeStyleId(priceApplyEndChangeId);
         if (styleId == null) throw new BusinessException(ErrorCode.PRICE_REQUEST_NOT_FOUND, "종료 변경 행이 없습니다: " + priceApplyEndChangeId);
@@ -1078,7 +1078,7 @@ public class PriceChangeService {
             if (!targets.add(e.priceHistId())) throw invalid("같은 가격 행의 종료 변경이 두 번 있습니다: " + e.priceHistId());
             if (e.reasonCd() == null || !END_REASONS.contains(e.reasonCd())) throw invalid("종료 변경 사유가 잘못됐습니다: " + e.reasonCd());
             if (List.of("CORRECTION", "OTHER").contains(e.reasonCd()) && (e.reasonCn() == null || e.reasonCn().isBlank()))
-                throw invalid("입력 오류 정정·기타 사유는 상세가 필수입니다 .");
+                throw invalid("입력 오류 정정·기타 사유는 상세가 필수입니다.");
             if (e.reasonCn() != null && e.reasonCn().length() > 334) throw invalid("종료 변경 상세 사유는 334자 이내입니다.");
         }
         Set<String> keys = new HashSet<>();
@@ -1086,7 +1086,7 @@ public class PriceChangeService {
             String m = lineProblem(l, now);
             if (m != null) throw invalid(m);
             if (!keys.add(l.styleId() + "|" + l.styleColorId() + "|" + l.skuId() + "|" + l.priceRowTypeCd() + "|" + l.applyStartAt()))
-                throw invalid("같은 대상·종류·적용 시작의 가격 행이 두 번 있습니다 .");
+                throw invalid("같은 대상·종류·적용 시작의 가격 행이 두 번 있습니다.");
         }
     }
 
@@ -1099,9 +1099,9 @@ public class PriceChangeService {
         if (l.amount() == null || l.amount().scale() > 0 && l.amount().stripTrailingZeros().scale() > 0) return "금액이 없거나 원 단위가 아닙니다.";
         boolean extra = "SKU_EXTRA_PRICE".equals(t);
         if (extra ? l.amount().signum() < 0 : l.amount().signum() <= 0) return "금액은 " + (extra ? "0원 이상" : "0원보다 커야") + " 합니다.";
-        if (l.amount().remainder(BigDecimal.TEN).signum() != 0) return "가격은 10원 단위입니다 : " + l.amount();
+        if (l.amount().remainder(BigDecimal.TEN).signum() != 0) return "가격은 10원 단위입니다: " + l.amount();
         if (l.applyStartAt() == null || !l.applyStartAt().isAfter(now))
-            return "적용 시작은 요청 시각 뒤여야 합니다 : " + l.applyStartAt();
+            return "적용 시작은 요청 시각 뒤여야 합니다: " + l.applyStartAt();
         if (l.applyEndAt() != null && (!"SALE_PRICE".equals(t) || !l.applyEndAt().isAfter(l.applyStartAt())))
             return "적용 종료는 판매가 행에만, 적용 시작보다 뒤로 둡니다.";
         if ("LIST_PRICE".equals(t) && (l.styleColorId() != null || l.skuId() != null)) return "정가 행은 스타일 단위입니다.";

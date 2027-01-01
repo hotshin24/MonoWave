@@ -559,7 +559,7 @@ class PurchaseToStockTest {
     }
 
     @Test
-    @DisplayName("나눠 받은 입고의 정정 : 10장씩 두 번 받고 첫 입고만 검수했으면 첫 입고를 0장으로 못 고친다. 둘째 입고는 0장으로 고칠 수 있다")
+    @DisplayName("나눠 받은 입고의 정정: 10장씩 두 번 받고 첫 입고만 검수했으면 첫 입고를 0장으로 못 고친다. 둘째 입고는 0장으로 고칠 수 있다")
     void correctionOfSplitReceipt() {
         long sp = supplier("LARGE");
         String no = confirmed(sp, 100, 80);

@@ -362,7 +362,7 @@ class ShipmentTrackingTest {
     }
 
     @Test
-    @DisplayName("상품평과 추적: 배송 중에는 쓰지 못하고, 택배사 기록으로 배송 완료가 되면 쓸 수 있다. 그 배송 완료를 되돌리면 숨기고, 새 배송 완료 기록이 오면 다시 보인다 ")
+    @DisplayName("상품평과 추적: 배송 중에는 쓰지 못하고, 택배사 기록으로 배송 완료가 되면 쓸 수 있다. 그 배송 완료를 되돌리면 숨기고, 새 배송 완료 기록이 오면 다시 보인다")
     void reviewAfterTrackedDelivery() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -461,7 +461,7 @@ class ShipmentTrackingTest {
     @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     @Test
-    @DisplayName("며칠 늦게 온 배송 완료: 배송 완료 일시는 배달된 날이고 자동 구매 확정은 최초 수신 48시간 뒤 날짜부터 ")
+    @DisplayName("며칠 늦게 온 배송 완료: 배송 완료 일시는 배달된 날이고 자동 구매 확정은 최초 수신 48시간 뒤 날짜부터")
      
     void lateDeliveredAndAutoConfirm() {
         Shipped s = shipped(1, 1);

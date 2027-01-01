@@ -292,7 +292,7 @@ export function PickShortageDialog({ item, reship, onClose }: { item: Row; reshi
             <input className={form.control} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ""))} />
           </label>
           <label className={form.field}>
-            <span>결품 통지 번호 (영문, 숫자 8~40자)</span>
+            <span>결품 통지 번호 (영문·숫자 8~40자)</span>
             <input className={form.control} maxLength={40} value={notice} onChange={(e) => setNotice(e.target.value)} placeholder="PS20261216A1" />
           </label>
         </div>
@@ -323,7 +323,7 @@ export function DeliverDialog({ waybill, shippedAt, onClose }: { waybill: Row; s
         <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 배송 완료 7일 뒤에 자동 구매 확정됩니다. 늦게 입력했으면 입력한 때부터 적어도 48시간은 기다립니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <label className={form.field}>
-          <span>배송 완료 일시 (출고 일시  지금)</span>
+          <span>배송 완료 일시 (출고 일시 ~ 지금)</span>
           <input type="datetime-local" step={1} className={form.control} value={at} onChange={(e) => setAt(e.target.value)} />
         </label>
         <MemoField label="확인 근거 (필수)" value={basis} onChange={setBasis} maxLength={167} />

@@ -208,7 +208,7 @@ class PgSettingTest {
     }
 
     @Test
-    @DisplayName("카드사 코드 대응을 등록하면 같은 원래 값의 지난 결제에 카드사가 채워지고 그 사유로 열린 예외가 완료됨 ")
+    @DisplayName("카드사 코드 대응을 등록하면 같은 원래 값의 지난 결제에 카드사가 채워지고 그 사유로 열린 예외가 완료됨")
     void mappingFillsPayments() {
         long pay = jdbc.queryForObject("SELECT MIN(d.PAYMENT_ID) FROM PAY_PAYMENT_METHOD_DETAIL d JOIN PAY_PAYMENT p USING (PAYMENT_ID) WHERE p.PG_CD = 'TOSS_PAYMENTS' AND d.CARD_COMPANY_CD IS NOT NULL", Long.class);
         jdbc.update("UPDATE PAY_PAYMENT_METHOD_DETAIL SET CARD_COMPANY_CD = 'OTHER', PG_CARD_COMPANY_RAW_VAL = '9Z' WHERE PAYMENT_ID = ?", pay);

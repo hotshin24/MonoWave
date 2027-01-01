@@ -396,7 +396,7 @@ class FindToolsTest {
         assertThat(answer(all, wide)).satisfies(x -> { assertThat(x.products()).hasSize(4); assertThat(x.search().totalCount()).isEqualTo(6); assertThat(x.search().remainingCount()).isEqualTo(2); });
         assertThat(answer("{\"text\":\"These are cashmere coats.\",\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}]}", wide).text()).as("자료에 없는 소재를 말한 글은 뺀다").doesNotContain("cashmere");
         assertThat(answer("{\"text\":\"169만 원짜리 울 코트입니다.\"}", wide)).as("만 단위도 같은 금액").isNotNull();
-        assertThat(answer("{\"text\":\"170만 원입니다.\"}", wide)).as("틀린 금액은 빠지고 그 자리는 서버가 찾은 결과로 쓴 문장이다 ").satisfies(x -> assertThat(x == null ? "" : x.text()).doesNotContain("170"));
+        assertThat(answer("{\"text\":\"170만 원입니다.\"}", wide)).as("틀린 금액은 빠지고 그 자리는 서버가 찾은 결과로 쓴 문장이다").satisfies(x -> assertThat(x == null ? "" : x.text()).doesNotContain("170"));
     }
 
     @Test
@@ -454,7 +454,7 @@ class FindToolsTest {
     };
 
     @Test
-    @DisplayName("성별, 사이즈, 예산은 도구 기록에 남지 않고, 조회와 대화 상태에는 그대로 쓰인다 ")
+    @DisplayName("성별, 사이즈, 예산은 도구 기록에 남지 않고, 조회와 대화 상태에는 그대로 쓰인다")
     void shopperValuesAreNotKept() throws Exception {
         var l = new com.shop.ai.engine.AiEngineLimits.Lane(4, 4);
         var limits = new com.shop.ai.engine.AiEngineLimits(l, l, 4, 4, java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(5), false);
@@ -479,7 +479,7 @@ class FindToolsTest {
     }
 
     @Test
-    @DisplayName("답의 표가 고른 줄에서도 회원의 사이즈를 알려 주는 칸은 근거로 남기지 않는다. 관리자 재고의 사이즈는 남긴다 ")
+    @DisplayName("답의 표가 고른 줄에서도 회원의 사이즈를 알려 주는 칸은 근거로 남기지 않는다. 관리자 재고의 사이즈는 남긴다")
     void sizeIsNotEvidence() {
         String raw = "{\"text\":\"x\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"styleNo\",\"size\",\"measurements\"],\"rows\":[0]}]}";
         for (String tool : List.of("compare_products", "stock_search")) {

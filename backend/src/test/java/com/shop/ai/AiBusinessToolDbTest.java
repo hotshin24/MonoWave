@@ -379,7 +379,7 @@ class AiBusinessToolDbTest {
     }
 
     @Test
-    @DisplayName("상품의 글 읽기: 문장이 저장된 글에 있고, 찾는 말이 든 상품만 나오고, 담당 밖의 상품은 세지도 않는다 ")
+    @DisplayName("상품의 글 읽기: 문장이 저장된 글에 있고, 찾는 말이 든 상품만 나오고, 담당 밖의 상품은 세지도 않는다")
     void copySentences() {
         Outcome all = call(md, "copy_sentences");
         assertThat(all.rows()).isNotEmpty();

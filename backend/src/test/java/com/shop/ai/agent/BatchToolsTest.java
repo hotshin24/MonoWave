@@ -116,7 +116,7 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("판정은 서버가 낸다 : 위반 확인, 미검증, 정상을 구분하고 도는 중이나 건너뜀, 검사하지 않는 작업은 판정하지 않는다. 할 일은 사람이 적어 둔 글이다")
+    @DisplayName("판정은 서버가 낸다: 위반 확인, 미검증, 정상을 구분하고 도는 중이나 건너뜀, 검사하지 않는 작업은 판정하지 않는다. 할 일은 사람이 적어 둔 글이다")
     void verdict() {
         String clean = "{" + checks(INVENTORY) + ", \"recons\": [{\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_COMMITMENT\", \"compared\": 5, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_INBOUND_PLAN\","
                 + " \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_TRANSFER\", \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_FREEBIE\", \"compared\": 1, \"differences\": 0}]}";
@@ -166,7 +166,7 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업, 건너뛴 실행, 도는 실행은 비운다 ")
+    @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업, 건너뛴 실행, 도는 실행은 비운다")
     void historyShowsViolations() {
         int all = INVENTORY.size();
         Rows r = history(Map.of(), view("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + ", " + RECONS + "}"),
@@ -223,7 +223,7 @@ class BatchToolsTest {
     private static final Set<String> LINE = Set.of("ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "DLV_DAILY_CHECK", "INV_RECON", "PRD_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
 
     @Test
-    @DisplayName("오늘 돌지 않은 검사 작업의 까닭: 늦음, 정해진 때 전, 정해진 때가 지남, 사용 중지, 기록 없음, 건너뛰기만 함. 정해진 때와 마지막 시작, 지금 시각도 준다 ")
+    @DisplayName("오늘 돌지 않은 검사 작업의 까닭: 늦음, 정해진 때 전, 정해진 때가 지남, 사용 중지, 기록 없음, 건너뛰기만 함. 정해진 때와 마지막 시작, 지금 시각도 준다")
     void notStartedReasons() {
         String pay = "PAY_DAILY_CHECK";
         assertThat(notStarted(pay, job(pay, "매일 05:30", true, "SUCCEEDED", YESTERDAY))).contains("이름 PAY_DAILY_CHECK(늦음, 정해진 때 매일 05:30, 마지막 시작 2026-12-23T05:30", "지금은 2026-12-24T09:00");
@@ -275,7 +275,7 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("오류 요약의 내부 번호는 짧아도 가린다. 무엇이 실패했는지와 건수는 남는다 ")
+    @DisplayName("오류 요약의 내부 번호는 짧아도 가린다. 무엇이 실패했는지와 건수는 남는다")
     void errorSummaryHidesIds() {
         assertThat(BatchTools.safe("실패 2건: ORDER:17 BusinessException, CONSENT_MEMBER:3 IllegalStateException")).isEqualTo("실패 2건: ORDER BusinessException, CONSENT_MEMBER IllegalStateException");
         assertThat(BatchTools.safe("실패 1건: PAYMENT:20261213-3792MA001 PG_NO_RESPONSE")).isEqualTo("실패 1건: PAYMENT PG_NO_RESPONSE");
@@ -286,7 +286,7 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("오류 요약은 보내도 되는 것만 남긴다: 모양이 다른 번호, 이름, 이메일, 전화번호, 상품명은 모델에 가지 않는다 ")
+    @DisplayName("오류 요약은 보내도 되는 것만 남긴다: 모양이 다른 번호, 이름, 이메일, 전화번호, 상품명은 모델에 가지 않는다")
     void errorSummaryKeepsOnlyTheAllowed() {
         for (String s : List.of("BusinessException: 김하늘 님의 주문 20261219-ABCDEF를 찾지 못함", "실패 1건: ORDER:7f3a-b2 김하늘", "주문 A1B2C3 hong.gildong@shop.test 010-1234-5678", "IllegalStateException: orderId=17, paymentKey=tviva_20", "실패 1건: MEMBER:M0837965194 KIM123",
                 "DuplicateKeyException: 1062 Duplicate entry ? for key ?; HONG GILDONG", "실패 1건: STYLE:MW26FWCT101 FILE:styles/1/a.webp FILE_REMAINS",
@@ -303,7 +303,7 @@ class BatchToolsTest {
     void errorSummaryKeepsTheReason() {
         assertThat(BatchTools.safe("진행 없음 한도 초과")).isEqualTo("진행 없음 한도 초과");
         assertThat(BatchTools.safe("작업 사용 중지 (USE_YN = N)")).isEqualTo("작업 사용 중지 (USE_YN)");
-        assertThat(BatchTools.safe("같은 기준 일자 실행이 이미 있음 ")).isEqualTo("같은 기준 일자 실행이 이미 있음");
+        assertThat(BatchTools.safe("같은 기준 일자 실행이 이미 있음")).isEqualTo("같은 기준 일자 실행이 이미 있음");
         assertThat(BatchTools.safe("실행 제한 시간이 지나 남은 규칙을 돌리지 않음")).isEqualTo("실행 제한 시간이 지나 남은 규칙을 돌리지 않음");
         assertThat(BatchTools.safe("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음")).isEqualTo("작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음");
         assertThat(BatchTools.safe("시간 한도로 멈춤, 남은 501건")).isEqualTo("시간 한도로 멈춤, 남은 501건");

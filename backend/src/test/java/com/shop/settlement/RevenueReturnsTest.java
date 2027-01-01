@@ -381,7 +381,7 @@ class RevenueReturnsTest {
     }
 
     @Test
-    @DisplayName("멈추지 않고 알리는 것: 열기 전에 받은 배송비를 돌려줌(상품 줄은 남음), 열기 전에 끝난 반품의 정정. 수량을 줄인 정정은 멈추지 않음 ")
+    @DisplayName("멈추지 않고 알리는 것: 열기 전에 받은 배송비를 돌려줌(상품 줄은 남음), 열기 전에 끝난 반품의 정정. 수량을 줄인 정정은 멈추지 않음")
     void noticesOnly() {
         LocalDateTime old = LocalDateTime.of(2026, 12, 20, 9, 0);
         Item i = item(8, 10000, 0, 0, 2), j = item(9, 5000, 0, 0, 1);

@@ -185,7 +185,7 @@ class PriceUploadTest {
     // ---------------------------------------------------------------- 서비스 사례
 
     @Test
-    @DisplayName("틀린 줄은 줄 번호마다 오류, 파일 전체 거부, 요청·파일이 남지 않음 ")
+    @DisplayName("틀린 줄은 줄 번호마다 오류, 파일 전체 거부, 요청·파일이 남지 않음")
     void rowErrors() {
         byte[] f = xlsx(
                 row("SALE_PRICE", "MW26FWPJ001", null, null, "55200", D8, D10, "MARKDOWN"),       // 2 맞음
@@ -211,7 +211,7 @@ class PriceUploadTest {
     }
 
     @Test
-    @DisplayName("검사는 판정만 보이고 되돌림, 저장은 요청 1건 + 원본 경로·SHA-256, 화면 요청과 같은 결과 ")
+    @DisplayName("검사는 판정만 보이고 되돌림, 저장은 요청 1건 + 원본 경로·SHA-256, 화면 요청과 같은 결과")
     void checkThenSave() throws Exception {
         byte[] f = xlsx(
                 row("SALE_PRICE", "MW26FWPJ001", null, null, "55,200", D8, D10, "MARKDOWN"),
@@ -244,7 +244,7 @@ class PriceUploadTest {
     }
 
     @Test
-    @DisplayName("한도 초과는 검사에서 결재 필요·초과 품번, 겹침은 검사에서 품번 목록 → 저장 409 → 선택 저장 ")
+    @DisplayName("한도 초과는 검사에서 결재 필요·초과 품번, 겹침은 검사에서 품번 목록 → 저장 409 → 선택 저장")
     void approvalAndOverlap() {
         Check big = as(MD, () -> uploads.check(MD, uploads.parse(xlsx(row("SALE_PRICE", "MW26FWTS003", null, null, "23000", D8, null, "MARKDOWN"))), null, null));
         assertThat(big.approvalRequired()).isTrue();

@@ -145,7 +145,7 @@ test("더 보기와 목록 오류: 겹친 쿠폰은 한 번만, 목록이 실패
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
 });
 
-test("다른 회원으로 바뀌면, 그 회원의 쿠폰을 읽지 못해도 앞 사람의 쿠폰은 남지 않는다 ", async ({ page }) => {
+test("다른 회원으로 바뀌면, 그 회원의 쿠폰을 읽지 못해도 앞 사람의 쿠폰은 남지 않는다", async ({ page }) => {
   const tok = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
   let who = "1";
   await open(page, { list: (_u, r) => (r.request().headers().authorization === `Bearer ${tok("2")}` ? json(r, {}, 500) : json(r, { items: available, nextCursor: null, totalCount: 5 })), code: (r) => json(r, { code: "UNAUTHORIZED" }, 401) });

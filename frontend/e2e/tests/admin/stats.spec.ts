@@ -8,7 +8,7 @@ const download = async (page: import("@playwright/test").Page) => {
   expect((await d).suggestedFilename()).toMatch(/\.xlsx$/);
 };
 
-test("홈 요약 카드: 맨 위, 결제 완료 주문 → 오늘 결제 완료 주문 목록 ", async ({ page }) => {
+test("홈 요약 카드: 맨 위, 결제 완료 주문 → 오늘 결제 완료 주문 목록", async ({ page }) => {
   await page.goto("/");
   const summary = page.getByRole("region", { name: /오늘 요약/ });
   await expect(summary.getByText(/순매출/).first()).toBeVisible();
@@ -34,7 +34,7 @@ test("홈 탭: 오늘의 할 일 칸 → 목록, 현황 탭 전환, 메뉴 탭 �
   await expect(page).toHaveURL(/\/shipments\?status=READY&openOnly=true/);
 });
 
-test("매출 통계: 날짜는 최신이 위, 머리칸을 누르면 오래된 순 ", async ({ page }) => {
+test("매출 통계: 날짜는 최신이 위, 머리칸을 누르면 오래된 순", async ({ page }) => {
   const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/stats/sales" && r.request().method() === "GET");
   await page.goto("/stats/sales");
   await page.getByRole("button", { name: "조회" }).click();

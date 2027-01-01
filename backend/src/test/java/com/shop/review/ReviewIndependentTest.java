@@ -469,7 +469,7 @@ class ReviewIndependentTest {
     }
 
     @Test
-    @DisplayName("[23] 배송 완료 취소로 숨은 글에 다섯 회원이 신고하거나, 다섯 신고로 숨은 뒤 배송 완료가 취소돼도: 다시 받았을 때 처리하지 않은 신고 다섯이 있으면 보이지 않는다. 두 회원이 여러 번 신고한 것은 둘로 센다 ")
+    @DisplayName("[23] 배송 완료 취소로 숨은 글에 다섯 회원이 신고하거나, 다섯 신고로 숨은 뒤 배송 완료가 취소돼도: 다시 받았을 때 처리하지 않은 신고 다섯이 있으면 보이지 않는다. 두 회원이 여러 번 신고한 것은 둘로 센다")
     void redeliveredWithReports() {
         Map<String, String> ends = new TreeMap<>();
         for (String order : List.of("취소 먼저", "신고 먼저", "신고 두 명")) {

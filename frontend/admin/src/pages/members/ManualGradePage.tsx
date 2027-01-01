@@ -33,7 +33,7 @@ export function ManualGradePage() {
     <>
       <div className={styles.pageHead}><h1 className={styles.title}>회원 관리</h1></div>
       <MemberTabs manualCnt={list.data?.length} />
-      <p className={form.small}>원래 등급보다 높은 등급을 기간을 정해 줍니다. 만료일 다음 날 00:10 배치가 원래 등급으로 되돌립니다 (회원). 지정·끝내기는 최고 관리자가 합니다.</p>
+      <p className={form.small}>원래 등급보다 높은 등급을 기간을 정해 줍니다. 만료일 다음 날 00:10 배치가 원래 등급으로 되돌립니다. 지정·끝내기는 최고 관리자가 합니다.</p>
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {linked.error && <p className={form.alert} role="alert">{errorText(linked.error)}</p>}
       <div className={styles.countRow}>

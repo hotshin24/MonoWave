@@ -313,7 +313,7 @@ class AccountMergeTest {
     }
 
     @Test
-    @DisplayName("서류 보관 연장 : 승인된 연장만 지키고, 요청한 사람은 승인하지 못하며, 날짜가 되면 지운다. 두 번까지이고 앞의 연장이 끝나야 다시 요청한다")
+    @DisplayName("서류 보관 연장: 승인된 연장만 지키고, 요청한 사람은 승인하지 못하며, 날짜가 되면 지운다. 두 번까지이고 앞의 연장이 끝나야 다시 요청한다")
     void evidenceExtension() {
         java.time.LocalDate today = java.time.LocalDate.now(clock);
         long id = ask();
@@ -477,7 +477,7 @@ class AccountMergeTest {
     }
 
     @Test
-    @DisplayName("거짓 인증이나 강제 취소로 끝난 계정은 병합으로도 임직원 자격을 얻지 못한다. 한도는 닫힌 채이고 쓴 금액과 취소 기록은 남는다 ")
+    @DisplayName("거짓 인증이나 강제 취소로 끝난 계정은 병합으로도 임직원 자격을 얻지 못한다. 한도는 닫힌 채이고 쓴 금액과 취소 기록은 남는다")
      
     void revokedCannotRegainByMerge() {
         for (String why : List.of("FALSE_VERIFICATION", "ADMIN_REVOKED")) {
@@ -492,7 +492,7 @@ class AccountMergeTest {
     }
 
     @Test
-    @DisplayName("기한이 지났거나 퇴사로 끝난 계정에는 살아 있는 임직원 자격이 전처럼 옮겨진다. 강제 취소와 구분한다 ")
+    @DisplayName("기한이 지났거나 퇴사로 끝난 계정에는 살아 있는 임직원 자격이 전처럼 옮겨진다. 강제 취소와 구분한다")
      
     void normallyEndedStillReceives() {
         for (String why : List.of("EXPIRED", "RESIGNED")) {

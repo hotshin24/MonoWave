@@ -256,7 +256,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("결제 만료 주문: 보유 사유 EXPIRED_ORDER·만료일 + 30일, 예정일이 지나면 삭제 작업이 주문·결제를 지우고 번호를 재사용 금지 값으로. 알림이 가리키면 건너뜀 ")
+    @DisplayName("결제 만료 주문: 보유 사유 EXPIRED_ORDER·만료일 + 30일, 예정일이 지나면 삭제 작업이 주문·결제를 지우고 번호를 재사용 금지 값으로. 알림이 가리키면 건너뜀")
     void expiredOrderPurge() {
         String a = newOrder();
         startCard(a);
@@ -530,7 +530,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("PG가 취소됨이라고 답함: 승인과 전액 취소가 모두 확인되면 각각 적는다. PG에 취소를 다시 보내지 않고, 주문은 결제 완료가 되지 않고, 두 번 물어도 한 번만 적는다 ")
+    @DisplayName("PG가 취소됨이라고 답함: 승인과 전액 취소가 모두 확인되면 각각 적는다. PG에 취소를 다시 보내지 않고, 주문은 결제 완료가 되지 않고, 두 번 물어도 한 번만 적는다")
     void pgCanceledWithEvidence() {
         String orderNo = newOrder(), no = startCard(orderNo), pk = unknownPayment(no);
         pg.prepareInquiry(pk, req -> approval(pk, no).canceledBy("CANCELED", List.of(canceled("tx_a_" + no, 1000), canceled("tx_b_" + no, AMOUNT - 1000))));
@@ -560,7 +560,7 @@ class PaymentBatchTest {
     @Autowired com.shop.payment.mapper.PaymentCheckMapper checks;
 
     @Test
-    @DisplayName("PG가 취소됨이라고 답함: 승인 시각이나 취소 내역을 모르면 지어내지 않는다. 결과 불명 그대로 두고 확인할 수 없는 항목을 남기며, 조회 한도에 닿아도 그 글을 덮지 않는다 ")
+    @DisplayName("PG가 취소됨이라고 답함: 승인 시각이나 취소 내역을 모르면 지어내지 않는다. 결과 불명 그대로 두고 확인할 수 없는 항목을 남기며, 조회 한도에 닿아도 그 글을 덮지 않는다")
     void pgCanceledWithoutEvidence() {
         String orderNo = newOrder(), no = startCard(orderNo), pk = unknownPayment(no);
         pg.prepareInquiry(pk, req -> new PgPayment("CANCELED", pk, null, null, null, AMOUNT, 0L, null, null, null, null, null, no));
@@ -588,7 +588,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("전액 취소라는 답이 있을 때만 담당자가 확인을 끝낸다: 결제 상태는 결과 불명 그대로, 알림에서 빠지고, 같은 답이면 다시 열리지 않고, 답이 달라지면 다시 열린다 ")
+    @DisplayName("전액 취소라는 답이 있을 때만 담당자가 확인을 끝낸다: 결제 상태는 결과 불명 그대로, 알림에서 빠지고, 같은 답이면 다시 열리지 않고, 답이 달라지면 다시 열린다")
     void closeCanceledCheckAndReopen() {
         var memo = new com.shop.payment.service.PaymentExceptionService.ManualConfirm("NONE", "PG 관리자 화면에서 전액 취소와 남은 금액 0원 확인", "UNKNOWN");
         String no = startCard(newOrder()), pk = unknownPayment(no);
@@ -629,7 +629,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("담당자가 끝낸 취소 결제에 남은 금액이 생겼거나 거래가 없다고 답하면 다시 연다. 실패로 정하지 않는다 ")
+    @DisplayName("담당자가 끝낸 취소 결제에 남은 금액이 생겼거나 거래가 없다고 답하면 다시 연다. 실패로 정하지 않는다")
     void closedCanceledCheckReopens() {
         var memo = new com.shop.payment.service.PaymentExceptionService.ManualConfirm("NONE", "PG 확인", "UNKNOWN");
         for (boolean notFound : new boolean[] {false, true}) {
@@ -648,7 +648,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("PG가 일부만 취소됐다고 답하거나, 취소됨인데 남은 금액이 있으면 0원이라고 말하지 않는다 ")
+    @DisplayName("PG가 일부만 취소됐다고 답하거나, 취소됨인데 남은 금액이 있으면 0원이라고 말하지 않는다")
     void pgCanceledWithBalance() {
         for (String status : List.of("CANCELED", "PARTIAL_CANCELED")) {
             String orderNo = newOrder(), no = startCard(orderNo), pk = unknownPayment(no);
@@ -663,7 +663,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("결과 불명 조회: PG에 거래가 없어 실패한 결제는 취소된 결제가 아니라 처음부터 결제되지 않은 것이다 ")
+    @DisplayName("결과 불명 조회: PG에 거래가 없어 실패한 결제는 취소된 결제가 아니라 처음부터 결제되지 않은 것이다")
     void neverPaidIsNotCanceled() {
         String orderNo = newOrder(), no = startCard(orderNo);
         unknownPayment(no);
@@ -803,7 +803,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("웹훅: 결제사가 알려 준 거래가 다른 주문의 것이면 결제를 바꾸지 않고 운영 검토로 ")
+    @DisplayName("웹훅: 결제사가 알려 준 거래가 다른 주문의 것이면 결제를 바꾸지 않고 운영 검토로")
     void webhookOtherOrder() throws Exception {
         String orderNo = newOrder();
         String no = startCard(orderNo);
@@ -915,7 +915,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("동시성: 만료 배치가 고른 주문의 기한을 결제 시작이 먼저 늘리면 배치는 기다렸다 건너뛰고, 배치가 먼저 만료하면 결제 시작은 거부 ")
+    @DisplayName("동시성: 만료 배치가 고른 주문의 기한을 결제 시작이 먼저 늘리면 배치는 기다렸다 건너뛰고, 배치가 먼저 만료하면 결제 시작은 거부")
     void expiryVsPaymentStart() throws Exception {
         String easyDue = "UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'PAYMENT_DUE_EASY_PAY'";
         PaymentStartRequest easy = new PaymentStartRequest("EASY_PAY", "KAKAO_PAY");
@@ -1005,7 +1005,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 막기 전에 제주로 만든 미결제 주문은 결제를 시작할 수 없고, 결제 기한이 지나면 만료 배치가 주문을 만료하고 재고를 처음 수량으로 되돌린다")
+    @DisplayName("도서산간: 막기 전에 제주로 만든 미결제 주문은 결제를 시작할 수 없고, 결제 기한이 지나면 만료 배치가 주문을 만료하고 재고를 처음 수량으로 되돌린다")
     void remoteAreaOrderExpires() {
         String avail = "SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK WHERE SKU_ID = 1";
         long before = jdbc.queryForObject(avail, Long.class);

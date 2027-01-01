@@ -127,7 +127,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("꼭 와야 할 비용 : FOB 60벌은 검수가 끝나도 임시다. 운임만 와도, 통관만 끝나도 임시이고 관세 청구까지 오면 확정된다. 운임을 취소했으면 온 것이 아니다")
+    @DisplayName("꼭 와야 할 비용: FOB 60벌은 검수가 끝나도 임시다. 운임만 와도, 통관만 끝나도 임시이고 관세 청구까지 오면 확정된다. 운임을 취소했으면 온 것이 아니다")
     void waitsForCharges() {
         long sp = overseas("FOB");
         long[] s = shipped(sp, "FOB", 60);
@@ -145,7 +145,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("운임 추정 : 100벌을 실은 배의 견적 828,000원에서 도착한 60벌에는 496,800원만 넣는다. 승인 전과 자기 승인으로는 원가에 들어가지 않고, 승인해도 임시다. 청구서가 오면 금액만 바뀌고 기록은 남는다")
+    @DisplayName("운임 추정: 100벌을 실은 배의 견적 828,000원에서 도착한 60벌에는 496,800원만 넣는다. 승인 전과 자기 승인으로는 원가에 들어가지 않고, 승인해도 임시다. 청구서가 오면 금액만 바뀌고 기록은 남는다")
     void freightEstimate() {
         long[] s = shipped(overseas("FOB"), "FOB", 100);
         String no = last;
@@ -220,7 +220,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("외화 지급 : 계약이 선적 기준이면 도착 전에도 750달러를 치른다. 인보이스에는 세액이 없고, 완료에는 은행에서 나간 실제 원화가 있어야 하며, 돌아오면 비운다")
+    @DisplayName("외화 지급: 계약이 선적 기준이면 도착 전에도 750달러를 치른다. 인보이스에는 세액이 없고, 완료에는 은행에서 나간 실제 원화가 있어야 하며, 돌아오면 비운다")
     void payOnShipment() {
         long sp = overseas("FOB");
         rate("USD", LocalDate.of(2026, 12, 4), "1400");
@@ -299,7 +299,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
 
     /** 확정한 발주를 실은 배: 선적 번호, 상품 줄 번호, 물건의 원화 */
     @Test
-    @DisplayName("운송 손실 청구 : 60벌 중 3벌 37.5달러를 보험사에 청구한다. 증빙과 다른 사람의 승인이 있어야 낼 수 있고, 덜 인정하면 까닭이 있어야 하며, 낸 뒤에는 취소하지 못한다")
+    @DisplayName("운송 손실 청구: 60벌 중 3벌 37.5달러를 보험사에 청구한다. 증빙과 다른 사람의 승인이 있어야 낼 수 있고, 덜 인정하면 까닭이 있어야 하며, 낸 뒤에는 취소하지 못한다")
     void cargoLossClaim() {
         long[] s = shipped(overseas("FOB"), "FOB", 60);
         long insurer = vendor("CARGO_INSURER");

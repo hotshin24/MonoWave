@@ -196,7 +196,7 @@ export function SeasonPage() {
 function SeasonCreate({ o, onClose, onDone }: { o: MasterOptions | undefined; onClose: () => void; onDone: (t: string, saved?: MRow) => void }) {
   return (
     <EditDialog kind="seasons" title="시즌 만들기" row={{}} create onClose={onClose} onDone={onDone}
-      note="약어는 연도 끝 2자리 + 구분(예: 2027 + SS = 27SS)으로 서버가 만들고, 다시 쓰지 않습니다. 새 시즌은 기획 중으로 만들어집니다 ."
+      note="약어는 연도 끝 2자리 + 구분(예: 2027 + SS = 27SS)으로 서버가 만들고, 다시 쓰지 않습니다. 새 시즌은 기획 중으로 만들어집니다."
       specs={[
         { key: "seasonYearVal", label: "연도", type: "int", required: true },
         { key: "seasonTypeCd", label: "구분", type: "select", list: mcodes(o, "PRD_SEASON.SEASON_TYPE_CD"), required: true },

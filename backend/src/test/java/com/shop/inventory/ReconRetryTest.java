@@ -194,7 +194,7 @@ class ReconRetryTest {
     }
 
     @Test
-    @DisplayName("재시도의 기록 : 새 키의 실행이고 계기는 실패 재실행, 다시 돌린 실행은 실패한 그 실행이다. 실패한 실행의 기록은 지우거나 고치지 않는다")
+    @DisplayName("재시도의 기록: 새 키의 실행이고 계기는 실패 재실행, 다시 돌린 실행은 실패한 그 실행이다. 실패한 실행의 기록은 지우거나 고치지 않는다")
     void retryIsRecordedAsRetry() {
         failing.add(PLAN);
         BatchRunRow first = reconService.recon();

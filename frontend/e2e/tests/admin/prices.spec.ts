@@ -124,7 +124,7 @@ test("결재: 한도를 올린 뒤 MD가 특별 할인 요청 → 최고 관리�
   }
 });
 
-test("할인 한도: 늘리면 승인 대기 → 다른 관리자가 승인 → 줄이면 바로 적용, 한도를 넘는 할인은 거절 ", async ({ page, admin, browserName }) => {
+test("할인 한도: 늘리면 승인 대기 → 다른 관리자가 승인 → 줄이면 바로 적용, 한도를 넘는 할인은 거절", async ({ page, admin, browserName }) => {
   const s = await pickStyle(admin, 6 * 3 + browserNo(browserName));
   await page.goto(`/products/styles/${s.STYLE_ID}`);
   const sec = page.getByRole("region", { name: "할인 한도" });

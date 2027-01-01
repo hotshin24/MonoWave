@@ -137,7 +137,7 @@ class MemberAuthTest {
     }
 
     @Test
-    @DisplayName("가입 유입 경로: 고객 앱이 보낸 UTM·유입 주소·OS를 다듬어 저장하고 잘못된 값은 그 칸만 비운다 ")
+    @DisplayName("가입 유입 경로: 고객 앱이 보낸 UTM·유입 주소·OS를 다듬어 저장하고 잘못된 값은 그 칸만 비운다")
     void signupStoresAttribution() throws Exception {
         String email = "utm" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         String body = "{\"email\":\"" + email + "\",\"password\":\"Shop!2026pw\",\"consents\":" + CONSENTS + ",\"attribution\":{"
@@ -221,7 +221,7 @@ class MemberAuthTest {
     }
 
     @Test
-    @DisplayName("가입 전 본인인증 결과: 가린 이름·휴대폰, 같은 CI 회원이면 가린 이메일, 결과는 소비하지 않음 ")
+    @DisplayName("가입 전 본인인증 결과: 가린 이름·휴대폰, 같은 CI 회원이면 가린 이메일, 결과는 소비하지 않음")
     void signupIdentityPreview() throws Exception {
         String ci = "CI-" + UUID.randomUUID();
         Cookie first = verify(person(ci, LocalDate.of(1990, 1, 1)));

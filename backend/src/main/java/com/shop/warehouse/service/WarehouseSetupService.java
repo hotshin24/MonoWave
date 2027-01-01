@@ -109,7 +109,7 @@ public class WarehouseSetupService {
         r.responsibleAdminUserId = in.responsibleAdminUserId();
         if (!r.postalCodeVal.matches("[0-9]{5}")) throw invalid("우편번호는 숫자 5자리입니다.");
         if (!r.representativePhoneNo.matches("[0-9-]{8,20}")) throw invalid("대표 전화번호는 숫자와 하이픈 8~20자입니다.");
-        if ("Y".equals(cur.get("customerShipmentYn")) && r.courierCustomerCd == null) throw invalid("고객 출고를 하는 창고는 택배사 고객 코드가 꼭 필요합니다 .");
+        if ("Y".equals(cur.get("customerShipmentYn")) && r.courierCustomerCd == null) throw invalid("고객 출고를 하는 창고는 택배사 고객 코드가 꼭 필요합니다.");
         Object curAdmin = cur.get("responsibleAdminUserId");
         if (r.responsibleAdminUserId != null && !Objects.equals(str(curAdmin), str(r.responsibleAdminUserId))
                 && mapper.findActiveAdmins().stream().noneMatch(a -> ((Number) a.get("adminUserId")).longValue() == r.responsibleAdminUserId))

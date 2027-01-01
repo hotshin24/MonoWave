@@ -98,7 +98,7 @@ class SanctionRulesTest {
     }
 
     @Test
-    @DisplayName("합계 30일: 딱 30일은 넘지 않고 1초라도 더하면 넘는다. 겹친 시간은 한 번, 90일보다 앞은 세지 않고, 앞으로 막을 시간도 더한다 ")
+    @DisplayName("합계 30일: 딱 30일은 넘지 않고 1초라도 더하면 넘는다. 겹친 시간은 한 번, 90일보다 앞은 세지 않고, 앞으로 막을 시간도 더한다")
     void sum() {
         LocalDateTime t = LocalDateTime.of(2026, 12, 1, 0, 0);
         assertThat(over(t, 30)).isFalse();

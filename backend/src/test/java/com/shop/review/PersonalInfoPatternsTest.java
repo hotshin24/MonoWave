@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PersonalInfoPatternsTest {
 
     @ParameterizedTest
-    @DisplayName("연락처, 계좌, 이메일, 웹 주소 모양은 찾는다 ")
+    @DisplayName("연락처, 계좌, 이메일, 웹 주소 모양은 찾는다")
     @ValueSource(strings = {"010-1234-5678로 연락 주세요", "01012345678", "010 1234 5678", "０１０-１２３４-５６７８", "02-123-4567", "국민 123456-04-123456",
             "user@example.invalid", "https://a.b/c", "www.other.com", "other-shop.com 에서 더 싸요"})
     void found(String s) {

@@ -252,7 +252,7 @@ class AccidentAndBasisTest {
     }
 
     @Test
-    @DisplayName("배상을 받은 뒤 되찾은 상품: 돌려줄 배상금을 요청하고 다른 관리자가 승인한다. 합계는 받은 배상금을 넘지 못하고, 사고의 상태와 받은 금액은 그대로다 ")
+    @DisplayName("배상을 받은 뒤 되찾은 상품: 돌려줄 배상금을 요청하고 다른 관리자가 승인한다. 합계는 받은 배상금을 넘지 못하고, 사고의 상태와 받은 금액은 그대로다")
     void repaymentAfterFound() {
         Result c = claimed(copyBox(), 38_000);
         long id = c.accidentId();
@@ -275,7 +275,7 @@ class AccidentAndBasisTest {
     }
 
     @Test
-    @DisplayName("상품을 먼저 찾고 배상이 나중에 두 번 들어와도 돌려줄 수 있다. 되찾은 날은 사고를 확인한 날부터다. 일부 배상이면 받은 만큼까지만 돌려주고, 두 사람이 함께 요청해도 합계를 넘지 못한다 ")
+    @DisplayName("상품을 먼저 찾고 배상이 나중에 두 번 들어와도 돌려줄 수 있다. 되찾은 날은 사고를 확인한 날부터다. 일부 배상이면 받은 만큼까지만 돌려주고, 두 사람이 함께 요청해도 합계를 넘지 못한다")
     void foundBeforeCompensation() throws Exception {
         Result c = claimed(copyBox(), 38_000);
         long id = c.accidentId();
@@ -307,7 +307,7 @@ class AccidentAndBasisTest {
     }
 
     @Test
-    @DisplayName("승인: 80,000원을 50,000원으로 낮춰 50,000원을 받아도 승인 없이는 끝낼 수 없다. 거절을 받아들이는 것과 같은 사고를 다시 청구하는 것도 같다 ")
+    @DisplayName("승인: 80,000원을 50,000원으로 낮춰 50,000원을 받아도 승인 없이는 끝낼 수 없다. 거절을 받아들이는 것과 같은 사고를 다시 청구하는 것도 같다")
     void reductionNeedsApproval() {
         long box = copyBox();
         Result c = claimed(box, 80_000);

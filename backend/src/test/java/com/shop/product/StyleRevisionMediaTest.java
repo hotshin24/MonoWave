@@ -265,7 +265,7 @@ class StyleRevisionMediaTest {
     }
 
     @Test
-    @DisplayName("공개한 뒤 스타일 실측을 고치면 : 실측표 새 버전에 공통 값과 컬러별 값이 함께 남고, 지난 기록은 글자와 해시가 그대로다")
+    @DisplayName("공개한 뒤 스타일 실측을 고치면: 실측표 새 버전에 공통 값과 컬러별 값이 함께 남고, 지난 기록은 글자와 해시가 그대로다")
     void measurementRevision() {
         long id = publishedStyle();
         Map<String, Object> first = open(id, null, "SIZE_GUIDE");
@@ -376,7 +376,7 @@ class StyleRevisionMediaTest {
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
 
     @Test
-    @DisplayName("동시성 ③ 단종이 커밋하기 전에 들어온 사진 통과는 단종의 잠금을 기다렸다가 끝나고, 진행 중 기록은 0행이며 새 기록이 생기지 않음 ")
+    @DisplayName("동시성 ③ 단종이 커밋하기 전에 들어온 사진 통과는 단종의 잠금을 기다렸다가 끝나고, 진행 중 기록은 0행이며 새 기록이 생기지 않음")
     void mediaWaitingForDiscontinue() throws Exception {
         long id = publishedStyle();
         StyleMediaService.Result up = as(MD, () -> media.upload(MD, id, mediaInput(null, "DETAIL", null), "d.png", "image/png", png(2, 2)));

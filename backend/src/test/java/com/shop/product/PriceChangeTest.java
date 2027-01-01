@@ -215,7 +215,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("진행 중인 특가 위에 새 판매가를 걸면 옛 특가의 복귀 예약이 새 가격을 덮지 않는다 : 종료 없는 새 가격, 정가를 낮추는 요청도 막지 않음")
+    @DisplayName("진행 중인 특가 위에 새 판매가를 걸면 옛 특가의 복귀 예약이 새 가격을 덮지 않는다: 종료 없는 새 가격, 정가를 낮추는 요청도 막지 않음")
     void newPriceKeepsAfterOldSpecialEnd() {
         Created a = create(MD, "특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
         long back = a.priceHistIds().get(1);
@@ -234,7 +234,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("더 늦게 끝나는 새 특가는 자기 종료일까지, 새 가격이 철회되면 옛 특가의 복귀 예약이 그대로 산다, 배치가 밀려 함께 처리해도 같다 ")
+    @DisplayName("더 늦게 끝나는 새 특가는 자기 종료일까지, 새 가격이 철회되면 옛 특가의 복귀 예약이 그대로 산다, 배치가 밀려 함께 처리해도 같다")
     void longerSpecialAndWithdrawnAndLateBatch() {
         Created a = create(MD, "특가", sale(3, null, 55_200, D8, D12));
         assertThat(priceAt(D8)).isEqualTo(55_200);
@@ -248,7 +248,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("새 가격이 철회되면 옛 특가는 제날짜에 원래 가격으로 돌아온다, 긴 특가 안의 짧은 특가는 긴 특가 가격을 거쳐 원래 가격으로 돌아온다 ")
+    @DisplayName("새 가격이 철회되면 옛 특가는 제날짜에 원래 가격으로 돌아온다, 긴 특가 안의 짧은 특가는 긴 특가 가격을 거쳐 원래 가격으로 돌아온다")
     void nestedSpecialStillReturns() {
         Created a = create(MD, "긴 특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
         assertThat(priceAt(D8)).isEqualTo(55_200);
@@ -262,7 +262,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("한도 초과는 결재 대기, 자기 결재 403, 승인 뒤에만 반영 · 정가 인상도 걸친 판매가 할인율로 결재 ")
+    @DisplayName("한도 초과는 결재 대기, 자기 결재 403, 승인 뒤에만 반영 · 정가 인상도 걸친 판매가 할인율로 결재")
     void approvalFlow() {
         Created c = create(MD, "파자마 4 41%", sale(4, null, 23_000, D8, null));
         assertThat(c.approvalStatusCd()).isEqualTo("PENDING");
@@ -313,7 +313,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("기존 예약과 겹치면 409, 제외만 남으면 400, 기존 철회면 대체 행과 복귀 행 연쇄 ")
+    @DisplayName("기존 예약과 겹치면 409, 제외만 남으면 400, 기존 철회면 대체 행과 복귀 행 연쇄")
     void overlap() {
         Created a = create(MD, "A", sale(3, null, 55_200, D8, D10));
         long aSale = a.priceHistIds().get(0), aBack = a.priceHistIds().get(1);
@@ -334,7 +334,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("승인 재검사: 결재 대기 중 정가 인상 요청으로 할인율이 커지면 409, 요청은 결재 대기 그대로 ")
+    @DisplayName("승인 재검사: 결재 대기 중 정가 인상 요청으로 할인율이 커지면 409, 요청은 결재 대기 그대로")
     void approvalBasisChanged() {
         Created c = create(MD, "파자마 4 41%", sale(4, null, 23_000, D10, null));
         Created up = create(MD, "파자마 4 정가 인상", new Line("LIST_PRICE", 4L, null, null, won(45_000), D8, null, "PRICE_INCREASE"));
@@ -435,7 +435,7 @@ class PriceChangeTest {
     }
 
     @Test
-    @DisplayName("격리 수준 : 승인이 스타일 잠금을 쥔 채 커밋을 기다리는 동안 시작한 가격 반영 배치가 승인 뒤 결재 상태로 다음 예약가 캐시를 씀")
+    @DisplayName("격리 수준: 승인이 스타일 잠금을 쥔 채 커밋을 기다리는 동안 시작한 가격 반영 배치가 승인 뒤 결재 상태로 다음 예약가 캐시를 씀")
     void batchSeesApprovalCommittedWhileWaiting() throws Exception {
         create(MD, "파자마 4 추가 금액", new Line("SKU_EXTRA_PRICE", 4L, null, 7L, won(1_000), D8, null, "EXTRA_PRICE_CHANGE"));   // 배치가 이 스타일을 처리하게
         Created pending = create(MD, "파자마 4 41%", sale(4, null, 23_000, D12, null));

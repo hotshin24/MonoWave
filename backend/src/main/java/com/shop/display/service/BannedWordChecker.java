@@ -32,7 +32,7 @@ public class BannedWordChecker {
 
     /** 상품평과 답글, 상품 Q&A를 저장하기 전에. 걸리면 400 BANNED_WORD_FOUND와 words(글에 적힌 말) */
     public void requireClean(Use use, String text) {
-        if (use == Use.INQUIRY) throw new IllegalArgumentException("1:1 문의는 막지 않는다 ");
+        if (use == Use.INQUIRY) throw new IllegalArgumentException("1:1 문의는 막지 않는다");
         List<Hit> hits = find(use, text);
         if (hits.isEmpty()) return;
         List<String> words = hits.stream().map(Hit::matched).distinct().toList();

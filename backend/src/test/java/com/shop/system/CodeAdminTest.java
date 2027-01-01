@@ -129,7 +129,7 @@ class CodeAdminTest {
 
     // 근거 없음: 기존  표기는 util/policy_range.py:68에 있으나 독립 정책 원문과 개별 구분은 미확인; 1번/31번 판정 전 기대값 유지.
     @Test
-    @DisplayName("정책값마다 언제부터 적용되는지가 응답에 있다: DB의 모든 정책값에 구분이 있고, 정책값이 아닌 코드에는 칸이 없다 ")
+    @DisplayName("정책값마다 언제부터 적용되는지가 응답에 있다: DB의 모든 정책값에 구분이 있고, 정책값이 아닌 코드에는 칸이 없다")
     void applyScope() {
         List<String> none = new java.util.ArrayList<>();
         java.util.Set<Object> kinds = new java.util.TreeSet<>();
@@ -144,7 +144,7 @@ class CodeAdminTest {
     }
 
     @Test
-    @DisplayName("승인 기준은 어느 길로도 못 바꾸고(DB의 수정 허용을 Y로 돌려도), 정책값은 까닭이 없거나 501자면 거절하고 아무것도 남기지 않는다 ")
+    @DisplayName("승인 기준은 어느 길로도 못 바꾸고(DB의 수정 허용을 Y로 돌려도), 정책값은 까닭이 없거나 501자면 거절하고 아무것도 남기지 않는다")
     void approvalCriterionAndReason() {
         assertLocked("STOCK_POLICY", "STOCKTAKE_APPROVAL_QTY");
         jdbc.update("UPDATE SYS_CODE SET ADMIN_VALUE_EDIT_YN = 'Y' WHERE CODE_GROUP_CD = 'STOCK_POLICY' AND CODE_CD = 'STOCKTAKE_APPROVAL_QTY'");
@@ -179,7 +179,7 @@ class CodeAdminTest {
     }
 
     @Test
-    @DisplayName("아직 읽는 곳이 없는 정책값 6개는 화면에서 바꿀 수 없다 ")
+    @DisplayName("아직 읽는 곳이 없는 정책값 6개는 화면에서 바꿀 수 없다")
     void unusedPolicyLocked() {
         assertLocked("PAYMENT_POLICY", "CASH_RECEIPT_WAIT_DAYS");
         assertLocked("STOCK_POLICY", "RESTOCK_NOTIFY_MIN_QTY", "DAILY_CLOSING_TIME", "RESTOCK_DEMAND_COUNT", "INBOUND_WAIT_DUE_DAYS");
@@ -187,7 +187,7 @@ class CodeAdminTest {
     }
 
     @Test
-    @DisplayName("1차에 쓰지 않는 정책값 9개도 화면에서 바꿀 수 없다: 허용 범위 안의 다른 값이어도 409 ")
+    @DisplayName("1차에 쓰지 않는 정책값 9개도 화면에서 바꿀 수 없다: 허용 범위 안의 다른 값이어도 409")
     void laterPhasePolicyLocked() {
         assertLocked("ORDER_POLICY", "PAYMENT_DUE_ONE_CLICK", "PAYMENT_DUE_VIRTUAL_ACCOUNT", "PAYMENT_DUE_ACCOUNT_TRANSFER", "PAYMENT_DUE_MOBILE_PHONE");
         assertLocked("PAYMENT_POLICY", "PAYMENT_RESTRICTION_PERIOD", "ESCROW_REGISTRATION_RETRY_MAX", "ESCROW_REGISTRATION_RETRY_INTERVAL");
@@ -224,7 +224,7 @@ class CodeAdminTest {
     }
 
     @Test
-    @DisplayName("CHECK 대조 : CHECK 칸의 값 목록을 하나도 빠짐없이 읽고, 한쪽에만 있는 값을 양쪽 방향 모두 찾는다")
+    @DisplayName("CHECK 대조: CHECK 칸의 값 목록을 하나도 빠짐없이 읽고, 한쪽에만 있는 값을 양쪽 방향 모두 찾는다")
     void checkListsAreRead() {
         List<Map<String, Object>> cols = jdbc.queryForList("SELECT u.TABLE_NM, u.COLUMN_NM FROM SYS_CODE_GROUP_COLUMN u WHERE u.CHECK_CONSTRAINT_YN = 'Y'");
         Map<String, java.util.Set<String>> lists = dailyCheck.checkLists();

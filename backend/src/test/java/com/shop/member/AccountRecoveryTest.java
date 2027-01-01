@@ -374,7 +374,7 @@ class AccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("탈퇴 철회: 거래가 없으면 예정 시각이 지난 뒤에는 받지 않는다 ")
+    @DisplayName("탈퇴 철회: 거래가 없으면 예정 시각이 지난 뒤에는 받지 않는다")
     void revokeAfterScheduleWithoutTransactions() throws Exception {
         Member m = newMember();
         assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\"}").getResponse().getStatus()).isEqualTo(200);
@@ -428,7 +428,7 @@ class AccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("이름과 생년월일이 바뀌면 회원 행(MBR_MEMBER)의 변경 로그 한 줄에 바뀐 사실만 남는다 ")
+    @DisplayName("이름과 생년월일이 바뀌면 회원 행(MBR_MEMBER)의 변경 로그 한 줄에 바뀐 사실만 남는다")
     void identityChangeLogOnMemberRow() throws Exception {
         Member m = newMember();
         IdentityResult changed = new IdentityResult(true, null, "박지은", LocalDate.of(1994, 5, 19), "FEMALE", false, m.phone(), "SKT", m.ci());
@@ -442,7 +442,7 @@ class AccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("데모 본인 정보 다시 인증 : 가짜 업체는 결과를 정하지 않으면 그 회원의 지금 값과 CI DEMO-CI-{회원 ID}를 돌려줘 데모 회원은 통과한다")
+    @DisplayName("데모 본인 정보 다시 인증: 가짜 업체는 결과를 정하지 않으면 그 회원의 지금 값과 CI DEMO-CI-{회원 ID}를 돌려줘 데모 회원은 통과한다")
     void demoIdentityReverification() throws Exception {
         Member m = newMember();
         // 데모 데이터 규칙대로 CI 해시를 맞춘다 (DemoSeed)
@@ -463,7 +463,7 @@ class AccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("데모 창 누구로 인증할지 : Demo member면 설정 회원(1)의 CI DEMO-CI-1로 아이디 찾기가 찾고, New person이면 found=false")
+    @DisplayName("데모 창 누구로 인증할지: Demo member면 설정 회원(1)의 CI DEMO-CI-1로 아이디 찾기가 찾고, New person이면 found=false")
     void demoSubject() throws Exception {
         // 테스트 데이터 회원 1의 암호문은 표시용 값이라, 이 테스트 동안만 실제 암호문·데모 CI로 바꾸고 되돌린다
         byte[] ci = jdbc.queryForObject("SELECT CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = 1", byte[].class);

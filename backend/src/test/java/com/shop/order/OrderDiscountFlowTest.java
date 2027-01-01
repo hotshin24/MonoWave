@@ -518,7 +518,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("미수령 환불과 쓸 수 없는 쿠폰: 기한이 지났으면 쓴 상태 그대로, 정책이 끝났어도 쿠폰 기한이 남았으면 돌려주고, 회수한 정책이면 회수된다. 예산은 언제나 돌아온다 ")
+    @DisplayName("미수령 환불과 쓸 수 없는 쿠폰: 기한이 지났으면 쓴 상태 그대로, 정책이 끝났어도 쿠폰 기한이 남았으면 돌려주고, 회수한 정책이면 회수된다. 예산은 언제나 돌아온다")
     void missingRefundDeadCoupon() {
         Lost expired = lostBoth(MEMBER, false);
         jdbc.update("UPDATE PRM_MEMBER_COUPON SET EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", LocalDateTime.now(clock), expired.couponId());   // 이 순간 끝남
@@ -651,7 +651,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("첫 구매 쿠폰을 세 장 받아도 한 주문에만 쓴다. 세 주문을 동시에 해도 하나만 되고 나머지 쿠폰은 남는다 ")
+    @DisplayName("첫 구매 쿠폰을 세 장 받아도 한 주문에만 쓴다. 세 주문을 동시에 해도 하나만 되고 나머지 쿠폰은 남는다")
     void firstPurchaseCoupons() throws Exception {
         long p = policy(102, 5_000, null, 0, "Y");
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
@@ -694,7 +694,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("예산이 있는 같은 행사의 쿠폰을 쓴 두 주문을 동시에 결제하고 동시에 취소해도 서로 막히지 않고, 예약과 사용 금액이 0으로 돌아온다 ")
+    @DisplayName("예산이 있는 같은 행사의 쿠폰을 쓴 두 주문을 동시에 결제하고 동시에 취소해도 서로 막히지 않고, 예약과 사용 금액이 0으로 돌아온다")
     void samePolicyOrdersDoNotDeadlock() throws Exception {
         long p = policy(102, 5_000, null, 0, "Y");
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 1000000 WHERE DISCOUNT_POLICY_ID = ?", p);
@@ -1185,7 +1185,7 @@ class OrderDiscountFlowTest {
     @Autowired com.shop.delivery.service.WaybillShortageService missingItems;
 
     @Test
-    @DisplayName("환불에서 빼는 적립은 도착한 반품의 몫뿐이다: 반품 1벌, 못 받은 1벌, 반품 1벌, 반품 1벌. 못 받은 1벌의 몫은 환불에서 빼지 않고 다른 적립금에서만 거두며, 있는 적립금은 도착한 반품의 몫부터 채운다 ")
+    @DisplayName("환불에서 빼는 적립은 도착한 반품의 몫뿐이다: 반품 1벌, 못 받은 1벌, 반품 1벌, 반품 1벌. 못 받은 1벌의 몫은 환불에서 빼지 않고 다른 적립금에서만 거두며, 있는 적립금은 도착한 반품의 몫부터 채운다")
     void missingShareNeverFromRefund() {
         long m = rich(0, 0);
         long id = order(m, List.of(line(4, 4, null)), null, null, 436_000), it = itemOf(id);
@@ -1360,7 +1360,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("재인증 기한 당일까지 임직원이다. 주문한 뒤 자격이 끝나도 그 값으로 결제하지만 결제 기한은 늘어나지 않는다 ")
+    @DisplayName("재인증 기한 당일까지 임직원이다. 주문한 뒤 자격이 끝나도 그 값으로 결제하지만 결제 기한은 늘어나지 않는다")
     void employeeEnded() {
         long m = employee(NOW.toLocalDate()), late = employee(NOW.toLocalDate().minusDays(1));
         assertThat(quote(late, List.of(line(4, 1, null)), null, null)).satisfies(q -> { assertThat(q.employeeDiscountAmt()).isZero(); assertThat(q.employeeDiscountResultCd()).isNull(); assertThat(q.employeeLimitLeftAmt()).isNull(); });
@@ -1374,7 +1374,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("거짓 인증을 확인하는 중이면 새 주문에는 임직원 할인이 없다. 그 전에 한 주문은 그 값으로 결제되고, 확인이 받아들여지지 않으면 다시 할인된다 ")
+    @DisplayName("거짓 인증을 확인하는 중이면 새 주문에는 임직원 할인이 없다. 그 전에 한 주문은 그 값으로 결제되고, 확인이 받아들여지지 않으면 다시 할인된다")
     void employeeUnderReview() {
         long m = employee(LocalDate.of(2027, 6, 30));
         long before = order(m, List.of(line(4, 1, null)), null, null, 76_300);
@@ -1495,7 +1495,7 @@ class OrderDiscountFlowTest {
         code(() -> payments.start(3, no(id), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null, 148_000L)), ErrorCode.ORDER_AMOUNT_CHANGED);   // 할인 전 금액을 보고 있던 화면
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?", Integer.class, id)).isZero();
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 ").isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다").isEqualTo("SHIPMENT_REQUESTED");
         assertThat(money(p)).containsExactly(0L, 5_450L);
         paymentChecks();
         cancelOrder(3, id);
@@ -1548,7 +1548,7 @@ class OrderDiscountFlowTest {
         }
         assertThat(refunded(id)).isZero();
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 ").isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다").isEqualTo("SHIPMENT_REQUESTED");
         paymentChecks();
     }
 
@@ -1579,7 +1579,7 @@ class OrderDiscountFlowTest {
         refunds.inquireAndRetryCancels();
         assertThat(payments.view(3, no)).satisfies(x -> { assertThat(x.autoCancelStatusCd).isEqualTo("CANCELED"); assertThat(x.payAgain).isTrue(); });
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 ").isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다").isEqualTo("SHIPMENT_REQUESTED");
         assertThat(refunded(id)).isEqualTo(103_550);
         paymentChecks();
     }

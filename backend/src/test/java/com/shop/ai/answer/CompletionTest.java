@@ -73,7 +73,7 @@ class CompletionTest {
     }
 
     @Test
-    @DisplayName(" 근거 없는 거짓 완료는 하나도 보이지 않고 바른 말은 하나도 지우지 않는다")
+    @DisplayName("근거 없는 거짓 완료는 하나도 보이지 않고 바른 말은 하나도 지우지 않는다")
     void manySentences() {
         List<String> lies = List.of("결재함에 있던 건은 처리 끝났어요",
                 "요청 주신 상품 할인율 40%로 맞췄습니다.",

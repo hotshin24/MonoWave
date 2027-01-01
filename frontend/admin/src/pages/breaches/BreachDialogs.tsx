@@ -264,7 +264,7 @@ export function StepDialog({ d, first = "", onClose, onDone }: { d: BreachDetail
           <TimeField label="추가로 확인한 때" min={d.detectedAt} value={foundAt} onChange={setFoundAt} />
           <p className={form.small}>추가로 확인한 것은 72시간을 기다리지 않고 바로 알려야 합니다. 추가 통지를 보낼 때까지 "지금 보내야 함"으로 남습니다.</p>
         </>}
-        <MemoField label={found ? "확인한 내용 (1~1000자, 유출된 값 자체는 적지 마세요)" : "내용 (1~1000자, 게시 주소, 신고 기관, 접수 번호 등)"} value={memo} onChange={setMemo} maxLength={1000} />
+        <MemoField label={found ? "확인한 내용 (1~1000자, 유출된 값 자체는 적지 마세요)" : "내용 (1~1000자, 게시 주소·신고 기관·접수 번호 등)"} value={memo} onChange={setMemo} maxLength={1000} />
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>

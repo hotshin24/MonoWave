@@ -266,7 +266,7 @@ class StyleAdminTest {
     }
 
     @Test
-    @DisplayName("판매 기간 저장 : 컬러와 사이즈는 상위 기간 안이어야 하고, 상품 기간은 앞당길 수 있으며 그 뒤 기간을 그대로 두면 다른 칸은 고칠 수 있다")
+    @DisplayName("판매 기간 저장: 컬러와 사이즈는 상위 기간 안이어야 하고, 상품 기간은 앞당길 수 있으며 그 뒤 기간을 그대로 두면 다른 칸은 고칠 수 있다")
     void salePeriodWithinOuter() {
         Created c = as(MD, () -> styles.create(MD, BRAND, SEASON, basicPeriod(SALE, SALE.plusDays(30))));
         assertError(() -> as(MD, () -> styles.addColor(MD, c.styleId(), colorPeriod(3L, null, "네이비", SALE.minusDays(1), null))), ErrorCode.STYLE_INPUT_INVALID);
@@ -451,7 +451,7 @@ class StyleAdminTest {
     }
 
     @Test
-    @DisplayName("측정 부위가 없는 소분류(비니, FREE)는 실측을 검수 필수 조건에 넣지 않음, 측정 부위가 있으면 넣음 ")
+    @DisplayName("측정 부위가 없는 소분류(비니, FREE)는 실측을 검수 필수 조건에 넣지 않음, 측정 부위가 있으면 넣음")
     void noMeasurementPartsNoMeasurement() {
         long beanie = jdbc.queryForObject("SELECT CATEGORY_ID FROM PRD_CATEGORY WHERE CATEGORY_PATH_KEY_VAL = 'ACC/HAT/BEANIE'", Long.class);
         assertThat(jdbc.queryForObject("SELECT SIZE_MEASUREMENT_PART_JSON FROM PRD_CATEGORY WHERE CATEGORY_ID = ?", String.class, beanie)).isNull();

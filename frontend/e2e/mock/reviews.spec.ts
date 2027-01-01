@@ -567,7 +567,7 @@ test.describe("판매자 답글과 키·평소 사이즈", () => {
     expect(sent).toEqual(["DELETE ?target=BODY", "DELETE ?target=MEDIA&mediaId=77", "DELETE ?target=SELLER_REPLY"]);
   });
 
-  test("회원이 바뀌면 앞 사람이 신고하고 누른 표시가 남지 않는다 ", async ({ page }) => {
+  test("회원이 바뀌면 앞 사람이 신고하고 누른 표시가 남지 않는다", async ({ page }) => {
     await memberSession(page);
     const tok = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
     let who = "1";

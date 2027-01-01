@@ -121,7 +121,7 @@ test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 →
   }
 });
 
-test("체크아웃: 제주 주소는 Continue에서 서버가 거절하고 주문이 생기지 않으며, 서울 주소로 바꾸면 이어 간다 ", async ({ page }) => {
+test("체크아웃: 제주 주소는 Continue에서 서버가 거절하고 주문이 생기지 않으며, 서울 주소로 바꾸면 이어 간다", async ({ page }) => {
   await jejuPostcode(page);
   const m = await newMember(page.request);
   const sku = await buyableSku(page.request);
@@ -178,7 +178,7 @@ test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목�
   await expect(page.getByRole("main").getByText("Preparing").first()).toBeVisible();
 });
 
-test("체크아웃: 결제 시작 응답이 끊겨도 같은 요청 키로 다시 보내 결제가 하나만 생김 ", async ({ page }) => {
+test("체크아웃: 결제 시작 응답이 끊겨도 같은 요청 키로 다시 보내 결제가 하나만 생김", async ({ page }) => {
   await newMember(page.request);
   const sku = await buyableSku(page.request);
   await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
@@ -205,7 +205,7 @@ test("체크아웃: 결제 시작 응답이 끊겨도 같은 요청 키로 다�
   await expect(page.locator("dialog[open]").filter({ hasText: "Demo PG" })).toBeVisible();
 });
 
-test("체크아웃: 로그인 토큰이 만료된 채 결제를 눌러도 새로 받아 이어 가고, 두 번 눌러도 주문은 하나 ", async ({ page }) => {
+test("체크아웃: 로그인 토큰이 만료된 채 결제를 눌러도 새로 받아 이어 가고, 두 번 눌러도 주문은 하나", async ({ page }) => {
   await newMember(page.request);
   const sku = await buyableSku(page.request);
   await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);

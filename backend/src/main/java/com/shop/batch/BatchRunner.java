@@ -50,8 +50,8 @@ public class BatchRunner {
     public static final String ABORT_SUMMARY = "진행 없음 한도 초과";
     /** 멈춘 작업의 건너뜀 행 (V14 프로시저와 같은 문구) */
     static final String DISABLED_SUMMARY = "작업 사용 중지 (USE_YN = N)";
-    static final String SAME_DAY_SUMMARY = "같은 기준 일자 실행이 이미 있음 ";
-    static final String RERUN_DONE_SUMMARY = "이미 재실행된 실행 ";
+    static final String SAME_DAY_SUMMARY = "같은 기준 일자 실행이 이미 있음";
+    static final String RERUN_DONE_SUMMARY = "이미 재실행된 실행";
     /** 검증이 남은 규칙을 시작하지 않고 멈춘 까닭  */
     static final String CHECK_CLOSING = "앱을 끄는 중이라 남은 규칙을 돌리지 않음", CHECK_LIMIT = "실행 제한 시간이 지나 남은 규칙을 돌리지 않음",
             CHECK_ABORTED = "중단으로 적힌 실행이라 남은 규칙을 돌리지 않음",

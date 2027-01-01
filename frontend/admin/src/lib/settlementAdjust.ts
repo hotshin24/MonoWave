@@ -6,7 +6,7 @@ import { useSafeAction } from "./useSafeAction";
 // 손실·조정 요청 (4차 정산, 30번, . 서버 AdminSettlementAdjustmentController, 20번). 요청한 사람은 승인할 수 없고, 승인한 뒤에만 원장에 줄이 생긴다.
 type Opt<T> = T | null;
 export type Adjustment = {
-  adjustmentRequestId: number; adjustmentRequestNo: string; adjustmentRequestStatusCd: string; adjustmentTypeCd: string; /** 비용은 +, 돌려받은 돈은 − */ adjustmentAmt: number; adjustmentYm: string; originalYm: string; accountCd: string; accountNm: string; /** 짝이 되는 계정  */ counterAccountCd?: Opt<string>;
+  adjustmentRequestId: number; adjustmentRequestNo: string; adjustmentRequestStatusCd: string; adjustmentTypeCd: string; /** 비용은 +, 돌려받은 돈은 − */ adjustmentAmt: number; adjustmentYm: string; originalYm: string; accountCd: string; accountNm: string; /** 짝이 되는 계정 */ counterAccountCd?: Opt<string>;
   correctionYn: string; reasonCn: string; requestedByAdminNm?: Opt<string>; requestedAt: string; decidedByAdminNm?: Opt<string>; decidedAt?: Opt<string>; decisionReasonCn?: Opt<string>; originalAdjustmentLedgerId?: Opt<number>;
   reconciliationDifferenceId?: Opt<number>; adjustmentLedgerId?: Opt<number>; occurredAt: string; evidenceCnt: number; rowVer: number; actions: Actions;
 };

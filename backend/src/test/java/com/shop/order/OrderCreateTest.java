@@ -209,7 +209,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("금액 미리 보기: 주문 생성과 같은 금액·약관 버전, 저장·예약 없음, 그 금액으로 주문하면 201 ")
+    @DisplayName("금액 미리 보기: 주문 생성과 같은 금액·약관 버전, 저장·예약 없음, 그 금액으로 주문하면 201")
     void quote() throws Exception {
         long before = available(1);
         long orders = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class);
@@ -248,7 +248,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("최소 결제 금액 1,000원보다 작으면 금액 미리 보기와 주문 생성 모두 400 ORDER_AMOUNT_BELOW_MIN, 1,000원이면 통과 ")
+    @DisplayName("최소 결제 금액 1,000원보다 작으면 금액 미리 보기와 주문 생성 모두 400 ORDER_AMOUNT_BELOW_MIN, 1,000원이면 통과")
     void minPayment() throws Exception {
         long hist = jdbc.queryForObject("SELECT CURRENT_PRICE_HIST_ID FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = (SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = 1)", Long.class);
         Object price = jdbc.queryForObject("SELECT SALE_PRICE_AMT FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", Object.class, hist);
@@ -354,7 +354,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("목록 기간: 한 번에 12개월을 넘거나 시작일이 최근 5년보다 이르면 400 ")
+    @DisplayName("목록 기간: 한 번에 12개월을 넘거나 시작일이 최근 5년보다 이르면 400")
     void listPeriodLimits() throws Exception {
         MvcResult over = mvc.perform(get("/api/members/orders").param("from", "2025-11-01").param("to", "2026-12-01").header("Authorization", token(1))).andReturn();
         assertThat(over.getResponse().getStatus()).isEqualTo(400);
@@ -421,7 +421,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 제주·울릉 구간의 양 끝은 미리 보기와 주문에서 409, 바로 바깥 번호와 우편번호 없는 미리 보기는 통과. 거절하면 주문도 재고 예약도 남지 않는다. 주소록 저장은 막지 않는다")
+    @DisplayName("도서산간: 제주·울릉 구간의 양 끝은 미리 보기와 주문에서 409, 바로 바깥 번호와 우편번호 없는 미리 보기는 통과. 거절하면 주문도 재고 예약도 남지 않는다. 주소록 저장은 막지 않는다")
     void remoteArea(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
         for (String zip : List.of("63000", "63309", "63644", "40200", "40205", "40240"))
             assertThatThrownBy(() -> areas.requireDeliverable(zip)).as(zip).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
@@ -440,7 +440,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("확인 중인 섬 지역 : 옹진군과 신안군은 구간의 양 끝, 주소 앞부분(옛 이름·새 이름), 법정동 코드(옛·새) 어느 것으로도 409 DELIVERY_AREA_UNVERIFIED이고 배송비를 매기지 않는다. 바로 바깥 번호와 옆 시·군은 통과")
+    @DisplayName("확인 중인 섬 지역: 옹진군과 신안군은 구간의 양 끝, 주소 앞부분(옛 이름·새 이름), 법정동 코드(옛·새) 어느 것으로도 409 DELIVERY_AREA_UNVERIFIED이고 배송비를 매기지 않는다. 바로 바깥 번호와 옆 시·군은 통과")
     void unverifiedArea(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
         String[][] no = {{"23100", null, null, null}, {"23136", null, null, null}, {"58800", null, null, null}, {"58866", null, null, null},
                 {"06236", "인천광역시 옹진군 백령면 백령로 1", null, null}, {"06236", "인천 옹진군 백령면 백령로 1", null, null}, {"06236", "백령로 1", null, "2872033021"},
@@ -464,7 +464,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("도서산간 목록을 읽지 못하면 통과시키지 않는다: 그룹 사용 중지, 모든 행 사용 중지, 값이 틀린 행 하나 ")
+    @DisplayName("도서산간 목록을 읽지 못하면 통과시키지 않는다: 그룹 사용 중지, 모든 행 사용 중지, 값이 틀린 행 하나")
     void remoteAreaListBroken(@Autowired com.shop.delivery.service.DeliveryAreas areas, @Autowired com.shop.common.code.CodeCache codes) {
         String g = " WHERE CODE_GROUP_CD = 'REMOTE_AREA_POSTAL_CODE'";
         for (String[] s : new String[][]{{"UPDATE SYS_CODE_GROUP SET USE_YN = 'N'" + g, "UPDATE SYS_CODE_GROUP SET USE_YN = 'Y'" + g}, {"UPDATE SYS_CODE SET USE_YN = 'N'" + g, "UPDATE SYS_CODE SET USE_YN = 'Y'" + g},
@@ -482,7 +482,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("금액 미리 보기 : 우편번호를 보내면 도서산간은 409, 일반 주소는 우편번호 없는 응답과 같다. 틀린 모양은 400")
+    @DisplayName("금액 미리 보기: 우편번호를 보내면 도서산간은 409, 일반 주소는 우편번호 없는 응답과 같다. 틀린 모양은 400")
     void quotePostalCode() throws Exception {
         String[] zip = {"", ",\"postalCode\":\"06236\"", ",\"postalCode\":\"63000\"", ",\"postalCode\":\"630\""};
         int[] want = {200, 200, 409, 400};
@@ -498,7 +498,7 @@ class OrderCreateTest {
     }
 
     @Test
-    @DisplayName("도서산간 : 우편번호를 육지 번호로 바꿔 적어도 도로명·지번 주소의 앞부분이나 법정동 코드가 제주·울릉이면 거절. 길 이름·건물 이름·상세 주소의 '제주', '울릉'은 막지 않는다")
+    @DisplayName("도서산간: 우편번호를 육지 번호로 바꿔 적어도 도로명·지번 주소의 앞부분이나 법정동 코드가 제주·울릉이면 거절. 길 이름·건물 이름·상세 주소의 '제주', '울릉'은 막지 않는다")
     void remoteAreaByAddress(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
         String[][] no = {{"제주특별자치도 제주시 첨단로 242", null, null}, {" 제주특별자치도  서귀포시 중앙로 1", null, null}, {"경상북도 울릉군 울릉읍 도동1길 1", null, null}, {"경상북도울릉군 울릉읍 도동1길 1", null, null},
                 {"서울 강남구 테헤란로 152", "제주특별자치도 제주시 연동 312-1", null}, {"제주시 첨단로 242", null, "5011010100"}, {"도동1길 1", null, "4794025021"},

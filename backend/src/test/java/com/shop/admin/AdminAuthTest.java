@@ -286,7 +286,7 @@ class AdminAuthTest {
     // ---------------------------------------------------------------- 흐름
 
     @Test
-    @DisplayName("데모 2차 인증번호 : 2차 인증 단계 세션이면 방금 보낸 번호, 그 번호로 2차 인증, 인증을 마친 세션은 403")
+    @DisplayName("데모 2차 인증번호: 2차 인증 단계 세션이면 방금 보낸 번호, 그 번호로 2차 인증, 인증을 마친 세션은 403")
     void demoMfaCode() throws Exception {
         Login l = login("wh.ich");
         MvcResult r = mvc.perform(get("/api/admin/auth/mfa/demo-code").cookie(l.session())).andExpect(status().isOk()).andReturn();
@@ -348,7 +348,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("고객 철회 반품 확인 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 주문 조회 권한 없이 출고 상세에서 읽은 값으로 200·환불 요청 WITHDRAW, 같은 행 버전 재전송 409 ")
+    @DisplayName("고객 철회 반품 확인 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 주문 조회 권한 없이 출고 상세에서 읽은 값으로 200·환불 요청 WITHDRAW, 같은 행 버전 재전송 409")
     void withdrawalReturnHttp() throws Exception {
         long req = paidRequest();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
@@ -403,7 +403,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("알림 템플릿·발송 조회 HTTP: 운영 관리자 작성·검수 요청 201·200, 승인 403, 최고 관리자 승인 200, 발송 목록은 조회 사유 없으면 400·있으면 200과 접속 기록 ")
+    @DisplayName("알림 템플릿·발송 조회 HTTP: 운영 관리자 작성·검수 요청 201·200, 승인 403, 최고 관리자 승인 200, 발송 목록은 조회 사유 없으면 400·있으면 200과 접속 기록")
     void notificationTemplateHttp() throws Exception {
         long maxTemplate = max("NOTIFICATION_TEMPLATE_ID", "SYS_NOTIFICATION_TEMPLATE");
         long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
@@ -441,7 +441,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("상품 마스터 HTTP: MD 컬러 초안 201·승인 403, 최고 관리자 자기 초안 승인 409·MD 초안 승인 200, 읽을 수 없는 본문 400 ")
+    @DisplayName("상품 마스터 HTTP: MD 컬러 초안 201·승인 403, 최고 관리자 자기 초안 승인 409·MD 초안 승인 200, 읽을 수 없는 본문 400")
     void productMasterHttp() throws Exception {
         long maxColor = max("COLOR_ID", "PRD_COLOR");
         long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
@@ -477,7 +477,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("주문 보류·해제 HTTP: 주문 쓰기 권한 없음(물류) 403, 고객 응대는 보류 200·옛 행 버전 409·해제 200, 작업 로그 2행 ")
+    @DisplayName("주문 보류·해제 HTTP: 주문 쓰기 권한 없음(물류) 403, 고객 응대는 보류 200·옛 행 버전 409·해제 200, 작업 로그 2행")
     void orderHoldHttp() throws Exception {
         long req = paidRequest();
         String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM ORD_ORDER o JOIN DLV_SHIPMENT_REQUEST r ON r.ORDER_ID = o.ORDER_ID WHERE r.SHIPMENT_REQUEST_ID = ?",
@@ -507,7 +507,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("배송지 변경 HTTP: 요청자·접수 경로·본인 확인 방법이 없거나 고객 화면 경로면 400, 모두 맞으면 200과 처리 기록 1행 ")
+    @DisplayName("배송지 변경 HTTP: 요청자·접수 경로·본인 확인 방법이 없거나 고객 화면 경로면 400, 모두 맞으면 200과 처리 기록 1행")
     void addressChangeHttp() throws Exception {
         long req = paidRequest();
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
@@ -539,7 +539,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("공급 기한 목록 HTTP: 주문 조회 권한이 있으면 200(주문번호 경로와 겹치지 않음), 없으면 403, 없는 사유 400 ")
+    @DisplayName("공급 기한 목록 HTTP: 주문 조회 권한이 있으면 200(주문번호 경로와 겹치지 않음), 없으면 403, 없는 사유 400")
     void supplyDeadlinesHttp() throws Exception {
         String url = "/api/admin/orders/supply-deadlines";
         mvc.perform(fullLogin("wh.ich", 21).with(get(url))).andExpect(status().isForbidden());
@@ -549,7 +549,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("미수령 확정·출고 누락 재발송 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 확정 200·재발송 201 ")
+    @DisplayName("미수령 확정·출고 누락 재발송 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 확정 200·재발송 201")
     void shortageAndReshipHttp() throws Exception {
         long req = paidRequest();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
@@ -592,7 +592,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("출발 전 되돌리기 HTTP: 권한 403, 담당 창고 밖 403, 사유 없음 400, 취소 요청·확정·재발번·작업 취소와 작업 로그 ")
+    @DisplayName("출발 전 되돌리기 HTTP: 권한 403, 담당 창고 밖 403, 사유 없음 400, 취소 요청·확정·재발번·작업 취소와 작업 로그")
     void warehouseUndoHttp() throws Exception {
         long req = paidRequest();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);

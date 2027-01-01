@@ -25,7 +25,7 @@ function VerificationFields({ value, onChange }: { value: Verification; onChange
     <fieldset className={form.fieldset}>
       <legend className={form.legend}>본인 확인</legend>
       <SelectField label="확인 방법" value={value.method} onChange={(method) => onChange({ ...value, method })} list={list} empty="고르세요" />
-      <MemoField label="확인 메모 (1~200자, 이름, 연락처는 적지 마세요)" value={value.note} onChange={(note) => onChange({ ...value, note })} maxLength={200} />
+      <MemoField label="확인 메모 (1~200자, 이름·연락처는 적지 마세요)" value={value.note} onChange={(note) => onChange({ ...value, note })} maxLength={200} />
     </fieldset>
   );
 }
