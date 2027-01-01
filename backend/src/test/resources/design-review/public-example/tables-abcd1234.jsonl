@@ -1,0 +1,3 @@
+{"table":"PAY_PAYMENT","label":"결제","domain":"PAY","phase":1,"designStatus":"CONFIRMED","lockTransactions":9,"lockCandidates":1}
+{"table":"ORD_ORDER","label":"주문","domain":"ORD","phase":1,"designStatus":"CONFIRMED","lockTransactions":4,"lockCandidates":0}
+{"table":"PRM_PUBLIC_EXAMPLE","label":"공개 예시 미검사 도메인","domain":"PRM","phase":3,"designStatus":"DRAFT"}

@@ -71,6 +71,7 @@ class ReviewFlowTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired ReviewPolicy reviewPolicy;
     @Autowired MovableClock clock;
     @Autowired ReviewSubmitService submits;
     @Autowired ReviewWriteService writes;
@@ -713,7 +714,7 @@ class ReviewFlowTest {
         clock.set(NOW);
         clean();
         styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 1", String.class);
-        for (long m = BASE + 1; m <= BASE + 10; m++) {
+        for (long m = BASE + 1; m <= BASE + Math.max(10, reviewPolicy.falseReportLimit() + 3); m++) {
             clone("MBR_MEMBER", "MEMBER_ID = 1", Map.of("MEMBER_ID", "" + m, "MEMBER_NO", "'M" + (1_000_000_000L + m) + "'", "ANALYTICS_IDENTIFIER_VAL", "'" + UUID.randomUUID() + "'",
                     "CI_HASH", "UNHEX(SHA2('rv-ci-" + m + "', 256))"));
             clone("MBR_MEMBER_DETAIL", "MEMBER_ID = 1", Map.of("MEMBER_ID", "" + m, "EMAIL_HASH", "UNHEX(SHA2('rv-em-" + m + "', 256))",
@@ -1030,7 +1031,7 @@ class ReviewFlowTest {
     }
 
     @Test
-    @DisplayName("신고: 서로 다른 회원 5명이 되면 숨긴다. 같은 회원의 되풀이, 고치기 전 판의 신고, 허위 확정 3번인 회원의 신고는 세지 않는다")
+    @DisplayName("신고: 서로 다른 회원 5명이 되면 숨긴다. 같은 회원의 되풀이, 고치기 전 판의 신고, 허위 확정이 정책 상한에 닿은 회원의 신고는 세지 않는다")
     void reportCounting() {
         Item i = buy(1);
         long id = write(i);
@@ -1046,14 +1047,16 @@ class ReviewFlowTest {
         for (int m = 2; m <= 4; m++) report(m, id, null);
         assertThat(statusOf(id)).isEqualTo("PUBLISHED");
 
-        // 회원 7은 다른 글 셋에서 고의적인 허위로 확정됨
-        for (int n = 2; n <= 4; n++) {
+        // 회원 7은 정책 상한만큼 다른 글에서 고의적인 허위로 확정됨
+        for (int n = 2, remaining = reviewPolicy.falseReportLimit(); remaining > 0; n++) {
+            if (n == 7) continue;   // 허위 신고자 자신의 글은 제외
+            remaining--;
             long other = write(buy(n));
             report(7, other, null);
             admin.dismissReports(other, ver(other), "BODY", null, pending(other), pending(other), "없는 일을 적은 신고", HIDER);
         }
         report(7, id, null);
-        assertThat(statusOf(id)).as("허위 3번인 회원은 기록만 남음").isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).as("허위 확정 상한에 닿은 회원은 기록만 남음").isEqualTo("PUBLISHED");
         List<Map<String, Object>> seen = list(adminQueries.detail(id, ROOT, List.of()).body(), "reports");
         assertThat(seen).filteredOn(x -> Boolean.TRUE.equals(x.get("counted"))).hasSize(4);
         assertThat(seen).extracting(x -> x.get("notCountedReason")).contains("FALSE_REPORTER", "OLD_VERSION");

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/** 재고 월 마감 행 만들기와, 마감한 뒤 원장이 달라진 달 찾기 (작업 72). 날마다 돌고, 만들 것이 없으면 그대로 성공으로 끝난다 */
+/** 재고 월 마감 행 만들기와, 마감한 뒤 원장이 달라진 달 찾기. 날마다 돌고, 만들 것이 없으면 그대로 성공으로 끝난다 */
 @Service
 public class ClosingBatchService {
 

@@ -340,7 +340,7 @@ class GuestInquiryTest {
     }
 
     @Test
-    @DisplayName("11, 21: 하루 여섯 번째 접수는 거절한다. 문자 20건을 다 쓴 날에도 본인인증으로는 연다")
+    @DisplayName("11, 21: 하루 여섯 번째 접수는 거절한다. 인증번호 공개 하루 한도를 다 쓴 날에도 본인인증으로는 연다")
     void dailyLimits() {
         String phone = "01077770013", first = submit(phone);
         for (int i = 0; i < 4; i++) {
@@ -349,7 +349,8 @@ class GuestInquiryTest {
         }
         tick();
         refused(ErrorCode.CODE_DAILY_LIMIT, () -> submit(phone));
-        for (int i = texts(phone); i < 20; i++) {
+        int publicDailyCodes = Integer.parseInt(jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_CD='SYSTEM_POLICY' AND CODE_CD='VERIFICATION_DAILY_SEND_LIMIT'", String.class));
+        for (int i = texts(phone); i < publicDailyCodes; i++) {
             tick();
             codes.sendForView(phone, first, ip());
             sent(phone, i + 1);

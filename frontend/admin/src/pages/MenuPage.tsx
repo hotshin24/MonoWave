@@ -12,7 +12,7 @@ export function MenuPage({ menu }: { menu: MenuItem }) {
   return (
     <>
       <h1 className={styles.title}>{menu.name}</h1>
-      <p className={styles.text}>이 화면은 아직 사용할 수 없습니다. 현재 검수할 수 있는 기능은 왼쪽 메뉴에서 선택해 주세요.</p>
+      <p className={styles.text}>이 화면은 아직 사용할 수 없습니다. 사용 가능한 기능은 왼쪽 메뉴에서 선택해 주세요.</p>
       <Link className={state.secondary} to="/">홈으로</Link>
     </>
   );

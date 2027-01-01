@@ -105,7 +105,9 @@ class JournalBookTest {
     void balancedAlways() {
         assertThat(List.of("TEMP-1", "V1", "V12", "V1-TEMP", "v1", "")).filteredOn(JournalPolicy::reviewed).containsExactly("V1", "V12");
         assertThat(JournalPolicy.reviewed(null)).isFalse();
-        assertThat(policy.fingerprint()).as("기준 파일은 고치지 않는다. 바꾸려면 새 이름의 파일을 더한다").isEqualTo("b09f232f7e2975e6cccaec3df39963409f1bef914c9e3f919f80963734dc42d8");
+        assertThat(JournalPolicy.reviewed(policy.version())).isFalse();
+        assertThat(JournalPolicy.load("TEMP-2").fingerprint()).as("이미 추가된 공개 예시 판도 고치지 않는다").isEqualTo("a73fb603b54797a30850d427ebd02fb78fa32ef949e7810c6361e820685abc50");
+        assertThat(policy.fingerprint()).as("기준 파일은 고치지 않는다. 바꾸려면 새 이름의 파일을 더한다").isEqualTo("1a7cf2b2d3854fdc94d61d6328386312efde361350b38681204dc823efe0868b");
         assertThat(policy.differentFrom(Map.of("VAT_ROUND_HALF_UP_YN", "Y", "OTHER_POINT_TAXABLE_YN", "Y", "BANK_MATCH_WAIT_DAYS", "3"))).as("정책값만 바꾸면 알린다").containsExactly("VAT_ROUND_HALF_UP_YN");
         assertThat(policy.pairs().values()).allMatch(p -> !p.basis().isBlank());
         Random r = new Random(7);

@@ -35,6 +35,8 @@ class SecuritySignalsTest {
     @Autowired SecuritySignalMapper mapper;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
+    @Autowired com.shop.common.code.PolicyValues publicPolicy;
+
 
     private Map<String, Signal> of(List<Signal> l) { return l.stream().collect(Collectors.toMap(Signal::code, Function.identity())); }
 
@@ -48,13 +50,14 @@ class SecuritySignalsTest {
     }
 
     @Test
-    @DisplayName("관리자 로그인: 연속 3번째 실패부터 걸리고, 건수와 기준만 있고 아이디와 접속 주소는 없다")
+    @DisplayName("관리자 로그인: 정책 기준의 연속 실패부터 걸리고, 건수와 기준만 있고 아이디와 접속 주소는 없다")
     void adminLogin() {
         LocalDate d = today().minusDays(1);
         long before = of(signals.adminAccess(d, d, now())).get("ADMIN_LOGIN_FAILURE_STREAK").count();
-        for (int i = 0; i < 2; i++) access("LOGIN_FAILURE", "secret.login", "WRONG_PASSWORD", d.atTime(10, i));
+        int limit = publicPolicy.number(com.shop.common.code.PolicyKey.SYS_REVIEW_LOGIN_FAILURE_CNT);
+        for (int i = 0; i < limit - 1; i++) access("LOGIN_FAILURE", "secret.login", "WRONG_PASSWORD", d.atTime(10, 0).plusSeconds(i));
         assertThat(of(signals.adminAccess(d, d, now())).get("ADMIN_LOGIN_FAILURE_STREAK").count()).isEqualTo(before);
-        access("LOGIN_FAILURE", "secret.login", "WRONG_PASSWORD", d.atTime(10, 2));
+        access("LOGIN_FAILURE", "secret.login", "WRONG_PASSWORD", d.atTime(10, 0).plusSeconds(limit - 1));
         List<Signal> after = signals.adminAccess(d, d, now());
         Signal s = of(after).get("ADMIN_LOGIN_FAILURE_STREAK");
         assertThat(s.count()).isEqualTo(before + 1);

@@ -68,8 +68,9 @@ class MergeEvidenceStoreTest {
     @DisplayName("가리지 않은 서류, 다른 종류, 빈 파일과 큰 파일은 저장하지 않는다")
     void refuses() throws Exception {
         refused(pdf("가짜"), false);
-        refused(pdf("번호 991332-1234567"), true);
-        refused(pdf("번호 9913322234567"), true);
+        // 합성 거부 자료: 2월31일은 실제 날짜가 아니지만 번호 모양 검사에는 걸린다.
+        refused(pdf("번호 990231-1234567"), true);
+        refused(pdf("번호 9902312234567"), true);
         refused("<html></html>".getBytes(StandardCharsets.UTF_8), true);
         refused(new byte[0], true);
         refused(java.util.Arrays.copyOf(pdf("x"), MergeEvidenceStore.MAX_BYTES + 1), true);

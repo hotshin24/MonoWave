@@ -69,10 +69,10 @@ jobs:
       # 조건부 A: 시험 환경 전용 데모 동의 버전
       SPRING_APPLICATION_JSON: '{"shop":{"member":{"terms-versions":{"EMPLOYEE_RESALE_RESTRICTION":"2026-12-01"}}}}'
       SHOP_CLAIM_REASON_CHANGE_NOTICE_ENABLED: 'true'
-      # 설계 검토 화면: 저장소의 실제 결과 파일을 읽기만 한다
+      # 설계 검토 화면: 공개 시험용 합성 예시를 읽는다. 실제 검증 결과가 아니다
       VITE_DESIGN_REVIEW: 'on'
       SHOP_DESIGN_REVIEW_ENABLED: 'true'
-      SHOP_DESIGN_REVIEW_DIR: ${{ github.workspace }}/docs/검토기록
+      SHOP_DESIGN_REVIEW_DIR: ${{ github.workspace }}/backend/src/test/resources/design-review/public-example
       # 증빙 PDF를 그림으로 바꾸는 격리 컨테이너 (infra/pdf-render). 없으면 서버가 PDF를 받지 않는다
       SHOP_INQUIRY_PDF_RENDERER_URL: 'http://172.31.225.10:8080'
     steps:

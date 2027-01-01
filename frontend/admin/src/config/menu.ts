@@ -1,7 +1,7 @@
 import { READY } from "./ready";
 
-// 1차 관리자 메뉴 22개 (관리자, tools/pdfgen/adm/data.py MENUS와 같은 코드, 이름). 그룹 6개로 묶어 왼쪽에 보인다.
-// screen은 설계 화면 PDF(docs/pdf/화면/관리자/) 이름, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다.
+// 관리자 메뉴와 그룹 정의. 권한과 구현 상태에 따라 왼쪽 메뉴에 보인다.
+// screen은 화면 문서 식별명이다. 해당 PDF는 공개 배포물에 포함하지 않으며, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다.
 /** tabOf: 권한은 따로지만 왼쪽 메뉴에는 없고 그 메뉴의 탭으로 여는 것 (고객센터) */
 /** also: 이 메뉴에 딸린 다른 경로(사이드바가 함께 켜짐, 결제 탭) */
 export type MenuItem = { code: string; name: string; path: string; screen: string; also?: string[]; tabOf?: string };

@@ -13,7 +13,7 @@ import listing from "@/app/category/[[...path]]/page.module.css";
 
 export const metadata: Metadata = { title: "Exhibitions", alternates: { canonical: "/exhibition" } };
 
-// 기획전 목록 (E1)
+// 기획전 목록.
 export default function Page() {
   if (!EXHIBITIONS_ENABLED) notFound();
   return (

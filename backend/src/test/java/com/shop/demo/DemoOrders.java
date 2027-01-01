@@ -85,7 +85,7 @@ public final class DemoOrders {
 
     public static void main(String[] args) {
         ConfigurableApplicationContext ctx = new SpringApplicationBuilder(ShopApplication.class, Config.class)
-                // 실제 설정 파일만 (테스트 리소스 config/application.yml의 테스트 키가.env 키를 덮지 않게), 보안 설정이 웹 빈을 써서 임의 포트로
+                // 실제 설정 파일만 (테스트 리소스 config/application.yml의 테스트 키가 .env 키를 덮지 않게), 보안 설정이 웹 빈을 써서 임의 포트로
                 .properties("spring.config.location=classpath:/application.yml", "shop.batch.scheduling.enabled=false", "spring.main.banner-mode=off",
                         "server.port=0")
                 .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new TestClassExclude()))

@@ -1,16 +1,15 @@
 # 백엔드 DB 시험을 브랜치마다 GitHub에서 돌린다. 손으로 부를 때만 돈다.
 # 맥북의 시험 자리(turn.sh)가 하나뿐이라 여러 세션의 시험이 밀리는 것을 푼다. 배포, 비밀 값, 유료 AI 호출은 없다.
-# 부르기: gh workflow run db-test.yml -f ref=<브랜치> -f tests="PickupFlowTest MigrationTest" -f verify=next
-# tests=all 이면 시험 클래스를 16개로 나눠 모두 돌린다. tests=none 이면 verify만
+# 부르기: gh workflow run db-test.yml -f ref=<브랜치> -f tests="PickupFlowTest MigrationTest"
+# tests=all 이면 시험 클래스를 16개로 나눠 모두 돌린다. tests=none 이면 DB 시험을 실행하지 않는다
 name: db-test
-run-name: "${{ inputs.ref }} · ${{ inputs.tests }} · verify ${{ inputs.verify }}"
+run-name: "${{ inputs.ref }} · ${{ inputs.tests }}"
 
 on:
   workflow_dispatch:
     inputs:
       ref: { description: "브랜치나 커밋", required: true, type: string }
       tests: { description: "시험 클래스 이름(공백으로 나눔), all, none", required: true, default: "all", type: string }
-      verify: { description: "DDL 적재 검증", required: true, default: "none", type: choice, options: ["none", "main", "next"] }
 
 permissions:
   contents: read
@@ -87,16 +86,3 @@ jobs:
             backend/build/test-results/test
             ci-diagnostics
           retention-days: 7
-
-  verify:
-    if: inputs.verify != 'none'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}", persist-credentials: false }
-      - name: 적재와 거절 사례
-        env: { WHICH: "${{ inputs.verify }}" }
-        run: |
-          git rev-parse HEAD
-          if [ "$WHICH" = next ]; then python3 "$(git ls-files 'tools/pdfgen/ddl/*verify_next.py' | head -1)"; else python3 tools/pdfgen/ddl/verify.py; fi

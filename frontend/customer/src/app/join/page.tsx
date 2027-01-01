@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AuthPageForm } from "@/components/auth/AuthPageForm";
 import styles from "@/components/auth/Auth.module.css";
 
-// 고객 가입 (시안 #popupCreateAccount, 설계 로그인, 가입).
+// 고객 가입 페이지.
 // 기본은 팝업이고, 이 주소로 바로 들어오면 같은 폼을 쪽으로 그린다. ?next=는 브라우저가 읽으므로 Suspense 안.
 export const metadata: Metadata = { title: "Create an account" };
 

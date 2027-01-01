@@ -5,7 +5,7 @@ import com.shop.common.persistence.Audited;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** 컬러 기준 견본 1장 (4차) */
+/** 컬러 기준 견본 1장 */
 public class ColorSwatchRow extends Audited {
     public Long colorSwatchId;
     public String swatchNo;

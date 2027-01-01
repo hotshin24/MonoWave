@@ -571,13 +571,15 @@ class PointLedgerServiceTest {
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_900L);
         assertThat(jdbc.queryForObject("SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", LocalDate.class, "REISSUE:91:" + lot)).as("원래 기한이 더 길면 그대로").isEqualTo(NEXT_YEAR);
         assertThat(tx(() -> points.clawbackTo(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
-        code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        long remainingPlusOne = policy.amount(com.shop.common.code.PolicyKey.POINT_ADMIN_GRANT_APPROVAL_LIMIT_AMT) - 45_000 + 1;
+        assertThat(remainingPlusOne).isPositive();
+        code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", remainingPlusOne, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(points.balance(other)).isEqualTo(85_000);
         // 옛 회원 번호로 온 적립도 남는 회원의 것이다. 합치기 전에 처리한 요청을 다시 불러도 한 번이다
         assertThat(tx(() -> points.schedule(purchase("P9", 900)))).isEqualTo(plan);
         assertThat(grant("O", "OTHER", 40_000, NEXT_YEAR)).isEqualTo(lot);
         grant("AFTER", "OTHER", 300, NEXT_YEAR);
-        code(() -> points.grantByAdmin(admin("LIMIT3", 5_001, 7, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        code(() -> points.grantByAdmin(admin("LIMIT3", remainingPlusOne, 7, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_300L);
     }
 

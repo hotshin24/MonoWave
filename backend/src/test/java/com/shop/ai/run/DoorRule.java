@@ -17,7 +17,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 final class DoorRule {
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Path GATE = Path.of("..", "tools", "ai_vc", "paid_gate.mjs");
+    private static final Path GATE = gateResource();
+
+    private static Path gateResource() {
+        try {
+            var resource = DoorRule.class.getResource("/ai_vc/paid_gate.mjs");
+            if (resource == null) throw new IllegalStateException("없는 오프라인 개인정보 검사 자원");
+            return Path.of(resource.toURI());
+        } catch (java.net.URISyntaxException e) {
+            throw new IllegalStateException("검사 자원 경로가 올바르지 않음", e);
+        }
+    }
 
     private DoorRule() {}
 

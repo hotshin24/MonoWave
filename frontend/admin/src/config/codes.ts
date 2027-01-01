@@ -1,5 +1,5 @@
-// 관리자 화면의 코드 한글 이름 (관리자). 값과 이름은 설계 원본(pay, dlv, sys, cols data.py CODES)에서 옮겼다.
-// 설계 코드 값을 바꾸면 여기도 고친다. 배송 장소·공동현관 출입 방법은 회원 공통코드(cols/data.py) 이름.
+// 관리자 화면의 코드 값에 대응하는 한글 표시명.
+// 공통코드가 바뀌면 표시명도 함께 갱신한다. 배송 장소·공동현관 출입 방법은 회원 공통코드 이름.
 
 export type CodeList = readonly (readonly [string, string])[];
 
@@ -252,7 +252,7 @@ export const ENTRANCE_ACCESS_METHOD: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** 알림 NOTIFICATION_CHANNEL (ntf/data.py) */
+/** 알림 NOTIFICATION_CHANNEL  */
 export const NOTIFICATION_CHANNEL: CodeList = [
   ["ALIMTALK", "카카오 알림톡"],
   ["SMS", "문자 (SMS)"],
@@ -261,7 +261,7 @@ export const NOTIFICATION_CHANNEL: CodeList = [
   ["APP_PUSH", "앱 푸시"],
 ];
 
-/** 알림 NOTIFICATION_SEND_STATUS (ntf/data.py) */
+/** 알림 NOTIFICATION_SEND_STATUS  */
 export const NOTIFICATION_SEND_STATUS: CodeList = [
   ["PENDING", "대기"],
   ["SENDING", "발송 중"],
@@ -272,7 +272,7 @@ export const NOTIFICATION_SEND_STATUS: CodeList = [
   ["CANCELED", "취소"],
 ];
 
-/** 알림 NOTIFICATION_FAILURE_REASON (ntf/data.py) */
+/** 알림 NOTIFICATION_FAILURE_REASON  */
 export const NOTIFICATION_FAILURE_REASON: CodeList = [
   ["CHANNEL_UNAVAILABLE", "수신 채널 사용 불가"],
   ["RECIPIENT_INVALID", "수신처 없음·오류"],
@@ -282,7 +282,7 @@ export const NOTIFICATION_FAILURE_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** 알림 NOTIFICATION_TYPE (ntf/data.py) */
+/** 알림 NOTIFICATION_TYPE  */
 export const NOTIFICATION_TYPE: CodeList = [
   ["ORD_ORDER_RECEIPT", "청약 수신 확인 통지"],
   ["ORD_CONTRACT_DOCUMENT", "계약 서면 교부"],
@@ -307,7 +307,7 @@ export const NOTIFICATION_TYPE: CodeList = [
   ["ORD_RESALE_HOLD_ALERT", "재판매 의심 보류 관리자 알림"],
 ];
 
-/** 관리자 알림 (ntf/data.py CODES) */
+/** 관리자 알림  */
 export const TEMPLATE_APPROVAL_STATUS: CodeList = [["DRAFT", "작성 중"], ["IN_REVIEW", "검수 중"], ["APPROVED", "승인"], ["REJECTED", "반려"]];
 export const NOTIFICATION_SUPPRESS_REASON: CodeList = [
   ["AD_CONSENT_MISSING", "광고 수신 동의 없음"], ["NIGHT_CONSENT_MISSING", "야간 광고 동의 없음"], ["TOPIC_SETTING_OFF", "주제 설정 꺼짐"],
@@ -315,7 +315,7 @@ export const NOTIFICATION_SUPPRESS_REASON: CodeList = [
 ];
 export const NOTIFICATION_RECIPIENT_TYPE: CodeList = [["MEMBER", "회원"], ["GUEST_ORDERER", "비회원 주문자"], ["GIFT_RECIPIENT", "선물 받는 사람"], ["ADMIN", "관리자"]];
 
-/** 관리자 배치 (bat/data.py CODES) */
+/** 관리자 배치  */
 export const BATCH_RUN_STATUS: CodeList = [
   ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIALLY_FAILED", "일부 실패"], ["FAILED", "실패"], ["ABORTED", "중단"], ["SKIPPED", "건너뜀"],
 ];
@@ -323,7 +323,7 @@ export const EXECUTION_TRIGGER: CodeList = [["SCHEDULED", "정기"], ["MANUAL", 
 export const EXECUTION_MEANS: CodeList = [["APPLICATION", "앱 배치"], ["DB_EVENT", "DB 이벤트"]];
 
 /** 코드 → 이름 (모르는 값은 코드 그대로) */
-/** 관리자 결제 (설계 pay/data.py CODES) */
+/** 관리자 결제  */
 /** PAYMENT_STATUS_CD */
 export const PAYMENT_STATUS: CodeList = [
   ["READY", "준비 (미결제)"],
@@ -490,7 +490,7 @@ export const PAYMENT_WINDOW_TYPE: CodeList = [
 /** PG_CD (1차는 토스 한 곳) */
 export const PG: CodeList = [["TOSS_PAYMENTS", "토스페이먼츠"]];
 
-/** 관리자 출고·배송 (설계 dlv/data.py CODES) */
+/** 관리자 출고·배송  */
 /** SHIPMENT_REQUEST_REASON_CD (출고 요청 원인) */
 export const REQUEST_REASON: CodeList = [
   ["ORDER", "주문 출고"],
@@ -503,7 +503,7 @@ export const REQUEST_REASON: CodeList = [
   ["FREEBIE_FOLLOW_UP", "사은품 후속 발송"],
 ];
 
-/** NON_ORDER_TYPE_CD 비주문 출고 유형 (설계 dlv/data.py). 보상품은 클레임과 함께 2차라 등록 화면에서는 고를 수 없다 */
+/** NON_ORDER_TYPE_CD 비주문 출고 유형 . 보상품은 클레임과 함께 2차라 등록 화면에서는 고를 수 없다 */
 export const NON_ORDER_TYPE: CodeList = [
   ["SPONSORSHIP", "협찬"],
   ["EMPLOYEE_SAMPLE", "임직원 샘플"],
@@ -528,8 +528,8 @@ export const SHIPMENT_HOLD_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** SHIPMENT_CANCEL_REASON_CD 출발 전 취소 사유 (설계 dlv/data.py) */
-/** 출고 확정 무효 사유 (배송 dlv/data.py DISPATCH_VOID_REASON_CD) */
+/** SHIPMENT_CANCEL_REASON_CD 출발 전 취소 사유  */
+/** 출고 확정 무효 사유 (DISPATCH_VOID_REASON_CD) */
 export const DISPATCH_VOID_REASON: CodeList = [["NOT_LOADED", "상차 누락"], ["WRONG_CONFIRM", "잘못 확정"], ["OTHER", "기타"]];
 export const SHIPMENT_CANCEL_REASON: CodeList = [
   ["ORDER_CANCELED", "주문 취소"],
@@ -915,7 +915,7 @@ export const HOLIDAY_TYPE: CodeList = [
   ["TEMPORARY_HOLIDAY", "임시 공휴일"], ["COMPANY_HOLIDAY", "회사 휴무"], ["COURIER_HOLIDAY", "택배 휴무"],
 ];
 
-/** 관리자 계정·역할 (adm/data.py CODES) */
+/** 관리자 계정·역할  */
 export const ADMIN_USER_STATUS: CodeList = [["PENDING", "대기"], ["ACTIVE", "사용"], ["LOCKED", "잠금"], ["RETIRED", "퇴사"]];
 export const LOCK_REASON: CodeList = [["FAILED_ATTEMPT_LIMIT", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"], ["ADMIN_SUSPENDED", "관리자 정지"]];
 export const SCOPE_TYPE: CodeList = [["WAREHOUSE", "창고"], ["BRAND", "브랜드"]];
@@ -984,7 +984,7 @@ export const DEFECT_REASON: CodeList = [
   ["STAIN", "오염"], ["DAMAGE", "파손·찢어짐"], ["SEWING", "봉제 불량"], ["FABRIC", "원단 불량"], ["PRINT", "인쇄·자수 불량"], ["HARDWARE", "부자재 불량"], ["OTHER", "기타"],
 ];
 
-// 결제 PG 웹훅 수신함 (결제 pay/data.py, 운영 검토 탭)
+// 결제 PG 웹훅 수신함 (운영 검토 탭)
 export const WEBHOOK_STATUS: CodeList = [
   ["RECEIVED", "수신"], ["APPLIED", "적용"], ["IGNORED", "무시"], ["INQUIRY_FAILED", "조회 실패"], ["SIGNATURE_INVALID", "서명 불일치"],
   ["WAITING_MATCH", "대상 매칭 대기"], ["NEEDS_REVIEW", "운영 검토 필요"],
@@ -1212,7 +1212,7 @@ export const RELATION_STATUS: CodeList = [
 export const countriesWith = (used: readonly (string | null | undefined)[]): CodeList =>
   [...COUNTRY, ...[...new Set(used)].filter((c): c is string => !!c && !COUNTRY.some(([k]) => k === c)).map((c): readonly [string, string] => [c, c])];
 
-/** 4차 협력사·발주 (설계 원본 sou/data.py CODES) */
+/** 4차 협력사·발주  */
 export const SUPPLIER_TRADE_STATUS: CodeList = [["REVIEWING", "신규 검토"], ["ACTIVE", "거래 중"], ["NEW_ORDER_HOLD", "신규 발주 보류"], ["TERMINATED", "거래 종료"]];
 export const COMPANY_SIZE: CodeList = [["SME", "중소기업"], ["MIDSIZE", "중견기업"], ["LARGE", "대기업"], ["OVERSEAS", "해외 법인"]];
 /** 선급과 잔금(PREPAID_BALANCE), 임가공(CMT)은 처음에 열지 않아 고를 수 없다  */

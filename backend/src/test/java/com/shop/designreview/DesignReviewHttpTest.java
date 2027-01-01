@@ -31,8 +31,8 @@ import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** 설계 검토 주소: 개발 환경에서 켰을 때만, 최고 관리자만, 읽기만. 저장소의 실제 결과 파일과 시험 DB로 본다 */
-@SpringBootTest(properties = {"shop.design-review.enabled=true", "shop.design-review.dir=../docs/검토기록", "shop.design-review.commit=abc", "shop.batch.scheduling.enabled=false", "shop.test.db.event-scheduler=OFF"})
+/** 설계 검토 주소: 개발 환경에서 켰을 때만, 최고 관리자만, 읽기만. 명시적인 공개 예시 결과 파일과 시험 DB로 본다 */
+@SpringBootTest(properties = {"shop.design-review.enabled=true", "shop.design-review.dir=src/test/resources/design-review/public-example", "shop.design-review.commit=abc", "shop.batch.scheduling.enabled=false", "shop.test.db.event-scheduler=OFF"})
 // 읽기 전후 행 내용에는 DB 이벤트의 포인트·예치금 정리도 섞이면 안 된다.
 // 이 읽기 전용 시험의 전용 DB만 이벤트를 끄며, 다른 시험은 기본 ON을 유지한다.
 // 전후 행 내용 비교는 각 메서드가 새 컨텍스트와 전용 DB에서 수행한다.
@@ -72,12 +72,13 @@ class DesignReviewHttpTest {
     }
 
     @Test
-    @DisplayName("실제 결과: 검사하지 않은 도메인의 수는 null이고, 확인하지 않은 잠금 후보의 메서드 이름이 어느 답에도 없다")
-    void realResult() throws Exception {
+    @DisplayName("공개 예시: 검사하지 않은 도메인의 수는 null이고, 확인하지 않은 잠금 후보의 메서드 이름이 어느 답에도 없다")
+    void publicExampleResult() throws Exception {
         String root = login(1);
         JsonNode s = body(root, "summary");
         assertThat(s.path("rejectedWhy").isNull()).as(s.path("rejectedWhy").toString()).isTrue();
-        assertThat(s.at("/counts/MATCH").asLong()).isGreaterThan(5_000);
+        assertThat(s.at("/counts/MATCH").asLong()).isEqualTo(40);
+        assertThat(s.at("/counts/MISMATCH").asLong()).isEqualTo(2);
         for (JsonNode d : s.path("domains")) if (d.path("domain").asString().equals("PRM")) assertThat(d.at("/counts/MISMATCH").isNull()).isTrue();
         assertThat(body(root, "tables/PAY_PAYMENT").toString()).contains("LOCK_ORDER", "동시에 돌려 보는 시험").doesNotContainPattern("[A-Za-z]+Service\\.[a-z]+");
         assertThat(body(root, "schema-check").at("/counts/MATCH").asLong()).isPositive();

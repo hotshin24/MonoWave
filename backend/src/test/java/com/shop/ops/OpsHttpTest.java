@@ -197,7 +197,7 @@ class OpsHttpTest {
         JsonNode now = get(root, "/api/admin/ops/ai");
         assertThat(now.at("/runs/value/ended").toString()).contains(runNo);
         assertThat(now.at("/today/value/calls/modelCallCnt").asInt()).isEqualTo(model.size());
-        assertThat(now.at("/engine/modelCallsMax").asInt()).isEqualTo(8);
+        assertThat(now.at("/engine/modelCallsMax").asInt()).isEqualTo(com.shop.ai.engine.AiEngineLimits.initial().maxModelCalls());
         for (JsonNode x : List.of(d, now)) assertThat(x.toString()).doesNotContain(QUESTION).doesNotContainIgnoringCase("memberId").doesNotContainIgnoringCase("adminUserId")
                 .doesNotContainIgnoringCase("parameter").doesNotContainIgnoringCase("evidence").doesNotContainIgnoringCase("question").doesNotContainIgnoringCase("answer").doesNotContain("\"id\"");
     }

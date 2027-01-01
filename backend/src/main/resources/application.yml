@@ -1,4 +1,4 @@
-# 백엔드 설정. 로컬 DB는 저장소 루트 compose.yaml. 접속 정보는.env와 같은 이름의 환경 변수로 바꾼다.
+# 백엔드 설정. 로컬 DB는 저장소 루트 compose.yaml. 접속 정보는 .env와 같은 이름의 환경 변수로 바꾼다.
 spring:
   jackson:
     deserialization:
@@ -159,7 +159,7 @@ shop:
     no-daily-limit-admins: ${SHOP_AI_NO_DAILY_LIMIT_ADMINS:}
     # 보안 분석 도우미 (관리자). 글자 그대로 true일 때만 등록하고 연다. hidden-chats로는 열 수 없다. 켠 뒤에도 최고 관리자가 사용을 시작해야 열린다
     security-open: ${SHOP_AI_SECURITY_OPEN:}
-  # 개인정보 암호화 키. 로컬은.env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
+  # 개인정보 암호화 키. 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:
       1: ${SHOP_CRYPTO_ENC_KEY_1}

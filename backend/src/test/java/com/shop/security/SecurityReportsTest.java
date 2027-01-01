@@ -59,6 +59,7 @@ class SecurityReportsTest {
     @Autowired SecurityReports reports;
     @Autowired AdminAuditService audit;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.shop.common.code.PolicyValues publicPolicy;
     @Autowired PlatformTransactionManager tx;
     @MockitoSpyBean SecuritySignals signals;
     @MockitoSpyBean com.shop.admin.query.AdminAuditMapper auditMapper;
@@ -72,6 +73,10 @@ class SecurityReportsTest {
                 + " VALUES (?, ?, '203.0.113.9', 'planted agent', ?, 'NONE', ?, ?, 'SYSTEM', 'TEST', NOW(6))", at, loginId, type, failure == null ? "SUCCESS" : "FAILED", failure);
     }
 
+    private void loginAt(LocalDateTime at, String loginId, String type) {
+        login(at.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSSSSS")), loginId, type);
+    }
+
     private void access(String at, String type, Integer cnt, String failure) {
         boolean bulk = type.equals("BULK_VIEW") || type.equals("DOWNLOAD");
         jdbc.update("INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ACCESS_IP, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD, ACCESS_REASON_CD, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, QUERY_CONDITION_CN, QUERY_BASE_AT, SUBJECT_CNT, RESULT_CD, FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
@@ -83,18 +88,22 @@ class SecurityReportsTest {
     @DisplayName("접속 기록: 기준 바로 아래와 바로 그 값, 업무 시간의 경계를 가르고, 점검 화면의 수와 같다. 사람이 적은 글과 접속 주소는 나오지 않는다")
     void accessLog() {
         Report before = reports.read(Set.of(Area.ADMIN_ACCESS), 3, ALL, true);
-        for (int i = 0; i < 2; i++) login("2026-11-23 10:0" + i + ":00", "planted-below", "LOGIN_FAILURE");
-        for (int i = 0; i < 3; i++) login("2026-11-23 11:0" + i + ":00", "planted-exact", "LOGIN_FAILURE");
-        for (int i = 0; i < 2; i++) login("2026-11-24 11:0" + i + ":00", "planted-mfa", "LOGIN_FAILURE");
+        int limit = publicPolicy.number(com.shop.common.code.PolicyKey.SYS_REVIEW_LOGIN_FAILURE_CNT);
+        int bulk = publicPolicy.number(com.shop.common.code.PolicyKey.SYS_REVIEW_BULK_DOWNLOAD_CNT);
+        java.time.LocalTime workStart = publicPolicy.time(com.shop.common.code.PolicyKey.SYS_REVIEW_WORK_START_TIME);
+        java.time.LocalTime workEnd = publicPolicy.time(com.shop.common.code.PolicyKey.SYS_REVIEW_WORK_END_TIME);
+        for (int i = 0; i < limit - 1; i++) loginAt(MON.atTime(10, 0).plusNanos(i * 1_000_000L), "planted-below", "LOGIN_FAILURE");
+        for (int i = 0; i < limit; i++) loginAt(MON.atTime(11, 0).plusNanos(i * 1_000_000L), "planted-exact", "LOGIN_FAILURE");
+        for (int i = 0; i < limit - 1; i++) loginAt(MON.plusDays(1).atTime(11, 0).plusNanos(i * 1_000_000L), "planted-mfa", "LOGIN_FAILURE");
         login("2026-11-24 11:02:00", "planted-mfa", "LOGIN_SUCCESS");   // 비밀번호만 맞은 것은 실패를 끊지 않는다
         login("2026-11-24 11:03:00", "planted-mfa", "MFA_FAILURE");
         assertThat(count(reports.read(Set.of(Area.ADMIN_ACCESS), 3, ALL, true), "ADMIN_LOGIN_AFTER_STREAK")).as("아직 성공하지 않음").isEqualTo(count(before, "ADMIN_LOGIN_AFTER_STREAK"));
         login("2026-11-24 11:04:00", "planted-mfa", "MFA_SUCCESS");
-        login("2026-11-24 11:05:00", "planted-below", "MFA_SUCCESS");   // 두 번 실패한 뒤의 성공은 기준 아래
-        for (int i = 0; i < 5; i++) login("2026-11-23 13:0" + i + ":00", "planted-broken", i == 2 ? "MFA_SUCCESS" : "LOGIN_FAILURE");   // 실패, 성공, 실패: 어느 쪽도 기준 아래
-        access("2026-11-23 08:00:00", "DOWNLOAD", 999, null);
-        access("2026-11-23 19:59:59", "DOWNLOAD", 1000, null);
-        access("2026-11-23 20:00:00", "UNMASK", null, null);
+        login("2026-11-24 11:05:00", "planted-below", "MFA_SUCCESS");   // 기준 미만 실패 뒤의 성공
+        for (int i = 0; i < 2 * limit - 1; i++) loginAt(MON.atTime(13, 0).plusSeconds(i), "planted-broken", i == limit - 1 ? "MFA_SUCCESS" : "LOGIN_FAILURE");
+        access(MON.atTime(workStart).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), "DOWNLOAD", bulk - 1, null);
+        access(MON.atTime(workEnd).minusSeconds(1).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), "DOWNLOAD", bulk, null);
+        access(MON.atTime(workEnd).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), "UNMASK", null, null);
         access("2026-11-23 10:00:00", "BULK_VIEW", 0, "NO_PERMISSION");
         Report r = reports.read(Set.of(Area.ADMIN_ACCESS), 3, ALL, true);
         assertThat(count(r, "ADMIN_LOGIN_FAILURE_STREAK") - count(before, "ADMIN_LOGIN_FAILURE_STREAK")).isEqualTo(2);

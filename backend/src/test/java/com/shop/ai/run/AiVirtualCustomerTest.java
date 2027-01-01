@@ -215,7 +215,11 @@ class AiVirtualCustomerTest {
         BigDecimal one = engine.definitions().get(VC).caps().cost();
         assertThat(one).isEqualByComparingTo("0.030400");
         String at = " WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='TEST_DAILY_COST_LIMIT'", before = jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE" + at, String.class);
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL=?" + at, one.add(new BigDecimal("0.001")).toPlainString());
+        // 비용의 저장 소수 자릿수와 달리 정책 DECIMAL은 소수 4자리까지다. 값은 그대로 두고 끝자리 0만 뺀다.
+        String budget = one.add(new BigDecimal("0.001")).stripTrailingZeros().toPlainString();
+        assertThat(com.shop.common.code.PolicyKey.check("DECIMAL", budget, "0", null)).isNull();
+        assertThat(new BigDecimal(budget)).isGreaterThanOrEqualTo(one).isLessThan(one.multiply(BigDecimal.valueOf(2)));
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL=?" + at, budget);
         try {
             String p = open("vc-parent-4");
             assertThat(together(4, i -> start(p)).stream().filter(x -> x != null)).hasSize(1);

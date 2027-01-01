@@ -233,11 +233,14 @@ class DesignReviewTest {
     }
 
     @Test
-    @DisplayName("결과 파일을 그대로 읽는다")
-    void realFile() {
-        DesignReviewProperties p = new DesignReviewProperties(true, Path.of("../docs/검토기록"), "", Map.of());
+    @DisplayName("명시적인 공개 예시 결과 파일의 해시와 합계를 그대로 읽는다")
+    void publicExampleFile() {
+        DesignReviewProperties p = new DesignReviewProperties(true, Path.of("src/test/resources/design-review/public-example"), "", Map.of());
         Map<String, Object> s = new DesignReviewService(p, new ReviewFiles(p), new SchemaCheckService(null)).summary();
         assertThat(s.get("rejectedWhy")).isNull();
-        assertThat((Long) at(s, "counts", "MATCH")).isGreaterThan(5_000L);
+        assertThat((Long) at(s, "counts", "MATCH")).isEqualTo(40L);
+        assertThat((Long) at(s, "counts", "MISMATCH")).isEqualTo(2L);
+        assertThat((Long) at(s, "counts", "NOT_CHECKED")).isEqualTo(1L);
+        assertThat(s.get("aiOpinionCnt")).isEqualTo(1L);
     }
 }

@@ -80,6 +80,7 @@ class StocktakeTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired org.testcontainers.mysql.MySQLContainer mysql;
     @Autowired StocktakeService stocktake;
+    @Autowired InventoryPolicy inventoryPolicy;
     @Autowired StockExceptionService exceptions;
     @Autowired StockCommitmentService commitments;
     @Autowired InventoryReconService reconService;
@@ -272,17 +273,20 @@ class StocktakeTest {
     }
 
     @Test
-    @DisplayName("분실 정리 승인: 15장 출발·3장 도착 → 분실 12는 승인 필요 409, 승인 관리자가 요청 관리자를 지정하면 정리·원장에 승인 관리자")
+    @DisplayName("분실 정리 승인: 기준보다 1장 많은 분실은 승인 필요 409, 승인 관리자가 요청 관리자를 지정하면 정리·원장에 승인 관리자")
     void transferLossApproval() {
-        TransferView t = as(22, () -> transfers.register(1, BSN, ICH, 15, LocalDate.of(2026, 12, 8)));
-        as(22, () -> transfers.dispatch(t.inboundPlanId(), 15));
+        int threshold = inventoryPolicy.stocktakeApprovalQty();
+        int lost = Math.addExact(threshold, 1), shipped = Math.addExact(lost, 3);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = GREATEST(NORMAL_QTY, ?) WHERE STOCK_ID = ?", shipped, BSN_STOCK);
+        TransferView t = as(22, () -> transfers.register(1, BSN, ICH, shipped, LocalDate.of(2026, 12, 8)));
+        as(22, () -> transfers.dispatch(t.inboundPlanId(), shipped));
         as(21, () -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()));
         as(21, () -> transfers.close(t.inboundPlanId()));
         assertError(() -> as(21, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", null)), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED);
         var loss = as(22, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", 21L));
-        assertThat(loss.transfer().lostQty()).isEqualTo(12);
-        assertThat(jdbc.queryForMap("SELECT REQUESTED_BY_ADMIN_USER_ID Q, APPROVED_BY_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
-                .containsEntry("Q", 21L).containsEntry("A", 22L);
+        assertThat(loss.transfer().lostQty()).isEqualTo(lost);
+        assertThat(jdbc.queryForMap("SELECT REQUESTED_BY_ADMIN_USER_ID Q, APPROVED_BY_ADMIN_USER_ID A, APPROVAL_THRESHOLD_QTY T FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
+                .containsEntry("Q", 21L).containsEntry("A", 22L).containsEntry("T", threshold);
     }
 
     // ---------------------------------------------------------------- 동시성

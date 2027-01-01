@@ -90,6 +90,8 @@ class RefundTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.shop.common.code.PolicyValues publicPolicy;
+
     @Autowired NotificationSender ntfSender;
     @Autowired FieldCipher ntfCipher;
     @Autowired OrderCreateService orders;
@@ -288,7 +290,7 @@ class RefundTest {
         assertThat(jdbc.queryForMap("SELECT * FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1"))
                 .containsEntry("STOCK_ID", 1L).containsEntry("STOCK_LEDGER_REASON_CD", "STOCKTAKE_ADJUSTMENT")
                 .containsEntry("ADJUSTMENT_DETAIL_REASON_CD", "PICK_SHORTAGE").containsEntry("NORMAL_DELTA_QTY", -1)
-                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_BY_ADMIN_USER_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
+                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_BY_ADMIN_USER_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", publicPolicy.number(com.shop.common.code.PolicyKey.STOCK_STOCKTAKE_APPROVAL_QTY))
                 .containsEntry("BUSINESS_DT", day(6)).containsEntry("CREATED_BY_TYPE_CD", "ADMIN");
         assertThat(jdbc.queryForMap("SELECT APPROVED_BY_ADMIN_USER_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_BY_ADMIN_USER_ID")).isNull();
         assertThat(jdbc.queryForMap("SELECT STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, STOCK_ID, HANDLING_CN FROM INV_STOCK_EXCEPTION"

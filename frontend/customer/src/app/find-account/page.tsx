@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { FindAccount } from "@/components/auth/FindAccount";
 import styles from "@/components/auth/Auth.module.css";
 
-// 고객 계정 찾기 (설계 로그인, 가입). 탭은 주소 해시(#email · #reset · #unlock)와 이어지고 브라우저에서 그린다.
+// 고객 계정 찾기. 탭은 주소 해시(#email · #reset · #unlock)와 이어지고 브라우저에서 그린다.
 export const metadata: Metadata = { title: "Forgotten email or password", robots: { index: false } };
 
 export default function Page() {

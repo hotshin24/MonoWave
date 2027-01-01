@@ -2656,7 +2656,7 @@ class CustomerCancelReturnTest {
         assertThat(dueAndBasis(x)).as("기준을 몰라 채운 상품은 미뤄져도 근거가 남는다").isEqualTo("2027-01-09 MAX_PERIOD_EXCEPTION");
         clock.set(LocalDateTime.of(2027, 1, 9, 2, 0));
         confirm.autoConfirm();
-        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'PURCHASE_CONFIRMED'", String.class, x.orderItemId())).contains("PUBLIC_POLICY_EXAMPLE_2");
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'PURCHASE_CONFIRMED'", String.class, x.orderItemId())).contains("확정 기준을 알 수 없어", "배송 완료", "31일");
         confirm.autoConfirm();
         clock.set(LocalDateTime.of(2027, 1, 10, 2, 0));
         confirm.autoConfirm();

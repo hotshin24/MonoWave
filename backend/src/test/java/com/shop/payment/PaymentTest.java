@@ -79,6 +79,7 @@ class PaymentTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
+    @Autowired PaymentPolicy paymentPolicy;
     @Autowired FakePgClient pg;
     @Autowired JwtProperties jwtProps;
 
@@ -434,13 +435,14 @@ class PaymentTest {
     }
 
     @Test
-    @DisplayName("시도 상한 10: 차수 10이 실패하면 같은 트랜잭션에서 주문 만료(이력 PAYMENT_FAILED, 결제 ID), 차수 11 시작은 거부")
+    @DisplayName("정책의 시도 상한 차수가 실패하면 같은 트랜잭션에서 주문 만료(이력 PAYMENT_FAILED, 결제 ID), 다음 차수 시작은 거부")
     void attemptLimit() throws Exception {
-        // 차수 10이 실패로 끝나면 주문 만료
+        int limit = paymentPolicy.orderAttemptMax();
+        // 상한 차수가 실패로 끝나면 주문 만료
         String orderNo = newOrder();
         String no = startCard(orderNo);
-        String no10 = orderNo + "010";
-        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_SN = 10, PAYMENT_NO = ? WHERE PAYMENT_NO = ?", no10, no);
+        String no10 = orderNo + String.format("%03d", limit);
+        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_SN = ?, PAYMENT_NO = ? WHERE PAYMENT_NO = ?", limit, no10, no);
         mvc.perform(post("/api/members/payments/" + no10 + "/fail").header("Authorization", token())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"PAY_PROCESS_CANCELED\"}")).andReturn();
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
@@ -448,10 +450,10 @@ class PaymentTest {
         assertThat(item(orderNo).get("STOCK_COMMITMENT_STATUS_CD")).isEqualTo("CLOSED");
         assertThat((String) read(start(orderNo, key(), "CARD", null), "$.code")).isEqualTo("ORDER_NOT_PAYABLE");
 
-        // 차수 10이 아직 준비 상태면 째 시작은 거부
+        // 상한 차수가 아직 준비 상태면 다음 시작은 거부
         String orderNo2 = newOrder();
         String b = startCard(orderNo2);
-        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_SN = 10, PAYMENT_NO = ? WHERE PAYMENT_NO = ?", orderNo2 + "010", b);
+        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_SN = ?, PAYMENT_NO = ? WHERE PAYMENT_NO = ?", limit, orderNo2 + String.format("%03d", limit), b);
         assertThat((String) read(start(orderNo2, key(), "CARD", null), "$.code")).isEqualTo("PAYMENT_ATTEMPT_LIMIT_EXCEEDED");
     }
 

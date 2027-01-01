@@ -170,7 +170,7 @@ class SettlementClosingTest {
         assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = ?", String.class, month)).isNull();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = ?", Integer.class, month)).isEqualTo(2);
         preClose(SEP);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(CLOSING_REOPENING_STATUS_CD, ':', AFTER_CLOSING_VERSION_NO, ':', AFTER_ACCOUNTING_POLICY_VER) FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE CLOSING_REOPENING_ID = ?", String.class, request)).isEqualTo("RECLOSED:2:TEMP-1");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(CLOSING_REOPENING_STATUS_CD, ':', AFTER_CLOSING_VERSION_NO, ':', AFTER_ACCOUNTING_POLICY_VER) FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE CLOSING_REOPENING_ID = ?", String.class, request)).isEqualTo("RECLOSED:2:" + JournalPolicy.CURRENT);
     }
 
     @Test
@@ -181,7 +181,7 @@ class SettlementClosingTest {
         assertThatThrownBy(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, " ", ver(SEP)))).hasMessageContaining("까닭");
         as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "청구서를 다시 확인", ver(SEP)));
         assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
-        assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("TEMP-1");
+        assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo(JournalPolicy.CURRENT);
         close(SEP);
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계에 넘긴 달만");
         refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP), "127.0.0.1")), "회계 검토 전");
